@@ -22,7 +22,7 @@ export interface CostRow {
         </div>
       }
       <div class="row total">
-        <dt>{{ 'cost.total' | translate }}</dt>
+        <dt>{{ totalLabel() | translate }}</dt>
         <dd>{{ total() | money }}</dd>
       </div>
     </dl>
@@ -58,4 +58,5 @@ export interface CostRow {
 export class CostBreakdownComponent {
   readonly rows = input<CostRow[]>([]);
   readonly total = input.required<number>();
+  readonly totalLabel = input('cost.total');
 }

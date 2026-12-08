@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import {
   catchError,
+  concatMap,
   forkJoin,
   from,
   map,
@@ -11,8 +12,17 @@ import {
   throwError,
   toArray,
 } from 'rxjs';
-import { Booking, Order, Rental, RequestKind, RequestStatus } from '../models';
-import { hoursUntil, nowIso } from '../utils/date.utils';
+import {
+  Booking,
+  ConditionCheck,
+  Order,
+  Rental,
+  RentalPricingSnapshot,
+  RequestKind,
+  RequestStatus,
+} from '../models';
+import { hoursUntil, nowIso, todayLocal } from '../utils/date.utils';
+import { roundMoney } from '../utils/money.utils';
 import { isPaymentOverdue } from '../utils/status.utils';
 import {
   AnyRequest,
@@ -36,7 +46,15 @@ import { availableForPeriod, availableForSale, isSlotAvailable } from './availab
 import { CompanyGroup } from './cart.service';
 import { NotificationService } from './notification.service';
 import { PaymentService } from './payment.service';
-import { calculateOrderCost, calculateRentalCost } from './pricing.service';
+import {
+  calculateEarlyReturn,
+  calculateLateFee,
+  calculateOrderCost,
+  calculateRentalCost,
+  DamageGrade,
+  pricingSnapshotOf,
+  settleDeposit,
+} from './pricing.service';
 
 /** طلب الشراء المعلّق بلا ردّ من الشركة ينتهي بعد 72 ساعة. [ملحق §2] */
 export const ORDER_PENDING_TTL_HOURS = 72;
@@ -88,6 +106,20 @@ export interface SubmitResult {
   submittedKeys: string[];
   /** عدد الطلبات التي فشل إنشاؤها. */
   failed: number;
+}
+
+/** ما تُدخله الشركة عند التسليم بعد مسح QR. [ملحق §7.1] */
+export interface RentalDelivery {
+  companySignature: string;
+  conditionCheckOut: ConditionCheck;
+}
+
+/** فحص الإرجاع: الدرجة، والسبب والصور إلزامية لغير «سليمة». [ملحق §7.4] */
+export interface ReturnCheck {
+  grade: DamageGrade;
+  reason: string;
+  notes: string;
+  images: string[];
 }
 
 export type NewBooking = Omit<Booking, 'id' | 'status' | 'createdAt' | 'changes'>;
@@ -204,13 +236,16 @@ export class RequestFlowService {
       .pipe(switchMap((b) => this.notifyOwner('booking', b, 'RequestReceived').pipe(map(() => b))));
   }
 
-  /** العميل يلغي قبل الدفع. */
+  /** العميل يلغي قبل الدفع. في الباقة يُلغى كل طلبات الكتلة معاً. [ملحق §9] */
   cancelByCustomer(kind: RequestKind, id: string): Observable<AnyRequest> {
-    return this.transition(kind, id, 'Cancelled', { cancelReason: 'customer' }, (current) => {
+    const check = (current: AnyRequest) => {
       if (current.status !== 'Pending' && current.status !== 'AwaitingPayment') {
         throw new FlowError('INVALID_TRANSITION');
       }
-    }).pipe(switchMap((r) => this.notifyOwner(kind, r, 'RequestCancelled')));
+    };
+    return this.forBundle(kind, id, check, (r) =>
+      this.transition(kind, r.id, 'Cancelled', { cancelReason: 'customer' }, check),
+    ).pipe(switchMap((r) => this.notifyOwner(kind, r, 'RequestCancelled')));
   }
 
   // ---------- المالك ----------
@@ -221,42 +256,237 @@ export class RequestFlowService {
    */
   approve(kind: RequestKind, id: string, deadlineHours: number): Observable<AnyRequest> {
     return this.read(kind, id).pipe(
-      switchMap((current) => {
-        assertTransition(kind, current.status, 'AwaitingPayment');
-        return this.checkAvailability(kind, current).pipe(map(() => current));
+      switchMap((first) => this.bundleOf(kind, first)),
+      // الباقة تُقبل كلها أو لا تُقبل: كل البنود تُفحص قبل أي كتابة. [ملحق §9]
+      switchMap((list) => {
+        list.forEach((r) => assertTransition(kind, r.status, 'AwaitingPayment'));
+        return from(list).pipe(
+          concatMap((r) => this.checkAvailability(kind, r)),
+          toArray(),
+          map(() => list),
+        );
       }),
-      switchMap((current) => {
-        const paymentDeadline = computePaymentDeadline(startMomentOf(kind, current), deadlineHours);
-        return this.transition(kind, id, 'AwaitingPayment', { paymentDeadline });
+      switchMap((list) => {
+        // مهلة واحدة للكتلة، محسوبة من أقرب بداية فيها.
+        const starts = list
+          .map((r) => startMomentOf(kind, r))
+          .filter((d): d is Date => d !== null)
+          .map((d) => d.getTime());
+        const earliest = starts.length ? new Date(Math.min(...starts)) : null;
+        const paymentDeadline = computePaymentDeadline(earliest, deadlineHours);
+        return from(list).pipe(
+          concatMap((r) =>
+            this.contractFor(kind, r).pipe(
+              switchMap((contract) =>
+                this.transition(kind, r.id, 'AwaitingPayment', {
+                  paymentDeadline,
+                  ...(contract ? { contract } : {}),
+                }),
+              ),
+            ),
+          ),
+          toArray(),
+        );
       }),
-      switchMap((r) => this.notifyCustomer(kind, r, 'RequestApproved')),
+      switchMap((list) => this.notifyCustomer(kind, pick(list, id), 'RequestApproved')),
     );
   }
 
-  /** الرفض بسبب إلزامي. */
+  /** الرفض بسبب إلزامي. في الباقة تُرفض الكتلة كلها. [ملحق §9] */
   reject(kind: RequestKind, id: string, reason: string): Observable<AnyRequest> {
-    return this.transition(kind, id, 'Rejected', { rejectReason: reason }).pipe(
-      switchMap((r) => this.notifyCustomer(kind, r, 'RequestRejected', { reason })),
-    );
+    return this.forBundle(
+      kind,
+      id,
+      (r) => assertTransition(kind, r.status, 'Rejected'),
+      (r) => this.transition(kind, r.id, 'Rejected', { rejectReason: reason }),
+    ).pipe(switchMap((r) => this.notifyCustomer(kind, r, 'RequestRejected', { reason })));
   }
 
   /**
    * التسليم (شراء وتأجير). في الدفع عند الاستلام تؤكد الشركة استلام المبلغ في الخطوة نفسها. [ملحق §2، §6.1]
-   * مسح QR والعقد وفحص الحالة للتأجير: المرحلة 3.
+   * التأجير: بعد مسح QR توقّع الشركة العقد ويُحفظ فحص الحالة عند التسليم. [ملحق §7.1]
    */
-  markDelivered(kind: 'order' | 'rental', id: string): Observable<AnyRequest> {
-    return this.transition(kind, id, 'Delivered').pipe(
-      switchMap((r) =>
-        kind === 'order' && !r.paidAt ? this.payments.recordCashReceived(r as Order) : of(r),
-      ),
-      switchMap((r) => this.notifyCustomer(kind, r, 'Delivered')),
+  markDelivered(
+    kind: 'order' | 'rental',
+    id: string,
+    delivery?: RentalDelivery,
+  ): Observable<AnyRequest> {
+    if (kind === 'rental' && !delivery?.companySignature) {
+      return throwError(() => new FlowError('NOT_SIGNED'));
+    }
+    // patch يدمج changes بعد check، فالعقد يُكمَّل من السجل المقروء حتى لا يضيع توقيع العميل.
+    const changes: Partial<Rental> = { status: 'Delivered' };
+    return this.api(kind)
+      .patch(id, changes as Partial<AnyRequest>, (current) => {
+        assertTransition(kind, current.status, 'Delivered');
+        if (kind !== 'rental') return;
+        const r = current as Rental;
+        if (!r.contract?.customerSignature) throw new FlowError('NOT_SIGNED');
+        changes.conditionCheckOut = delivery!.conditionCheckOut;
+        changes.contract = {
+          ...r.contract,
+          companySignature: delivery!.companySignature,
+          signedAt: nowIso(),
+        };
+      })
+      .pipe(
+        switchMap((r) =>
+          kind === 'order' && !r.paidAt ? this.payments.recordCashReceived(r as Order) : of(r),
+        ),
+        switchMap((r) => this.notifyCustomer(kind, r, 'Delivered')),
+      );
+  }
+
+  // ---------- دورة التأجير [ملحق §7] ----------
+
+  /** العميل يوقّع العقد قبل الدفع. لا يوقّع إلا في AwaitingPayment وعلى عقد موجود. [ملحق §7.1] */
+  signContract(id: string, signature: string): Observable<Rental> {
+    // في الكتلة يوقّع مرة واحدة، ويُحفظ توقيعه في عقد كل تأجير فيها. [ملحق §7.1]
+    const check = (r: AnyRequest) => {
+      if (r.status !== 'AwaitingPayment' || !(r as Rental).contract)
+        throw new FlowError('INVALID_TRANSITION');
+    };
+    return this.forBundle('rental', id, check, (one) => {
+      const changes: Partial<Rental> = {};
+      return this.rentalsApi.patch(one.id, changes, (r) => {
+        check(r);
+        changes.contract = { ...r.contract!, customerSignature: signature };
+      });
+    }) as Observable<Rental>;
+  }
+
+  /**
+   * طلب إرجاع مبكر: مسموح في Delivered فقط، والتاريخ بين اليوم (أو البداية) وما قبل endDate.
+   * المدة المحتسبة تنتهي في requestedReturnDate. [ملحق §7.2]
+   */
+  requestEarlyReturn(id: string, date: string, today: string = todayLocal()): Observable<Rental> {
+    return this.rentalsApi
+      .patch(id, { status: 'EarlyReturnRequested', requestedReturnDate: date }, (r) => {
+        assertTransition('rental', r.status, 'EarlyReturnRequested');
+        const min = today > r.startDate ? today : r.startDate;
+        if (date < min || date >= r.endDate) throw new FlowError('INVALID_DATE');
+      })
+      .pipe(
+        switchMap((r) =>
+          this.notifications
+            .send(r.companyId, 'ReturnRequested', ownerLink('rental'), { id: r.id, date })
+            .pipe(map(() => r)),
+        ),
+      );
+  }
+
+  /** الشركة تلغي طلب الإرجاع المبكر إن لم يسلّم العميل، فيعود Delivered. [ملحق §7.2، §12.2] */
+  rejectEarlyReturn(id: string): Observable<Rental> {
+    return this.rentalsApi
+      .patch(id, { status: 'Delivered', requestedReturnDate: undefined }, (r) =>
+        assertTransition('rental', r.status, 'Delivered'),
+      )
+      .pipe(
+        switchMap((r) =>
+          this.notifications
+            .send(r.customerId, 'ReturnRequested', customerLink('rental'), {
+              id: r.id,
+              result: 'rejected',
+            })
+            .pipe(map(() => r)),
+        ),
+      );
+  }
+
+  /**
+   * استلام الإرجاع (عادي أو مبكر أو متأخر) مع فحص الحالة وتسوية التأمين. [الدليل §5 + ملحق §7.2–7.4]
+   * الحالة Returned لا تحجز كمية، فتتحرر تلقائياً.
+   */
+  receiveReturn(id: string, check: ReturnCheck, today: string = todayLocal()): Observable<Rental> {
+    if (check.grade !== 'none' && (!check.reason.trim() || !check.images.length)) {
+      return throwError(() => new FlowError('DAMAGE_DETAILS_REQUIRED'));
+    }
+    return this.rentalsApi.getById(id).pipe(
+      switchMap((r) => this.pricingOf(r).pipe(map((pricing) => ({ r, pricing })))),
+      switchMap(({ r, pricing }) => {
+        const changes: Partial<Rental> = { status: 'Returned' };
+        return this.rentalsApi.patch(id, changes, (current) => {
+          assertTransition('rental', current.status, 'Returned');
+          const early = current.status === 'EarlyReturnRequested' && !!current.requestedReturnDate;
+          const quote = early
+            ? calculateEarlyReturn(
+                pricing,
+                current.startDate,
+                current.endDate,
+                current.quantity,
+                current.requestedReturnDate!,
+              )
+            : null;
+          const lateFee = early
+            ? 0
+            : calculateLateFee(pricing, current.endDate, today, current.quantity);
+          const s = settleDeposit(current.deposit, check.grade, lateFee);
+          Object.assign(changes, {
+            actualReturnDate: today,
+            earlyReturnFee: quote?.fee ?? 0,
+            refundAmount: quote?.refund ?? 0,
+            lateFee,
+            damageGrade: check.grade,
+            damageReason: check.grade === 'none' ? undefined : check.reason.trim(),
+            damageDeduction: s.damageDeduction,
+            depositRefunded: s.depositRefunded,
+            amountDue: s.amountDue,
+            conditionCheckIn: { notes: check.notes, images: check.images },
+          } satisfies Partial<Rental>);
+        });
+      }),
+      switchMap((r) => this.notifyReturned(r)),
     );
+  }
+
+  /** إشعارات الاستلام: Returned، ثم RefundIssued بالمبلغ المسترد، و PaymentDue إن بقي مبلغ. */
+  private notifyReturned(r: Rental): Observable<Rental> {
+    const link = customerLink('rental');
+    const refund = roundMoney((r.refundAmount ?? 0) + (r.depositRefunded ?? 0));
+    const sends = [this.notifications.send(r.customerId, 'Returned', link, { id: r.id })];
+    if (refund > 0) {
+      sends.push(
+        this.notifications.send(r.customerId, 'RefundIssued', link, {
+          id: r.id,
+          amount: String(refund),
+        }),
+      );
+    }
+    if ((r.amountDue ?? 0) > 0) {
+      sends.push(
+        this.notifications.send(r.customerId, 'PaymentDue', link, {
+          id: r.id,
+          amount: String(r.amountDue),
+        }),
+      );
+    }
+    return forkJoin(sends).pipe(map(() => r));
+  }
+
+  /** العقد يُنشأ مع الموافقة على التأجير: شروط الشركة في المنتج. التكلفة تُقرأ من السجل نفسه. [ملحق §7.1] */
+  private contractFor(kind: RequestKind, r: AnyRequest): Observable<Rental['contract'] | null> {
+    if (kind !== 'rental') return of(null);
+    return this.productsApi
+      .getById((r as Rental).productId)
+      .pipe(map((p) => ({ terms: p.rentalTerms?.trim() ?? '' })));
+  }
+
+  /** النسخة الثابتة من الأسعار، أو أسعار المنتج الحالية للتأجيرات القديمة بلا نسخة. */
+  private pricingOf(r: Rental): Observable<RentalPricingSnapshot> {
+    return r.pricing
+      ? of(r.pricing)
+      : this.productsApi.getById(r.productId).pipe(map(pricingSnapshotOf));
   }
 
   /** الإكمال. الشراء يحتاج paidAt، والحجز يحتاج انتهاء موعده. [ملحق §2] */
   complete(kind: RequestKind, id: string): Observable<AnyRequest> {
     return this.transition(kind, id, 'Completed', {}, (current) => {
       if (kind === 'order' && !current.paidAt) throw new FlowError('NOT_PAID');
+      // مبلغ مستحق بعد إرجاع متأخر أو ضرر يُدفع قبل الإكمال. [ملحق §7.3]
+      const rental = current as Rental;
+      if (kind === 'rental' && (rental.amountDue ?? 0) > 0 && !rental.duePaidAt) {
+        throw new FlowError('NOT_PAID');
+      }
       if (kind === 'booking' && bookingEndMoment(current as Booking) > new Date()) {
         throw new FlowError('TOO_EARLY');
       }
@@ -399,6 +629,34 @@ export class RequestFlowService {
     return this.api(kind).getById(id);
   }
 
+  /** طلبات الكتلة (باقة أو RFQ) التي ينتمي إليها الطلب، أو الطلب وحده. [ملحق §9] */
+  private bundleOf(kind: RequestKind, r: AnyRequest): Observable<AnyRequest[]> {
+    if (!r.bundleId) return of([r]);
+    return this.api(kind)
+      .getAll({ bundleId: r.bundleId })
+      .pipe(map((list) => (list.some((x) => x.id === r.id) ? list : [r, ...list])));
+  }
+
+  /**
+   * ينفّذ العملية على كل طلبات الكتلة، بعد فحصها كلها أولاً حتى لا يتغير بعضها دون بعض.
+   * يرجع الطلب المطلوب نفسه بعد التحديث.
+   */
+  private forBundle(
+    kind: RequestKind,
+    id: string,
+    check: (r: AnyRequest) => void,
+    run: (r: AnyRequest) => Observable<AnyRequest>,
+  ): Observable<AnyRequest> {
+    return this.read(kind, id).pipe(
+      switchMap((first) => this.bundleOf(kind, first)),
+      switchMap((list) => {
+        list.forEach(check);
+        return from(list).pipe(concatMap(run), toArray());
+      }),
+      map((list) => pick(list, id)),
+    );
+  }
+
   private notifyCustomer(
     kind: RequestKind,
     r: AnyRequest,
@@ -424,4 +682,9 @@ export class RequestFlowService {
     const apis = { order: this.ordersApi, rental: this.rentalsApi, booking: this.bookingsApi };
     return apis[kind] as unknown as BaseApiService<AnyRequest>;
   }
+}
+
+/** الطلب نفسه من قائمة الكتلة. */
+function pick(list: AnyRequest[], id: string): AnyRequest {
+  return list.find((r) => r.id === id) ?? list[0];
 }

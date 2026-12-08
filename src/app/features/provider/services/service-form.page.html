@@ -1,0 +1,240 @@
+@if (notFound()) {
+  <app-empty-state icon="design_services" message="catalog.notFound">
+    <a mat-stroked-button routerLink="/provider/services">{{ 'listing.back' | translate }}</a>
+  </app-empty-state>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <header class="head">
+      <h2>{{ (editing() ? 'listing.editService' : 'listing.addService') | translate }}</h2>
+      <a mat-button routerLink="/provider/services">{{ 'common.cancel' | translate }}</a>
+    </header>
+
+    <fieldset>
+      <legend>{{ 'listing.basics' | translate }}</legend>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'listing.serviceType' | translate }}</mat-label>
+        <mat-select formControlName="type">
+          @for (t of types; track t) {
+            <mat-option [value]="t">{{ 'listing.type.' + t | translate }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'listing.category' | translate }}</mat-label>
+        <mat-select formControlName="categoryId">
+          @for (c of categories(); track c.id) {
+            <mat-option [value]="c.id">{{ c | categoryName }}</mat-option>
+          }
+        </mat-select>
+        @if (form.controls.categoryId.invalid) {
+          <mat-error>{{ 'validation.required' | translate }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'listing.name' | translate }}</mat-label>
+        <input matInput formControlName="name" maxlength="100" />
+        @if (form.controls.name.invalid) {
+          <mat-error>{{ 'validation.required' | translate }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'listing.description' | translate }}</mat-label>
+        <textarea matInput rows="4" formControlName="description" maxlength="2000"></textarea>
+        @if (form.controls.description.hasError('minlength')) {
+          <mat-error>{{ 'validation.minLength' | translate: { n: 10 } }}</mat-error>
+        } @else if (form.controls.description.invalid) {
+          <mat-error>{{ 'validation.required' | translate }}</mat-error>
+        }
+      </mat-form-field>
+
+      @if (type() === 'venue') {
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'catalog.maxGuests' | translate }}</mat-label>
+          <input matInput type="number" min="1" step="1" formControlName="maxGuests" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'catalog.amenities' | translate }}</mat-label>
+          <input matInput formControlName="amenities" />
+          <mat-hint>{{ 'listing.commaHint' | translate }}</mat-hint>
+        </mat-form-field>
+        @if (form.touched && form.hasError('maxGuestsRequired')) {
+          <p class="error wide">{{ 'listing.maxGuestsRequired' | translate }}</p>
+        }
+      }
+      @if (type() === 'catering') {
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'catalog.minOrder' | translate }}</mat-label>
+          <input matInput type="number" min="1" step="1" formControlName="minOrder" />
+        </mat-form-field>
+        @if (form.touched && form.hasError('minOrderRequired')) {
+          <p class="error wide">{{ 'listing.minOrderRequired' | translate }}</p>
+        }
+      }
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ 'listing.pricing' | translate }}</legend>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'listing.pricingModel' | translate }}</mat-label>
+        <mat-select formControlName="pricingModel">
+          @for (m of models; track m) {
+            <mat-option [value]="m">{{ 'listing.model.' + m | translate }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'listing.basePrice' | translate }}</mat-label>
+        <input matInput type="number" min="0" step="0.5" formControlName="basePrice" />
+        <span matTextSuffix>JOD</span>
+        @if (form.controls.basePrice.invalid) {
+          <mat-error>{{ 'validation.positivePrice' | translate }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'listing.capacity' | translate }}</mat-label>
+        <input matInput type="number" min="1" max="100" step="1" formControlName="capacity" />
+        <mat-hint>{{ 'listing.capacityHint' | translate }}</mat-hint>
+        @if (form.controls.capacity.invalid) {
+          <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'listing.paymentDeadline' | translate }}</mat-label>
+        <input
+          matInput
+          type="number"
+          min="1"
+          max="72"
+          step="1"
+          formControlName="paymentDeadlineHours"
+        />
+        <mat-hint>{{ 'listing.paymentDeadlineHint' | translate }}</mat-hint>
+        @if (form.controls.paymentDeadlineHours.invalid) {
+          <mat-error>{{ 'validation.hoursRange' | translate }}</mat-error>
+        }
+      </mat-form-field>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ 'catalog.tiers' | translate }}</legend>
+      <div class="rows wide" formArrayName="tiers">
+        @for (g of tiers.controls; track g; let i = $index) {
+          <div class="row row-3" [formGroupName]="i">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'listing.tierName' | translate }}</mat-label>
+              <input matInput formControlName="name" maxlength="60" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'listing.price' | translate }}</mat-label>
+              <input matInput type="number" min="0" step="0.5" formControlName="price" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'listing.features' | translate }}</mat-label>
+              <input matInput formControlName="features" />
+            </mat-form-field>
+            <button
+              mat-icon-button
+              type="button"
+              [attr.aria-label]="'common.remove' | translate"
+              (click)="removeAt(tiers, i)"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          </div>
+        }
+        <button mat-button type="button" (click)="addTier()">
+          <mat-icon>add</mat-icon>{{ 'listing.addTier' | translate }}
+        </button>
+      </div>
+    </fieldset>
+
+    @if (type() === 'catering') {
+      <fieldset>
+        <legend>{{ 'catalog.menu' | translate }}</legend>
+        <div class="rows wide" formArrayName="menu">
+          @for (g of menu.controls; track g; let i = $index) {
+            <div class="row row-3" [formGroupName]="i">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'listing.menuName' | translate }}</mat-label>
+                <input matInput formControlName="name" maxlength="60" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'listing.pricePerPerson' | translate }}</mat-label>
+                <input matInput type="number" min="0" step="0.5" formControlName="pricePerPerson" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'listing.menuItems' | translate }}</mat-label>
+                <input matInput formControlName="items" />
+              </mat-form-field>
+              <button
+                mat-icon-button
+                type="button"
+                [attr.aria-label]="'common.remove' | translate"
+                (click)="removeAt(menu, i)"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            </div>
+          }
+          <button mat-button type="button" (click)="addMenu()">
+            <mat-icon>add</mat-icon>{{ 'listing.addMenu' | translate }}
+          </button>
+        </div>
+      </fieldset>
+    }
+
+    <fieldset>
+      <legend>{{ 'listing.schedule' | translate }}</legend>
+      <div class="checks wide" role="group" [attr.aria-label]="'catalog.workingDays' | translate">
+        @for (d of days; track d.value) {
+          <mat-checkbox [checked]="hasDay(d.value)" (change)="toggleDay(d.value, $event.checked)">{{
+            d.label
+          }}</mat-checkbox>
+        }
+      </div>
+      @if (form.hasError('noWorkingDays')) {
+        <p class="error wide">{{ 'listing.noWorkingDays' | translate }}</p>
+      }
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'listing.openTime' | translate }}</mat-label>
+        <input matInput type="time" formControlName="openTime" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'listing.closeTime' | translate }}</mat-label>
+        <input matInput type="time" formControlName="closeTime" />
+      </mat-form-field>
+      @if (form.hasError('timeRange')) {
+        <p class="error wide">{{ 'validation.timeRange' | translate }}</p>
+      }
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'catalog.coveredAreas' | translate }}</mat-label>
+        <input matInput formControlName="coveredAreas" />
+        <mat-hint>{{ 'listing.commaHint' | translate }}</mat-hint>
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'catalog.bookingTerms' | translate }}</mat-label>
+        <textarea matInput rows="3" formControlName="bookingTerms" maxlength="2000"></textarea>
+      </mat-form-field>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ 'listing.images' | translate }}</legend>
+      <app-image-uploader
+        class="wide"
+        [images]="form.controls.images.value"
+        (imagesChange)="setImages($event)"
+        [allowLinks]="true"
+        folder="services"
+      />
+    </fieldset>
+
+    <div class="submit">
+      <button mat-flat-button type="submit" [disabled]="saving()">
+        <mat-icon>save</mat-icon>{{ 'common.save' | translate }}
+      </button>
+    </div>
+  </form>
+}

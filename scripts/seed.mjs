@@ -18,9 +18,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = parseArgs(process.argv.slice(2));
 const dryRun = args['dry-run'] === true;
 
-if (!args.company || !args.provider) {
+if (!args.company && !args.provider) {
   console.error(
-    'الاستخدام: node scripts/seed.mjs --company <userId> --provider <userId> [--dry-run]',
+    'الاستخدام: node scripts/seed.mjs [--company <userId>] [--provider <userId>] [--dry-run] (واحد منهما على الأقل)',
   );
   process.exit(1);
 }
@@ -303,20 +303,23 @@ const services = [
 // التنفيذ
 // ---------------------------------------------------------------------
 
-const company = await getUser(args.company, 'Company');
-const provider = await getUser(args.provider, 'ServiceProvider');
+// يمكن تشغيله للشركة وحدها أو للمزوّد وحده، ثم للآخر لاحقاً.
+const company = args.company ? await getUser(args.company, 'Company') : null;
+const provider = args.provider ? await getUser(args.provider, 'ServiceProvider') : null;
 
 const existingCats = await getAll(api.categories);
 const catIds = {};
 for (const c of categories) {
+  // تصنيفات من نفس نوع المالك فقط.
+  if (c.appliesTo === 'product' ? !company : !provider) continue;
   const found = existingCats.find((x) => x.nameEn === c.nameEn && x.appliesTo === c.appliesTo);
   const { key, ...record } = c;
   catIds[key] = found ? found.id : (await create(api.categories, record, `تصنيف: ${c.nameAr}`)).id;
   if (found) console.log(`= موجود: تصنيف ${c.nameAr}`);
 }
 
-const existingProducts = await getAll(api.products);
-for (const p of products) {
+const existingProducts = company ? await getAll(api.products) : [];
+for (const p of company ? products : []) {
   if (existingProducts.some((x) => x.name === p.name && x.companyId === company.id)) {
     console.log(`= موجود: منتج ${p.name}`);
     continue;
@@ -324,8 +327,8 @@ for (const p of products) {
   await create(api.products, productRecord(p), `منتج: ${p.name}`);
 }
 
-const existingServices = await getAll(api.services);
-for (const s of services) {
+const existingServices = provider ? await getAll(api.services) : [];
+for (const s of provider ? services : []) {
   if (existingServices.some((x) => x.name === s.name && x.providerId === provider.id)) {
     console.log(`= موجود: خدمة ${s.name}`);
     continue;
@@ -338,7 +341,7 @@ for (const [u, label] of [
   [company, 'الشركة'],
   [provider, 'المزوّد'],
 ]) {
-  if (u.status !== 'Approved') {
+  if (u && u.status !== 'Approved') {
     console.log(
       `تنبيه: ${label} (${u.id}) حالته ${u.status}. عناصره لا تظهر حتى يعتمده الأدمن من /admin/businesses.`,
     );

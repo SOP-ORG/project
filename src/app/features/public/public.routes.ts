@@ -1,12 +1,16 @@
 import { Routes } from '@angular/router';
-import { authGuard, customerGuards, guestGuard } from '../../core/guards/auth.guards';
+import { authGuard, customerGuards, guestGuard, statusGuard } from '../../core/guards/auth.guards';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { soon } from '../../shared/routing/coming-soon.route';
 
 const productList = () => import('./catalog/product-list.page').then((m) => m.ProductListPage);
 const serviceList = () => import('./catalog/service-list.page').then((m) => m.ServiceListPage);
-const serviceDetails = () => import('./catalog/service-details.page').then((m) => m.ServiceDetailsPage);
+const serviceDetails = () =>
+  import('./catalog/service-details.page').then((m) => m.ServiceDetailsPage);
 const bookingForm = () => import('./catalog/booking-form.page').then((m) => m.BookingFormPage);
 const requestList = () => import('../requests/request-list.page').then((m) => m.RequestListPage);
+const inbox = () => import('../chat/inbox.page').then((m) => m.InboxPage);
+const chat = () => import('../chat/chat.page').then((m) => m.ChatPage);
 const accountStatus = () =>
   import('../auth/account-status/account-status.page').then((m) => m.AccountStatusPage);
 
@@ -32,8 +36,18 @@ export const PUBLIC_ROUTES: Routes = [
     canActivate: [guestGuard],
     loadComponent: () => import('../auth/register/register.page').then((m) => m.RegisterPage),
   },
-  { path: 'account/pending', canActivate: [authGuard], data: { kind: 'pending' }, loadComponent: accountStatus },
-  { path: 'account/suspended', canActivate: [authGuard], data: { kind: 'suspended' }, loadComponent: accountStatus },
+  {
+    path: 'account/pending',
+    canActivate: [authGuard],
+    data: { kind: 'pending' },
+    loadComponent: accountStatus,
+  },
+  {
+    path: 'account/suspended',
+    canActivate: [authGuard],
+    data: { kind: 'suspended' },
+    loadComponent: accountStatus,
+  },
 
   // ===== السوق =====
   { path: 'products', loadComponent: productList },
@@ -43,16 +57,34 @@ export const PUBLIC_ROUTES: Routes = [
   },
   { path: 'services', data: { type: 'service' }, loadComponent: serviceList },
   { path: 'services/:id', data: { type: 'service' }, loadComponent: serviceDetails },
-  { path: 'services/:id/book', ...customer, data: { ...customer.data, type: 'service' }, loadComponent: bookingForm },
+  {
+    path: 'services/:id/book',
+    ...customer,
+    data: { ...customer.data, type: 'service' },
+    loadComponent: bookingForm,
+  },
   { path: 'venues', data: { type: 'venue' }, loadComponent: serviceList },
   { path: 'venues/:id', data: { type: 'venue' }, loadComponent: serviceDetails },
-  { path: 'venues/:id/book', ...customer, data: { ...customer.data, type: 'venue' }, loadComponent: bookingForm },
+  {
+    path: 'venues/:id/book',
+    ...customer,
+    data: { ...customer.data, type: 'venue' },
+    loadComponent: bookingForm,
+  },
   { path: 'catering', data: { type: 'catering' }, loadComponent: serviceList },
   { path: 'catering/:id', data: { type: 'catering' }, loadComponent: serviceDetails },
-  { path: 'catering/:id/book', ...customer, data: { ...customer.data, type: 'catering' }, loadComponent: bookingForm },
+  {
+    path: 'catering/:id/book',
+    ...customer,
+    data: { ...customer.data, type: 'catering' },
+    loadComponent: bookingForm,
+  },
 
   // ===== السلة والطلب والدفع =====
-  { path: 'cart', loadComponent: () => import('../customer/cart/cart.page').then((m) => m.CartPage) },
+  {
+    path: 'cart',
+    loadComponent: () => import('../customer/cart/cart.page').then((m) => m.CartPage),
+  },
   {
     path: 'checkout',
     ...customer,
@@ -76,18 +108,95 @@ export const PUBLIC_ROUTES: Routes = [
 
   // ===== حساب العميل =====
   soon('me', 5, { canActivate: customerGuards, data: { owner: 5, roles: ['Customer'] } }),
-  { path: 'me/orders', ...customer, data: { ...customer.data, kind: 'order' }, loadComponent: requestList },
-  { path: 'me/rentals', ...customer, data: { ...customer.data, kind: 'rental' }, loadComponent: requestList },
-  { path: 'me/bookings', ...customer, data: { ...customer.data, kind: 'booking' }, loadComponent: requestList },
+  {
+    path: 'me/orders',
+    ...customer,
+    data: { ...customer.data, kind: 'order' },
+    loadComponent: requestList,
+  },
+  {
+    path: 'me/rentals',
+    ...customer,
+    data: { ...customer.data, kind: 'rental' },
+    loadComponent: requestList,
+  },
+  {
+    path: 'me/bookings',
+    ...customer,
+    data: { ...customer.data, kind: 'booking' },
+    loadComponent: requestList,
+  },
   soon('me/rfqs', 6, { canActivate: customerGuards, data: { owner: 6, roles: ['Customer'] } }),
-  soon('me/messages', 6, { canActivate: customerGuards, data: { owner: 6, roles: ['Customer'] } }),
+  { path: 'me/messages', ...customer, loadComponent: inbox },
+  // المحادثة لكل الأدوار (رابط إشعار NewMessage). الصفحة نفسها تتحقق أن المستخدم طرف فيها.
+  { path: 'chat/:type/:id', canActivate: [authGuard, statusGuard], loadComponent: chat },
+  // ===== الفعاليات [الدليل: الصفحات 26–29 + ملحق §11] =====
+  {
+    path: 'events',
+    ...customer,
+    loadComponent: () => import('../events/my-events.page').then((m) => m.MyEventsPage),
+  },
+  {
+    path: 'events/new',
+    ...customer,
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('../events/event-form.page').then((m) => m.EventFormPage),
+  },
+  {
+    path: 'events/:id/edit',
+    ...customer,
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('../events/event-form.page').then((m) => m.EventFormPage),
+  },
+  {
+    path: 'events/:id',
+    ...customer,
+    loadComponent: () => import('../events/event-details.page').then((m) => m.EventDetailsPage),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'requirements' },
+      {
+        path: 'requirements',
+        loadComponent: () =>
+          import('../events/tabs/requirements.tab').then((m) => m.RequirementsTab),
+      },
+      {
+        path: 'team',
+        loadComponent: () => import('../events/tabs/team.tab').then((m) => m.TeamTab),
+      },
+      {
+        path: 'schedule',
+        loadComponent: () => import('../events/tabs/schedule.tab').then((m) => m.ScheduleTab),
+      },
+      {
+        path: 'budget',
+        loadComponent: () => import('../events/tabs/budget.tab').then((m) => m.BudgetTab),
+      },
+      {
+        path: 'report',
+        loadComponent: () => import('../events/tabs/report.tab').then((m) => m.ReportTab),
+      },
+    ],
+  },
   soon('planner', 5, { canActivate: customerGuards, data: { owner: 5, roles: ['Customer'] } }),
 
   // ===== صفحات عامة لم تُبنَ بعد (المرحلة 3) =====
   soon('businesses', 3),
   soon('businesses/:id', 3),
-  soon('packages', 5),
-  soon('packages/:id', 5),
+  {
+    path: 'packages',
+    loadComponent: () => import('./packages/package-list.page').then((m) => m.PackageListPage),
+  },
+  {
+    path: 'packages/:id',
+    loadComponent: () =>
+      import('./packages/package-details.page').then((m) => m.PackageDetailsPage),
+  },
+  {
+    path: 'packages/:id/request',
+    ...customer,
+    loadComponent: () =>
+      import('./packages/package-request.page').then((m) => m.PackageRequestPage),
+  },
   soon('search', 5),
   soon('about', 5),
   soon('contact', 5),

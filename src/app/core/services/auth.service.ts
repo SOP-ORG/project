@@ -14,7 +14,7 @@ import {
   map,
   Observable,
   of,
-  shareReplay,
+  ReplaySubject,
   switchMap,
   take,
   tap,
@@ -82,15 +82,19 @@ export class AuthService {
           )
         : of(null),
     ),
-    tap((user) => this._currentUser.set(user)),
-    shareReplay({ bufferSize: 1, refCount: false }),
+    tap((user) => this.setUser(user)),
   );
 
+  /** آخر مستخدم معروف من أي مصدر (Firebase، الدخول، التسجيل، التحديث). */
+  private readonly latest$ = new ReplaySubject<User | null>(1);
+
   /**
-   * يصدر مرة واحدة بعد أن يجهز Firebase ويُجلب سجل المستخدم.
+   * يصدر مرة واحدة بعد أن يجهز Firebase ويُجلب سجل المستخدم، ثم يعطي دائماً آخر قيمة.
    * الـ Guards تنتظره، وإلا يُطرد المستخدم عند تحديث الصفحة.
+   * لا نعيد آخر قيمة من state$ وحده: بعد التسجيل يصدر state$ قيمة null (قبل إنشاء سجل users)
+   * فكان المستخدم الجديد يُحوَّل لصفحة الدخول.
    */
-  readonly userReady$: Observable<User | null> = this.state$.pipe(take(1));
+  readonly userReady$: Observable<User | null> = this.latest$.pipe(take(1));
 
   constructor() {
     this.state$.subscribe();
@@ -100,7 +104,7 @@ export class AuthService {
   signIn(email: string, password: string): Observable<User | null> {
     return from(signInWithEmailAndPassword(this.auth, email, password)).pipe(
       switchMap((cred) => this.fetchUser(cred.user.uid)),
-      tap((user) => this._currentUser.set(user)),
+      tap((user) => this.setUser(user)),
     );
   }
 
@@ -150,7 +154,7 @@ export class AuthService {
             ),
           ),
       ),
-      tap((user) => this._currentUser.set(user)),
+      tap((user) => this.setUser(user)),
       switchMap((user) =>
         isBusiness
           ? this.notifications
@@ -166,7 +170,7 @@ export class AuthService {
   signOut(): Observable<void> {
     return from(signOut(this.auth)).pipe(
       tap(() => {
-        this._currentUser.set(null);
+        this.setUser(null);
         void this.router.navigateByUrl('/');
       }),
     );
@@ -176,12 +180,17 @@ export class AuthService {
   refreshUser(): Observable<User | null> {
     const uid = this.auth.currentUser?.uid;
     if (!uid) return of(null);
-    return this.fetchUser(uid).pipe(tap((user) => this._currentUser.set(user)));
+    return this.fetchUser(uid).pipe(tap((user) => this.setUser(user)));
   }
 
   /** يحدّث سجل المستخدم الحالي محلياً بعد حفظه في MockAPI. */
   setCurrentUser(user: User): void {
+    this.setUser(user);
+  }
+
+  private setUser(user: User | null): void {
     this._currentUser.set(user);
+    this.latest$.next(user);
   }
 
   private fetchUser(firebaseUid: string): Observable<User | null> {

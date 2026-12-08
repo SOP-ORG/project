@@ -64,10 +64,13 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
     flushGet(`${api.products}/p1`, product);
     flushGet(api.rentals, [rental, { ...rental, id: 'r2', quantity: 4, status: 'Confirmed' }]);
     flushGet(api.orders, []);
+    // العقد يُنشأ مع الموافقة من شروط المنتج [ملحق §7.1]
+    flushGet(`${api.products}/p1`, { ...product, rentalTerms: 'شروط الشركة' });
     // patch: قراءة جديدة ثم PUT بالسجل كاملاً
     flushGet(`${api.rentals}/r1`, rental);
     const put = http.expectOne({ method: 'PUT', url: `${api.rentals}/r1` });
     expect(put.request.body.status).toBe('AwaitingPayment');
+    expect(put.request.body.contract).toEqual({ terms: 'شروط الشركة' });
     expect(put.request.body.productId).toBe('p1');
     expect(put.request.body.paymentDeadline).toBeTruthy();
     put.flush(put.request.body);
@@ -221,5 +224,132 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
     expect(note.request.body.type).toBe('AccountSuspended');
     note.flush({ id: 'n1', ...note.request.body });
     await result;
+  });
+
+  // ---------- دورة التأجير [ملحق §7] ----------
+
+  const pricing = { dailyPrice: 2, weeklyPrice: 10, deposit: 5, earlyReturnFeePercent: 20 };
+  const delivered: Rental = {
+    ...rental,
+    startDate: '2026-06-01',
+    endDate: '2026-06-07',
+    quantity: 10,
+    rentalCost: 100,
+    deposit: 50,
+    status: 'Delivered',
+    pricing,
+    contract: { terms: '', customerSignature: 'sig-c' },
+  };
+
+  it('refuses rental payment until the customer signs the contract [§7.1]', async () => {
+    const awaiting: Rental = {
+      ...rental,
+      status: 'AwaitingPayment',
+      paymentDeadline: new Date(Date.now() + 3_600_000).toISOString(),
+      contract: { terms: '' },
+    };
+    const result = firstValueFrom(payments.pay('rental', 'r1', 'Card'));
+    flushGet(`${api.rentals}/r1`, awaiting);
+    await expect(result).rejects.toThrow('NOT_SIGNED');
+    http.expectNone({ method: 'PUT' });
+  });
+
+  it('keeps the customer signature when the company signs at delivery [§7.1]', async () => {
+    const confirmed: Rental = { ...delivered, status: 'Confirmed' };
+    const result = firstValueFrom(
+      flow.markDelivered('rental', 'r1', {
+        companySignature: 'sig-co',
+        conditionCheckOut: { notes: 'ok', images: [] },
+      }),
+    );
+    flushGet(`${api.rentals}/r1`, confirmed);
+    const put = http.expectOne({ method: 'PUT', url: `${api.rentals}/r1` });
+    expect(put.request.body.status).toBe('Delivered');
+    expect(put.request.body.contract.customerSignature).toBe('sig-c');
+    expect(put.request.body.contract.companySignature).toBe('sig-co');
+    expect(put.request.body.contract.signedAt).toBeTruthy();
+    expect(put.request.body.conditionCheckOut).toEqual({ notes: 'ok', images: [] });
+    put.flush(put.request.body);
+    http.expectOne({ method: 'POST', url: api.notifications }).flush({});
+    expect((await result).status).toBe('Delivered');
+  });
+
+  it('rejects an early return date on or after endDate [§7.2]', async () => {
+    const result = firstValueFrom(flow.requestEarlyReturn('r1', '2026-06-07', '2026-06-03'));
+    flushGet(`${api.rentals}/r1`, delivered);
+    await expect(result).rejects.toThrow('INVALID_DATE');
+    http.expectNone({ method: 'PUT' });
+  });
+
+  it('settles an early return from requestedReturnDate, not the late pickup day [§7.2]', async () => {
+    const early: Rental = {
+      ...delivered,
+      status: 'EarlyReturnRequested',
+      requestedReturnDate: '2026-06-04',
+    };
+    const result = firstValueFrom(
+      flow.receiveReturn('r1', { grade: 'none', reason: '', notes: '', images: [] }, '2026-06-06'),
+    );
+    flushGet(`${api.rentals}/r1`, early);
+    flushGet(`${api.rentals}/r1`, early);
+    const put = http.expectOne({ method: 'PUT', url: `${api.rentals}/r1` });
+    // مثال الدليل: الأصلية 100، الفعلية 80، الرسم 4، الاسترداد 16 + التأمين كاملاً
+    expect(put.request.body).toMatchObject({
+      status: 'Returned',
+      actualReturnDate: '2026-06-06',
+      earlyReturnFee: 4,
+      refundAmount: 16,
+      lateFee: 0,
+      depositRefunded: 50,
+      amountDue: 0,
+    });
+    put.flush(put.request.body);
+    const notes = http.match({ method: 'POST', url: api.notifications });
+    expect(notes.map((n) => n.request.body.type)).toEqual(['Returned', 'RefundIssued']);
+    expect(notes[1].request.body.params.amount).toBe('66');
+    notes.forEach((n) => n.flush({}));
+    await result;
+  });
+
+  it('charges late days and damage from the deposit and records what is still due [§7.3, §7.4]', async () => {
+    const result = firstValueFrom(
+      flow.receiveReturn(
+        'r1',
+        { grade: 'moderate', reason: 'خدش', notes: '', images: ['img'] },
+        '2026-06-09',
+      ),
+    );
+    flushGet(`${api.rentals}/r1`, delivered);
+    flushGet(`${api.rentals}/r1`, delivered);
+    const put = http.expectOne({ method: 'PUT', url: `${api.rentals}/r1` });
+    // تأخير يومين × 2 × 10 = 40، وضرر متوسط 50% من 50 = 25، فالمستحق 15
+    expect(put.request.body).toMatchObject({
+      lateFee: 40,
+      damageDeduction: 25,
+      depositRefunded: 0,
+      amountDue: 15,
+      damageReason: 'خدش',
+    });
+    put.flush(put.request.body);
+    const notes = http.match({ method: 'POST', url: api.notifications });
+    expect(notes.map((n) => n.request.body.type)).toEqual(['Returned', 'PaymentDue']);
+    notes.forEach((n) => n.flush({}));
+    await result;
+  });
+
+  it('requires a reason and photos for any damage grade [§7.4]', async () => {
+    await expect(
+      firstValueFrom(
+        flow.receiveReturn('r1', { grade: 'minor', reason: '', notes: '', images: [] }),
+      ),
+    ).rejects.toThrow('DAMAGE_DETAILS_REQUIRED');
+  });
+
+  it('does not complete a returned rental while an amount is still due [§7.3]', async () => {
+    const returned: Rental = { ...delivered, status: 'Returned', amountDue: 15 };
+    const result = firstValueFrom(flow.complete('rental', 'r1'));
+    flushGet(`${api.rentals}/r1`, returned);
+    await expect(result).rejects.toThrow('NOT_PAID');
+    http.expectNone({ method: 'PUT' });
   });
 });

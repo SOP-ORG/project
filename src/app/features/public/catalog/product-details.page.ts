@@ -1,3 +1,5 @@
+import { CommentsSectionComponent } from '../../../shared/components/comments-section/comments-section.component';
+import { ReviewsSectionComponent } from '../../../shared/components/reviews-section/reviews-section.component';
 import {
   Component,
   computed,
@@ -56,6 +58,8 @@ interface ProductData {
 @Component({
   selector: 'app-product-details-page',
   imports: [
+    ReviewsSectionComponent,
+    CommentsSectionComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,

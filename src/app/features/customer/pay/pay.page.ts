@@ -7,19 +7,31 @@ import { MatRadioModule } from '@angular/material/radio';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Booking, Order, PaymentMethod, Rental, RequestKind } from '../../../core/models';
-import { BaseApiService, BookingsApiService, OrdersApiService, RentalsApiService } from '../../../core/services/api';
+import {
+  BaseApiService,
+  BookingsApiService,
+  OrdersApiService,
+  ProductsApiService,
+  RentalsApiService,
+} from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
 import { PaymentService } from '../../../core/services/payment.service';
+import { RequestFlowService } from '../../../core/services/request-flow.service';
 import { customerLink, flowErrorKey, AnyRequest } from '../../../core/utils/request.utils';
 import { isPaymentOverdue } from '../../../core/utils/status.utils';
-import { CostBreakdownComponent, CostRow } from '../../../shared/components/cost-breakdown/cost-breakdown.component';
+import { sumMoney } from '../../../core/utils/money.utils';
+import { ContractComponent } from '../../../shared/components/contract/contract.component';
+import {
+  CostBreakdownComponent,
+  CostRow,
+} from '../../../shared/components/cost-breakdown/cost-breakdown.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { PaymentCountdownComponent } from '../../../shared/components/payment-countdown/payment-countdown.component';
 
 /**
  * الدفع الوهمي بعد الموافقة. [الدليل: صفحة 32 + ملحق §6]
  * يعيد قراءة الطلب، ويرفض الدفع إن انتهت المهلة حتى لو لم تتغير الحالة المخزّنة.
- * توقيع العقد قبل دفع التأجير: المرحلة 3 (ContractComponent).
+ * التأجير: العميل يوقّع العقد أولاً، وزر الدفع معطّل حتى يوقّع. [ملحق §7.1]
  */
 @Component({
   selector: 'app-pay-page',
@@ -34,6 +46,7 @@ import { PaymentCountdownComponent } from '../../../shared/components/payment-co
     CostBreakdownComponent,
     EmptyStateComponent,
     PaymentCountdownComponent,
+    ContractComponent,
   ],
   template: `
     <section class="container page narrow">
@@ -47,8 +60,23 @@ import { PaymentCountdownComponent } from '../../../shared/components/payment-co
         <div class="panel">
           <h2>#{{ r.id }}</h2>
           <app-payment-countdown [deadline]="r.paymentDeadline!" />
-          <app-cost-breakdown [rows]="rows()" [total]="r.totalCost" />
+          @if (members().length > 1) {
+            <p class="muted note">{{ 'packages.payAll' | translate: { n: members().length } }}</p>
+          }
+          <app-cost-breakdown [rows]="rows()" [total]="total()" />
         </div>
+
+        @if (rental(); as x) {
+          <div class="panel">
+            <app-contract
+              [rental]="x"
+              [title]="itemName()"
+              [canSign]="true"
+              [busy]="signing()"
+              (sign)="signContract($event)"
+            />
+          </div>
+        }
 
         <div class="panel">
           <h2>{{ 'pay.method' | translate }}</h2>
@@ -62,7 +90,15 @@ import { PaymentCountdownComponent } from '../../../shared/components/payment-co
           } @else {
             <p class="muted note">{{ 'pay.fakeNote' | translate }}</p>
           }
-          <button mat-flat-button class="full" [disabled]="paying()" (click)="pay()">
+          @if (needsSignature()) {
+            <p class="danger note">{{ 'contract.signFirst' | translate }}</p>
+          }
+          <button
+            mat-flat-button
+            class="full"
+            [disabled]="paying() || needsSignature()"
+            (click)="pay()"
+          >
             @if (paying()) {
               <mat-spinner diameter="20" />
             } @else {
@@ -98,6 +134,8 @@ export class PayPage implements OnInit {
   private readonly ordersApi = inject(OrdersApiService);
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly bookingsApi = inject(BookingsApiService);
+  private readonly productsApi = inject(ProductsApiService);
+  private readonly flow = inject(RequestFlowService);
 
   readonly kind = input.required<RequestKind>();
   readonly id = input.required<string>();
@@ -108,28 +146,40 @@ export class PayPage implements OnInit {
   protected readonly method = signal<PaymentMethod>('Card');
   protected readonly methods = computed(() => this.payments.methodsFor(this.kind()));
   protected readonly backLink = computed(() => customerLink(this.kind()));
+  protected readonly signing = signal(false);
+  protected readonly itemName = signal('');
+  protected readonly rental = computed(() =>
+    this.kind() === 'rental' ? (this.request() as Rental | null) : null,
+  );
+  protected readonly needsSignature = computed(
+    () => !!this.rental() && !this.rental()!.contract?.customerSignature,
+  );
+
+  /** كل طلبات الباقة تُدفع في صفحة واحدة، والطلب العادي وحده. [ملحق §9] */
+  protected readonly members = signal<AnyRequest[]>([]);
+  private readonly all = computed(() =>
+    this.members().length ? this.members() : this.request() ? [this.request()!] : [],
+  );
+  protected readonly total = computed(() => sumMoney(this.all().map((r) => r.totalCost)));
 
   protected readonly rows = computed<CostRow[]>(() => {
-    const r = this.request();
-    if (!r) return [];
+    const list = this.all();
+    if (!list.length) return [];
+    const sum = (f: (r: AnyRequest) => number) => sumMoney(list.map(f));
     switch (this.kind()) {
-      case 'order': {
-        const o = r as Order;
+      case 'order':
         return [
-          { label: 'cost.items', amount: o.totalCost - o.deliveryFee },
-          { label: 'cost.delivery', amount: o.deliveryFee },
+          { label: 'cost.items', amount: sum((o) => o.totalCost - (o as Order).deliveryFee) },
+          { label: 'cost.delivery', amount: sum((o) => (o as Order).deliveryFee) },
         ];
-      }
-      case 'rental': {
-        const x = r as Rental;
+      case 'rental':
         return [
-          { label: 'cost.rentalOnly', amount: x.rentalCost },
-          { label: 'cost.deposit', amount: x.deposit },
-          { label: 'cost.delivery', amount: x.deliveryFee },
+          { label: 'cost.rentalOnly', amount: sum((x) => (x as Rental).rentalCost) },
+          { label: 'cost.deposit', amount: sum((x) => (x as Rental).deposit) },
+          { label: 'cost.delivery', amount: sum((x) => (x as Rental).deliveryFee) },
         ];
-      }
       default:
-        return [{ label: 'cost.booking', amount: (r as Booking).totalCost }];
+        return [{ label: 'cost.booking', amount: sum((b) => (b as Booking).totalCost) }];
     }
   });
 
@@ -145,7 +195,19 @@ export class PayPage implements OnInit {
           if (r.customerId !== this.auth.currentUser()?.id) this.problem.set('pay.notFound');
           else if (r.status !== 'AwaitingPayment') this.problem.set('pay.notAwaiting');
           else if (isPaymentOverdue(r)) this.problem.set('errors.flow.PAYMENT_EXPIRED');
-          else this.request.set(r);
+          else {
+            this.request.set(r);
+            if (r.bundleId) {
+              this.api()
+                .getAll({ bundleId: r.bundleId })
+                .subscribe({ next: (list) => this.members.set(list), error: () => undefined });
+            }
+            if (this.kind() === 'rental') {
+              this.productsApi
+                .getById((r as Rental).productId)
+                .subscribe({ next: (p) => this.itemName.set(p.name), error: () => undefined });
+            }
+          }
         },
         error: () => this.problem.set('pay.notFound'),
       });
@@ -160,6 +222,20 @@ export class PayPage implements OnInit {
         }),
       error: (err: unknown) => {
         this.paying.set(false);
+        this.problem.set(flowErrorKey(err));
+      },
+    });
+  }
+
+  protected signContract(signature: string): void {
+    this.signing.set(true);
+    this.flow.signContract(this.id(), signature).subscribe({
+      next: (r) => {
+        this.request.set(r);
+        this.signing.set(false);
+      },
+      error: (err: unknown) => {
+        this.signing.set(false);
         this.problem.set(flowErrorKey(err));
       },
     });

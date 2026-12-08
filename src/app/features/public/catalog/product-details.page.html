@@ -75,13 +75,21 @@
                       <mat-label>{{ 'catalog.quantity' | translate }}</mat-label>
                       <input matInput type="number" min="1" formControlName="quantity" />
                       @if (buyForm.controls.quantity.hasError('maxQuantity')) {
-                        <mat-error>{{ 'validation.maxQuantity' | translate: { max: saleAvailable() } }}</mat-error>
+                        <mat-error>{{
+                          'validation.maxQuantity' | translate: { max: saleAvailable() }
+                        }}</mat-error>
                       } @else if (buyForm.controls.quantity.invalid) {
                         <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
                       }
                     </mat-form-field>
-                    <p class="muted">{{ 'cost.delivery' | translate }}: {{ p.deliveryFee | money }}</p>
-                    <button mat-flat-button type="submit" [disabled]="buyForm.invalid || saleAvailable() === 0">
+                    <p class="muted">
+                      {{ 'cost.delivery' | translate }}: {{ p.deliveryFee | money }}
+                    </p>
+                    <button
+                      mat-flat-button
+                      type="submit"
+                      [disabled]="buyForm.invalid || saleAvailable() === 0"
+                    >
                       <mat-icon>add_shopping_cart</mat-icon>{{ 'cart.add' | translate }}
                     </button>
                   </form>
@@ -101,18 +109,33 @@
                     <div class="two">
                       <mat-form-field appearance="outline">
                         <mat-label>{{ 'catalog.startDate' | translate }}</mat-label>
-                        <input matInput type="date" [min]="minRentDate" formControlName="startDate" />
+                        <input
+                          matInput
+                          type="date"
+                          [min]="minRentDate"
+                          formControlName="startDate"
+                        />
                       </mat-form-field>
                       <mat-form-field appearance="outline">
                         <mat-label>{{ 'catalog.endDate' | translate }}</mat-label>
-                        <input matInput type="date" [min]="rentForm.controls.startDate.value" formControlName="endDate" />
+                        <input
+                          matInput
+                          type="date"
+                          [min]="rentForm.controls.startDate.value"
+                          formControlName="endDate"
+                        />
                       </mat-form-field>
                     </div>
                     @if (rentForm.hasError('dateRange')) {
                       <p class="error">{{ 'validation.dateRange' | translate }}</p>
                     }
                     @if (rentForm.hasError('outOfAvailability')) {
-                      <p class="error">{{ 'validation.outOfAvailability' | translate: rentForm.getError('outOfAvailability') }}</p>
+                      <p class="error">
+                        {{
+                          'validation.outOfAvailability'
+                            | translate: rentForm.getError('outOfAvailability')
+                        }}
+                      </p>
                     }
                     <p class="available" [class.none]="rentAvailable() === 0">
                       {{ 'catalog.availableForPeriod' | translate: { n: rentAvailable() } }}
@@ -121,7 +144,9 @@
                       <mat-label>{{ 'catalog.quantity' | translate }}</mat-label>
                       <input matInput type="number" min="1" formControlName="quantity" />
                       @if (rentForm.controls.quantity.hasError('maxQuantity')) {
-                        <mat-error>{{ 'validation.maxQuantity' | translate: { max: rentAvailable() } }}</mat-error>
+                        <mat-error>{{
+                          'validation.maxQuantity' | translate: { max: rentAvailable() }
+                        }}</mat-error>
                       } @else if (rentForm.controls.quantity.invalid) {
                         <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
                       }
@@ -143,6 +168,11 @@
           </mat-tab-group>
         }
       </div>
+    </div>
+
+    <div class="feedback">
+      <app-reviews-section targetType="product" [targetId]="p.id" />
+      <app-comments-section targetType="product" [targetId]="p.id" />
     </div>
   }
 </section>

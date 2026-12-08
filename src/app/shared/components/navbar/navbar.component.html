@@ -21,13 +21,20 @@
 
   <nav class="links desktop-only">
     @for (link of links; track link.path) {
-      <a mat-button [routerLink]="link.path" routerLinkActive="active">{{ link.label | translate }}</a>
+      <a mat-button [routerLink]="link.path" routerLinkActive="active">{{
+        link.label | translate
+      }}</a>
     }
   </nav>
 
   <form class="search desktop-only" role="search" (submit)="search($event, q)">
     <mat-icon class="search-icon">search</mat-icon>
-    <input #q type="search" [placeholder]="'nav.search' | translate" [attr.aria-label]="'nav.search' | translate" />
+    <input
+      #q
+      type="search"
+      [placeholder]="'nav.search' | translate"
+      [attr.aria-label]="'nav.search' | translate"
+    />
   </form>
 
   <span class="spacer"></span>
@@ -47,7 +54,7 @@
       >shopping_cart</mat-icon
     >
   </a>
-  <!-- NotificationBellComponent هنا (العضو 6) -->
+  <app-notification-bell />
   <app-language-switcher />
   <app-currency-switcher />
   <app-theme-toggle />

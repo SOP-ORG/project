@@ -11,7 +11,7 @@ import {
   throwError,
   toArray,
 } from 'rxjs';
-import { Order, OrderItem, PaymentMethod, RequestKind } from '../models';
+import { Order, OrderItem, PaymentMethod, Rental, RequestKind } from '../models';
 import { nowIso } from '../utils/date.utils';
 import { isPaymentOverdue } from '../utils/status.utils';
 import {
@@ -60,40 +60,80 @@ export class PaymentService {
     const check = (current: AnyRequest) => {
       assertTransition(kind, current.status, 'Confirmed');
       if (isPaymentOverdue(current)) throw new FlowError('PAYMENT_EXPIRED');
+      // زر الدفع معطّل حتى يوقّع العميل العقد، والخدمة تفرض ذلك أيضاً. [ملحق §7.1]
+      if (kind === 'rental' && !(current as Rental).contract?.customerSignature) {
+        throw new FlowError('NOT_SIGNED');
+      }
     };
 
     const isPaidOrder = kind === 'order' && !cash;
 
+    // الكمية المباعة تُزاد قبل paidAt: لو فشل حفظ الطلب نرجعها، ولا تُحرَّر كمية مدفوعة أبداً. [ملحق §5]
+    // لو فشل addSold في منتصفه تبقى الكمية المضافة محجوزة (أكثر أماناً من بيع ما ليس موجوداً).
+    const payOne = (current: AnyRequest) => {
+      const items = isPaidOrder ? (current as Order).items : [];
+      return this.addSold(items).pipe(
+        // إعادة القراءة داخل patch: ربما تغيّرت الحالة أثناء «المعالجة».
+        switchMap(() =>
+          api
+            .patch(
+              current.id,
+              {
+                status: 'Confirmed',
+                paymentMethod: method,
+                ...(cash ? {} : { paidAt: nowIso() }),
+              },
+              check,
+            )
+            .pipe(catchError((err: unknown) => this.rollbackSold<AnyRequest>(items, err))),
+        ),
+      );
+    };
+
     return api.getById(id).pipe(
-      map((current) => {
-        check(current);
-        return current;
+      // صفحة دفع واحدة لكل طلبات الباقة: كلها تُفحص ثم تُدفع معاً. [ملحق §9]
+      switchMap((first) =>
+        first.bundleId
+          ? api
+              .getAll({ bundleId: first.bundleId })
+              .pipe(map((list) => (list.some((r) => r.id === first.id) ? list : [first, ...list])))
+          : of([first]),
+      ),
+      map((list) => {
+        list.forEach(check);
+        return list;
       }),
       delay(cash ? 0 : FAKE_PAYMENT_DELAY_MS),
-      // الكمية المباعة تُزاد قبل paidAt: لو فشل حفظ الطلب نرجعها، ولا تُحرَّر كمية مدفوعة أبداً. [ملحق §5]
-      switchMap((current) => {
-        const items = isPaidOrder ? (current as Order).items : [];
-        return this.addSold(items).pipe(
-          // إعادة القراءة داخل patch: ربما تغيّرت الحالة أثناء «المعالجة».
-          // لو فشل addSold في منتصفه تبقى الكمية المضافة محجوزة (أكثر أماناً من بيع ما ليس موجوداً).
-          switchMap(() =>
-            api
-              .patch(
-                id,
-                {
-                  status: 'Confirmed',
-                  paymentMethod: method,
-                  ...(cash ? {} : { paidAt: nowIso() }),
-                },
-                check,
-              )
-              .pipe(catchError((err: unknown) => this.rollbackSold<AnyRequest>(items, err))),
-          ),
-        );
-      }),
+      switchMap((list) => from(list).pipe(concatMap(payOne), toArray())),
+      map((list) => list.find((r) => r.id === id) ?? list[0]),
       switchMap((paid) =>
         this.notifications
           .send(ownerIdOf(kind, paid), 'PaymentReceived', ownerLink(kind), { id: paid.id })
+          .pipe(map(() => paid)),
+      ),
+    );
+  }
+
+  /** دفع المبلغ المستحق بعد إرجاع متأخر أو ضرر، قبل Completed. [ملحق §7.3] */
+  payDue(id: string, method: PaymentMethod): Observable<Rental> {
+    if (!this.methodsFor('rental').includes(method)) {
+      return throwError(() => new FlowError('METHOD_NOT_ALLOWED'));
+    }
+    const check = (r: Rental) => {
+      if (r.status !== 'Returned' || !(r.amountDue ?? 0) || r.duePaidAt) {
+        throw new FlowError('INVALID_TRANSITION');
+      }
+    };
+    return this.rentalsApi.getById(id).pipe(
+      map((r) => {
+        check(r);
+        return r;
+      }),
+      delay(FAKE_PAYMENT_DELAY_MS),
+      switchMap(() => this.rentalsApi.patch(id, { duePaidAt: nowIso() }, check)),
+      switchMap((paid) =>
+        this.notifications
+          .send(paid.companyId, 'PaymentReceived', ownerLink('rental'), { id: paid.id })
           .pipe(map(() => paid)),
       ),
     );
@@ -123,15 +163,13 @@ export class PaymentService {
     if (!items.length) return of(undefined);
     return from(items).pipe(
       concatMap((item) =>
-        this.productsApi
-          .getById(item.productId)
-          .pipe(
-            switchMap((p) =>
-              this.productsApi.patch(p.id, {
-                soldQuantity: Math.max(0, p.soldQuantity + sign * item.quantity),
-              }),
-            ),
+        this.productsApi.getById(item.productId).pipe(
+          switchMap((p) =>
+            this.productsApi.patch(p.id, {
+              soldQuantity: Math.max(0, p.soldQuantity + sign * item.quantity),
+            }),
           ),
+        ),
       ),
       toArray(),
       map(() => undefined),

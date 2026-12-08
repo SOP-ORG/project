@@ -24,7 +24,10 @@ export class NotificationService {
       userId,
       type,
       title: `notifications.${type}.title`,
-      body: `notifications.${type}.body`,
+      // params.result يختار نصاً بديلاً، مثل رفض الإرجاع المبكر: ReturnRequested.body_rejected. [ملحق §12.2]
+      body: params?.['result']
+        ? `notifications.${type}.body_${params['result']}`
+        : `notifications.${type}.body`,
       link,
       params,
       read: false,
@@ -33,7 +36,11 @@ export class NotificationService {
   }
 
   /** إشعار لكل حسابات الأدمن. [ملحق §3.2] */
-  sendToAdmins(type: NotificationType, link: string, params?: Record<string, string>): Observable<void> {
+  sendToAdmins(
+    type: NotificationType,
+    link: string,
+    params?: Record<string, string>,
+  ): Observable<void> {
     return this.usersApi.getAll({ role: 'Admin' }).pipe(
       switchMap((admins) =>
         admins.length ? forkJoin(admins.map((a) => this.send(a.id, type, link, params))) : of([]),

@@ -204,3 +204,13 @@
 .small {
   font-size: 0.85rem;
 }
+
+// التقييمات والتعليقات أسفل صفحة التفاصيل
+.feedback {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 32px;
+  margin-block-start: 40px;
+  padding-block-start: 24px;
+  border-block-start: 1px solid var(--mat-sys-outline-variant);
+}

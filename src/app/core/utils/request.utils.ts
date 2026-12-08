@@ -11,7 +11,26 @@ export type FlowErrorCode =
   | 'PAYMENT_EXPIRED'
   | 'NOT_PAID'
   | 'METHOD_NOT_ALLOWED'
-  | 'TOO_EARLY';
+  | 'TOO_EARLY'
+  | 'NOT_SIGNED'
+  | 'INVALID_DATE'
+  | 'DAMAGE_DETAILS_REQUIRED'
+  | 'QR_MISMATCH'
+  | 'INVALID_RATING'
+  | 'NOT_ALLOWED'
+  | 'ALREADY_REVIEWED'
+  | 'QUANTITY_BELOW_SOLD'
+  | 'HAS_OPEN_REQUESTS'
+  | 'INVALID_PACKAGE'
+  | 'PACKAGE_PRICE_TOO_HIGH'
+  | 'INVALID_GUESTS'
+  | 'OUTSIDE_HOURS'
+  | 'INVALID_SPLIT'
+  | 'INVITE_SELF'
+  | 'INVITE_NO_ACCOUNT'
+  | 'INVITE_NOT_CUSTOMER'
+  | 'INVITE_EXISTS'
+  | 'LINKED_ELSEWHERE';
 
 export class FlowError extends Error {
   constructor(readonly code: FlowErrorCode) {
@@ -76,7 +95,11 @@ export function bookingEndMoment(b: Pick<Booking, 'date' | 'endTime'>): Date {
   return combineDateTime(b.date, b.endTime);
 }
 
-const PLURAL: Record<RequestKind, string> = { order: 'orders', rental: 'rentals', booking: 'bookings' };
+const PLURAL: Record<RequestKind, string> = {
+  order: 'orders',
+  rental: 'rentals',
+  booking: 'bookings',
+};
 
 /** رابط صفحة العميل للطلب. */
 export function customerLink(kind: RequestKind): string {

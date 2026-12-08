@@ -1,0 +1,52 @@
+{
+  "name": "smart-events",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test"
+  },
+  "private": true,
+  "packageManager": "npm@12.2.3",
+  "dependencies": {
+    "@angular/cdk": "22.3.2",
+    "@angular/common": "22.3.2",
+    "@angular/compiler": "22.3.2",
+    "@angular/core": "22.3.2",
+    "@angular/fire": "22.0.0-rc.1",
+    "@angular/forms": "22.3.2",
+    "@angular/material": "22.3.2",
+    "@angular/platform-browser": "22.3.2",
+    "@angular/router": "22.3.2",
+    "@fullcalendar/angular": "7.1.5",
+    "@imgly/background-removal": "1.7.0",
+    "@ngx-translate/core": "18.1.0",
+    "@ngx-translate/http-loader": "18.1.0",
+    "@zxing/browser": "0.2.1",
+    "@zxing/library": "0.23.0",
+    "@zxing/ngx-scanner": "22.0.1",
+    "angularx-qrcode": "22.0.1",
+    "chart.js": "4.6.3",
+    "firebase": "13.4.0",
+    "fullcalendar": "7.1.5",
+    "jspdf": "4.2.1",
+    "jspdf-autotable": "5.0.9",
+    "ng2-charts": "11.0.0",
+    "rxjs": "7.8.2",
+    "signature_pad": "5.1.8",
+    "temporal-polyfill": "1.0.9",
+    "tslib": "2.9.1",
+    "xlsx": "0.18.5"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.0",
+    "@angular/cli": "22.3.0",
+    "@angular/compiler-cli": "22.3.2",
+    "jsdom": "31.0.1",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

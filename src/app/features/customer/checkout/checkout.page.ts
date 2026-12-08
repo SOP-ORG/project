@@ -13,6 +13,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CartService } from '../../../core/services/cart.service';
 import { RequestFlowService } from '../../../core/services/request-flow.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { addDays, todayLocal } from '../../../core/utils/date.utils';
 import { flowErrorKey } from '../../../core/utils/request.utils';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
@@ -82,7 +83,11 @@ export interface SubmittedState {
                   <input matInput formControlName="details" />
                 </mat-form-field>
                 <div class="wide">
-                  <button mat-stroked-button type="submit" [disabled]="addressForm.invalid || savingAddress()">
+                  <button
+                    mat-stroked-button
+                    type="submit"
+                    [disabled]="addressForm.invalid || savingAddress()"
+                  >
                     {{ 'checkout.saveAddress' | translate }}
                   </button>
                 </div>
@@ -96,10 +101,24 @@ export interface SubmittedState {
 
           <aside class="panel">
             <h2>{{ 'cost.summary' | translate }}</h2>
-            <p>{{ 'checkout.willCreate' | translate: { orders: orderCount(), rentals: rentalCount() } }}</p>
+            <p>
+              {{
+                'checkout.willCreate' | translate: { orders: orderCount(), rentals: rentalCount() }
+              }}
+            </p>
             <p class="amount">{{ 'cost.total' | translate }}: {{ cart.total() | money }}</p>
             <p class="muted note">{{ 'checkout.noPaymentNow' | translate }}</p>
-            <button mat-flat-button class="full" [disabled]="!addressId() || sending()" (click)="submit()">
+            @if (staleRentals().length) {
+              <p class="error" role="alert">
+                {{ 'checkout.staleRentals' | translate: { names: staleRentalNames() } }}
+              </p>
+            }
+            <button
+              mat-flat-button
+              class="full"
+              [disabled]="!addressId() || sending() || staleRentals().length > 0"
+              (click)="submit()"
+            >
               <mat-icon>send</mat-icon>{{ 'checkout.send' | translate }}
             </button>
           </aside>
@@ -117,14 +136,31 @@ export class CheckoutPage {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
-  protected readonly addresses = computed<Address[]>(() => this.auth.currentUser()?.addresses ?? []);
+  protected readonly addresses = computed<Address[]>(
+    () => this.auth.currentUser()?.addresses ?? [],
+  );
   protected readonly addressId = signal(this.addresses()[0]?.id ?? '');
   protected readonly showAddressForm = signal(false);
   protected readonly savingAddress = signal(false);
   protected readonly sending = signal(false);
 
-  protected readonly orderCount = computed(() => this.cart.groups().filter((g) => g.buy.length).length);
-  protected readonly rentalCount = computed(() => this.cart.groups().reduce((s, g) => s + g.rent.length, 0));
+  protected readonly orderCount = computed(
+    () => this.cart.groups().filter((g) => g.buy.length).length,
+  );
+  protected readonly rentalCount = computed(() =>
+    this.cart.groups().reduce((s, g) => s + g.rent.length, 0),
+  );
+
+  /** تأجيرات محفوظة في السلة من أيام سابقة وبدايتها قبل الغد. [ملحق §6.2] */
+  protected readonly staleRentals = computed(() => {
+    const minStart = addDays(todayLocal(), 1);
+    return this.cart.items().filter((i) => i.kind === 'rent' && i.startDate < minStart);
+  });
+  protected readonly staleRentalNames = computed(() =>
+    this.staleRentals()
+      .map((i) => i.name)
+      .join('، '),
+  );
 
   protected readonly addressForm = inject(FormBuilder).nonNullable.group({
     label: ['', Validators.required],
@@ -159,17 +195,22 @@ export class CheckoutPage {
 
   protected submit(): void {
     const user = this.auth.currentUser();
-    if (!user || !this.addressId()) return;
+    if (!user || !this.addressId() || this.staleRentals().length) return;
     this.sending.set(true);
     const groups = this.cart.groups();
     this.flow.submitCart(user.id, this.addressId(), groups).subscribe({
       next: (res) => {
-        this.cart.clear();
+        // ما أُرسل يُحذف من السلة دائماً، حتى لا يتكرر عند إعادة المحاولة.
+        this.cart.removeMany(res.submittedKeys);
+        if (res.failed > 0) {
+          this.sending.set(false);
+          this.toast.error('checkout.partialFailed', { n: res.failed });
+          return;
+        }
         const state: SubmittedState = { orders: res.orders.length, rentals: res.rentals.length };
         void this.router.navigateByUrl('/checkout/submitted', { state });
       },
       error: (err: unknown) => {
-        // بعض الطلبات ربما أُنشئت قبل الخطأ؛ السلة تبقى، والعميل يراجع «طلباتي».
         this.sending.set(false);
         this.toast.error(flowErrorKey(err));
       },

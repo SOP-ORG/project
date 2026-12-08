@@ -1,8 +1,24 @@
 import { inject, Injectable } from '@angular/core';
-import { catchError, forkJoin, from, map, mergeMap, Observable, of, switchMap, toArray } from 'rxjs';
+import {
+  catchError,
+  forkJoin,
+  from,
+  map,
+  mergeMap,
+  Observable,
+  of,
+  switchMap,
+  toArray,
+} from 'rxjs';
 import { RequestKind, User } from '../models';
-import { AnyRequest, customerLink, ownerIdOf, ownerLink } from '../utils/request.utils';
-import { BaseApiService, BookingsApiService, OrdersApiService, RentalsApiService, UsersApiService } from './api';
+import { AnyRequest, customerLink, FlowError, ownerIdOf, ownerLink } from '../utils/request.utils';
+import {
+  BaseApiService,
+  BookingsApiService,
+  OrdersApiService,
+  RentalsApiService,
+  UsersApiService,
+} from './api';
 import { NotificationService } from './notification.service';
 
 /**
@@ -29,13 +45,17 @@ export class AccountAdminService {
   approve(user: User): Observable<User> {
     return this.usersApi
       .patch(user.id, { status: 'Approved' })
-      .pipe(switchMap((u) => this.notifications.send(u.id, 'AccountApproved', '/').pipe(map(() => u))));
+      .pipe(
+        switchMap((u) => this.notifications.send(u.id, 'AccountApproved', '/').pipe(map(() => u))),
+      );
   }
 
   suspend(user: User): Observable<User> {
     return this.usersApi.patch(user.id, { status: 'Suspended' }).pipe(
       switchMap((u) => this.cancelOpenRequestsOf(u).pipe(map(() => u))),
-      switchMap((u) => this.notifications.send(u.id, 'AccountSuspended', '/account/suspended').pipe(map(() => u))),
+      switchMap((u) =>
+        this.notifications.send(u.id, 'AccountSuspended', '/account/suspended').pipe(map(() => u)),
+      ),
     );
   }
 
@@ -47,21 +67,24 @@ export class AccountAdminService {
   private cancelOpenRequestsOf(user: User): Observable<void> {
     const isCustomer = user.role === 'Customer';
     const reason = isCustomer ? 'customerSuspended' : 'ownerSuspended';
-    const queries: { kind: RequestKind; api: BaseApiService<AnyRequest>; field: string }[] = isCustomer
-      ? [
-          { kind: 'order', api: this.as(this.ordersApi), field: 'customerId' },
-          { kind: 'rental', api: this.as(this.rentalsApi), field: 'customerId' },
-          { kind: 'booking', api: this.as(this.bookingsApi), field: 'customerId' },
-        ]
-      : user.role === 'Company'
+    const queries: { kind: RequestKind; api: BaseApiService<AnyRequest>; field: string }[] =
+      isCustomer
         ? [
-            { kind: 'order', api: this.as(this.ordersApi), field: 'companyId' },
-            { kind: 'rental', api: this.as(this.rentalsApi), field: 'companyId' },
+            { kind: 'order', api: this.as(this.ordersApi), field: 'customerId' },
+            { kind: 'rental', api: this.as(this.rentalsApi), field: 'customerId' },
+            { kind: 'booking', api: this.as(this.bookingsApi), field: 'customerId' },
           ]
-        : [{ kind: 'booking', api: this.as(this.bookingsApi), field: 'providerId' }];
+        : user.role === 'Company'
+          ? [
+              { kind: 'order', api: this.as(this.ordersApi), field: 'companyId' },
+              { kind: 'rental', api: this.as(this.rentalsApi), field: 'companyId' },
+            ]
+          : [{ kind: 'booking', api: this.as(this.bookingsApi), field: 'providerId' }];
 
     return forkJoin(
-      queries.map((q) => q.api.getAll({ [q.field]: user.id }).pipe(map((list) => ({ ...q, list })))),
+      queries.map((q) =>
+        q.api.getAll({ [q.field]: user.id }).pipe(map((list) => ({ ...q, list }))),
+      ),
     ).pipe(
       map((groups) =>
         groups.flatMap((g) =>
@@ -75,19 +98,36 @@ export class AccountAdminService {
           ? from(targets).pipe(
               mergeMap(
                 ({ kind, api, r }) =>
-                  api.patch(r.id, { status: 'Cancelled', cancelReason: reason }).pipe(
-                    switchMap((updated) =>
-                      // نُشعر الطرف الآخر فقط.
-                      isCustomer
-                        ? this.notifications.send(ownerIdOf(kind, updated), 'RequestCancelled', ownerLink(kind), {
-                            id: updated.id,
-                          })
-                        : this.notifications.send(updated.customerId, 'RequestCancelled', customerLink(kind), {
-                            id: updated.id,
-                          }),
+                  api
+                    .patch(r.id, { status: 'Cancelled', cancelReason: reason }, (current) => {
+                      // القائمة قُرئت قبل قليل: لا نلغي طلباً دُفع أو تغيّر في هذه الأثناء.
+                      if (current.status !== 'Pending' && current.status !== 'AwaitingPayment') {
+                        throw new FlowError('INVALID_TRANSITION');
+                      }
+                    })
+                    .pipe(
+                      switchMap((updated) =>
+                        // نُشعر الطرف الآخر فقط.
+                        isCustomer
+                          ? this.notifications.send(
+                              ownerIdOf(kind, updated),
+                              'RequestCancelled',
+                              ownerLink(kind),
+                              {
+                                id: updated.id,
+                              },
+                            )
+                          : this.notifications.send(
+                              updated.customerId,
+                              'RequestCancelled',
+                              customerLink(kind),
+                              {
+                                id: updated.id,
+                              },
+                            ),
+                      ),
+                      catchError(() => of(null)),
                     ),
-                    catchError(() => of(null)),
-                  ),
                 2,
               ),
               toArray(),

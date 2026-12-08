@@ -1,5 +1,16 @@
 import { inject, Injectable } from '@angular/core';
-import { catchError, forkJoin, from, map, mergeMap, Observable, of, switchMap, throwError, toArray } from 'rxjs';
+import {
+  catchError,
+  forkJoin,
+  from,
+  map,
+  mergeMap,
+  Observable,
+  of,
+  switchMap,
+  throwError,
+  toArray,
+} from 'rxjs';
 import { Booking, Order, Rental, RequestKind, RequestStatus } from '../models';
 import { hoursUntil, nowIso } from '../utils/date.utils';
 import { isPaymentOverdue } from '../utils/status.utils';
@@ -35,7 +46,11 @@ export const MIN_PAYMENT_WINDOW_HOURS = 1;
 export const AUTO_COMPLETE_DAYS = 3;
 
 /** المهلة الفعلية = أقرب الوقتين: المدة المختارة أو لحظة البداية. [ملحق §6.2] */
-export function computePaymentDeadline(start: Date | null, hours: number, now: Date = new Date()): string {
+export function computePaymentDeadline(
+  start: Date | null,
+  hours: number,
+  now: Date = new Date(),
+): string {
   const chosen = new Date(now.getTime() + hours * 3_600_000);
   if (!start) return chosen.toISOString();
   if (hoursUntil(start, now) < MIN_PAYMENT_WINDOW_HOURS) throw new FlowError('NOT_ENOUGH_TIME');
@@ -60,7 +75,8 @@ export function lazyTransitionFor(
     const b = r as Booking;
     const unpaidChange = b.changes?.some((c) => !c.paid && !c.reverted);
     const end = bookingEndMoment(b);
-    if (!unpaidChange && hoursUntil(end, now) <= -AUTO_COMPLETE_DAYS * 24) return { status: 'Completed' };
+    if (!unpaidChange && hoursUntil(end, now) <= -AUTO_COMPLETE_DAYS * 24)
+      return { status: 'Completed' };
   }
   return null;
 }
@@ -68,6 +84,10 @@ export function lazyTransitionFor(
 export interface SubmitResult {
   orders: Order[];
   rentals: Rental[];
+  /** مفاتيح بنود السلة التي أُنشئ طلبها (تُحذف من السلة حتى لو فشل غيرها). */
+  submittedKeys: string[];
+  /** عدد الطلبات التي فشل إنشاؤها. */
+  failed: number;
 }
 
 export type NewBooking = Omit<Booking, 'id' | 'status' | 'createdAt' | 'changes'>;
@@ -92,62 +112,87 @@ export class RequestFlowService {
    * إرسال السلة: كل مشتريات شركة = Order واحد، وكل تأجير = Rental مستقل. [الدليل §7]
    * لا يحجز شيئاً (Pending)، والفحص الحاسم عند موافقة الشركة. [ملحق §1]
    */
-  submitCart(customerId: string, addressId: string, groups: CompanyGroup[]): Observable<SubmitResult> {
+  submitCart(
+    customerId: string,
+    addressId: string,
+    groups: CompanyGroup[],
+  ): Observable<SubmitResult> {
     const createdAt = nowIso();
+    type Created = { keys: string[]; order?: Order; rental?: Rental } | null;
+
     const orders$ = groups
       .filter((g) => g.buy.length)
-      .map((g) => {
+      .map((g): Observable<Created> => {
         const cost = calculateOrderCost(g.buy);
-        return this.ordersApi.create({
-          customerId,
-          companyId: g.companyId,
-          items: g.buy.map((i) => ({
-            productId: i.productId,
-            name: i.name,
-            quantity: i.quantity,
-            unitPrice: i.unitPrice,
-          })),
-          addressId,
-          deliveryFee: cost.deliveryFee,
-          totalCost: cost.total,
-          status: 'Pending',
-          createdAt,
-        });
+        return this.ordersApi
+          .create({
+            customerId,
+            companyId: g.companyId,
+            items: g.buy.map((i) => ({
+              productId: i.productId,
+              name: i.name,
+              quantity: i.quantity,
+              unitPrice: i.unitPrice,
+            })),
+            addressId,
+            deliveryFee: cost.deliveryFee,
+            totalCost: cost.total,
+            status: 'Pending',
+            createdAt,
+          })
+          .pipe(map((order) => ({ keys: g.buy.map((i) => i.key), order })));
       });
     const rentals$ = groups
       .flatMap((g) => g.rent)
-      .map((i) => {
-        const cost = calculateRentalCost(i.pricing, i.startDate, i.endDate, i.quantity, i.deliveryFee);
-        return this.rentalsApi.create({
-          customerId,
-          companyId: i.companyId,
-          productId: i.productId,
-          startDate: i.startDate,
-          endDate: i.endDate,
-          quantity: i.quantity,
-          rentalCost: cost.rentalCost,
-          deposit: cost.deposit,
-          deliveryFee: cost.deliveryFee,
-          totalCost: cost.total,
-          addressId,
-          status: 'Pending',
-          pricing: i.pricing,
-          createdAt,
-        });
+      .map((i): Observable<Created> => {
+        const cost = calculateRentalCost(
+          i.pricing,
+          i.startDate,
+          i.endDate,
+          i.quantity,
+          i.deliveryFee,
+        );
+        return this.rentalsApi
+          .create({
+            customerId,
+            companyId: i.companyId,
+            productId: i.productId,
+            startDate: i.startDate,
+            endDate: i.endDate,
+            quantity: i.quantity,
+            rentalCost: cost.rentalCost,
+            deposit: cost.deposit,
+            deliveryFee: cost.deliveryFee,
+            totalCost: cost.total,
+            addressId,
+            status: 'Pending',
+            pricing: i.pricing,
+            createdAt,
+          })
+          .pipe(map((rental) => ({ keys: [i.key], rental })));
       });
 
-    // واحداً بعد الآخر حتى لا نتجاوز حد طلبات MockAPI.
+    // اثنان في الوقت نفسه حتى لا نتجاوز حد طلبات MockAPI.
+    // فشل طلب لا يوقف البقية: ما أُنشئ يُحذف من السلة، فلا يتكرر عند إعادة الإرسال.
     return from([...orders$, ...rentals$]).pipe(
-      mergeMap((req$) => req$, 2),
+      mergeMap((req$) => req$.pipe(catchError(() => of<Created>(null))), 2),
       toArray(),
-      switchMap((created) => {
-        const orders = created.filter((c): c is Order => 'items' in c);
-        const rentals = created.filter((c): c is Rental => 'productId' in c && !('items' in c));
+      switchMap((results) => {
+        const created = results.filter((x): x is NonNullable<Created> => x !== null);
+        const orders = created.flatMap((c) => (c.order ? [c.order] : []));
+        const rentals = created.flatMap((c) => (c.rental ? [c.rental] : []));
         const notes = [
           ...orders.map((o) => this.notifyOwner('order', o, 'RequestReceived')),
           ...rentals.map((r) => this.notifyOwner('rental', r, 'RequestReceived')),
-        ];
-        return (notes.length ? forkJoin(notes) : of([])).pipe(map(() => ({ orders, rentals })));
+        ].map((n$) => n$.pipe(catchError(() => of(null))));
+        return (notes.length ? forkJoin(notes) : of([])).pipe(
+          map(() => ({
+            orders,
+            rentals,
+            submittedKeys: created.flatMap((c) => c.keys),
+            failed: results.length - created.length,
+          })),
+        );
       }),
     );
   }
@@ -224,7 +269,11 @@ export class RequestFlowService {
    * الإلغاء الكسول والإكمال التلقائي عند تحميل أي قائمة طلبات. [الدليل §2 + ملحق §2]
    * يرجع القائمة نفسها بعد استبدال ما تغيّر. أي فشل في طلب واحد لا يوقف البقية.
    */
-  applyLazyTransitions<T extends AnyRequest>(kind: RequestKind, list: T[], now: Date = new Date()): Observable<T[]> {
+  applyLazyTransitions<T extends AnyRequest>(
+    kind: RequestKind,
+    list: T[],
+    now: Date = new Date(),
+  ): Observable<T[]> {
     const due = list
       .map((r) => ({ r, change: lazyTransitionFor(kind, r, now) }))
       .filter((x) => x.change !== null);
@@ -236,7 +285,10 @@ export class RequestFlowService {
         return this.api(kind)
           .patch(r.id, { status, ...(cancelReason ? { cancelReason } : {}) }, (current) => {
             // لا نكتب إذا تغيّرت الحالة على الخادم (دفع العميل للتو مثلاً).
-            if (current.status !== r.status || lazyTransitionFor(kind, current, now)?.status !== status) {
+            if (
+              current.status !== r.status ||
+              lazyTransitionFor(kind, current, now)?.status !== status
+            ) {
               throw new FlowError('INVALID_TRANSITION');
             }
           })
@@ -244,7 +296,9 @@ export class RequestFlowService {
             switchMap((updated) =>
               status === 'Expired'
                 ? forkJoin([
-                    this.notifications.send(updated.customerId, 'Expired', customerLink(kind), { id: updated.id }),
+                    this.notifications.send(updated.customerId, 'Expired', customerLink(kind), {
+                      id: updated.id,
+                    }),
                     this.notifications.send(ownerIdOf(kind, updated), 'Expired', ownerLink(kind), {
                       id: updated.id,
                     }),
@@ -272,7 +326,9 @@ export class RequestFlowService {
         bookings: this.bookingsApi.getAll({ serviceId: b.serviceId }),
       }).pipe(
         switchMap(({ service, bookings }) =>
-          isSlotAvailable(service, bookings, b.date, b.startTime, b.endTime, { excludeBookingId: b.id })
+          isSlotAvailable(service, bookings, b.date, b.startTime, b.endTime, {
+            excludeBookingId: b.id,
+          })
             ? of(undefined)
             : fail(),
         ),
@@ -312,7 +368,8 @@ export class RequestFlowService {
       switchMap(({ orders, checks }) =>
         checks.every(
           ({ item, product, rentals }) =>
-            availableForSale(product, rentals, orders, { excludeOrderId: order.id }) >= item.quantity,
+            availableForSale(product, rentals, orders, { excludeOrderId: order.id }) >=
+            item.quantity,
         )
           ? of(undefined)
           : fail(),
@@ -328,10 +385,14 @@ export class RequestFlowService {
     changes: Partial<Order & Rental & Booking> = {},
     extraCheck?: (current: AnyRequest) => void,
   ): Observable<AnyRequest> {
-    return this.api(kind).patch(id, { ...changes, status: to } as Partial<AnyRequest>, (current) => {
-      assertTransition(kind, current.status, to);
-      extraCheck?.(current);
-    });
+    return this.api(kind).patch(
+      id,
+      { ...changes, status: to } as Partial<AnyRequest>,
+      (current) => {
+        assertTransition(kind, current.status, to);
+        extraCheck?.(current);
+      },
+    );
   }
 
   private read(kind: RequestKind, id: string): Observable<AnyRequest> {
@@ -354,7 +415,9 @@ export class RequestFlowService {
     r: AnyRequest,
     type: Parameters<NotificationService['send']>[1],
   ): Observable<AnyRequest> {
-    return this.notifications.send(ownerIdOf(kind, r), type, ownerLink(kind), { id: r.id }).pipe(map(() => r));
+    return this.notifications
+      .send(ownerIdOf(kind, r), type, ownerLink(kind), { id: r.id })
+      .pipe(map(() => r));
   }
 
   private api(kind: RequestKind): BaseApiService<AnyRequest> {

@@ -5,7 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { Booking, Order, Rental, RequestKind } from '../../core/models';
 import {
   BaseApiService,
@@ -96,9 +96,13 @@ export class RequestListPage implements OnInit {
         switchMap((list) => this.flow.applyLazyTransitions(kind, list)),
         switchMap((list) => this.withTitles(kind, list)),
       )
-      .subscribe((rows) => {
-        this.rows.set(rows);
-        this.loaded.set(true);
+      .subscribe({
+        next: (rows) => {
+          this.rows.set(rows);
+          this.loaded.set(true);
+        },
+        // بدون هذا تبقى الصفحة في التحميل للأبد عند أي خطأ شبكة (الـ Toast يعرضه الـ interceptor).
+        error: () => this.loaded.set(true),
       });
   }
 
@@ -129,7 +133,8 @@ export class RequestListPage implements OnInit {
   protected canComplete(r: AnyRequest): boolean {
     if (!this.isOwner()) return false;
     if (this.kind() === 'order') return r.status === 'Delivered' && !!r.paidAt;
-    if (this.kind() === 'booking') return r.status === 'Confirmed' && bookingEndMoment(r as Booking) <= new Date();
+    if (this.kind() === 'booking')
+      return r.status === 'Confirmed' && bookingEndMoment(r as Booking) <= new Date();
     return false;
   }
 
@@ -141,14 +146,18 @@ export class RequestListPage implements OnInit {
   // ===== الإجراءات =====
 
   protected approve(row: Row): void {
-    openApproveDialog(this.dialog, { mode: 'approve', defaultHours: row.defaultHours }).subscribe((res) => {
-      if (res?.mode === 'approve') this.run(row, this.flow.approve(this.kind(), row.r.id, res.hours), 'requests.approved');
-    });
+    openApproveDialog(this.dialog, { mode: 'approve', defaultHours: row.defaultHours }).subscribe(
+      (res) => {
+        if (res?.mode === 'approve')
+          this.run(row, this.flow.approve(this.kind(), row.r.id, res.hours), 'requests.approved');
+      },
+    );
   }
 
   protected reject(row: Row): void {
     openApproveDialog(this.dialog, { mode: 'reject' }).subscribe((res) => {
-      if (res?.mode === 'reject') this.run(row, this.flow.reject(this.kind(), row.r.id, res.reason), 'requests.rejected');
+      if (res?.mode === 'reject')
+        this.run(row, this.flow.reject(this.kind(), row.r.id, res.reason), 'requests.rejected');
     });
   }
 
@@ -158,7 +167,11 @@ export class RequestListPage implements OnInit {
       message: 'requests.cancelMessage',
       confirmText: 'requests.cancel',
       danger: true,
-    }).subscribe((ok) => ok && this.run(row, this.flow.cancelByCustomer(this.kind(), row.r.id), 'requests.cancelled'));
+    }).subscribe(
+      (ok) =>
+        ok &&
+        this.run(row, this.flow.cancelByCustomer(this.kind(), row.r.id), 'requests.cancelled'),
+    );
   }
 
   protected deliver(row: Row): void {
@@ -168,7 +181,9 @@ export class RequestListPage implements OnInit {
       title: 'requests.deliverTitle',
       message: cash ? 'requests.deliverCashMessage' : 'requests.deliverMessage',
       confirmText: 'requests.deliver',
-    }).subscribe((ok) => ok && this.run(row, this.flow.markDelivered(kind, row.r.id), 'requests.delivered'));
+    }).subscribe(
+      (ok) => ok && this.run(row, this.flow.markDelivered(kind, row.r.id), 'requests.delivered'),
+    );
   }
 
   protected complete(row: Row): void {
@@ -179,7 +194,9 @@ export class RequestListPage implements OnInit {
     this.busyId.set(row.r.id);
     action$.subscribe({
       next: (updated) => {
-        this.rows.update((rows) => rows.map((x) => (x.r.id === updated.id ? { ...x, r: updated } : x)));
+        this.rows.update((rows) =>
+          rows.map((x) => (x.r.id === updated.id ? { ...x, r: updated } : x)),
+        );
         this.busyId.set(null);
         this.toast.success(successKey);
       },
@@ -204,17 +221,27 @@ export class RequestListPage implements OnInit {
         })),
       );
     }
-    const ids = [...new Set(list.map((r) => (kind === 'rental' ? (r as Rental).productId : (r as Booking).serviceId)))];
-    const lookups = ids.map((id) =>
-      kind === 'rental'
-        ? this.productsApi.getById(id).pipe(map((p) => ({ id, name: p.name, hours: 24 })))
-        : this.servicesApi.getById(id).pipe(map((s) => ({ id, name: s.name, hours: s.paymentDeadlineHours || 24 }))),
-    );
+    const ids = [
+      ...new Set(
+        list.map((r) => (kind === 'rental' ? (r as Rental).productId : (r as Booking).serviceId)),
+      ),
+    ];
+    const lookups = ids
+      .map((id) =>
+        kind === 'rental'
+          ? this.productsApi.getById(id).pipe(map((p) => ({ id, name: p.name, hours: 24 })))
+          : this.servicesApi
+              .getById(id)
+              .pipe(map((s) => ({ id, name: s.name, hours: s.paymentDeadlineHours || 24 }))),
+      )
+      .map((lookup$) => lookup$.pipe(catchError(() => of(null)))); // عنصر محذوف لا يوقف القائمة، ويظهر «—».
     return forkJoin(lookups).pipe(
       map((found) => {
-        const byId = new Map(found.map((f) => [f.id, f]));
+        const byId = new Map(found.filter((f) => f !== null).map((f) => [f.id, f]));
         return list.map((r) => {
-          const f = byId.get(kind === 'rental' ? (r as Rental).productId : (r as Booking).serviceId);
+          const f = byId.get(
+            kind === 'rental' ? (r as Rental).productId : (r as Booking).serviceId,
+          );
           return { r, title: f?.name ?? '—', defaultHours: f?.hours ?? 24 };
         });
       }),

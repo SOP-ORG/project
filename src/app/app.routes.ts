@@ -1,3 +1,40 @@
 import { Routes } from '@angular/router';
+import { authGuard, roleGuard, statusGuard } from './core/guards/auth.guards';
+import { DashboardLayout } from './layouts/dashboard-layout/dashboard-layout';
+import { PublicLayout } from './layouts/public-layout/public-layout';
 
-export const routes: Routes = [];
+/**
+ * ترتيب المسارات مهم: اللوحات أولاً، ثم PublicLayout الذي ينتهي بـ '**' (404).
+ * كل مسار محمي يمرّ بـ authGuard ثم statusGuard ثم roleGuard (الملحق: statusGuard إلزامي).
+ */
+const dashboardGuards = [authGuard, statusGuard, roleGuard];
+
+export const routes: Routes = [
+  {
+    path: 'company',
+    component: DashboardLayout,
+    canActivate: dashboardGuards,
+    data: { roles: ['Company'] },
+    loadChildren: () => import('./features/company/company.routes').then((m) => m.COMPANY_ROUTES),
+  },
+  {
+    path: 'provider',
+    component: DashboardLayout,
+    canActivate: dashboardGuards,
+    data: { roles: ['ServiceProvider'] },
+    loadChildren: () =>
+      import('./features/provider/provider.routes').then((m) => m.PROVIDER_ROUTES),
+  },
+  {
+    path: 'admin',
+    component: DashboardLayout,
+    canActivate: dashboardGuards,
+    data: { roles: ['Admin'] },
+    loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
+  },
+  {
+    path: '',
+    component: PublicLayout,
+    loadChildren: () => import('./features/public/public.routes').then((m) => m.PUBLIC_ROUTES),
+  },
+];

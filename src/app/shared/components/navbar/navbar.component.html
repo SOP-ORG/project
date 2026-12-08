@@ -1,0 +1,49 @@
+<mat-toolbar class="navbar">
+  <!-- الروابط في قائمة على الشاشات الصغيرة -->
+  <button
+    mat-icon-button
+    class="mobile-only"
+    [matMenuTriggerFor]="linksMenu"
+    [attr.aria-label]="'nav.menu' | translate"
+  >
+    <mat-icon>menu</mat-icon>
+  </button>
+  <mat-menu #linksMenu="matMenu">
+    @for (link of links; track link.path) {
+      <a mat-menu-item [routerLink]="link.path">{{ link.label | translate }}</a>
+    }
+  </mat-menu>
+
+  <a routerLink="/" class="brand">
+    <mat-icon>celebration</mat-icon>
+    <span>{{ 'app.name' | translate }}</span>
+  </a>
+
+  <nav class="links desktop-only">
+    @for (link of links; track link.path) {
+      <a mat-button [routerLink]="link.path" routerLinkActive="active">{{ link.label | translate }}</a>
+    }
+  </nav>
+
+  <form class="search desktop-only" role="search" (submit)="search($event, q)">
+    <mat-icon class="search-icon">search</mat-icon>
+    <input #q type="search" [placeholder]="'nav.search' | translate" [attr.aria-label]="'nav.search' | translate" />
+  </form>
+
+  <span class="spacer"></span>
+
+  <a
+    mat-icon-button
+    routerLink="/cart"
+    [matTooltip]="'nav.cart' | translate"
+    [attr.aria-label]="'nav.cart' | translate"
+  >
+    <!-- عدّاد السلة يُضاف عند بناء CartService (العضو 3) -->
+    <mat-icon>shopping_cart</mat-icon>
+  </a>
+  <!-- NotificationBellComponent هنا (العضو 6) -->
+  <app-language-switcher />
+  <app-currency-switcher />
+  <app-theme-toggle />
+  <app-user-menu />
+</mat-toolbar>

@@ -1,59 +1,58 @@
-# SmartEvents
+# منصة الفعاليات الذكية (SmartEvents)
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+Angular 22 (standalone + signals) · Angular Material · MockAPI · Firebase Auth · Face++ · Cloudinary · Ollama.
 
-## Development server
+المرجع: «دليل تنفيذ منصة تخطيط الفعاليات الذكية» + «ملحق حل التعارضات والنواقص» (الملحق يتقدّم عند التعارض).
 
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## التشغيل لأول مرة
 
 ```bash
-ng generate component component-name
+npm ci
+cp src/environments/environment.local.example.ts src/environments/environment.local.ts
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+عبّئ في `environment.local.ts` روابط MockAPI ومفاتيح Firebase وFace++ وCloudinary.
+هذا الملف في `.gitignore` ولا يُرفع أبداً. `environment.ts` يبقى بقيم `REPLACE_ME` فقط.
 
 ```bash
-ng generate --help
+npm start          # ng serve على http://localhost:4200 (مع proxy.conf.json لـ Face++)
+npm test           # Vitest
+npm run build
 ```
 
-## Building
-
-To build the project run:
+### Ollama (المساعد الذكي)
 
 ```bash
-ng build
+ollama pull qwen2.5
+ollama pull qwen2.5vl
+# اسمح للمتصفح بالوصول من localhost:4200
+setx OLLAMA_ORIGINS "http://localhost:4200"   # Windows، ثم أعد تشغيل Ollama
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+## بنية المجلدات
 
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
+```
+src/app/
+  core/         models, utils, http, services (api + منطق), guards, interceptors
+  shared/       components, pipes, directives, validators, routing (soon())
+  layouts/      PublicLayout, DashboardLayout
+  features/     public, auth, company, provider, admin  (كل عضو في مجلد ميزته)
+public/i18n/    ar.json, en.json
+src/styles/     styles.scss, _themes.scss (متغيرات الألوان للوضعين)
 ```
 
-## Running end-to-end tests
+## قواعد الفريق المختصرة
 
-For end-to-end (e2e) testing, run:
+- **النماذج** في `core/models/index.ts` فقط. أي حقل جديد يُضاف هناك بطلب للعضو 1.
+- **API**: كل مورد يرث `BaseApiService`. التعديل الجزئي عبر `patch()` (اقرأ ← ادمج ← اكتب)، ولا PUT جزئي أبداً.
+- **الحالات**: استخدم `holdsCapacity()` و`isOpen()` من `status.utils.ts`، لا قوائم حالات محلية.
+- **التواريخ**: `todayLocal()` و`toLocalDateString()`، لا `toISOString().slice(0,10)`.
+- **المال**: `roundMoney()` عند التخزين، و`| money` عند العرض (يحوّل العملة تلقائياً).
+- **النصوص**: كل نص مرئي مفتاح ترجمة في `ar.json` و`en.json` معاً.
+- **الألوان**: متغيرات CSS من `_themes.scss` فقط، والاتجاه بخصائص منطقية (`margin-inline-start`...).
+- **Polling**: مرّر `silentContext()` حتى لا يظهر شريط التحميل ولا Toast الخطأ.
+- **المسارات**: كل صفحة غير مبنية تظهر بـ `soon('path', رقم_العضو)`. صاحبها يستبدل السطر بمكوّنه.
 
-```bash
-ng e2e
-```
+## الفروع
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+`main` محمي. كل عضو يعمل على `feature/<الميزة>` ويفتح Pull Request للمراجعة.

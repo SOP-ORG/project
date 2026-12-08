@@ -33,7 +33,10 @@ export const COMPANY_ROUTES: Routes = [
   { path: 'orders', data: { kind: 'order', perspective: 'owner' }, loadComponent: requestList },
   { path: 'rentals', data: { kind: 'rental', perspective: 'owner' }, loadComponent: requestList },
   soon('calendar', 4),
-  soon('rfqs', 6),
+  {
+    path: 'rfqs',
+    loadComponent: () => import('../rfq/open-rfqs.page').then((m) => m.OpenRfqsPage),
+  },
   { path: 'messages', loadComponent: inbox },
   soon('reports', 7),
   soon('**', 1),

@@ -18,6 +18,7 @@ import {
   Product,
   Rental,
   RequestKind,
+  RequestLinks,
   RequestStatus,
   ServiceItem,
 } from '../models';
@@ -143,6 +144,51 @@ export function quoteServicePackage(
   );
   const shares = allocateProportionally(roundMoney(pkg.price), normal);
   return finish(normal, shares, 0, 0);
+}
+
+/**
+ * سعر متفق عليه (عرض RFQ): سعر البنود = السعر نفسه، يوزَّع بنسبة تكاليفها العادية. [ملحق §10]
+ * التوصيل رسم واحد للكتلة كما في الباقات [ملحق §4.3]، والتأمين منفصل لأنه يعود للعميل.
+ */
+export function quoteExactSale(
+  price: number,
+  items: Package['items'],
+  products: Product[],
+): PackageQuote {
+  const normal = items.map((i) =>
+    roundMoney((productOf(products, i.itemId).salePrice ?? 0) * i.quantity),
+  );
+  const deliveryFee =
+    bundleDeliveryFees(items.map((i) => productOf(products, i.itemId).deliveryFee))[0] ?? 0;
+  return finish(normal, allocateProportionally(roundMoney(price), normal), 0, deliveryFee);
+}
+
+export function quoteExactRent(
+  price: number,
+  items: Package['items'],
+  products: Product[],
+  start: string,
+  end: string,
+): PackageQuote {
+  const costs = items.map((i) =>
+    calculateRentalCost(pricingSnapshotOf(productOf(products, i.itemId)), start, end, i.quantity),
+  );
+  const normal = costs.map((c) => c.rentalCost);
+  const deliveryFee =
+    bundleDeliveryFees(items.map((i) => productOf(products, i.itemId).deliveryFee))[0] ?? 0;
+  return finish(
+    normal,
+    allocateProportionally(roundMoney(price), normal),
+    sumMoney(costs.map((c) => c.deposit)),
+    deliveryFee,
+  );
+}
+
+/** خيارات إنشاء الكتلة: روابط الطلب (باقة أو RFQ)، و exact للسعر المتفق عليه. */
+export interface BundleOptions {
+  links: RequestLinks;
+  /** سعر البنود مطابق لـ pkg.price (عرض RFQ)، بدل نسبة الباقة. */
+  exact?: boolean;
 }
 
 /** ترتيب التقدّم: حالة الباقة المعروضة = أبطأ حالة بين طلباتها. [ملحق §9] */
@@ -335,31 +381,9 @@ export class PackageService {
   ): Observable<{ kind: RequestKind; ids: string[] }> {
     if (!pkg.active) return throwError(() => new FlowError('NOT_AVAILABLE'));
     const kind = packageKind(pkg);
-    const bundleId = newBundleId();
-    const links = { packageId: pkg.id, bundleId };
-    const createdAt = nowIso();
-
-    const drafts$: Observable<Observable<AnyRequest>[]> = this.itemsOf(pkg).pipe(
-      switchMap(({ products, services }) => {
-        if (kind === 'order')
-          return this.saleDrafts(pkg, products, customerId, input, links, createdAt);
-        if (kind === 'rental')
-          return this.rentalDrafts(pkg, products, customerId, input, links, createdAt);
-        return this.bookingDrafts(pkg, services, customerId, input, links, createdAt);
-      }),
-    );
-
-    return drafts$.pipe(
-      switchMap((drafts) => {
-        const created: AnyRequest[] = [];
-        return from(drafts).pipe(
-          concatMap((d$) => d$.pipe(map((r) => (created.push(r), r)))),
-          toArray(),
-          catchError((err: unknown) =>
-            this.rollback(kind, created).pipe(switchMap(() => throwError(() => err))),
-          ),
-        );
-      }),
+    return this.createBundle(pkg, customerId, input, {
+      links: { packageId: pkg.id, bundleId: newBundleId() },
+    }).pipe(
       switchMap((list) =>
         this.notifications
           .send(pkg.ownerId, 'RequestReceived', ownerLink(kind), {
@@ -374,16 +398,55 @@ export class PackageService {
     );
   }
 
+  /**
+   * ينشئ طلبات الكتلة بحالة Pending واحداً تلو الآخر. لو فشل أحدها يُلغى ما أُنشئ.
+   * يستخدمه طلب الباقة، وتحويل عرض RFQ إلى طلب (بعنصر "باقة" مؤقت غير محفوظ).
+   */
+  createBundle(
+    pkg: Package,
+    customerId: string,
+    input: PackageRequestInput,
+    opts: BundleOptions,
+  ): Observable<AnyRequest[]> {
+    const kind = packageKind(pkg);
+    const createdAt = nowIso();
+
+    const drafts$: Observable<Observable<AnyRequest>[]> = this.itemsOf(pkg).pipe(
+      switchMap(({ products, services }) => {
+        if (kind === 'order')
+          return this.saleDrafts(pkg, products, customerId, input, opts, createdAt);
+        if (kind === 'rental')
+          return this.rentalDrafts(pkg, products, customerId, input, opts, createdAt);
+        return this.bookingDrafts(pkg, services, customerId, input, opts, createdAt);
+      }),
+    );
+
+    return drafts$.pipe(
+      switchMap((drafts) => {
+        const created: AnyRequest[] = [];
+        return from(drafts).pipe(
+          concatMap((d$) => d$.pipe(map((r) => (created.push(r), r)))),
+          toArray(),
+          catchError((err: unknown) =>
+            this.rollback(kind, created).pipe(switchMap(() => throwError(() => err))),
+          ),
+        );
+      }),
+    );
+  }
+
   private saleDrafts(
     pkg: Package,
     products: Product[],
     customerId: string,
     input: PackageRequestInput,
-    links: { packageId: string; bundleId: string },
+    opts: BundleOptions,
     createdAt: string,
   ): Observable<Observable<AnyRequest>[]> {
     if (!input.addressId) return throwError(() => new FlowError('INVALID_PACKAGE'));
-    const quote = quoteSalePackage(pkg, products);
+    const quote = opts.exact
+      ? quoteExactSale(pkg.price, pkg.items, products)
+      : quoteSalePackage(pkg, products);
     return this.ordersApi.getAll({ companyId: pkg.ownerId }).pipe(
       map((orders) => {
         const ok = pkg.items.every((i) => {
@@ -392,7 +455,7 @@ export class PackageService {
         });
         if (!ok) throw new FlowError('NOT_AVAILABLE');
         const order: Omit<Order, 'id'> = {
-          ...links,
+          ...opts.links,
           customerId,
           companyId: pkg.ownerId,
           items: pkg.items.map((i, k) => ({
@@ -417,14 +480,16 @@ export class PackageService {
     products: Product[],
     customerId: string,
     input: PackageRequestInput,
-    links: { packageId: string; bundleId: string },
+    opts: BundleOptions,
     createdAt: string,
   ): Observable<Observable<AnyRequest>[]> {
     const { startDate, endDate, addressId } = input;
     if (!startDate || !endDate || !addressId || endDate < startDate) {
       return throwError(() => new FlowError('INVALID_DATE'));
     }
-    const quote = quoteRentPackage(pkg, products, startDate, endDate);
+    const quote = opts.exact
+      ? quoteExactRent(pkg.price, pkg.items, products, startDate, endDate)
+      : quoteRentPackage(pkg, products, startDate, endDate);
     const fees = bundleDeliveryFees(
       pkg.items.map((i) => productOf(products, i.itemId).deliveryFee),
     );
@@ -441,7 +506,7 @@ export class PackageService {
           const pricing = pricingSnapshotOf(p);
           const deposit = roundMoney(pricing.deposit * i.quantity);
           const rental: Omit<Rental, 'id'> = {
-            ...links,
+            ...opts.links,
             customerId,
             companyId: pkg.ownerId,
             productId: p.id,
@@ -468,7 +533,7 @@ export class PackageService {
     services: ServiceItem[],
     customerId: string,
     input: PackageRequestInput,
-    links: { packageId: string; bundleId: string },
+    opts: BundleOptions,
     createdAt: string,
   ): Observable<Observable<AnyRequest>[]> {
     const { date, startTime, endTime } = input;
@@ -488,7 +553,7 @@ export class PackageService {
           if (!isSlotAvailable(s, lists[k], date, startTime, endTime))
             throw new FlowError('NOT_AVAILABLE');
           const booking: Omit<Booking, 'id'> = {
-            ...links,
+            ...opts.links,
             customerId,
             providerId: pkg.ownerId,
             serviceId: s.id,
@@ -511,8 +576,8 @@ export class PackageService {
     );
   }
 
-  /** يلغي طلبات كتلة لم يكتمل إنشاؤها. */
-  private rollback(kind: RequestKind, created: AnyRequest[]): Observable<unknown> {
+  /** يلغي طلبات كتلة لم يكتمل إنشاؤها (أو فشلت الخطوة التالية بعد إنشائها، كتحويل RFQ). */
+  rollback(kind: RequestKind, created: AnyRequest[]): Observable<unknown> {
     if (!created.length) return of(null);
     const api =
       kind === 'order' ? this.ordersApi : kind === 'rental' ? this.rentalsApi : this.bookingsApi;

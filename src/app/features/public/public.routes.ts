@@ -126,7 +126,23 @@ export const PUBLIC_ROUTES: Routes = [
     data: { ...customer.data, kind: 'booking' },
     loadComponent: requestList,
   },
-  soon('me/rfqs', 6, { canActivate: customerGuards, data: { owner: 6, roles: ['Customer'] } }),
+  // ===== طلبات عروض الأسعار [ملحق §10] =====
+  {
+    path: 'me/rfqs',
+    ...customer,
+    loadComponent: () => import('../rfq/my-rfqs.page').then((m) => m.MyRfqsPage),
+  },
+  {
+    path: 'me/rfqs/new',
+    ...customer,
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('../rfq/rfq-form.page').then((m) => m.RfqFormPage),
+  },
+  {
+    path: 'me/rfqs/:id',
+    ...customer,
+    loadComponent: () => import('../rfq/rfq-details.page').then((m) => m.RfqDetailsPage),
+  },
   { path: 'me/messages', ...customer, loadComponent: inbox },
   // المحادثة لكل الأدوار (رابط إشعار NewMessage). الصفحة نفسها تتحقق أن المستخدم طرف فيها.
   { path: 'chat/:type/:id', canActivate: [authGuard, statusGuard], loadComponent: chat },

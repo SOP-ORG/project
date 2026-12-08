@@ -12,7 +12,7 @@
 }
 
 .muted {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--muted);
   font-weight: 400;
 }
 
@@ -36,24 +36,24 @@ p {
   gap: 12px;
   align-items: center;
   padding: 12px 16px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 12px;
-  background: var(--mat-sys-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
 
   &[data-status='Done'] .chip,
   &[data-done='true'] .chip {
-    background: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
+    background: var(--success-soft);
+    color: var(--success);
   }
 
   &[data-status='Linked'] .chip {
-    background: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
+    background: var(--info-soft);
+    color: var(--info);
   }
 
   &[data-done='true'] h3 {
     text-decoration: line-through;
-    color: var(--mat-sys-on-surface-variant);
+    color: var(--muted);
   }
 }
 
@@ -62,8 +62,8 @@ p {
   border-radius: 999px;
   font-size: 0.75rem;
   white-space: nowrap;
-  background: var(--mat-sys-surface-container-high);
-  color: var(--mat-sys-on-surface);
+  background: var(--neutral-soft);
+  color: var(--text);
 }
 
 .info {
@@ -94,8 +94,8 @@ p {
   gap: 12px;
   align-items: center;
   padding: 16px;
-  border: 1px dashed var(--mat-sys-outline-variant);
-  border-radius: 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
 
   h3 {
     flex-basis: 100%;
@@ -113,12 +113,12 @@ p {
 
 .error {
   flex-basis: 100%;
-  color: var(--mat-sys-error);
+  color: var(--danger);
   font-size: 0.875rem;
 }
 
 .danger {
-  color: var(--mat-sys-error);
+  color: var(--danger);
 }
 
 .figures {
@@ -130,8 +130,8 @@ p {
     display: grid;
     gap: 4px;
     padding: 12px 16px;
-    border-radius: 12px;
-    background: var(--mat-sys-surface-container);
+    border-radius: var(--radius);
+    background: var(--surface);
   }
 
   strong {
@@ -139,24 +139,24 @@ p {
   }
 
   .over strong {
-    color: var(--mat-sys-error);
+    color: var(--danger);
   }
 }
 
 .bar {
   height: 8px;
   border-radius: 999px;
-  background: var(--mat-sys-surface-container-high);
+  background: var(--neutral-soft);
   overflow: hidden;
 
   span {
     display: block;
     height: 100%;
-    background: var(--mat-sys-primary);
+    background: var(--primary);
   }
 
   &.over span {
-    background: var(--mat-sys-error);
+    background: var(--danger);
   }
 }
 
@@ -168,12 +168,12 @@ p {
   td {
     padding: 8px 12px;
     text-align: start;
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    border-bottom: 1px solid var(--border);
   }
 
   th {
     font-weight: 500;
-    color: var(--mat-sys-on-surface-variant);
+    color: var(--muted);
   }
 
   .num {

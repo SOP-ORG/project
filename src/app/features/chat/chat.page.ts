@@ -27,6 +27,7 @@ import {
 } from '../../core/services/booking-change.service';
 import { ChangeSuggestion, ChatService, ThreadType } from '../../core/services/chat.service';
 import { NotificationFeedService } from '../../core/services/notification-feed.service';
+import { rfqBusinessLink } from '../../core/services/rfq.service';
 import { ToastService } from '../../core/services/toast.service';
 import { bookingStartMoment, todayLocal } from '../../core/utils/date.utils';
 import { customerLink, flowErrorKey, ownerLink } from '../../core/utils/request.utils';
@@ -104,7 +105,13 @@ export class ChatPage implements OnInit {
   protected readonly isOwner = computed(() => this.ctx()?.ownerId === this.me()?.id);
   protected readonly backLink = computed(() => {
     const t = this.type();
-    if (t === 'rfq') return this.isOwner() ? '/' : '/me/rfqs';
+    if (t === 'rfq') {
+      // المورّد إلى صفحة طلبات العروض، والعميل إلى تفاصيل طلبه. [ملحق §10]
+      const rfqId = this.id().split('_')[0];
+      return this.isOwner()
+        ? `${rfqBusinessLink(this.me()?.role)}?rfq=${rfqId}`
+        : `/me/rfqs/${rfqId}`;
+    }
     return this.isOwner() ? ownerLink(t) : customerLink(t);
   });
 

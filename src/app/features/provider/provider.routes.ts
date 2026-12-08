@@ -28,7 +28,10 @@ export const PROVIDER_ROUTES: Routes = [
   { path: 'packages/:id/edit', loadComponent: packageForm, canDeactivate: [unsavedChangesGuard] },
   { path: 'bookings', data: { kind: 'booking', perspective: 'owner' }, loadComponent: requestList },
   soon('calendar', 4),
-  soon('rfqs', 6),
+  {
+    path: 'rfqs',
+    loadComponent: () => import('../rfq/open-rfqs.page').then((m) => m.OpenRfqsPage),
+  },
   { path: 'messages', loadComponent: inbox },
   soon('reports', 7),
   soon('**', 1),

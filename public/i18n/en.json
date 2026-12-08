@@ -23,7 +23,8 @@
     "menu": "Menu",
     "more": "More",
     "cartCount": "{{n}} items in cart",
-    "myEvents": "My events"
+    "myEvents": "My events",
+    "myRfqs": "Price requests"
   },
   "sidebar": {
     "home": "Home",
@@ -178,7 +179,13 @@
       "INVITE_NO_ACCOUNT": "No account uses this email. Ask them to sign up first.",
       "INVITE_NOT_CUSTOMER": "Only customer accounts can join an event team.",
       "INVITE_EXISTS": "This person is already on the team.",
-      "LINKED_ELSEWHERE": "This request is already linked to another requirement."
+      "LINKED_ELSEWHERE": "This request is already linked to another requirement.",
+      "RFQ_CLOSED": "This request no longer accepts quotes.",
+      "QUOTE_EXPIRED": "This quote has expired. Ask the supplier to update it.",
+      "NOT_APPROVED": "Your account must be approved before you can send quotes.",
+      "ALREADY_CONVERTED": "This quote was already converted to a request.",
+      "INVALID_RFQ": "Check the dates: the quote deadline must be today or later and not after the event.",
+      "INVALID_QUOTE": "Enter a price above zero, details, and a validity date from today."
     }
   },
   "validation": {
@@ -536,6 +543,19 @@
     "EventReminder": {
       "title": "Event coming up",
       "body": "{{name}} is in {{days}} day(s). Check what is still missing."
+    },
+    "NewQuote": {
+      "title": "New quote",
+      "body": "{{business}} sent a quote for {{title}}."
+    },
+    "QuoteAccepted": {
+      "title": "Your quote won",
+      "body": "The customer accepted your quote for {{title}}. Convert it to a request."
+    },
+    "QuoteRejected": {
+      "title": "Quote update",
+      "body": "Your quote for {{title}} was not selected.",
+      "body_withdrawn": "{{business}} withdrew from {{title}}. You can accept another valid quote."
     }
   },
   "upload": {
@@ -981,5 +1001,99 @@
     "myReviews": "My reviews",
     "noReviews": "You have not reviewed any linked request yet.",
     "noComment": "No comment."
+  },
+  "rfq": {
+    "myTitle": "Price requests",
+    "new": "New price request",
+    "intro": "Describe what you need, and suppliers send you competing quotes.",
+    "none": "You have not sent any price requests yet.",
+    "notFound": "This request does not exist or is not yours.",
+    "status": {
+      "Open": "Open",
+      "Closed": "Closed",
+      "Awarded": "Awarded"
+    },
+    "statusHint": {
+      "Open": "Suppliers can send or update quotes until the deadline. You can accept a quote any time.",
+      "Closed": "No new quotes. You can still accept a valid quote.",
+      "Awarded": "You accepted a quote. The supplier will turn it into a request for you to pay."
+    },
+    "quoteStatus": {
+      "Submitted": "Waiting",
+      "Accepted": "Accepted",
+      "Rejected": "Not selected"
+    },
+    "quoteExpired": "Expired",
+    "eventDate": "Event date",
+    "deadline": "Quote deadline",
+    "budget": "Budget",
+    "budgetOptional": "Budget (optional)",
+    "budgetMin": "The budget cannot be negative.",
+    "quotesN": "{{n}} quotes",
+    "quotesTitle": "Quotes ({{n}})",
+    "noQuotes": "No quotes yet. Suppliers see your request now.",
+    "formHint": "Suppliers see the title, description, dates and budget. Keep contact details for the chat.",
+    "titleLabel": "What do you need?",
+    "description": "Details",
+    "descriptionHint": "Quantities, style, location, and anything else that affects the price.",
+    "deadlineHint": "Last day suppliers can send quotes.",
+    "deadlineAfterEvent": "The quote deadline cannot be after the event date.",
+    "forEvent": "For event",
+    "noEvent": "No event",
+    "openEvent": "Open event",
+    "publish": "Publish request",
+    "created": "Request published.",
+    "cheapest": "Lowest price",
+    "overBudgetBy": "Over your budget by {{amount}}",
+    "validUntil": "Valid until {{date}}",
+    "chat": "Chat",
+    "accept": "Accept quote",
+    "acceptTitle": "Accept this quote?",
+    "acceptMessage": "You will accept the quote from {{business}}. The other quotes will be declined.",
+    "accepted": "Quote accepted.",
+    "viewRequest": "View request",
+    "waitingConversion": "Waiting for the supplier to create the request.",
+    "businessTitle": "Price requests",
+    "viewOpen": "Open ({{n}})",
+    "viewMine": "My quotes ({{n}})",
+    "noneOpen": "No open price requests right now.",
+    "noneMine": "You have not sent any quotes.",
+    "myQuote": "My quote",
+    "sendQuote": "Send quote",
+    "editQuote": "Edit quote",
+    "submitQuote": "Save quote",
+    "price": "Total price",
+    "validUntilLabel": "Valid until",
+    "details": "What the price includes",
+    "detailsHint": "Items, quantities, what is included and what is not.",
+    "quoteSent": "Quote saved.",
+    "chatCustomer": "Chat with customer",
+    "wonHint": "The customer accepted your quote. Create the request, or withdraw if you cannot deliver.",
+    "convert": "Convert to request",
+    "converted": "Converted to a request.",
+    "convertedToast": "Request created. The customer can pay now.",
+    "withdraw": "Withdraw",
+    "withdrawTitle": "Withdraw from this request?",
+    "withdrawMessage": "The customer will be told and can accept another quote. This cannot be undone.",
+    "withdrawn": "You withdrew from this request.",
+    "convertTitle": "Convert to request",
+    "convertHint": "Choose the items and dates. The items share the agreed price of {{price}}.",
+    "convertExtras": "Delivery fee and refundable deposit are added on top, as in packages. Availability is checked first.",
+    "offerType": "Type",
+    "offer": {
+      "sale": "Sale",
+      "rent": "Rental"
+    },
+    "items": "Items",
+    "item": "Item",
+    "addItem": "Add item",
+    "noItems": "You have no items of this type.",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "address": "Customer address",
+    "noAddress": "The customer has no saved address. Ask them in the chat to add one.",
+    "date": "Date",
+    "guests": "Guests",
+    "location": "Location (optional)"
   }
 }

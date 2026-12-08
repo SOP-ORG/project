@@ -30,7 +30,13 @@ export type FlowErrorCode =
   | 'INVITE_NO_ACCOUNT'
   | 'INVITE_NOT_CUSTOMER'
   | 'INVITE_EXISTS'
-  | 'LINKED_ELSEWHERE';
+  | 'LINKED_ELSEWHERE'
+  | 'RFQ_CLOSED'
+  | 'QUOTE_EXPIRED'
+  | 'NOT_APPROVED'
+  | 'ALREADY_CONVERTED'
+  | 'INVALID_RFQ'
+  | 'INVALID_QUOTE';
 
 export class FlowError extends Error {
   constructor(readonly code: FlowErrorCode) {

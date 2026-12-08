@@ -21,7 +21,8 @@
     "dashboard": "Dashboard",
     "myAccount": "My account",
     "menu": "Menu",
-    "more": "More"
+    "more": "More",
+    "cartCount": "{{n}} items in cart"
   },
   "sidebar": {
     "home": "Home",
@@ -96,7 +97,12 @@
     "backHome": "Back to home",
     "loading": "Loading...",
     "unsavedTitle": "Unsaved changes",
-    "unsavedMessage": "You have unsaved changes. Leave and lose them?"
+    "unsavedMessage": "You have unsaved changes. Leave and lose them?",
+    "next": "Next",
+    "all": "All",
+    "remove": "Remove",
+    "loadMore": "Load more",
+    "empty": "Nothing here yet."
   },
   "account": {
     "pendingTitle": "Your account is under review",
@@ -131,7 +137,29 @@
     "forbidden": "You don't have permission to do this.",
     "rateLimited": "Too many requests. Wait a moment and try again.",
     "server": "Something went wrong on the server. Try again later.",
-    "generic": "Something went wrong. Try again."
+    "generic": "Something went wrong. Try again.",
+    "auth": {
+      "invalidCredentials": "Wrong email or password.",
+      "emailInUse": "This email is already registered.",
+      "weakPassword": "Password is too weak: at least 6 characters.",
+      "noProfile": "The Firebase account exists but its profile is missing. Contact the admin."
+    },
+    "face": {
+      "NO_FACE": "No face found in the photo. Move closer and try again.",
+      "MANY_FACES": "More than one face in the photo. Only you should appear.",
+      "NO_MATCH": "We couldn't recognize you. Try again or log in with email.",
+      "RATE_LIMIT": "The recognition service is busy. Wait a second and try again.",
+      "SERVICE": "Couldn't reach the face recognition service. Log in with email and password."
+    },
+    "flow": {
+      "INVALID_TRANSITION": "The request status changed. Refresh the page and try again.",
+      "NOT_AVAILABLE": "Not available right now: the quantity or time is held by another request.",
+      "NOT_ENOUGH_TIME": "Not enough time left before the start to pay.",
+      "PAYMENT_EXPIRED": "The payment deadline for this request has passed.",
+      "NOT_PAID": "Can't complete before the payment is received.",
+      "METHOD_NOT_ALLOWED": "This payment method isn't available for this kind of request.",
+      "TOO_EARLY": "Can't complete before the booking ends."
+    }
   },
   "validation": {
     "required": "This field is required.",
@@ -147,6 +175,302 @@
     "positivePrice": "The price must be greater than zero.",
     "weeklyPrice": "The weekly price must be less than {{max}} (7 × daily).",
     "minGuests": "Minimum {{min}} guests.",
-    "maxGuests": "Maximum {{max}} guests."
+    "maxGuests": "Maximum {{max}} guests.",
+    "minLength": "Enter at least {{n}} characters.",
+    "passwordMismatch": "Passwords don't match.",
+    "hoursRange": "Enter between 1 and 72 hours."
+  },
+  "camera": {
+    "start": "Start camera",
+    "retake": "Retake",
+    "capture": "Capture",
+    "preview": "Captured photo",
+    "denied": "Camera access was blocked. Allow it in your browser settings.",
+    "unavailable": "No camera is available on this device."
+  },
+  "auth": {
+    "loginTitle": "Log in",
+    "withFace": "With your face",
+    "withEmail": "With email and password",
+    "faceHint": "Start the camera, look straight at it in good light, then capture.",
+    "email": "Email",
+    "password": "Password",
+    "checking": "Checking...",
+    "noAccount": "Don't have an account?",
+    "createAccount": "Create account",
+    "registerTitle": "Create a new account",
+    "stepAccount": "Account details",
+    "accountType": "Account type",
+    "fullName": "Full name",
+    "phone": "Phone number",
+    "confirmPassword": "Confirm password",
+    "stepBusiness": "Business",
+    "businessHint": "This appears on your public profile once the account is approved.",
+    "businessName": "Business name",
+    "description": "Description",
+    "city": "City",
+    "location": "Address",
+    "coveredAreas": "Areas served",
+    "coveredAreasHint": "Separate with commas, e.g. Amman, Zarqa",
+    "website": "Website (optional)",
+    "stepFace": "Face enrollment",
+    "faceEnrollHint": "Enroll your face to log in with one look. You can skip and use email and password.",
+    "faceSaved": "Your face was saved.",
+    "skipFace": "Skip",
+    "stepConfirm": "Confirm",
+    "confirmHint": "Review your details, then create the account.",
+    "businessPendingNote": "Company and provider accounts need admin approval before customers can see them.",
+    "saving": "Creating account...",
+    "haveAccount": "Already have an account?"
+  },
+  "admin": {
+    "businessesTitle": "Companies and providers",
+    "registeredAt": "Registered on",
+    "approve": "Approve",
+    "suspend": "Suspend",
+    "reactivate": "Reactivate",
+    "approved": "Account approved.",
+    "suspended": "Account suspended, and its unpaid requests were cancelled.",
+    "suspendTitle": "Suspend this account?",
+    "suspendMessage": "Its listings disappear from browsing and its unpaid requests are cancelled. Confirmed requests stay for you to follow up."
+  },
+  "catalog": {
+    "productsTitle": "Equipment",
+    "productsSubtitle": "Buy or rent event equipment from approved companies.",
+    "serviceTitle": "Services",
+    "serviceSubtitle": "Photography, styling, sound and lighting, and more.",
+    "venueTitle": "Venues",
+    "venueSubtitle": "Halls for conferences, weddings and exhibitions.",
+    "cateringTitle": "Catering",
+    "cateringSubtitle": "Food and hospitality menus priced per person.",
+    "searchPlaceholder": "Search by name or description",
+    "category": "Category",
+    "sort": "Sort",
+    "sort_newest": "Newest",
+    "sort_priceAsc": "Price: low to high",
+    "sort_priceDesc": "Price: high to low",
+    "sort_rating": "Top rated",
+    "offerType": "Offer type",
+    "resultCount": "{{n}} results",
+    "noResults": "No matching results. Try changing the filters.",
+    "notFound": "This item doesn't exist or is no longer available.",
+    "backToProducts": "Back to equipment",
+    "image": "Image {{n}}",
+    "description": "Description",
+    "specifications": "Specifications",
+    "rentalTerms": "Rental terms",
+    "browseOnly": "Ordering is available to customer accounts only.",
+    "availableNow": "Available now: {{n}}",
+    "availableForPeriod": "Available for these dates: {{n}}",
+    "quantity": "Quantity",
+    "startDate": "From",
+    "endDate": "To",
+    "guests": "Guests",
+    "amenities": "Amenities",
+    "menu": "Menu",
+    "tiers": "Packages",
+    "workingHours": "Working hours",
+    "workingDays": "Working days",
+    "maxGuests": "Max capacity",
+    "minOrder": "Minimum guests",
+    "coveredAreas": "Areas served",
+    "bookingTerms": "Booking terms"
+  },
+  "offer": {
+    "sale": "Buy",
+    "rent": "Rent",
+    "both": "Buy or rent"
+  },
+  "price": {
+    "perDay": "/ day",
+    "perWeek": "/ week",
+    "perHour": "/ hour",
+    "perBooking": "/ booking",
+    "perPerson": "/ person"
+  },
+  "condition": {
+    "New": "New",
+    "Excellent": "Excellent",
+    "Good": "Good",
+    "Fair": "Fair"
+  },
+  "cost": {
+    "total": "Total",
+    "rental": "Rental ({{days}} days)",
+    "rentalOnly": "Rental",
+    "deposit": "Deposit (refundable)",
+    "delivery": "Delivery",
+    "days": "{{n}} days",
+    "summary": "Summary",
+    "items": "Items",
+    "booking": "Booking"
+  },
+  "cart": {
+    "title": "Cart",
+    "empty": "Your cart is empty.",
+    "add": "Add to cart",
+    "addRental": "Add rental to cart",
+    "added": "Added to cart.",
+    "fromCompany": "Company {{n}}",
+    "rentIncludes": "Includes deposit and delivery.",
+    "decrease": "Decrease quantity",
+    "increase": "Increase quantity",
+    "deliveryOnce": "One delivery fee for this company's purchases: {{fee}}",
+    "splitNote": "Each company receives its own order, and each rental is sent separately.",
+    "checkout": "Continue"
+  },
+  "checkout": {
+    "title": "Review your order",
+    "address": "Delivery address",
+    "addressLabel": "Address name (home, venue...)",
+    "street": "Street",
+    "details": "More details (optional)",
+    "saveAddress": "Save address",
+    "newAddress": "New address",
+    "willCreate": "This sends {{orders}} purchase order(s) and {{rentals}} rental request(s).",
+    "noPaymentNow": "You won't pay now. Once the company approves, the payment deadline starts and you're notified.",
+    "send": "Send requests",
+    "submittedTitle": "Your requests were sent",
+    "submittedBody": "The companies will review and reply. Track them in your account and pay after approval.",
+    "viewOrders": "Purchase orders ({{n}})",
+    "viewRentals": "Rentals ({{n}})",
+    "continueShopping": "Continue shopping"
+  },
+  "booking": {
+    "bookNow": "Book now",
+    "title": "Book: {{name}}",
+    "date": "Date",
+    "guests": "Guests",
+    "startTime": "From",
+    "endTime": "To",
+    "halfHour": "Pick times in 30-minute steps.",
+    "minOneHour": "Hourly bookings are at least one hour.",
+    "outsideWorkingTime": "This time is outside the provider's working days or hours.",
+    "tooSoon": "Bookings must start at least two hours from now.",
+    "slotFull": "This time is fully booked. Pick another.",
+    "slotFree": "This time is available right now.",
+    "noTier": "No package",
+    "defaultMenu": "Base price",
+    "location": "Service location",
+    "notes": "Notes",
+    "send": "Send booking request",
+    "noPaymentYet": "You won't pay now. Payment comes after the provider approves.",
+    "sent": "Booking request sent.",
+    "units_perHour": "{{n}} hours",
+    "units_perBooking": "One booking",
+    "units_perPerson": "{{n}} people"
+  },
+  "approve": {
+    "title": "Approve request",
+    "rejectTitle": "Reject request",
+    "hint": "Set the payment deadline. If the start is sooner, the deadline ends at the start.",
+    "hours": "Payment deadline (hours)",
+    "reason": "Reason for rejection",
+    "confirm": "Approve",
+    "reject": "Reject"
+  },
+  "pay": {
+    "title": "Payment",
+    "timeLeft": "Time left to pay:",
+    "deadlinePassed": "The payment deadline has passed.",
+    "payNow": "Pay now",
+    "method": "Payment method",
+    "Card": "Card",
+    "Wallet": "E-wallet",
+    "CashOnDelivery": "Cash on delivery",
+    "cashNote": "Your order is confirmed now and you pay the courier on delivery.",
+    "fakeNote": "Test payment: no card details are requested.",
+    "confirm": "Confirm payment",
+    "notFound": "Request not found.",
+    "notAwaiting": "This request isn't awaiting payment.",
+    "backToRequests": "Back to my requests",
+    "successTitle": "Payment complete",
+    "successBody": "Your request is confirmed and the owner was notified.",
+    "cashConfirmedTitle": "Order confirmed",
+    "cashConfirmedBody": "You'll pay on delivery."
+  },
+  "requests": {
+    "orderTitle": "Purchase orders",
+    "rentalTitle": "My rentals",
+    "bookingTitle": "My bookings",
+    "orderOwnerTitle": "Purchase orders",
+    "rentalOwnerTitle": "Rentals",
+    "bookingOwnerTitle": "Bookings",
+    "open": "Open",
+    "createdAt": "Sent on",
+    "rejectReason": "Reason",
+    "cashOnDelivery": "Cash on delivery: payment not collected yet.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "deliver": "Mark delivered",
+    "deliverCash": "Delivered and paid",
+    "complete": "Complete",
+    "cancel": "Cancel request",
+    "cancelTitle": "Cancel this request?",
+    "cancelMessage": "The request is cancelled and the owner is notified. This can't be undone.",
+    "deliverTitle": "Confirm delivery",
+    "deliverMessage": "Was the order delivered to the customer?",
+    "deliverCashMessage": "Was the order delivered and the cash collected?",
+    "approved": "Request approved. The payment deadline has started.",
+    "rejected": "Request rejected.",
+    "cancelled": "Request cancelled.",
+    "delivered": "Delivery recorded.",
+    "completed": "Request completed.",
+    "noneOpen": "No open requests.",
+    "none": "No requests yet.",
+    "browse": "Browse"
+  },
+  "cancelReason": {
+    "customer": "Cancelled by the customer.",
+    "paymentTimeout": "The payment deadline passed.",
+    "ownerNoResponse": "The owner didn't respond in time.",
+    "customerSuspended": "The customer account is suspended.",
+    "ownerSuspended": "The supplier's account is suspended."
+  },
+  "notifications": {
+    "RequestReceived": {
+      "title": "New request",
+      "body": "You received a new request #{{id}}."
+    },
+    "RequestApproved": {
+      "title": "Request approved",
+      "body": "Your request {{id}} was approved. Pay before the deadline."
+    },
+    "RequestRejected": {
+      "title": "Request rejected",
+      "body": "Your request {{id}} was rejected: {{reason}}"
+    },
+    "RequestCancelled": {
+      "title": "Request cancelled",
+      "body": "Request {{id}} was cancelled."
+    },
+    "PaymentReceived": {
+      "title": "Payment received",
+      "body": "The customer paid for request {{id}}."
+    },
+    "Expired": {
+      "title": "Request expired",
+      "body": "Request {{id}} expired."
+    },
+    "Delivered": {
+      "title": "Delivered",
+      "body": "Your request {{id}} was delivered."
+    },
+    "Completed": {
+      "title": "Request completed",
+      "body": "Request {{id}} is complete. You can rate it now."
+    },
+    "AccountApproved": {
+      "title": "Account approved",
+      "body": "Your account is now visible to customers."
+    },
+    "AccountSuspended": {
+      "title": "Account suspended",
+      "body": "Contact the admin to learn why."
+    },
+    "NewBusinessPending": {
+      "title": "Account awaiting approval",
+      "body": "{{name}} registered and needs your approval."
+    }
   }
 }

@@ -1,0 +1,95 @@
+<section [class]="isOwner() ? '' : 'container page'">
+  <header class="head">
+    @if (isOwner()) {
+      <h2>{{ 'requests.' + kind() + 'OwnerTitle' | translate }}</h2>
+    } @else {
+      <h1>{{ 'requests.' + kind() + 'Title' | translate }}</h1>
+    }
+    <mat-button-toggle-group [value]="filter()" (change)="filter.set($event.value)">
+      <mat-button-toggle value="open">{{ 'requests.open' | translate }}</mat-button-toggle>
+      <mat-button-toggle value="all">{{ 'common.all' | translate }}</mat-button-toggle>
+    </mat-button-toggle-group>
+  </header>
+
+  @if (loaded()) {
+    @for (row of visible(); track row.r.id) {
+      <article class="card">
+        <div class="info">
+          <h3>{{ row.title }}</h3>
+          @switch (kind()) {
+            @case ('rental') {
+              <p class="muted">
+                {{ asRental(row.r).startDate | localDate }} ← {{ asRental(row.r).endDate | localDate }} ·
+                {{ 'catalog.quantity' | translate }}: {{ asRental(row.r).quantity }}
+              </p>
+            }
+            @case ('booking') {
+              <p class="muted">
+                {{ asBooking(row.r).date | localDate }} ·
+                <span dir="ltr">{{ asBooking(row.r).startTime }} – {{ asBooking(row.r).endTime }}</span> ·
+                {{ 'booking.guests' | translate }}: {{ asBooking(row.r).guests }}
+              </p>
+            }
+          }
+          <p class="muted small">
+            #{{ row.r.id }} · {{ 'requests.createdAt' | translate }} {{ row.r.createdAt | localDate: 'dateTime' }}
+          </p>
+
+          @if (row.r.rejectReason && row.r.status === 'Rejected') {
+            <p class="danger">{{ 'requests.rejectReason' | translate }}: {{ row.r.rejectReason }}</p>
+          }
+          @if (row.r.cancelReason && (row.r.status === 'Cancelled' || row.r.status === 'Expired')) {
+            <p class="muted">{{ 'cancelReason.' + row.r.cancelReason | translate }}</p>
+          }
+          @if (isCashPending(row.r)) {
+            <p class="muted">{{ 'requests.cashOnDelivery' | translate }}</p>
+          }
+          @if (showCountdown(row.r)) {
+            <app-payment-countdown
+              [deadline]="row.r.paymentDeadline!"
+              [payLink]="isOwner() ? null : '/pay/' + kind() + '/' + row.r.id"
+            />
+          }
+        </div>
+
+        <div class="side">
+          <app-status-badge [status]="row.r.status" />
+          <span class="amount">{{ row.r.totalCost | money }}</span>
+          <div class="actions">
+            @if (isOwner() && row.r.status === 'Pending') {
+              <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="approve(row)">
+                {{ 'requests.approve' | translate }}
+              </button>
+              <button mat-stroked-button class="danger" [disabled]="busyId() === row.r.id" (click)="reject(row)">
+                {{ 'requests.reject' | translate }}
+              </button>
+            }
+            @if (canDeliver(row.r)) {
+              <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="deliver(row)">
+                {{ (isCashPending(row.r) ? 'requests.deliverCash' : 'requests.deliver') | translate }}
+              </button>
+            }
+            @if (canComplete(row.r)) {
+              <button mat-stroked-button [disabled]="busyId() === row.r.id" (click)="complete(row)">
+                {{ 'requests.complete' | translate }}
+              </button>
+            }
+            @if (canCancel(row.r)) {
+              <button mat-button class="danger" [disabled]="busyId() === row.r.id" (click)="cancel(row)">
+                {{ 'requests.cancel' | translate }}
+              </button>
+            }
+          </div>
+        </div>
+      </article>
+    } @empty {
+      <app-empty-state icon="receipt_long" [message]="filter() === 'open' ? 'requests.noneOpen' : 'requests.none'">
+        @if (!isOwner()) {
+          <a mat-stroked-button [routerLink]="kind() === 'booking' ? '/services' : '/products'">
+            {{ 'requests.browse' | translate }}
+          </a>
+        }
+      </app-empty-state>
+    }
+  }
+</section>

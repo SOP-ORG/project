@@ -1,9 +1,18 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { Auth, authState, signInWithEmailAndPassword, signOut } from '@angular/fire/auth';
+import {
+  Auth,
+  authState,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+} from '@angular/fire/auth';
 import { Router } from '@angular/router';
-import { catchError, from, map, Observable, of, shareReplay, switchMap, take, tap } from 'rxjs';
-import { Role, User } from '../models';
+import { catchError, from, map, Observable, of, shareReplay, switchMap, take, tap, throwError } from 'rxjs';
+import { BusinessProfile, Role, User } from '../models';
+import { nowIso } from '../utils/date.utils';
 import { UsersApiService } from './api';
+import { FaceAuthService, FaceError } from './face-auth.service';
+import { NotificationService } from './notification.service';
 
 /** الصفحة الرئيسية لكل دور بعد الدخول. */
 export function homeRouteFor(role: Role | null | undefined): string {
@@ -19,15 +28,28 @@ export function homeRouteFor(role: Role | null | undefined): string {
   }
 }
 
+export interface RegisterInput {
+  fullName: string;
+  email: string;
+  phone: string;
+  password: string;
+  role: Exclude<Role, 'Admin'>;
+  business?: BusinessProfile;
+  /** من FaceAuthService.enroll (اختياري: يمكن التسجيل بدون وجه والدخول بالإيميل). */
+  faceToken?: string;
+}
+
 /**
- * الدخول والخروج عبر Firebase، وسجل User الحالي من MockAPI.
- * التسجيل والدخول بالوجه (FaceAuthService) يُبنيان في المرحلة 2 فوق هذه الخدمة.
+ * الدخول والخروج والتسجيل عبر Firebase، وسجل User الحالي من MockAPI.
+ * الدخول بالوجه: Face++ يتعرّف على الوجه، ثم ندخل Firebase ببيانات صاحبه. [الدليل: الدخول بالوجه]
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly auth = inject(Auth);
   private readonly usersApi = inject(UsersApiService);
   private readonly router = inject(Router);
+  private readonly face = inject(FaceAuthService);
+  private readonly notifications = inject(NotificationService);
 
   private readonly _currentUser = signal<User | null>(null);
   readonly currentUser = this._currentUser.asReadonly();
@@ -36,7 +58,14 @@ export class AuthService {
 
   /** آخر حالة: Firebase جاهز وسجل المستخدم جُلب (أو null). */
   private readonly state$: Observable<User | null> = authState(this.auth).pipe(
-    switchMap((fbUser) => (fbUser ? this.fetchUser(fbUser.uid) : of(null))),
+    switchMap((fbUser) =>
+      fbUser
+        ? this.fetchUser(fbUser.uid).pipe(
+            // أثناء التسجيل قد يصل هذا الجلب قبل إنشاء سجل users، فلا نمسح المستخدم الذي ضبطه register.
+            map((user) => user ?? (this._currentUser()?.firebaseUid === fbUser.uid ? this._currentUser() : null)),
+          )
+        : of(null),
+    ),
     tap((user) => this._currentUser.set(user)),
     shareReplay({ bufferSize: 1, refCount: false }),
   );
@@ -56,6 +85,55 @@ export class AuthService {
     return from(signInWithEmailAndPassword(this.auth, email, password)).pipe(
       switchMap((cred) => this.fetchUser(cred.user.uid)),
       tap((user) => this._currentUser.set(user)),
+    );
+  }
+
+  /** الدخول بالوجه: صورة ← face_token ← سجل المستخدم ← Firebase. */
+  signInWithFace(imageDataUrl: string): Observable<User | null> {
+    return this.face.identify(imageDataUrl).pipe(
+      switchMap((faceToken) => this.usersApi.getAll({ faceToken })),
+      switchMap((users) => {
+        const user = users[0];
+        // وجه مسجّل في FaceSet دون حساب (تسجيل لم يكتمل): نعامله كعدم تطابق.
+        if (!user) return throwError(() => new FaceError('NO_MATCH'));
+        return this.signIn(user.email, user.password);
+      }),
+    );
+  }
+
+  /**
+   * التسجيل: Firebase ← سجل users في MockAPI ← إشعار الأدمن للشركة والمزوّد.
+   * العميل Approved مباشرة، والشركة والمزوّد Pending حتى يعتمدهما الأدمن. [الدليل + ملحق §3.2]
+   */
+  register(input: RegisterInput): Observable<User> {
+    const isBusiness = input.role !== 'Customer';
+    return from(createUserWithEmailAndPassword(this.auth, input.email, input.password)).pipe(
+      switchMap((cred) =>
+        this.usersApi.create({
+          firebaseUid: cred.user.uid,
+          email: input.email,
+          password: input.password,
+          fullName: input.fullName,
+          phone: input.phone,
+          role: input.role,
+          status: isBusiness ? 'Pending' : 'Approved',
+          faceToken: input.faceToken,
+          addresses: [],
+          wishlist: [],
+          business: isBusiness ? input.business : undefined,
+          createdAt: nowIso(),
+        }),
+      ),
+      tap((user) => this._currentUser.set(user)),
+      switchMap((user) =>
+        isBusiness
+          ? this.notifications
+              .sendToAdmins('NewBusinessPending', '/admin/businesses', {
+                name: user.business?.name ?? user.fullName,
+              })
+              .pipe(map(() => user))
+          : of(user),
+      ),
     );
   }
 

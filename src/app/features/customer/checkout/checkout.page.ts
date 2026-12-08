@@ -1,0 +1,178 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
+import { Router, RouterLink } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
+import { Address } from '../../../core/models';
+import { UsersApiService } from '../../../core/services/api';
+import { AuthService } from '../../../core/services/auth.service';
+import { CartService } from '../../../core/services/cart.service';
+import { RequestFlowService } from '../../../core/services/request-flow.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { flowErrorKey } from '../../../core/utils/request.utils';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+
+export interface SubmittedState {
+  orders: number;
+  rentals: number;
+}
+
+/**
+ * مراجعة الطلب وإرساله (بدون دفع). [الدليل: 11 + 12 + 31]
+ * الدفع يأتي بعد موافقة الشركة من صفحة «طلباتي».
+ */
+@Component({
+  selector: 'app-checkout-page',
+  imports: [
+    FormsModule,
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatRadioModule,
+    MatIconModule,
+    TranslatePipe,
+    MoneyPipe,
+    EmptyStateComponent,
+  ],
+  template: `
+    <section class="container page">
+      <h1>{{ 'checkout.title' | translate }}</h1>
+
+      @if (cart.items().length === 0) {
+        <app-empty-state icon="shopping_cart" message="cart.empty">
+          <a mat-flat-button routerLink="/products">{{ 'home.browseProducts' | translate }}</a>
+        </app-empty-state>
+      } @else {
+        <div class="layout">
+          <div class="panel">
+            <h2>{{ 'checkout.address' | translate }}</h2>
+            @if (addresses().length) {
+              <mat-radio-group class="addresses" [(ngModel)]="addressId">
+                @for (a of addresses(); track a.id) {
+                  <mat-radio-button [value]="a.id">
+                    <b>{{ a.label }}</b> — {{ a.city }}، {{ a.street }}
+                  </mat-radio-button>
+                }
+              </mat-radio-group>
+            }
+
+            @if (showAddressForm() || !addresses().length) {
+              <form class="address-form" [formGroup]="addressForm" (ngSubmit)="saveAddress()">
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'checkout.addressLabel' | translate }}</mat-label>
+                  <input matInput formControlName="label" />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'auth.city' | translate }}</mat-label>
+                  <input matInput formControlName="city" />
+                </mat-form-field>
+                <mat-form-field appearance="outline" class="wide">
+                  <mat-label>{{ 'checkout.street' | translate }}</mat-label>
+                  <input matInput formControlName="street" />
+                </mat-form-field>
+                <mat-form-field appearance="outline" class="wide">
+                  <mat-label>{{ 'checkout.details' | translate }}</mat-label>
+                  <input matInput formControlName="details" />
+                </mat-form-field>
+                <div class="wide">
+                  <button mat-stroked-button type="submit" [disabled]="addressForm.invalid || savingAddress()">
+                    {{ 'checkout.saveAddress' | translate }}
+                  </button>
+                </div>
+              </form>
+            } @else {
+              <button mat-button (click)="showAddressForm.set(true)">
+                <mat-icon>add_location_alt</mat-icon>{{ 'checkout.newAddress' | translate }}
+              </button>
+            }
+          </div>
+
+          <aside class="panel">
+            <h2>{{ 'cost.summary' | translate }}</h2>
+            <p>{{ 'checkout.willCreate' | translate: { orders: orderCount(), rentals: rentalCount() } }}</p>
+            <p class="amount">{{ 'cost.total' | translate }}: {{ cart.total() | money }}</p>
+            <p class="muted note">{{ 'checkout.noPaymentNow' | translate }}</p>
+            <button mat-flat-button class="full" [disabled]="!addressId() || sending()" (click)="submit()">
+              <mat-icon>send</mat-icon>{{ 'checkout.send' | translate }}
+            </button>
+          </aside>
+        </div>
+      }
+    </section>
+  `,
+  styleUrl: '../customer.scss',
+})
+export class CheckoutPage {
+  protected readonly cart = inject(CartService);
+  private readonly auth = inject(AuthService);
+  private readonly usersApi = inject(UsersApiService);
+  private readonly flow = inject(RequestFlowService);
+  private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
+
+  protected readonly addresses = computed<Address[]>(() => this.auth.currentUser()?.addresses ?? []);
+  protected readonly addressId = signal(this.addresses()[0]?.id ?? '');
+  protected readonly showAddressForm = signal(false);
+  protected readonly savingAddress = signal(false);
+  protected readonly sending = signal(false);
+
+  protected readonly orderCount = computed(() => this.cart.groups().filter((g) => g.buy.length).length);
+  protected readonly rentalCount = computed(() => this.cart.groups().reduce((s, g) => s + g.rent.length, 0));
+
+  protected readonly addressForm = inject(FormBuilder).nonNullable.group({
+    label: ['', Validators.required],
+    city: ['', Validators.required],
+    street: ['', Validators.required],
+    details: [''],
+  });
+
+  protected saveAddress(): void {
+    const user = this.auth.currentUser();
+    if (!user || this.addressForm.invalid) return;
+    const v = this.addressForm.getRawValue();
+    const address: Address = {
+      id: crypto.randomUUID(),
+      label: v.label.trim(),
+      city: v.city.trim(),
+      street: v.street.trim(),
+      details: v.details.trim() || undefined,
+    };
+    this.savingAddress.set(true);
+    this.usersApi.patch(user.id, { addresses: [...(user.addresses ?? []), address] }).subscribe({
+      next: (updated) => {
+        this.auth.setCurrentUser(updated);
+        this.addressId.set(address.id);
+        this.addressForm.reset();
+        this.showAddressForm.set(false);
+        this.savingAddress.set(false);
+      },
+      error: () => this.savingAddress.set(false),
+    });
+  }
+
+  protected submit(): void {
+    const user = this.auth.currentUser();
+    if (!user || !this.addressId()) return;
+    this.sending.set(true);
+    const groups = this.cart.groups();
+    this.flow.submitCart(user.id, this.addressId(), groups).subscribe({
+      next: (res) => {
+        this.cart.clear();
+        const state: SubmittedState = { orders: res.orders.length, rentals: res.rentals.length };
+        void this.router.navigateByUrl('/checkout/submitted', { state });
+      },
+      error: (err: unknown) => {
+        // بعض الطلبات ربما أُنشئت قبل الخطأ؛ السلة تبقى، والعميل يراجع «طلباتي».
+        this.sending.set(false);
+        this.toast.error(flowErrorKey(err));
+      },
+    });
+  }
+}

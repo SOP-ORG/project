@@ -38,8 +38,14 @@
     [matTooltip]="'nav.cart' | translate"
     [attr.aria-label]="'nav.cart' | translate"
   >
-    <!-- عدّاد السلة يُضاف عند بناء CartService (العضو 3) -->
-    <mat-icon>shopping_cart</mat-icon>
+    <mat-icon
+      aria-hidden="false"
+      [matBadge]="cart.count() || null"
+      matBadgeSize="small"
+      matBadgeColor="primary"
+      [matBadgeDescription]="'nav.cartCount' | translate: { n: cart.count() }"
+      >shopping_cart</mat-icon
+    >
   </a>
   <!-- NotificationBellComponent هنا (العضو 6) -->
   <app-language-switcher />

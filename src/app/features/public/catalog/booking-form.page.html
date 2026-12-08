@@ -1,0 +1,105 @@
+<section class="container page">
+  @if (notFound()) {
+    <app-empty-state icon="event_busy" message="catalog.notFound">
+      <a mat-stroked-button [routerLink]="base()">{{ 'common.back' | translate }}</a>
+    </app-empty-state>
+  } @else if (service(); as s) {
+    <header class="page-head">
+      <h1>{{ 'booking.title' | translate: { name: s.name } }}</h1>
+      <p class="muted">
+        {{ 'catalog.workingHours' | translate }}: <span dir="ltr">{{ s.openTime }} – {{ s.closeTime }}</span>
+      </p>
+    </header>
+
+    <div class="details">
+      <form class="panel" [formGroup]="form" (ngSubmit)="submit()">
+        <div class="two">
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'booking.date' | translate }}</mat-label>
+            <input matInput type="date" [min]="today" formControlName="date" />
+            @if (form.controls.date.invalid) {
+              <mat-error>{{ 'validation.futureDate' | translate: form.controls.date.getError('futureDate') }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'booking.guests' | translate }}</mat-label>
+            <input matInput type="number" min="1" formControlName="guests" />
+            @if (form.controls.guests.hasError('minGuests')) {
+              <mat-error>{{ 'validation.minGuests' | translate: form.controls.guests.getError('minGuests') }}</mat-error>
+            } @else if (form.controls.guests.hasError('maxGuests')) {
+              <mat-error>{{ 'validation.maxGuests' | translate: form.controls.guests.getError('maxGuests') }}</mat-error>
+            } @else if (form.controls.guests.invalid) {
+              <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="two">
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'booking.startTime' | translate }}</mat-label>
+            <input matInput type="time" step="1800" formControlName="startTime" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'booking.endTime' | translate }}</mat-label>
+            <input matInput type="time" step="1800" formControlName="endTime" />
+          </mat-form-field>
+        </div>
+        @if (form.hasError('timeRange')) {
+          <p class="error">{{ 'validation.timeRange' | translate }}</p>
+        } @else if (form.hasError('outsideWorkingHours')) {
+          <p class="error">{{ 'validation.outsideWorkingHours' | translate: form.getError('outsideWorkingHours') }}</p>
+        } @else if (slotProblem(); as problem) {
+          <p class="error">{{ problem | translate }}</p>
+        } @else {
+          <p class="available">{{ 'booking.slotFree' | translate }}</p>
+        }
+
+        @if (s.tiers.length) {
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'catalog.tiers' | translate }}</mat-label>
+            <mat-select formControlName="tierName">
+              <mat-option value="">{{ 'booking.noTier' | translate }}</mat-option>
+              @for (t of s.tiers; track t.name) {
+                <mat-option [value]="t.name">{{ t.name }} — {{ t.price | money }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        @if (s.menu?.length) {
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'catalog.menu' | translate }}</mat-label>
+            <mat-select formControlName="menuName">
+              <mat-option value="">{{ 'booking.defaultMenu' | translate }}</mat-option>
+              @for (m of s.menu; track m.name) {
+                <mat-option [value]="m.name">{{ m.name }} — {{ m.pricePerPerson | money }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+
+        @if (s.type !== 'venue') {
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'booking.location' | translate }}</mat-label>
+            <input matInput formControlName="location" />
+          </mat-form-field>
+        }
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'booking.notes' | translate }}</mat-label>
+          <textarea matInput rows="3" formControlName="notes"></textarea>
+        </mat-form-field>
+
+        <button mat-flat-button type="submit" [disabled]="saving() || form.invalid || !!slotProblem()">
+          <mat-icon>send</mat-icon>{{ 'booking.send' | translate }}
+        </button>
+        <p class="muted small">{{ 'booking.noPaymentYet' | translate }}</p>
+      </form>
+
+      <aside class="panel">
+        <h2>{{ 'cost.summary' | translate }}</h2>
+        @if (cost(); as c) {
+          <app-cost-breakdown [rows]="costRows()" [total]="c.total" />
+        }
+      </aside>
+    </div>
+  }
+</section>

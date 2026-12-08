@@ -1,4 +1,6 @@
 import { Component, inject } from '@angular/core';
+import { MatBadgeModule } from '@angular/material/badge';
+import { CartService } from '../../../core/services/cart.service';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -31,6 +33,7 @@ export const PUBLIC_NAV_LINKS: NavLink[] = [
 @Component({
   selector: 'app-navbar',
   imports: [
+    MatBadgeModule,
     MatToolbarModule,
     MatButtonModule,
     MatIconModule,
@@ -48,6 +51,7 @@ export const PUBLIC_NAV_LINKS: NavLink[] = [
   styleUrl: './navbar.component.scss',
 })
 export class NavbarComponent {
+  protected readonly cart = inject(CartService);
   private readonly router = inject(Router);
   protected readonly links = PUBLIC_NAV_LINKS;
 

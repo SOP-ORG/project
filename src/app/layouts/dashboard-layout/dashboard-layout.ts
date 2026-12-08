@@ -17,6 +17,7 @@ import {
   LanguageSwitcherComponent,
   ThemeToggleComponent,
 } from '../../shared/components/switchers/switchers';
+import { NotificationBellComponent } from '../../shared/components/notification-bell/notification-bell.component';
 import { UserMenuComponent } from '../../shared/components/user-menu/user-menu.component';
 
 const PANEL_TITLE: Partial<Record<Role, string>> = {
@@ -41,6 +42,7 @@ const PANEL_TITLE: Partial<Record<Role, string>> = {
     CurrencySwitcherComponent,
     ThemeToggleComponent,
     UserMenuComponent,
+    NotificationBellComponent,
   ],
   templateUrl: './dashboard-layout.html',
   styleUrl: './dashboard-layout.scss',

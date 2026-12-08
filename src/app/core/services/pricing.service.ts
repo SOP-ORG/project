@@ -41,10 +41,92 @@ export function calculateRentalCost(
   const days = daysInclusive(start, end);
   const weeks = Math.floor(days / 7);
   const rest = days % 7;
-  const rentalCost = roundMoney((weeks * pricing.weeklyPrice + rest * pricing.dailyPrice) * quantity);
+  const rentalCost = roundMoney(
+    (weeks * pricing.weeklyPrice + rest * pricing.dailyPrice) * quantity,
+  );
   const deposit = roundMoney(pricing.deposit * quantity);
   const fee = roundMoney(deliveryFee);
-  return { days, rentalCost, deposit, deliveryFee: fee, total: roundMoney(rentalCost + deposit + fee) };
+  return {
+    days,
+    rentalCost,
+    deposit,
+    deliveryFee: fee,
+    total: roundMoney(rentalCost + deposit + fee),
+  };
+}
+
+export interface EarlyReturnQuote {
+  original: number;
+  actual: number;
+  unused: number;
+  fee: number;
+  refund: number;
+}
+
+/**
+ * الإرجاع المبكر: إعادة الحساب على الأيام الفعلية بنفس الدالة، يوم واحد على الأقل.
+ * إن زادت تكلفة الأيام الفعلية عن الأصلية (السعر الأسبوعي) فكل القيم صفر. [الدليل §5 + ملحق §7.2]
+ */
+export function calculateEarlyReturn(
+  pricing: RentalPricingSnapshot,
+  start: string,
+  end: string,
+  quantity: number,
+  returnDate: string,
+): EarlyReturnQuote {
+  const original = calculateRentalCost(pricing, start, end, quantity).rentalCost;
+  const until = returnDate < start ? start : returnDate > end ? end : returnDate;
+  const actual = calculateRentalCost(pricing, start, until, quantity).rentalCost;
+  if (actual >= original) return { original, actual: original, unused: 0, fee: 0, refund: 0 };
+  const unused = roundMoney(original - actual);
+  const fee = roundMoney(unused * (pricing.earlyReturnFeePercent / 100));
+  return { original, actual, unused, fee, refund: roundMoney(Math.max(0, unused - fee)) };
+}
+
+/** درجة الحالة عند الإرجاع ونسبة الخصم الثابتة من التأمين. [ملحق §7.4] */
+export type DamageGrade = 'none' | 'minor' | 'moderate' | 'severe';
+export const DAMAGE_PERCENT: Record<DamageGrade, number> = {
+  none: 0,
+  minor: 25,
+  moderate: 50,
+  severe: 100,
+};
+
+/** أيام التأخير: من اليوم التالي لـ endDate حتى تاريخ الإرجاع. [ملحق §7.3] */
+export function lateDays(endDate: string, returnDate: string): number {
+  return Math.max(0, daysInclusive(endDate, returnDate) - 1);
+}
+
+/** غرامة التأخير = أيام التأخير × السعر اليومي (النسخة الثابتة) × الكمية. [ملحق §7.3] */
+export function calculateLateFee(
+  pricing: RentalPricingSnapshot,
+  endDate: string,
+  returnDate: string,
+  quantity: number,
+): number {
+  return roundMoney(lateDays(endDate, returnDate) * pricing.dailyPrice * quantity);
+}
+
+export interface DepositSettlement {
+  damageDeduction: number;
+  depositRefunded: number;
+  /** ما يتجاوز التأمين ويدفعه العميل قبل Completed. */
+  amountDue: number;
+}
+
+/** التأمين المسترد = التأمين − خصم الضرر − غرامة التأخير، ولا يقل عن الصفر. [ملحق §7.4] */
+export function settleDeposit(
+  deposit: number,
+  grade: DamageGrade,
+  lateFee: number,
+): DepositSettlement {
+  const damageDeduction = roundMoney(deposit * (DAMAGE_PERCENT[grade] / 100));
+  const left = roundMoney(deposit - damageDeduction - lateFee);
+  return {
+    damageDeduction,
+    depositRefunded: Math.max(0, left),
+    amountDue: Math.max(0, roundMoney(-left)),
+  };
 }
 
 export interface OrderLine {
@@ -107,6 +189,9 @@ export function calculateBookingCost(s: ServiceItem, choice: BookingChoice): Boo
 export class PricingService {
   readonly snapshotOf = pricingSnapshotOf;
   readonly rentalCost = calculateRentalCost;
+  readonly earlyReturn = calculateEarlyReturn;
+  readonly lateFee = calculateLateFee;
+  readonly settleDeposit = settleDeposit;
   readonly orderCost = calculateOrderCost;
   readonly bookingCost = calculateBookingCost;
   readonly bookingUnitPrice = bookingUnitPrice;

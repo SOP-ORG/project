@@ -5,8 +5,10 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
-import { Booking, Order, Rental, RequestKind } from '../../core/models';
+import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { Booking, Order, Rental, RequestKind, RequestStatus } from '../../core/models';
+import { silentContext } from '../../core/http/http-context';
+import { bundleStatus } from '../../core/services/package.service';
 import {
   BaseApiService,
   BookingsApiService,
@@ -16,17 +18,25 @@ import {
   ServicesApiService,
 } from '../../core/services/api';
 import { AuthService } from '../../core/services/auth.service';
+import { PaymentService } from '../../core/services/payment.service';
+import { BookingChangeService, pendingChange } from '../../core/services/booking-change.service';
+import { chatLink } from '../../core/services/chat.service';
 import { RequestFlowService } from '../../core/services/request-flow.service';
 import { ToastService } from '../../core/services/toast.service';
 import { AnyRequest, bookingEndMoment, flowErrorKey } from '../../core/utils/request.utils';
 import { isOpen, isPaymentOverdue } from '../../core/utils/status.utils';
 import { openApproveDialog } from '../../shared/components/approve-dialog/approve-dialog.component';
+import { openContractDialog } from '../../shared/components/contract/contract.component';
 import { openConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { PaymentCountdownComponent } from '../../shared/components/payment-countdown/payment-countdown.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { openReviewDialog } from './review-dialog/review-dialog.component';
+import { openDeliveryDialog } from './rental-dialogs/delivery-dialog.component';
+import { openEarlyReturnDialog } from './rental-dialogs/early-return-dialog.component';
+import { openReturnDialog } from './rental-dialogs/return-dialog.component';
 
 export type Perspective = 'customer' | 'owner';
 type Filter = 'open' | 'all';
@@ -36,12 +46,14 @@ interface Row {
   r: AnyRequest;
   title: string;
   defaultHours: number;
+  /** رمز QR المنتج (للتأجير): يُمسح عند التسليم والإرجاع. */
+  qrCode?: string;
 }
 
 /**
  * قائمة الطلبات: مكوّن واحد للعميل (طلباتي، تأجيراتي، حجوزاتي) وللمالك (طلبات الشراء، التأجيرات، الحجوزات).
  * يقرأ kind و perspective من route.data. عند التحميل يطبّق الإلغاء الكسول. [الدليل §2 + ملحق §2]
- * صفحات التفاصيل والدردشة والعقد و QR: المرحلة 3.
+ * التأجير: العقد والتسليم بـ QR والإرجاع المبكر والاستلام مع تسوية التأمين. [ملحق §7]
  */
 @Component({
   selector: 'app-request-list-page',
@@ -65,6 +77,8 @@ export class RequestListPage implements OnInit {
   private readonly flow = inject(RequestFlowService);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
+  private readonly payments = inject(PaymentService);
+  private readonly bookingChanges = inject(BookingChangeService);
   private readonly ordersApi = inject(OrdersApiService);
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly bookingsApi = inject(BookingsApiService);
@@ -93,12 +107,22 @@ export class RequestListPage implements OnInit {
     this.api(kind)
       .getAll({ [field]: user.id })
       .pipe(
+        // تعديل حجز لم يُدفع فرقه يتراجع أولاً، ثم الإلغاء الكسول. [ملحق §8]
+        switchMap((list) =>
+          kind === 'booking'
+            ? (this.bookingChanges.revertOverdue(list as Booking[]) as Observable<AnyRequest[]>)
+            : of(list),
+        ),
         switchMap((list) => this.flow.applyLazyTransitions(kind, list)),
         switchMap((list) => this.withTitles(kind, list)),
       )
-      .subscribe((rows) => {
-        this.rows.set(rows);
-        this.loaded.set(true);
+      .subscribe({
+        next: (rows) => {
+          this.rows.set(rows);
+          this.loaded.set(true);
+        },
+        // بدون هذا تبقى الصفحة في التحميل للأبد عند أي خطأ شبكة (الـ Toast يعرضه الـ interceptor).
+        error: () => this.loaded.set(true),
       });
   }
 
@@ -112,6 +136,24 @@ export class RequestListPage implements OnInit {
   }
   protected asBooking(r: AnyRequest): Booking {
     return r as Booking;
+  }
+
+  protected chatLink(r: AnyRequest): string {
+    return chatLink(this.kind(), r.id);
+  }
+
+  /** تعديل حجز بفرق موجب لم يُدفع بعد. [ملحق §8] */
+  protected unpaidChange(r: AnyRequest) {
+    if (this.kind() !== 'booking') return null;
+    const c = pendingChange(r as Booking);
+    return c && c.extraCost > 0 ? c : null;
+  }
+
+  /** طلبات الباقة الواحدة: عددها وحالتها المعروضة (أبطأ حالة). [ملحق §9] */
+  protected bundleOf(r: AnyRequest): { count: number; status: RequestStatus } | null {
+    if (!r.bundleId) return null;
+    const members = this.rows().filter((x) => x.r.bundleId === r.bundleId);
+    return { count: members.length, status: bundleStatus(members.map((x) => x.r.status)) };
   }
 
   protected showCountdown(r: AnyRequest): boolean {
@@ -129,8 +171,100 @@ export class RequestListPage implements OnInit {
   protected canComplete(r: AnyRequest): boolean {
     if (!this.isOwner()) return false;
     if (this.kind() === 'order') return r.status === 'Delivered' && !!r.paidAt;
-    if (this.kind() === 'booking') return r.status === 'Confirmed' && bookingEndMoment(r as Booking) <= new Date();
-    return false;
+    if (this.kind() === 'booking')
+      return r.status === 'Confirmed' && bookingEndMoment(r as Booking) <= new Date();
+    return r.status === 'Returned' && !this.hasUnpaidDue(r);
+  }
+
+  /** مبلغ مستحق بعد الإرجاع لم يُدفع بعد. [ملحق §7.3] */
+  protected hasUnpaidDue(r: AnyRequest): boolean {
+    const x = r as Rental;
+    return this.kind() === 'rental' && (x.amountDue ?? 0) > 0 && !x.duePaidAt;
+  }
+
+  protected canRequestEarly(r: AnyRequest): boolean {
+    const x = r as Rental;
+    return (
+      !this.isOwner() &&
+      this.kind() === 'rental' &&
+      r.status === 'Delivered' &&
+      x.endDate > x.startDate
+    );
+  }
+
+  protected canReceive(r: AnyRequest): boolean {
+    return (
+      this.isOwner() &&
+      this.kind() === 'rental' &&
+      (r.status === 'Delivered' || r.status === 'EarlyReturnRequested')
+    );
+  }
+
+  protected canReview(r: AnyRequest): boolean {
+    if (this.isOwner() || r.status !== 'Completed') return false;
+    // تقييم واحد لكل باقة: يظهر على أول طلب مكتمل منها فقط. [ملحق §9]
+    if (!r.bundleId) return true;
+    const first = this.rows()
+      .map((x) => x.r)
+      .filter((x) => x.bundleId === r.bundleId && x.status === 'Completed')
+      .sort((a, b) => a.id.localeCompare(b.id))[0];
+    return first?.id === r.id;
+  }
+
+  protected review(row: Row): void {
+    const me = this.auth.currentUser();
+    if (!me) return;
+    openReviewDialog(this.dialog, {
+      kind: this.kind(),
+      request: row.r,
+      customerId: me.id,
+      title: row.title,
+    });
+  }
+
+  protected viewContract(row: Row): void {
+    openContractDialog(this.dialog, row.r as Rental, row.title);
+  }
+
+  protected requestEarly(row: Row): void {
+    openEarlyReturnDialog(this.dialog, row.r as Rental).subscribe(
+      (date) =>
+        date &&
+        this.run(row, this.flow.requestEarlyReturn(row.r.id, date), 'rentalFlow.earlyRequested'),
+    );
+  }
+
+  protected rejectEarly(row: Row): void {
+    openConfirmDialog(this.dialog, {
+      title: 'rentalFlow.rejectEarlyTitle',
+      message: 'rentalFlow.rejectEarlyMessage',
+      confirmText: 'rentalFlow.rejectEarly',
+      danger: true,
+    }).subscribe(
+      (ok) =>
+        ok && this.run(row, this.flow.rejectEarlyReturn(row.r.id), 'rentalFlow.earlyRejected'),
+    );
+  }
+
+  protected receive(row: Row): void {
+    openReturnDialog(this.dialog, this.dialogData(row)).subscribe(
+      (check) =>
+        check && this.run(row, this.flow.receiveReturn(row.r.id, check), 'rentalFlow.returned'),
+    );
+  }
+
+  protected payDue(row: Row): void {
+    openConfirmDialog(this.dialog, {
+      title: 'rentalFlow.payDueTitle',
+      message: 'rentalFlow.payDueMessage',
+      confirmText: 'pay.confirm',
+    }).subscribe(
+      (ok) => ok && this.run(row, this.payments.payDue(row.r.id, 'Card'), 'rentalFlow.duePaid'),
+    );
+  }
+
+  private dialogData(row: Row) {
+    return { rental: row.r as Rental, title: row.title, qrCode: row.qrCode ?? '' };
   }
 
   /** دفع عند الاستلام لم يُحصَّل بعد. */
@@ -141,14 +275,18 @@ export class RequestListPage implements OnInit {
   // ===== الإجراءات =====
 
   protected approve(row: Row): void {
-    openApproveDialog(this.dialog, { mode: 'approve', defaultHours: row.defaultHours }).subscribe((res) => {
-      if (res?.mode === 'approve') this.run(row, this.flow.approve(this.kind(), row.r.id, res.hours), 'requests.approved');
-    });
+    openApproveDialog(this.dialog, { mode: 'approve', defaultHours: row.defaultHours }).subscribe(
+      (res) => {
+        if (res?.mode === 'approve')
+          this.run(row, this.flow.approve(this.kind(), row.r.id, res.hours), 'requests.approved');
+      },
+    );
   }
 
   protected reject(row: Row): void {
     openApproveDialog(this.dialog, { mode: 'reject' }).subscribe((res) => {
-      if (res?.mode === 'reject') this.run(row, this.flow.reject(this.kind(), row.r.id, res.reason), 'requests.rejected');
+      if (res?.mode === 'reject')
+        this.run(row, this.flow.reject(this.kind(), row.r.id, res.reason), 'requests.rejected');
     });
   }
 
@@ -158,17 +296,30 @@ export class RequestListPage implements OnInit {
       message: 'requests.cancelMessage',
       confirmText: 'requests.cancel',
       danger: true,
-    }).subscribe((ok) => ok && this.run(row, this.flow.cancelByCustomer(this.kind(), row.r.id), 'requests.cancelled'));
+    }).subscribe(
+      (ok) =>
+        ok &&
+        this.run(row, this.flow.cancelByCustomer(this.kind(), row.r.id), 'requests.cancelled'),
+    );
   }
 
   protected deliver(row: Row): void {
     const kind = this.kind() as 'order' | 'rental';
+    if (kind === 'rental') {
+      openDeliveryDialog(this.dialog, this.dialogData(row)).subscribe(
+        (d) =>
+          d && this.run(row, this.flow.markDelivered('rental', row.r.id, d), 'requests.delivered'),
+      );
+      return;
+    }
     const cash = this.isCashPending(row.r);
     openConfirmDialog(this.dialog, {
       title: 'requests.deliverTitle',
       message: cash ? 'requests.deliverCashMessage' : 'requests.deliverMessage',
       confirmText: 'requests.deliver',
-    }).subscribe((ok) => ok && this.run(row, this.flow.markDelivered(kind, row.r.id), 'requests.delivered'));
+    }).subscribe(
+      (ok) => ok && this.run(row, this.flow.markDelivered(kind, row.r.id), 'requests.delivered'),
+    );
   }
 
   protected complete(row: Row): void {
@@ -179,9 +330,15 @@ export class RequestListPage implements OnInit {
     this.busyId.set(row.r.id);
     action$.subscribe({
       next: (updated) => {
-        this.rows.update((rows) => rows.map((x) => (x.r.id === updated.id ? { ...x, r: updated } : x)));
+        this.replace([updated]);
         this.busyId.set(null);
         this.toast.success(successKey);
+        // الإجراء على طلب من باقة يشمل كل طلباتها، فنعيد قراءتها كلها. [ملحق §9]
+        if (updated.bundleId) {
+          this.api(this.kind())
+            .getAll({ bundleId: updated.bundleId }, { context: silentContext() })
+            .subscribe((list) => this.replace(list));
+        }
       },
       error: (err: unknown) => {
         this.busyId.set(null);
@@ -191,6 +348,15 @@ export class RequestListPage implements OnInit {
   }
 
   // ===== داخلي =====
+
+  private replace(updated: AnyRequest[]): void {
+    this.rows.update((rows) =>
+      rows.map((x) => {
+        const u = updated.find((r) => r.id === x.r.id);
+        return u ? { ...x, r: u } : x;
+      }),
+    );
+  }
 
   /** يضيف اسم المنتج أو الخدمة لكل طلب (بجلب كل معرّف مرة واحدة). */
   private withTitles(kind: RequestKind, list: AnyRequest[]): Observable<Row[]> {
@@ -204,18 +370,37 @@ export class RequestListPage implements OnInit {
         })),
       );
     }
-    const ids = [...new Set(list.map((r) => (kind === 'rental' ? (r as Rental).productId : (r as Booking).serviceId)))];
-    const lookups = ids.map((id) =>
-      kind === 'rental'
-        ? this.productsApi.getById(id).pipe(map((p) => ({ id, name: p.name, hours: 24 })))
-        : this.servicesApi.getById(id).pipe(map((s) => ({ id, name: s.name, hours: s.paymentDeadlineHours || 24 }))),
-    );
+    const ids = [
+      ...new Set(
+        list.map((r) => (kind === 'rental' ? (r as Rental).productId : (r as Booking).serviceId)),
+      ),
+    ];
+    const lookups = ids
+      .map((id) =>
+        kind === 'rental'
+          ? this.productsApi
+              .getById(id)
+              .pipe(
+                map((p) => ({ id, name: p.name, hours: 24, qr: p.qrCode as string | undefined })),
+              )
+          : this.servicesApi.getById(id).pipe(
+              map((s) => ({
+                id,
+                name: s.name,
+                hours: s.paymentDeadlineHours || 24,
+                qr: undefined,
+              })),
+            ),
+      )
+      .map((lookup$) => lookup$.pipe(catchError(() => of(null)))); // عنصر محذوف لا يوقف القائمة، ويظهر «—».
     return forkJoin(lookups).pipe(
       map((found) => {
-        const byId = new Map(found.map((f) => [f.id, f]));
+        const byId = new Map(found.filter((f) => f !== null).map((f) => [f.id, f]));
         return list.map((r) => {
-          const f = byId.get(kind === 'rental' ? (r as Rental).productId : (r as Booking).serviceId);
-          return { r, title: f?.name ?? '—', defaultHours: f?.hours ?? 24 };
+          const f = byId.get(
+            kind === 'rental' ? (r as Rental).productId : (r as Booking).serviceId,
+          );
+          return { r, title: f?.name ?? '—', defaultHours: f?.hours ?? 24, qrCode: f?.qr };
         });
       }),
     );

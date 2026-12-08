@@ -10,7 +10,14 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
 /** قائمة الحساب: زر الدخول للزائر، أو اسم المستخدم مع روابط لوحته والخروج. */
 @Component({
   selector: 'app-user-menu',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatDividerModule, RouterLink, TranslatePipe],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatDividerModule,
+    RouterLink,
+    TranslatePipe,
+  ],
   template: `
     @if (auth.currentUser(); as user) {
       <button mat-button [matMenuTriggerFor]="menu" class="user-button">
@@ -26,6 +33,12 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
         @if (user.role === 'Customer') {
           <a mat-menu-item routerLink="/me/orders">
             <mat-icon>person</mat-icon>{{ 'nav.myAccount' | translate }}
+          </a>
+          <a mat-menu-item routerLink="/me/rfqs">
+            <mat-icon>request_quote</mat-icon>{{ 'nav.myRfqs' | translate }}
+          </a>
+          <a mat-menu-item routerLink="/events">
+            <mat-icon>celebration</mat-icon>{{ 'nav.myEvents' | translate }}
           </a>
         } @else {
           <a mat-menu-item [routerLink]="home()">

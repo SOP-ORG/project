@@ -1,4 +1,16 @@
-import { Component, computed, inject, input, OnInit, Signal, signal } from '@angular/core';
+import { CommentsSectionComponent } from '../../../shared/components/comments-section/comments-section.component';
+import { ReviewsSectionComponent } from '../../../shared/components/reviews-section/reviews-section.component';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  OnInit,
+  Signal,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,14 +22,22 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { forkJoin, map, of, startWith, switchMap } from 'rxjs';
 import { Order, Product, Rental, User } from '../../../core/models';
-import { OrdersApiService, ProductsApiService, RentalsApiService, UsersApiService } from '../../../core/services/api';
+import {
+  OrdersApiService,
+  ProductsApiService,
+  RentalsApiService,
+  UsersApiService,
+} from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
 import { availableForPeriod, availableForSale } from '../../../core/services/availability.service';
 import { CartService } from '../../../core/services/cart.service';
 import { calculateRentalCost, pricingSnapshotOf } from '../../../core/services/pricing.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { addDays, todayLocal } from '../../../core/utils/date.utils';
-import { CostBreakdownComponent, CostRow } from '../../../shared/components/cost-breakdown/cost-breakdown.component';
+import {
+  CostBreakdownComponent,
+  CostRow,
+} from '../../../shared/components/cost-breakdown/cost-breakdown.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
@@ -38,6 +58,8 @@ interface ProductData {
 @Component({
   selector: 'app-product-details-page',
   imports: [
+    ReviewsSectionComponent,
+    CommentsSectionComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -81,7 +103,9 @@ export class ProductDetailsPage implements OnInit {
     return !!p && p.offerType !== 'sale' && !!p.dailyPrice;
   });
   /** الشركة والمزوّد والأدمن يتصفحون فقط. */
-  protected readonly canOrder = computed(() => !this.auth.isLoggedIn() || this.auth.role() === 'Customer');
+  protected readonly canOrder = computed(
+    () => !this.auth.isLoggedIn() || this.auth.role() === 'Customer',
+  );
 
   // ===== الشراء =====
   protected readonly saleAvailable = computed(() => {
@@ -98,8 +122,13 @@ export class ProductDetailsPage implements OnInit {
     {
       startDate: [this.minRentDate, Validators.required],
       endDate: [addDays(this.minRentDate, 2), Validators.required],
-      quantity: [1, [Validators.required, // rentAvailable يُعرَّف بعد النموذج (يعتمد على قيمه)، فنحمي أول تشغيل للـ validator.
-        maxQuantityValidator((): number => this.rentAvailable?.() ?? Number.MAX_SAFE_INTEGER)]],
+      quantity: [
+        1,
+        [
+          Validators.required, // rentAvailable يُعرَّف بعد النموذج (يعتمد على قيمه)، فنحمي أول تشغيل للـ validator.
+          maxQuantityValidator((): number => this.rentAvailable?.() ?? Number.MAX_SAFE_INTEGER),
+        ],
+      ],
     },
     {
       validators: dateRangeValidator('startDate', 'endDate', () => ({
@@ -123,13 +152,32 @@ export class ProductDetailsPage implements OnInit {
     return availableForPeriod(d.product, d.rentals, d.orders, v.startDate, v.endDate);
   });
 
+  /** المتاح يتغير مع التواريخ، فيُعاد فحص الكمية (الـ validator لا يعمل وحده إلا عند تغيير الكمية). */
+  private readonly revalidateRentQuantity = effect(() => {
+    this.rentAvailable();
+    untracked(() => this.rentForm.controls.quantity.updateValueAndValidity({ emitEvent: false }));
+  });
+
   protected readonly rentCost = computed(() => {
     const p = this.product();
     const v = this.rentValue();
-    if (!p || !this.canRent() || !v.startDate || !v.endDate || v.endDate < v.startDate || v.quantity < 1) {
+    if (
+      !p ||
+      !this.canRent() ||
+      !v.startDate ||
+      !v.endDate ||
+      v.endDate < v.startDate ||
+      v.quantity < 1
+    ) {
       return null;
     }
-    return calculateRentalCost(pricingSnapshotOf(p), v.startDate, v.endDate, v.quantity, p.deliveryFee);
+    return calculateRentalCost(
+      pricingSnapshotOf(p),
+      v.startDate,
+      v.endDate,
+      v.quantity,
+      p.deliveryFee,
+    );
   });
 
   protected readonly rentRows = computed<CostRow[]>(() => {
@@ -178,13 +226,15 @@ export class ProductDetailsPage implements OnInit {
   protected addToCartBuy(): void {
     const p = this.product();
     if (!p || this.buyForm.invalid || !this.ensureCustomer()) return;
+    const quantity = this.buyForm.getRawValue().quantity;
+    if (!this.fitsWithCart(`buy:${p.id}`, quantity, this.saleAvailable())) return;
     this.cart.add({
       kind: 'buy',
       productId: p.id,
       companyId: p.companyId,
       name: p.name,
       image: p.images[0],
-      quantity: this.buyForm.getRawValue().quantity,
+      quantity,
       unitPrice: p.salePrice!,
       deliveryFee: p.deliveryFee,
     });
@@ -195,6 +245,15 @@ export class ProductDetailsPage implements OnInit {
     const p = this.product();
     if (!p || this.rentForm.invalid || !this.ensureCustomer()) return;
     const v = this.rentForm.getRawValue();
+    if (
+      !this.fitsWithCart(
+        `rent:${p.id}:${v.startDate}:${v.endDate}`,
+        v.quantity,
+        this.rentAvailable(),
+      )
+    ) {
+      return;
+    }
     this.cart.add({
       kind: 'rent',
       productId: p.id,
@@ -208,6 +267,14 @@ export class ProductDetailsPage implements OnInit {
       pricing: pricingSnapshotOf(p),
     });
     this.toast.success('cart.added');
+  }
+
+  /** نفس البند في السلة يُدمج، فالمجموع (الموجود + الجديد) لا يتجاوز المتاح. */
+  private fitsWithCart(key: string, quantity: number, available: number): boolean {
+    const inCart = this.cart.items().find((i) => i.key === key)?.quantity ?? 0;
+    if (inCart + quantity <= available) return true;
+    this.toast.error('validation.maxQuantity', { max: Math.max(0, available - inCart) });
+    return false;
   }
 
   /** الزائر يُحوَّل للدخول أولاً ثم يعود إلى المنتج. */

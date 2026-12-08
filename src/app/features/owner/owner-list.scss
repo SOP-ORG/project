@@ -104,3 +104,11 @@ h1 {
   margin: 0;
   font-size: 1.6rem;
 }
+
+// شارة «جزء من باقة» في قوائم الطلبات. [ملحق §9]
+.bundle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--primary);
+}

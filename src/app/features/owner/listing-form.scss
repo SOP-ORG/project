@@ -1,0 +1,88 @@
+// تنسيق مشترك لنماذج المنتج والخدمة والباقة في لوحات الشركة والمزوّد.
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 16px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 4px 16px;
+  margin: 0 0 20px;
+  padding: 16px 20px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+legend {
+  padding-inline: 8px;
+  font-weight: 600;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.rows {
+  display: grid;
+  gap: 8px;
+  margin-block-end: 12px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.error {
+  margin: 0 0 12px;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-block-end: 12px;
+}
+
+.submit {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding-block: 12px;
+  background: var(--bg-soft, var(--mat-sys-surface));
+}
+
+.row-3 {
+  grid-template-columns: 1fr 120px 2fr auto;
+}
+
+@media (max-width: 640px) {
+  .row,
+  .row-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.row-service {
+  grid-template-columns: 1fr auto;
+}
+
+.muted strong {
+  color: var(--text, inherit);
+}

@@ -1,0 +1,149 @@
+<section class="container page chat">
+  @if (problem(); as p) {
+    <app-empty-state icon="forum" [message]="p">
+      <a mat-stroked-button routerLink="/">{{ 'common.backHome' | translate }}</a>
+    </app-empty-state>
+  } @else if (ctx(); as c) {
+    <header class="head">
+      <a mat-icon-button [routerLink]="backLink()" [attr.aria-label]="'common.back' | translate">
+        <mat-icon class="flip-rtl">arrow_back</mat-icon>
+      </a>
+      <div class="who">
+        <h1>{{ other()?.business?.name || other()?.fullName || '…' }}</h1>
+        <p class="muted small">
+          {{ 'chat.about.' + type() | translate }}: {{ c.title }} · #{{ id() }}
+        </p>
+      </div>
+      @if (c.status) {
+        <app-status-badge [status]="c.status" />
+      }
+    </header>
+
+    @if (unpaid(); as u) {
+      <div class="banner">
+        <span>
+          {{ 'chat.unpaidChange' | translate: { amount: (u.extraCost | money) } }}
+          @if (u.dueBy) {
+            · {{ 'chat.dueBy' | translate }} {{ u.dueBy | localDate: 'dateTime' }}
+          }
+        </span>
+        @if (!isOwner()) {
+          <button mat-flat-button [disabled]="busyId() === 'pay'" (click)="payDifference()">
+            {{ 'chat.payDifference' | translate }}
+          </button>
+        }
+      </div>
+    }
+
+    <ol class="messages" aria-live="polite">
+      @for (m of messages(); track m.id) {
+        <li [class.mine]="mine(m)">
+          <div class="bubble">
+            @if (m.text) {
+              <p class="text">{{ m.text }}</p>
+            }
+            @if (m.aiSuggestion; as s) {
+              @let sug = suggestionOf(m);
+              <div class="suggestion">
+                <mat-icon>edit_calendar</mat-icon>
+                <span>{{ 'chat.intent.' + sug.intent | translate: sug.params }}</span>
+              </div>
+              @if (s.applied) {
+                <p class="small ok">{{ 'chat.applied' | translate }}</p>
+              } @else if (isOwner() && sug.intent === 'Cancel') {
+                <p class="small muted">{{ 'chat.cancelHint' | translate }}</p>
+              } @else if (isOwner() && sug.intent !== 'None') {
+                @if (previewOf(m); as pv) {
+                  <button
+                    mat-flat-button
+                    class="apply"
+                    [disabled]="busyId() === m.id"
+                    (click)="apply(m)"
+                  >
+                    {{ 'chat.apply' | translate }}
+                    ({{ pv.extra >= 0 ? '+' : '' }}{{ pv.extra | money }})
+                  </button>
+                } @else {
+                  <p class="small danger">{{ 'chat.cannotApply' | translate }}</p>
+                }
+              } @else if (!isOwner()) {
+                <p class="small muted">{{ 'chat.waitingOwner' | translate }}</p>
+              }
+            }
+            <span class="time"
+              >{{ m.createdAt | timeAgo }}
+              @if (mine(m) && m.read) {
+                · ✓✓
+              }
+            </span>
+          </div>
+        </li>
+      } @empty {
+        <li class="empty muted">{{ 'chat.empty' | translate }}</li>
+      }
+    </ol>
+
+    <form class="composer" (ngSubmit)="send()">
+      @if (canRequestChange()) {
+        <div class="change">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'chat.requestChange' | translate }}</mat-label>
+            <mat-select [value]="intent()" (selectionChange)="intent.set($event.value)">
+              <mat-option [value]="null">{{ 'chat.noChange' | translate }}</mat-option>
+              @for (i of intents; track i) {
+                <mat-option [value]="i">{{ 'chat.intentLabel.' + i | translate }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          @switch (intent()) {
+            @case ('ExtendDuration') {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="small-field">
+                <mat-label>{{ 'chat.hours' | translate }}</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  min="0.5"
+                  max="12"
+                  step="0.5"
+                  [(ngModel)]="hours"
+                  name="hours"
+                />
+              </mat-form-field>
+            }
+            @case ('ChangeGuests') {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="small-field">
+                <mat-label>{{ 'booking.guests' | translate }}</mat-label>
+                <input matInput type="number" min="1" step="1" [(ngModel)]="guests" name="guests" />
+              </mat-form-field>
+            }
+            @case ('ChangeDate') {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'chat.newDate' | translate }}</mat-label>
+                <input matInput type="date" [min]="minDate" [(ngModel)]="date" name="date" />
+              </mat-form-field>
+            }
+          }
+        </div>
+      }
+      <div class="row">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
+          <mat-label>{{ 'chat.placeholder' | translate }}</mat-label>
+          <textarea
+            matInput
+            rows="1"
+            [formControl]="text"
+            (keydown.enter)="$event.preventDefault(); send()"
+          ></textarea>
+        </mat-form-field>
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="sending() || (!text.value.trim() && !intent()) || text.invalid"
+          [attr.aria-label]="'chat.send' | translate"
+        >
+          <mat-icon class="flip-rtl">send</mat-icon>
+        </button>
+      </div>
+    </form>
+  }
+</section>

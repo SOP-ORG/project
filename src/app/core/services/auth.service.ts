@@ -3,11 +3,23 @@ import {
   Auth,
   authState,
   createUserWithEmailAndPassword,
+  deleteUser,
   signInWithEmailAndPassword,
   signOut,
 } from '@angular/fire/auth';
 import { Router } from '@angular/router';
-import { catchError, from, map, Observable, of, shareReplay, switchMap, take, tap, throwError } from 'rxjs';
+import {
+  catchError,
+  from,
+  map,
+  Observable,
+  of,
+  ReplaySubject,
+  switchMap,
+  take,
+  tap,
+  throwError,
+} from 'rxjs';
 import { BusinessProfile, Role, User } from '../models';
 import { nowIso } from '../utils/date.utils';
 import { UsersApiService } from './api';
@@ -62,19 +74,27 @@ export class AuthService {
       fbUser
         ? this.fetchUser(fbUser.uid).pipe(
             // أثناء التسجيل قد يصل هذا الجلب قبل إنشاء سجل users، فلا نمسح المستخدم الذي ضبطه register.
-            map((user) => user ?? (this._currentUser()?.firebaseUid === fbUser.uid ? this._currentUser() : null)),
+            map(
+              (user) =>
+                user ??
+                (this._currentUser()?.firebaseUid === fbUser.uid ? this._currentUser() : null),
+            ),
           )
         : of(null),
     ),
-    tap((user) => this._currentUser.set(user)),
-    shareReplay({ bufferSize: 1, refCount: false }),
+    tap((user) => this.setUser(user)),
   );
 
+  /** آخر مستخدم معروف من أي مصدر (Firebase، الدخول، التسجيل، التحديث). */
+  private readonly latest$ = new ReplaySubject<User | null>(1);
+
   /**
-   * يصدر مرة واحدة بعد أن يجهز Firebase ويُجلب سجل المستخدم.
+   * يصدر مرة واحدة بعد أن يجهز Firebase ويُجلب سجل المستخدم، ثم يعطي دائماً آخر قيمة.
    * الـ Guards تنتظره، وإلا يُطرد المستخدم عند تحديث الصفحة.
+   * لا نعيد آخر قيمة من state$ وحده: بعد التسجيل يصدر state$ قيمة null (قبل إنشاء سجل users)
+   * فكان المستخدم الجديد يُحوَّل لصفحة الدخول.
    */
-  readonly userReady$: Observable<User | null> = this.state$.pipe(take(1));
+  readonly userReady$: Observable<User | null> = this.latest$.pipe(take(1));
 
   constructor() {
     this.state$.subscribe();
@@ -84,7 +104,7 @@ export class AuthService {
   signIn(email: string, password: string): Observable<User | null> {
     return from(signInWithEmailAndPassword(this.auth, email, password)).pipe(
       switchMap((cred) => this.fetchUser(cred.user.uid)),
-      tap((user) => this._currentUser.set(user)),
+      tap((user) => this.setUser(user)),
     );
   }
 
@@ -109,22 +129,32 @@ export class AuthService {
     const isBusiness = input.role !== 'Customer';
     return from(createUserWithEmailAndPassword(this.auth, input.email, input.password)).pipe(
       switchMap((cred) =>
-        this.usersApi.create({
-          firebaseUid: cred.user.uid,
-          email: input.email,
-          password: input.password,
-          fullName: input.fullName,
-          phone: input.phone,
-          role: input.role,
-          status: isBusiness ? 'Pending' : 'Approved',
-          faceToken: input.faceToken,
-          addresses: [],
-          wishlist: [],
-          business: isBusiness ? input.business : undefined,
-          createdAt: nowIso(),
-        }),
+        this.usersApi
+          .create({
+            firebaseUid: cred.user.uid,
+            email: input.email,
+            password: input.password,
+            fullName: input.fullName,
+            phone: input.phone,
+            role: input.role,
+            status: isBusiness ? 'Pending' : 'Approved',
+            faceToken: input.faceToken,
+            addresses: [],
+            wishlist: [],
+            business: isBusiness ? input.business : undefined,
+            createdAt: nowIso(),
+          })
+          .pipe(
+            // بدون سجل users يبقى حساب Firebase يتيماً: البريد محجوز ولا يمكن الدخول به. نحذفه ثم نعيد الخطأ.
+            catchError((err: unknown) =>
+              from(deleteUser(cred.user)).pipe(
+                catchError(() => of(undefined)),
+                switchMap(() => throwError(() => err)),
+              ),
+            ),
+          ),
       ),
-      tap((user) => this._currentUser.set(user)),
+      tap((user) => this.setUser(user)),
       switchMap((user) =>
         isBusiness
           ? this.notifications
@@ -140,7 +170,7 @@ export class AuthService {
   signOut(): Observable<void> {
     return from(signOut(this.auth)).pipe(
       tap(() => {
-        this._currentUser.set(null);
+        this.setUser(null);
         void this.router.navigateByUrl('/');
       }),
     );
@@ -150,12 +180,17 @@ export class AuthService {
   refreshUser(): Observable<User | null> {
     const uid = this.auth.currentUser?.uid;
     if (!uid) return of(null);
-    return this.fetchUser(uid).pipe(tap((user) => this._currentUser.set(user)));
+    return this.fetchUser(uid).pipe(tap((user) => this.setUser(user)));
   }
 
   /** يحدّث سجل المستخدم الحالي محلياً بعد حفظه في MockAPI. */
   setCurrentUser(user: User): void {
+    this.setUser(user);
+  }
+
+  private setUser(user: User | null): void {
     this._currentUser.set(user);
+    this.latest$.next(user);
   }
 
   private fetchUser(firebaseUid: string): Observable<User | null> {

@@ -16,30 +16,90 @@
       <article class="card">
         <div class="info">
           <h3>{{ row.title }}</h3>
+          @if (bundleOf(row.r); as b) {
+            <p class="bundle small">
+              <mat-icon inline>redeem</mat-icon>
+              {{ 'packages.partOf' | translate: { n: b.count } }} ·
+              {{ 'packages.bundleStatus' | translate }}: {{ 'status.' + b.status | translate }}
+            </p>
+          }
           @switch (kind()) {
             @case ('rental') {
               <p class="muted">
-                {{ asRental(row.r).startDate | localDate }} ← {{ asRental(row.r).endDate | localDate }} ·
-                {{ 'catalog.quantity' | translate }}: {{ asRental(row.r).quantity }}
+                {{ asRental(row.r).startDate | localDate }} ←
+                {{ asRental(row.r).endDate | localDate }} · {{ 'catalog.quantity' | translate }}:
+                {{ asRental(row.r).quantity }}
               </p>
             }
             @case ('booking') {
               <p class="muted">
                 {{ asBooking(row.r).date | localDate }} ·
-                <span dir="ltr">{{ asBooking(row.r).startTime }} – {{ asBooking(row.r).endTime }}</span> ·
-                {{ 'booking.guests' | translate }}: {{ asBooking(row.r).guests }}
+                <span dir="ltr"
+                  >{{ asBooking(row.r).startTime }} – {{ asBooking(row.r).endTime }}</span
+                >
+                · {{ 'booking.guests' | translate }}: {{ asBooking(row.r).guests }}
               </p>
             }
           }
           <p class="muted small">
-            #{{ row.r.id }} · {{ 'requests.createdAt' | translate }} {{ row.r.createdAt | localDate: 'dateTime' }}
+            #{{ row.r.id }} · {{ 'requests.createdAt' | translate }}
+            {{ row.r.createdAt | localDate: 'dateTime' }}
           </p>
 
           @if (row.r.rejectReason && row.r.status === 'Rejected') {
-            <p class="danger">{{ 'requests.rejectReason' | translate }}: {{ row.r.rejectReason }}</p>
+            <p class="danger">
+              {{ 'requests.rejectReason' | translate }}: {{ row.r.rejectReason }}
+            </p>
           }
           @if (row.r.cancelReason && (row.r.status === 'Cancelled' || row.r.status === 'Expired')) {
             <p class="muted">{{ 'cancelReason.' + row.r.cancelReason | translate }}</p>
+          }
+          @if (kind() === 'rental') {
+            @let x = asRental(row.r);
+            @if (x.requestedReturnDate && x.status === 'EarlyReturnRequested') {
+              <p class="muted">
+                {{
+                  'rentalFlow.requestedOn'
+                    | translate: { date: (x.requestedReturnDate | localDate) }
+                }}
+              </p>
+            }
+            @if (x.actualReturnDate) {
+              <p class="muted small">
+                {{
+                  'rentalFlow.returnedOn' | translate: { date: (x.actualReturnDate | localDate) }
+                }}
+                @if (x.refundAmount) {
+                  · {{ 'rentalFlow.earlyRefund' | translate }}: {{ x.refundAmount | money }}
+                }
+                · {{ 'rentalFlow.depositRefunded' | translate }}:
+                {{ x.depositRefunded ?? 0 | money }}
+                @if (x.lateFee) {
+                  · {{ 'rentalFlow.lateFee' | translate }}: {{ x.lateFee | money }}
+                }
+                @if (x.damageDeduction) {
+                  · {{ 'rentalFlow.damageDeduction' | translate }}: {{ x.damageDeduction | money }}
+                }
+              </p>
+              @if (x.damageReason) {
+                <p class="muted small">
+                  {{ 'rentalFlow.grade.' + x.damageGrade | translate }}: {{ x.damageReason }}
+                </p>
+              }
+            }
+            @if (hasUnpaidDue(x)) {
+              <p class="danger">
+                {{ 'rentalFlow.amountDue' | translate: { amount: (x.amountDue | money) } }}
+              </p>
+            }
+          }
+          @if (unpaidChange(row.r); as c) {
+            <p class="danger">
+              {{ 'chat.unpaidChange' | translate: { amount: (c.extraCost | money) } }}
+              @if (c.dueBy) {
+                · {{ 'chat.dueBy' | translate }} {{ c.dueBy | localDate: 'dateTime' }}
+              }
+            </p>
           }
           @if (isCashPending(row.r)) {
             <p class="muted">{{ 'requests.cashOnDelivery' | translate }}</p>
@@ -60,13 +120,67 @@
               <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="approve(row)">
                 {{ 'requests.approve' | translate }}
               </button>
-              <button mat-stroked-button class="danger" [disabled]="busyId() === row.r.id" (click)="reject(row)">
+              <button
+                mat-stroked-button
+                class="danger"
+                [disabled]="busyId() === row.r.id"
+                (click)="reject(row)"
+              >
                 {{ 'requests.reject' | translate }}
               </button>
             }
             @if (canDeliver(row.r)) {
               <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="deliver(row)">
-                {{ (isCashPending(row.r) ? 'requests.deliverCash' : 'requests.deliver') | translate }}
+                {{
+                  (isCashPending(row.r) ? 'requests.deliverCash' : 'requests.deliver') | translate
+                }}
+              </button>
+            }
+            @if (canReview(row.r)) {
+              <button mat-stroked-button (click)="review(row)">
+                <mat-icon>star_rate</mat-icon>{{ 'reviews.rate' | translate }}
+              </button>
+            }
+            <a mat-button [routerLink]="chatLink(row.r)">
+              <mat-icon>chat</mat-icon>{{ 'chat.open' | translate }}
+            </a>
+            @if (unpaidChange(row.r) && !isOwner()) {
+              <a mat-flat-button [routerLink]="chatLink(row.r)">{{
+                'chat.payDifference' | translate
+              }}</a>
+            }
+            @if (kind() === 'rental' && asRental(row.r).contract) {
+              <button mat-button (click)="viewContract(row)">
+                <mat-icon>description</mat-icon>{{ 'contract.view' | translate }}
+              </button>
+            }
+            @if (canRequestEarly(row.r)) {
+              <button
+                mat-stroked-button
+                [disabled]="busyId() === row.r.id"
+                (click)="requestEarly(row)"
+              >
+                {{ 'rentalFlow.requestEarly' | translate }}
+              </button>
+            }
+            @if (!isOwner() && hasUnpaidDue(row.r)) {
+              <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="payDue(row)">
+                {{ 'rentalFlow.payDue' | translate }}
+              </button>
+            }
+            @if (canReceive(row.r)) {
+              <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="receive(row)">
+                <mat-icon>qr_code_scanner</mat-icon>{{ 'rentalFlow.receive' | translate }}
+              </button>
+            }
+            @if (isOwner() && row.r.status === 'EarlyReturnRequested') {
+              <button
+                mat-stroked-button
+                class="danger"
+                [disabled]="busyId() === row.r.id"
+                (click)="rejectEarly(row)"
+              >
+                {{ 'rentalFlow.rejectEarly' | translate }}
               </button>
             }
             @if (canComplete(row.r)) {
@@ -75,7 +189,12 @@
               </button>
             }
             @if (canCancel(row.r)) {
-              <button mat-button class="danger" [disabled]="busyId() === row.r.id" (click)="cancel(row)">
+              <button
+                mat-button
+                class="danger"
+                [disabled]="busyId() === row.r.id"
+                (click)="cancel(row)"
+              >
                 {{ 'requests.cancel' | translate }}
               </button>
             }
@@ -83,7 +202,10 @@
         </div>
       </article>
     } @empty {
-      <app-empty-state icon="receipt_long" [message]="filter() === 'open' ? 'requests.noneOpen' : 'requests.none'">
+      <app-empty-state
+        icon="receipt_long"
+        [message]="filter() === 'open' ? 'requests.noneOpen' : 'requests.none'"
+      >
         @if (!isOwner()) {
           <a mat-stroked-button [routerLink]="kind() === 'booking' ? '/services' : '/products'">
             {{ 'requests.browse' | translate }}

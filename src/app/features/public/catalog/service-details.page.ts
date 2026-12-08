@@ -1,3 +1,5 @@
+import { CommentsSectionComponent } from '../../../shared/components/comments-section/comments-section.component';
+import { ReviewsSectionComponent } from '../../../shared/components/reviews-section/reviews-section.component';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,7 +17,17 @@ import { priceUnitKey, SERVICE_BASE } from './service-list.page';
 /** تفاصيل الخدمة أو القاعة أو التموين. [الدليل: 17، 21، 24] التقييمات: المرحلة 3. */
 @Component({
   selector: 'app-service-details-page',
-  imports: [RouterLink, MatButtonModule, MatIconModule, TranslatePipe, MoneyPipe, ImageFallbackDirective, EmptyStateComponent],
+  imports: [
+    RouterLink,
+    MatButtonModule,
+    MatIconModule,
+    TranslatePipe,
+    MoneyPipe,
+    ImageFallbackDirective,
+    EmptyStateComponent,
+    ReviewsSectionComponent,
+    CommentsSectionComponent,
+  ],
   template: `
     <section class="container page">
       @if (notFound()) {
@@ -25,7 +37,12 @@ import { priceUnitKey, SERVICE_BASE } from './service-list.page';
       } @else if (service(); as s) {
         <div class="details">
           <div class="gallery">
-            <img class="main" appImageFallback [src]="s.images[imageIndex()] || 'images/placeholder.svg'" [alt]="s.name" />
+            <img
+              class="main"
+              appImageFallback
+              [src]="s.images[imageIndex()] || 'images/placeholder.svg'"
+              [alt]="s.name"
+            />
             @if (s.images.length > 1) {
               <div class="thumbs">
                 @for (img of s.images; track $index) {
@@ -59,7 +76,8 @@ import { priceUnitKey, SERVICE_BASE } from './service-list.page';
                 <h2>{{ 'catalog.menu' | translate }}</h2>
                 @for (m of s.menu; track m.name) {
                   <p>
-                    <b>{{ m.name }}</b> — {{ m.pricePerPerson | money }} {{ 'price.perPerson' | translate }}<br />
+                    <b>{{ m.name }}</b> — {{ m.pricePerPerson | money }}
+                    {{ 'price.perPerson' | translate }}<br />
                     <span class="muted">{{ m.items.join('، ') }}</span>
                   </p>
                 }
@@ -81,7 +99,9 @@ import { priceUnitKey, SERVICE_BASE } from './service-list.page';
           <div class="info">
             <h1>{{ s.name }}</h1>
             <p>
-              <a class="owner-link" [routerLink]="['/businesses', s.providerId]">{{ ownerName() }}</a>
+              <a class="owner-link" [routerLink]="['/businesses', s.providerId]">{{
+                ownerName()
+              }}</a>
             </p>
             <div class="panel">
               <p class="price-line">
@@ -121,6 +141,11 @@ import { priceUnitKey, SERVICE_BASE } from './service-list.page';
             }
           </div>
         </div>
+
+        <div class="feedback">
+          <app-reviews-section targetType="service" [targetId]="s.id" />
+          <app-comments-section targetType="service" [targetId]="s.id" />
+        </div>
       }
     </section>
   `,
@@ -145,15 +170,22 @@ export class ServiceDetailsPage implements OnInit {
   protected readonly notFound = signal(false);
   protected readonly imageIndex = signal(0);
   protected readonly base = computed(() => SERVICE_BASE[this.type()]);
-  protected readonly unitKey = computed(() => (this.service() ? priceUnitKey(this.service()!) : ''));
-  protected readonly canOrder = computed(() => !this.auth.isLoggedIn() || this.auth.role() === 'Customer');
+  protected readonly unitKey = computed(() =>
+    this.service() ? priceUnitKey(this.service()!) : '',
+  );
+  protected readonly canOrder = computed(
+    () => !this.auth.isLoggedIn() || this.auth.role() === 'Customer',
+  );
 
   ngOnInit(): void {
     this.servicesApi
       .getById(this.id())
       .pipe(
         switchMap((service) =>
-          forkJoin({ service: of(service), owner: this.usersApi.getById(service.providerId).pipe(map((u) => u as User)) }),
+          forkJoin({
+            service: of(service),
+            owner: this.usersApi.getById(service.providerId).pipe(map((u) => u as User)),
+          }),
         ),
       )
       .subscribe({

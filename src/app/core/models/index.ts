@@ -223,6 +223,9 @@ export interface Rental extends RequestLinks {
   lateFee?: number; // [ملحق §7.3]
   damageDeduction?: number; // [ملحق §7.4]
   damageReason?: string; // [ملحق §7.4]
+  damageGrade?: 'none' | 'minor' | 'moderate' | 'severe'; // [ملحق §7.4]
+  amountDue?: number; // ما يتجاوز التأمين بعد الإرجاع [ملحق §7.3]
+  duePaidAt?: string; // وقت دفع amountDue
   createdAt: string;
 }
 
@@ -268,7 +271,8 @@ export interface Booking extends RequestLinks {
 }
 
 // ===== 8. events =====
-export type EventType = 'Wedding' | 'Conference' | 'Exhibition' | 'Birthday' | 'Graduation' | 'Other';
+export type EventType =
+  'Wedding' | 'Conference' | 'Exhibition' | 'Birthday' | 'Graduation' | 'Other';
 
 export interface EventRequirement {
   id: string;

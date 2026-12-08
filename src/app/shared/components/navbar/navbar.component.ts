@@ -13,6 +13,7 @@ import {
   LanguageSwitcherComponent,
   ThemeToggleComponent,
 } from '../switchers/switchers';
+import { NotificationBellComponent } from '../notification-bell/notification-bell.component';
 import { UserMenuComponent } from '../user-menu/user-menu.component';
 
 export interface NavLink {
@@ -46,6 +47,7 @@ export const PUBLIC_NAV_LINKS: NavLink[] = [
     CurrencySwitcherComponent,
     ThemeToggleComponent,
     UserMenuComponent,
+    NotificationBellComponent,
   ],
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.scss',

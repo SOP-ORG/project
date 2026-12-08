@@ -1,0 +1,185 @@
+<section class="container page">
+  @if (notFound()) {
+    <app-empty-state icon="redeem" message="packages.notFound">
+      <a mat-stroked-button routerLink="/packages">{{ 'packages.back' | translate }}</a>
+    </app-empty-state>
+  } @else if (pkg(); as p) {
+    <a class="back muted" [routerLink]="['/packages', p.id]">
+      <mat-icon inline>arrow_back</mat-icon>{{ p.name }}
+    </a>
+    <h1>{{ 'packages.requestTitle' | translate: { name: p.name } }}</h1>
+
+    <div class="layout">
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        @if (kind() === 'rental') {
+          <div class="grid">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'catalog.startDate' | translate }}</mat-label>
+              <input matInput type="date" [min]="tomorrow" formControlName="startDate" />
+              @if (form.controls.startDate.hasError('futureDate')) {
+                <mat-error>{{
+                  'validation.futureDate'
+                    | translate: form.controls.startDate.getError('futureDate')
+                }}</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'catalog.endDate' | translate }}</mat-label>
+              <input
+                matInput
+                type="date"
+                [min]="form.controls.startDate.value"
+                formControlName="endDate"
+              />
+            </mat-form-field>
+          </div>
+          @if (form.hasError('dateRange')) {
+            <p class="error">{{ 'validation.dateRange' | translate }}</p>
+          }
+        }
+
+        @if (kind() === 'booking') {
+          <div class="grid">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'booking.date' | translate }}</mat-label>
+              <input matInput type="date" [min]="today" formControlName="date" />
+              @if (form.controls.date.hasError('futureDate')) {
+                <mat-error>{{
+                  'validation.futureDate' | translate: form.controls.date.getError('futureDate')
+                }}</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'booking.guests' | translate }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="1"
+                [max]="p.attendees"
+                step="1"
+                formControlName="guests"
+              />
+              <mat-hint>{{ 'validation.maxGuests' | translate: { max: p.attendees } }}</mat-hint>
+              @if (form.controls.guests.invalid) {
+                <mat-error>{{
+                  'validation.maxGuests' | translate: { max: p.attendees }
+                }}</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'booking.startTime' | translate }}</mat-label>
+              <input matInput type="time" step="1800" formControlName="startTime" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'booking.endTime' | translate }}</mat-label>
+              <input matInput type="time" step="1800" formControlName="endTime" />
+            </mat-form-field>
+          </div>
+          @if (form.hasError('timeRange')) {
+            <p class="error">{{ 'validation.timeRange' | translate }}</p>
+          }
+          <p class="muted small">{{ 'packages.hoursHint' | translate }}</p>
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>{{ 'booking.location' | translate }}</mat-label>
+            <input matInput formControlName="location" maxlength="200" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>{{ 'booking.notes' | translate }}</mat-label>
+            <textarea matInput rows="2" formControlName="notes" maxlength="500"></textarea>
+          </mat-form-field>
+        }
+
+        @if (kind() !== 'booking') {
+          <h2>{{ 'checkout.address' | translate }}</h2>
+          @if (addresses().length) {
+            <mat-radio-group class="addresses" formControlName="addressId">
+              @for (a of addresses(); track a.id) {
+                <mat-radio-button [value]="a.id">
+                  <b>{{ a.label }}</b> — {{ a.city }}، {{ a.street }}
+                </mat-radio-button>
+              }
+            </mat-radio-group>
+            @if (!showAddressForm()) {
+              <button mat-button type="button" (click)="showAddressForm.set(true)">
+                <mat-icon>add</mat-icon>{{ 'checkout.newAddress' | translate }}
+              </button>
+            }
+          }
+          @if (showAddressForm() || !addresses().length) {
+            <div class="address-form" [formGroup]="addressForm">
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'checkout.addressLabel' | translate }}</mat-label>
+                <input matInput formControlName="label" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'auth.city' | translate }}</mat-label>
+                <input matInput formControlName="city" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="full">
+                <mat-label>{{ 'checkout.street' | translate }}</mat-label>
+                <input matInput formControlName="street" />
+              </mat-form-field>
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="addressForm.invalid || savingAddress()"
+                (click)="saveAddress()"
+              >
+                {{ 'checkout.saveAddress' | translate }}
+              </button>
+            </div>
+          }
+        }
+
+        <button mat-flat-button class="send" type="submit" [disabled]="sending() || !quote()">
+          <mat-icon>send</mat-icon>{{ 'packages.send' | translate }}
+        </button>
+        <p class="muted small">{{ 'packages.flowHint' | translate }}</p>
+      </form>
+
+      <aside class="summary">
+        <h2>{{ 'packages.items' | translate }}</h2>
+        @if (quote(); as q) {
+          <ul>
+            @for (i of p.items; track i.itemId; let k = $index) {
+              <li>
+                <span>
+                  {{ i.name }}
+                  @if (i.quantity > 1) {
+                    × {{ i.quantity }}
+                  }
+                </span>
+                <span>
+                  @if (q.normal[k] !== q.shares[k]) {
+                    <s class="muted">{{ q.normal[k] | money }}</s>
+                  }
+                  {{ q.shares[k] | money }}
+                </span>
+              </li>
+            }
+            @if (q.deposit) {
+              <li>
+                <span>{{ 'cost.deposit' | translate }}</span><span>{{ q.deposit | money }}</span>
+              </li>
+            }
+            @if (q.deliveryFee) {
+              <li>
+                <span>{{ 'cost.delivery' | translate }}</span><span>{{
+                  q.deliveryFee | money
+                }}</span>
+              </li>
+            }
+          </ul>
+          <p class="total">
+            <span>{{ 'cost.total' | translate }}</span><strong>{{ q.total | money }}</strong>
+          </p>
+          @if (q.saving > 0) {
+            <p class="save">{{ 'packages.youSave' | translate: { amount: (q.saving | money) } }}</p>
+          }
+        } @else {
+          <p class="muted">{{ 'packages.quotePending' | translate }}</p>
+        }
+      </aside>
+    </div>
+  }
+</section>

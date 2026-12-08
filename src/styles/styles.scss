@@ -1,0 +1,110 @@
+@use '@angular/material' as mat;
+@use './themes';
+
+$font: 'Noto Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+
+// ثيم Angular Material يتبع color-scheme: مضيء افتراضياً، وداكن مع الكلاس dark.
+html {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$violet-palette,
+        tertiary: mat.$rose-palette,
+        theme-type: color-scheme,
+      ),
+      typography: (
+        plain-family: $font,
+        brand-family: $font,
+      ),
+      density: 0,
+    )
+  );
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: $font;
+  background: var(--bg);
+  color: var(--text);
+}
+
+a {
+  color: var(--primary);
+}
+
+// الأيقونات الاتجاهية (الأسهم) تُعكس في RTL.
+[dir='rtl'] .flip {
+  transform: scaleX(-1);
+}
+
+// حاوية المحتوى العامة
+.container {
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+// شارات الحالة (StatusColorDirective)
+.status-tone {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.status-success {
+  color: var(--success);
+  background: var(--success-soft);
+}
+.status-warning {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+.status-danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.status-info {
+  color: var(--info);
+  background: var(--info-soft);
+}
+.status-neutral {
+  color: var(--muted);
+  background: var(--neutral-soft);
+}
+
+// Toast (ToastService)
+.mat-mdc-snack-bar-container {
+  &.toast-success {
+    --mat-snack-bar-container-color: var(--success);
+    --mat-snack-bar-supporting-text-color: #fff;
+    --mat-snack-bar-button-color: #fff;
+  }
+  &.toast-error {
+    --mat-snack-bar-container-color: var(--danger);
+    --mat-snack-bar-supporting-text-color: #fff;
+    --mat-snack-bar-button-color: #fff;
+  }
+}
+
+// مؤشر التحميل العام
+.global-loading {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 1000;
+}

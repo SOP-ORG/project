@@ -1,24 +1,35 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { App } from './app';
+import { LoadingService } from './core/services/loading.service';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-    })
-      .compileComponents();
+      providers: [provideRouter([])],
+    }).compileComponents();
   });
 
-  it('should create the app', () => {
+  it('creates the app', () => {
     const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
+    expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should render title', async () => {
+  it('shows the global progress bar only while loading', async () => {
     const fixture = TestBed.createComponent(App);
+    const loading = TestBed.inject(LoadingService);
+    const el = fixture.nativeElement as HTMLElement;
+
     await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, smart-events');
+    expect(el.querySelector('mat-progress-bar')).toBeNull();
+
+    loading.start();
+    fixture.detectChanges();
+    expect(el.querySelector('mat-progress-bar')).not.toBeNull();
+
+    loading.stop();
+    fixture.detectChanges();
+    expect(el.querySelector('mat-progress-bar')).toBeNull();
   });
 });

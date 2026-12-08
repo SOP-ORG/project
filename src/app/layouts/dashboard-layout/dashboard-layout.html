@@ -1,0 +1,33 @@
+<mat-sidenav-container class="shell">
+  <mat-sidenav
+    class="sidebar"
+    [mode]="isMobile() ? 'over' : 'side'"
+    [opened]="!isMobile()"
+    [position]="language.dir() === 'rtl' ? 'end' : 'start'"
+  >
+    <a routerLink="/" class="brand">
+      <mat-icon>celebration</mat-icon>
+      <span>{{ 'app.name' | translate }}</span>
+    </a>
+    <app-sidebar [role]="auth.role()" />
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <mat-toolbar class="topbar">
+      <button mat-icon-button (click)="toggleSidebar()" [attr.aria-label]="'nav.menu' | translate">
+        <mat-icon>menu</mat-icon>
+      </button>
+      <h1 class="title">{{ panelTitle() | translate }}</h1>
+      <span class="spacer"></span>
+      <!-- NotificationBellComponent هنا (العضو 6) -->
+      <app-language-switcher />
+      <app-currency-switcher />
+      <app-theme-toggle />
+      <app-user-menu />
+    </mat-toolbar>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

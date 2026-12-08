@@ -1,0 +1,69 @@
+import { Component, computed, inject } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
+import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
+
+/** قائمة الحساب: زر الدخول للزائر، أو اسم المستخدم مع روابط لوحته والخروج. */
+@Component({
+  selector: 'app-user-menu',
+  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatDividerModule, RouterLink, TranslatePipe],
+  template: `
+    @if (auth.currentUser(); as user) {
+      <button mat-button [matMenuTriggerFor]="menu" class="user-button">
+        <mat-icon>account_circle</mat-icon>
+        <span class="name">{{ user.fullName }}</span>
+      </button>
+      <mat-menu #menu="matMenu">
+        <div class="menu-header">
+          <strong>{{ user.fullName }}</strong>
+          <span class="muted">{{ 'role.' + user.role | translate }}</span>
+        </div>
+        <mat-divider />
+        @if (user.role === 'Customer') {
+          <a mat-menu-item routerLink="/me/orders">
+            <mat-icon>person</mat-icon>{{ 'nav.myAccount' | translate }}
+          </a>
+        } @else {
+          <a mat-menu-item [routerLink]="home()">
+            <mat-icon>dashboard</mat-icon>{{ 'nav.dashboard' | translate }}
+          </a>
+        }
+        <button mat-menu-item (click)="logout()">
+          <mat-icon class="flip">logout</mat-icon>{{ 'nav.logout' | translate }}
+        </button>
+      </mat-menu>
+    } @else {
+      <a mat-flat-button routerLink="/login">{{ 'nav.login' | translate }}</a>
+    }
+  `,
+  styles: `
+    .user-button .name {
+      max-width: 140px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .menu-header {
+      display: flex;
+      flex-direction: column;
+      padding: 8px 16px;
+    }
+    @media (max-width: 600px) {
+      .user-button .name {
+        display: none;
+      }
+    }
+  `,
+})
+export class UserMenuComponent {
+  protected readonly auth = inject(AuthService);
+  protected readonly home = computed(() => homeRouteFor(this.auth.role()));
+
+  protected logout(): void {
+    this.auth.signOut().subscribe();
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "app": {
+    "name": "Smart Events",
+    "tagline": "Plan your event in one place: equipment, services, venues and catering."
+  },
+  "nav": {
+    "home": "Home",
+    "products": "Equipment",
+    "services": "Services",
+    "venues": "Venues",
+    "catering": "Catering",
+    "packages": "Packages",
+    "businesses": "Companies & providers",
+    "about": "About",
+    "contact": "Contact",
+    "cart": "Cart",
+    "search": "Search equipment or services...",
+    "login": "Log in",
+    "register": "Sign up",
+    "logout": "Log out",
+    "dashboard": "Dashboard",
+    "myAccount": "My account",
+    "menu": "Menu",
+    "more": "More"
+  },
+  "sidebar": {
+    "home": "Home",
+    "products": "Products",
+    "services": "Services, venues & catering",
+    "orders": "Purchase orders",
+    "rentals": "Rentals",
+    "bookings": "Bookings",
+    "inventory": "Inventory",
+    "calendar": "Calendar",
+    "packages": "Packages",
+    "rfqs": "Requests for quotes",
+    "messages": "Messages",
+    "reports": "Reports",
+    "profile": "Business profile",
+    "users": "Users",
+    "businesses": "Companies & providers",
+    "categories": "Categories",
+    "moderation": "Moderation",
+    "companyPanel": "Company panel",
+    "providerPanel": "Provider panel",
+    "adminPanel": "Admin panel"
+  },
+  "settings": {
+    "language": "Language",
+    "currency": "Currency",
+    "theme": "Theme",
+    "light": "Light mode",
+    "dark": "Dark mode",
+    "lang_ar": "العربية",
+    "lang_en": "English"
+  },
+  "currency": {
+    "JOD": "Jordanian dinar",
+    "USD": "US dollar",
+    "EUR": "Euro",
+    "SAR": "Saudi riyal",
+    "AED": "UAE dirham"
+  },
+  "role": {
+    "Customer": "Customer",
+    "Company": "Equipment company",
+    "ServiceProvider": "Service provider",
+    "Admin": "Admin"
+  },
+  "status": {
+    "Pending": "Awaiting approval",
+    "AwaitingPayment": "Awaiting payment",
+    "Confirmed": "Confirmed",
+    "Delivered": "Delivered",
+    "EarlyReturnRequested": "Early return requested",
+    "Returned": "Returned",
+    "Completed": "Completed",
+    "Rejected": "Rejected",
+    "Expired": "Expired",
+    "Cancelled": "Cancelled",
+    "Approved": "Active",
+    "Suspended": "Suspended",
+    "Open": "Open",
+    "Closed": "Closed",
+    "Awarded": "Awarded",
+    "Submitted": "Submitted",
+    "Accepted": "Accepted"
+  },
+  "common": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "save": "Save",
+    "leave": "Leave",
+    "back": "Back",
+    "backHome": "Back to home",
+    "loading": "Loading...",
+    "unsavedTitle": "Unsaved changes",
+    "unsavedMessage": "You have unsaved changes. Leave and lose them?"
+  },
+  "account": {
+    "pendingTitle": "Your account is under review",
+    "pendingBody": "An admin will review your business details soon. You'll be notified once the account is approved.",
+    "suspendedTitle": "Your account is suspended",
+    "suspendedBody": "Your account has been suspended and you can't use the platform right now. Contact the administration to learn why.",
+    "refresh": "Refresh status",
+    "contact": "Contact administration"
+  },
+  "home": {
+    "title": "Everything your event needs, in one place",
+    "subtitle": "Buy or rent equipment, book venues, services and catering, then link them to your event and its budget.",
+    "browseProducts": "Browse equipment",
+    "browseServices": "Browse services"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The link you opened is wrong or the page has moved."
+  },
+  "comingSoon": {
+    "title": "In development",
+    "body": "This page is part of the implementation plan and hasn't been built yet.",
+    "owner": "Owner: member {{owner}}"
+  },
+  "footer": {
+    "rights": "Training project. All rights reserved.",
+    "explore": "Explore",
+    "company": "Platform"
+  },
+  "errors": {
+    "network": "Couldn't reach the server. Check your connection and try again.",
+    "forbidden": "You don't have permission to do this.",
+    "rateLimited": "Too many requests. Wait a moment and try again.",
+    "server": "Something went wrong on the server. Try again later.",
+    "generic": "Something went wrong. Try again."
+  },
+  "validation": {
+    "required": "This field is required.",
+    "email": "Enter a valid email address.",
+    "futureDate": "Choose a date from {{min}} onwards.",
+    "dateRange": "The end date must be on or after the start date.",
+    "outOfAvailability": "The dates are outside the availability period.",
+    "timeRange": "The end time must be after the start time.",
+    "outsideWorkingHours": "The time is outside working hours ({{open}} – {{close}}).",
+    "jordanPhone": "Enter a valid Jordanian number starting with 077, 078 or 079.",
+    "positiveInteger": "Enter a whole number greater than zero.",
+    "maxQuantity": "Only {{max}} available.",
+    "positivePrice": "The price must be greater than zero.",
+    "weeklyPrice": "The weekly price must be less than {{max}} (7 × daily).",
+    "minGuests": "Minimum {{min}} guests.",
+    "maxGuests": "Maximum {{max}} guests."
+  }
+}

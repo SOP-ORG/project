@@ -1,0 +1,56 @@
+.shell {
+  height: 100vh;
+  background: var(--bg);
+}
+
+.sidebar {
+  width: var(--sidebar-width);
+  background: var(--surface);
+  border-inline-end: 1px solid var(--border);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--header-height);
+  padding-inline: 16px;
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: none;
+  border-block-end: 1px solid var(--border);
+}
+
+.topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  gap: 4px;
+  height: var(--header-height);
+  background: var(--bg);
+  color: var(--text);
+  border-block-end: 1px solid var(--border);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.content {
+  padding: 24px;
+}
+
+@media (max-width: 600px) {
+  .title {
+    display: none;
+  }
+  .content {
+    padding: 16px;
+  }
+}

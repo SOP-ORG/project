@@ -1,0 +1,47 @@
+// كل الألوان متغيرات CSS هنا فقط. لا يُكتب لون مباشر في أي مكوّن.
+// الرسوم البيانية تقرأ ألوانها من نفس المتغيرات.
+
+:root {
+  --bg: #ffffff;
+  --surface: #f6f7f9;
+  --text: #1d1f23;
+  --muted: #6b7078;
+  --border: #e2e4e9;
+  --primary: #5b3cc4;
+  --on-primary: #ffffff;
+  --success: #1f9d55;
+  --warning: #d98a00;
+  --danger: #d64545;
+  --info: #2f6fd6;
+
+  // خلفيات الشارات (نسخ فاتحة من ألوان الحالة)
+  --success-soft: #e3f5ea;
+  --warning-soft: #fdf1dc;
+  --danger-soft: #fbe5e5;
+  --info-soft: #e3ecfb;
+  --neutral-soft: #eceef2;
+
+  --radius: 12px;
+  --header-height: 64px;
+  --sidebar-width: 260px;
+}
+
+:root.dark {
+  --bg: #121317;
+  --surface: #1c1e24;
+  --text: #eceef2;
+  --muted: #9aa0aa;
+  --border: #2c2f37;
+  --primary: #9b85ff;
+  --on-primary: #121317;
+  --success: #45c37b;
+  --warning: #f0b23c;
+  --danger: #f07070;
+  --info: #6ea2ff;
+
+  --success-soft: #16301f;
+  --warning-soft: #33280f;
+  --danger-soft: #3a1c1c;
+  --info-soft: #172640;
+  --neutral-soft: #262931;
+}

@@ -8,20 +8,36 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { forkJoin, map, startWith } from 'rxjs';
-import { Booking, ServiceItem, ServiceType } from '../../../core/models';
-import { BookingsApiService, ServicesApiService } from '../../../core/services/api';
+import { catchError, forkJoin, map, of, startWith, switchMap } from 'rxjs';
+import { Booking, ServiceItem, ServiceType, User } from '../../../core/models';
+import {
+  BookingsApiService,
+  ServicesApiService,
+  UsersApiService,
+} from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
 import { isSlotAvailable, isWithinWorkingHours } from '../../../core/services/availability.service';
 import { calculateBookingCost } from '../../../core/services/pricing.service';
 import { RequestFlowService } from '../../../core/services/request-flow.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { bookingStartMoment, hoursUntil, timeToMinutes, todayLocal } from '../../../core/utils/date.utils';
+import {
+  bookingStartMoment,
+  hoursUntil,
+  timeToMinutes,
+  todayLocal,
+} from '../../../core/utils/date.utils';
 import { flowErrorKey } from '../../../core/utils/request.utils';
-import { CostBreakdownComponent, CostRow } from '../../../shared/components/cost-breakdown/cost-breakdown.component';
+import {
+  CostBreakdownComponent,
+  CostRow,
+} from '../../../shared/components/cost-breakdown/cost-breakdown.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
-import { futureDateValidator, guestsValidator, timeRangeValidator } from '../../../shared/validators';
+import {
+  futureDateValidator,
+  guestsValidator,
+  timeRangeValidator,
+} from '../../../shared/validators';
 import { SERVICE_BASE } from './service-list.page';
 
 /** الحجز يبدأ بعد ساعتين على الأقل من وقت الطلب. [ملحق §6.2] */
@@ -59,6 +75,7 @@ export class BookingFormPage implements OnInit {
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly servicesApi = inject(ServicesApiService);
   private readonly bookingsApi = inject(BookingsApiService);
+  private readonly usersApi = inject(UsersApiService);
   private readonly flow = inject(RequestFlowService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
@@ -83,7 +100,10 @@ export class BookingFormPage implements OnInit {
         1,
         [
           Validators.required,
-          guestsValidator(() => ({ min: this.service()?.minOrder, max: this.service()?.maxGuests })),
+          guestsValidator(() => ({
+            min: this.service()?.minOrder,
+            max: this.service()?.maxGuests,
+          })),
         ],
       ],
       tierName: [''],
@@ -114,11 +134,16 @@ export class BookingFormPage implements OnInit {
     if (!s || !v.date || !v.startTime || !v.endTime) return null;
     const steps = halfHourSteps(v.startTime, v.endTime, s.pricingModel === 'perHour');
     if (steps) return `booking.${steps}`;
-    if (!isWithinWorkingHours(s, v.date, v.startTime, v.endTime)) return 'booking.outsideWorkingTime';
-    if (hoursUntil(bookingStartMoment({ date: v.date, startTime: v.startTime })) < MIN_BOOKING_LEAD_HOURS) {
+    if (!isWithinWorkingHours(s, v.date, v.startTime, v.endTime))
+      return 'booking.outsideWorkingTime';
+    if (
+      hoursUntil(bookingStartMoment({ date: v.date, startTime: v.startTime })) <
+      MIN_BOOKING_LEAD_HOURS
+    ) {
       return 'booking.tooSoon';
     }
-    if (!isSlotAvailable(s, this.bookings(), v.date, v.startTime, v.endTime)) return 'booking.slotFull';
+    if (!isSlotAvailable(s, this.bookings(), v.date, v.startTime, v.endTime))
+      return 'booking.slotFull';
     return null;
   });
 
@@ -139,27 +164,47 @@ export class BookingFormPage implements OnInit {
     const c = this.cost();
     const s = this.service();
     if (!c || !s) return [];
-    return [{ label: `booking.units_${s.pricingModel}`, amount: c.total, params: { n: c.units, price: c.unitPrice } }];
+    return [
+      {
+        label: `booking.units_${s.pricingModel}`,
+        amount: c.total,
+        params: { n: c.units, price: c.unitPrice },
+      },
+    ];
   });
 
   ngOnInit(): void {
     forkJoin({
       service: this.servicesApi.getById(this.id()),
       bookings: this.bookingsApi.getAll({ serviceId: this.id() }),
-    }).subscribe({
-      next: ({ service, bookings }) => {
-        if (service.type !== this.type()) {
-          this.notFound.set(true);
-          return;
-        }
-        this.service.set(service);
-        this.bookings.set(bookings);
-        if (service.minOrder) this.form.controls.guests.setValue(service.minOrder);
-        this.form.patchValue({ startTime: service.openTime, endTime: addMinutes(service.openTime, 120) });
-        this.form.controls.guests.updateValueAndValidity();
-      },
-      error: () => this.notFound.set(true),
-    });
+    })
+      .pipe(
+        switchMap((d) =>
+          this.usersApi.getById(d.service.providerId).pipe(
+            map((owner): User | null => owner),
+            catchError(() => of(null)),
+            map((owner) => ({ ...d, owner })),
+          ),
+        ),
+      )
+      .subscribe({
+        next: ({ service, bookings, owner }) => {
+          // خدمة مزوّد غير معتمد (معلّق أو موقوف) لا تُحجز حتى من رابط مباشر. [ملحق §3.1]
+          if (service.type !== this.type() || owner?.status !== 'Approved') {
+            this.notFound.set(true);
+            return;
+          }
+          this.service.set(service);
+          this.bookings.set(bookings);
+          if (service.minOrder) this.form.controls.guests.setValue(service.minOrder);
+          this.form.patchValue({
+            startTime: service.openTime,
+            endTime: addMinutes(service.openTime, 120),
+          });
+          this.form.controls.guests.updateValueAndValidity();
+        },
+        error: () => this.notFound.set(true),
+      });
   }
 
   protected submit(): void {

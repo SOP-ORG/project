@@ -334,7 +334,9 @@
     "submittedBody": "The companies will review and reply. Track them in your account and pay after approval.",
     "viewOrders": "Purchase orders ({{n}})",
     "viewRentals": "Rentals ({{n}})",
-    "continueShopping": "Continue shopping"
+    "continueShopping": "Continue shopping",
+    "staleRentals": "These rentals' dates are no longer valid (start must be tomorrow or later). Remove them from the cart and add them again with new dates: {{names}}",
+    "partialFailed": "Some requests were sent, but {{n}} failed. They are still in your cart, so try again."
   },
   "booking": {
     "bookNow": "Book now",

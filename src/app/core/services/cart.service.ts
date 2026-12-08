@@ -1,4 +1,5 @@
-import { computed, effect, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { AuthService } from './auth.service';
 import { RentalPricingSnapshot } from '../models';
 import { calculateOrderCost, calculateRentalCost } from './pricing.service';
 import { roundMoney } from '../utils/money.utils';
@@ -72,9 +73,13 @@ export function cartTotal(items: CartItem[]): number {
 }
 
 const STORAGE_KEY = 'cart';
+/** صاحب السلة المحفوظة: عند دخول مستخدم آخر على نفس المتصفح تُفرَّغ السلة. */
+const OWNER_KEY = 'cartOwner';
 
 function itemKey(i: NewCartItem): string {
-  return i.kind === 'buy' ? `buy:${i.productId}` : `rent:${i.productId}:${i.startDate}:${i.endDate}`;
+  return i.kind === 'buy'
+    ? `buy:${i.productId}`
+    : `rent:${i.productId}:${i.startDate}:${i.endDate}`;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -85,8 +90,19 @@ export class CartService {
   readonly total = computed(() => cartTotal(this._items()));
   readonly groups = computed(() => groupByCompany(this._items()));
 
+  private readonly auth = inject(AuthService);
+
   constructor() {
     effect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(this._items())));
+    // null أثناء التحميل أو بعد الخروج: لا نغيّر شيئاً، والمقارنة تتم عند دخول المستخدم التالي.
+    effect(() => {
+      const userId = this.auth.currentUser()?.id;
+      if (!userId) return;
+      if (localStorage.getItem(OWNER_KEY) !== userId) {
+        untracked(() => this.clear());
+        localStorage.setItem(OWNER_KEY, userId);
+      }
+    });
   }
 
   /** إضافة بند. نفس منتج الشراء أو نفس فترة التأجير تُدمج بزيادة الكمية. */
@@ -95,7 +111,9 @@ export class CartService {
     this._items.update((items) => {
       const existing = items.find((i) => i.key === key);
       if (existing) {
-        return items.map((i) => (i.key === key ? { ...i, quantity: i.quantity + item.quantity } : i));
+        return items.map((i) =>
+          i.key === key ? { ...i, quantity: i.quantity + item.quantity } : i,
+        );
       }
       return [...items, { ...item, key } as CartItem];
     });

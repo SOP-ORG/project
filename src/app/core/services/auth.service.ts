@@ -3,11 +3,23 @@ import {
   Auth,
   authState,
   createUserWithEmailAndPassword,
+  deleteUser,
   signInWithEmailAndPassword,
   signOut,
 } from '@angular/fire/auth';
 import { Router } from '@angular/router';
-import { catchError, from, map, Observable, of, shareReplay, switchMap, take, tap, throwError } from 'rxjs';
+import {
+  catchError,
+  from,
+  map,
+  Observable,
+  of,
+  shareReplay,
+  switchMap,
+  take,
+  tap,
+  throwError,
+} from 'rxjs';
 import { BusinessProfile, Role, User } from '../models';
 import { nowIso } from '../utils/date.utils';
 import { UsersApiService } from './api';
@@ -62,7 +74,11 @@ export class AuthService {
       fbUser
         ? this.fetchUser(fbUser.uid).pipe(
             // أثناء التسجيل قد يصل هذا الجلب قبل إنشاء سجل users، فلا نمسح المستخدم الذي ضبطه register.
-            map((user) => user ?? (this._currentUser()?.firebaseUid === fbUser.uid ? this._currentUser() : null)),
+            map(
+              (user) =>
+                user ??
+                (this._currentUser()?.firebaseUid === fbUser.uid ? this._currentUser() : null),
+            ),
           )
         : of(null),
     ),
@@ -109,20 +125,30 @@ export class AuthService {
     const isBusiness = input.role !== 'Customer';
     return from(createUserWithEmailAndPassword(this.auth, input.email, input.password)).pipe(
       switchMap((cred) =>
-        this.usersApi.create({
-          firebaseUid: cred.user.uid,
-          email: input.email,
-          password: input.password,
-          fullName: input.fullName,
-          phone: input.phone,
-          role: input.role,
-          status: isBusiness ? 'Pending' : 'Approved',
-          faceToken: input.faceToken,
-          addresses: [],
-          wishlist: [],
-          business: isBusiness ? input.business : undefined,
-          createdAt: nowIso(),
-        }),
+        this.usersApi
+          .create({
+            firebaseUid: cred.user.uid,
+            email: input.email,
+            password: input.password,
+            fullName: input.fullName,
+            phone: input.phone,
+            role: input.role,
+            status: isBusiness ? 'Pending' : 'Approved',
+            faceToken: input.faceToken,
+            addresses: [],
+            wishlist: [],
+            business: isBusiness ? input.business : undefined,
+            createdAt: nowIso(),
+          })
+          .pipe(
+            // بدون سجل users يبقى حساب Firebase يتيماً: البريد محجوز ولا يمكن الدخول به. نحذفه ثم نعيد الخطأ.
+            catchError((err: unknown) =>
+              from(deleteUser(cred.user)).pipe(
+                catchError(() => of(undefined)),
+                switchMap(() => throwError(() => err)),
+              ),
+            ),
+          ),
       ),
       tap((user) => this._currentUser.set(user)),
       switchMap((user) =>

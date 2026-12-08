@@ -1,0 +1,98 @@
+import { Component, inject } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
+import { CartItem, cartItemTotal, CartService } from '../../../core/services/cart.service';
+import { calculateOrderCost, calculateRentalCost } from '../../../core/services/pricing.service';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
+import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+
+/** السلة (شراء + تأجير) مجمّعة حسب الشركة. [الدليل: صفحة 30] */
+@Component({
+  selector: 'app-cart-page',
+  imports: [RouterLink, MatButtonModule, MatIconModule, TranslatePipe, MoneyPipe, LocalDatePipe, ImageFallbackDirective, EmptyStateComponent],
+  template: `
+    <section class="container page">
+      <h1>{{ 'cart.title' | translate }}</h1>
+
+      @if (cart.items().length === 0) {
+        <app-empty-state icon="shopping_cart" message="cart.empty">
+          <a mat-flat-button routerLink="/products">{{ 'home.browseProducts' | translate }}</a>
+        </app-empty-state>
+      } @else {
+        <div class="layout">
+          <div>
+            @for (g of cart.groups(); track g.companyId; let gi = $index) {
+              <div class="group">
+                <h2 class="group-title">
+                  <mat-icon>storefront</mat-icon>{{ 'cart.fromCompany' | translate: { n: gi + 1 } }}
+                </h2>
+                @for (i of [...g.buy, ...g.rent]; track i.key) {
+                  <article class="line">
+                    <img appImageFallback [src]="i.image || 'images/placeholder.svg'" [alt]="i.name" />
+                    <div>
+                      <h3>{{ i.name }}</h3>
+                      @if (i.kind === 'rent') {
+                        <p class="muted">
+                          {{ 'offer.rent' | translate }} · {{ i.startDate | localDate }} ← {{ i.endDate | localDate }}
+                          ({{ 'cost.days' | translate: { n: days(i) } }})
+                        </p>
+                        <p class="muted">{{ 'cart.rentIncludes' | translate }}</p>
+                      } @else {
+                        <p class="muted">{{ 'offer.sale' | translate }} · {{ i.unitPrice | money }}</p>
+                      }
+                    </div>
+                    <div class="line-end">
+                      <span class="qty">
+                        <button mat-icon-button (click)="cart.setQuantity(i.key, i.quantity - 1)" [attr.aria-label]="'cart.decrease' | translate">
+                          <mat-icon>remove</mat-icon>
+                        </button>
+                        <span>{{ i.quantity }}</span>
+                        <button mat-icon-button (click)="cart.setQuantity(i.key, i.quantity + 1)" [attr.aria-label]="'cart.increase' | translate">
+                          <mat-icon>add</mat-icon>
+                        </button>
+                      </span>
+                      <span class="amount">{{ total(i) | money }}</span>
+                      <button mat-button class="error" (click)="cart.remove(i.key)">{{ 'common.remove' | translate }}</button>
+                    </div>
+                  </article>
+                }
+                @if (g.buy.length) {
+                  <p class="muted note">
+                    {{ 'cart.deliveryOnce' | translate: { fee: (deliveryOf(g.buy) | money) } }}
+                  </p>
+                }
+              </div>
+            }
+          </div>
+
+          <aside class="panel">
+            <h2>{{ 'cost.summary' | translate }}</h2>
+            <p class="amount">{{ 'cost.total' | translate }}: {{ cart.total() | money }}</p>
+            <p class="muted note">{{ 'cart.splitNote' | translate }}</p>
+            <a mat-flat-button class="full" routerLink="/checkout">{{ 'cart.checkout' | translate }}</a>
+          </aside>
+        </div>
+      }
+    </section>
+  `,
+  styleUrl: '../customer.scss',
+})
+export class CartPage {
+  protected readonly cart = inject(CartService);
+
+  protected total(i: CartItem): number {
+    return cartItemTotal(i);
+  }
+
+  protected days(i: CartItem): number {
+    return i.kind === 'rent' ? calculateRentalCost(i.pricing, i.startDate, i.endDate, 1).days : 0;
+  }
+
+  protected deliveryOf(items: CartItem[]): number {
+    return calculateOrderCost(items.filter((i) => i.kind === 'buy')).deliveryFee;
+  }
+}

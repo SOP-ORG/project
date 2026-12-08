@@ -1,0 +1,36 @@
+import { Component, input } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { TranslatePipe } from '@ngx-translate/core';
+
+/** رسالة عند عدم وجود نتائج. أي أزرار تُمرَّر كمحتوى. */
+@Component({
+  selector: 'app-empty-state',
+  imports: [MatIconModule, TranslatePipe],
+  template: `
+    <mat-icon>{{ icon() }}</mat-icon>
+    <p>{{ message() | translate }}</p>
+    <ng-content />
+  `,
+  styles: `
+    :host {
+      display: grid;
+      justify-items: center;
+      gap: 8px;
+      padding: 48px 16px;
+      color: var(--muted);
+      text-align: center;
+    }
+    mat-icon {
+      width: 40px;
+      height: 40px;
+      font-size: 40px;
+    }
+    p {
+      margin: 0;
+    }
+  `,
+})
+export class EmptyStateComponent {
+  readonly message = input('common.empty');
+  readonly icon = input('inbox');
+}

@@ -1,0 +1,223 @@
+import { Component, computed, inject, input, OnInit, Signal, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatTabsModule } from '@angular/material/tabs';
+import { Router, RouterLink } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
+import { forkJoin, map, of, startWith, switchMap } from 'rxjs';
+import { Order, Product, Rental, User } from '../../../core/models';
+import { OrdersApiService, ProductsApiService, RentalsApiService, UsersApiService } from '../../../core/services/api';
+import { AuthService } from '../../../core/services/auth.service';
+import { availableForPeriod, availableForSale } from '../../../core/services/availability.service';
+import { CartService } from '../../../core/services/cart.service';
+import { calculateRentalCost, pricingSnapshotOf } from '../../../core/services/pricing.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { addDays, todayLocal } from '../../../core/utils/date.utils';
+import { CostBreakdownComponent, CostRow } from '../../../shared/components/cost-breakdown/cost-breakdown.component';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { dateRangeValidator, maxQuantityValidator } from '../../../shared/validators';
+
+interface ProductData {
+  product: Product;
+  owner: User | null;
+  rentals: Rental[];
+  orders: Order[];
+}
+
+/**
+ * تفاصيل المنتج + الشراء + اختيار التأجير. [الدليل: صفحة 7]
+ * التوفّر المعروض «حالي» (Pending لا يحجز)؛ الفحص الحاسم عند موافقة الشركة. [ملحق §1]
+ * التقييمات والتعليقات: المرحلة 3.
+ */
+@Component({
+  selector: 'app-product-details-page',
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatIconModule,
+    MatTabsModule,
+    TranslatePipe,
+    MoneyPipe,
+    ImageFallbackDirective,
+    CostBreakdownComponent,
+    EmptyStateComponent,
+  ],
+  templateUrl: './product-details.page.html',
+  styleUrl: './catalog.scss',
+})
+export class ProductDetailsPage implements OnInit {
+  private readonly fb = inject(FormBuilder).nonNullable;
+  private readonly productsApi = inject(ProductsApiService);
+  private readonly usersApi = inject(UsersApiService);
+  private readonly rentalsApi = inject(RentalsApiService);
+  private readonly ordersApi = inject(OrdersApiService);
+  private readonly cart = inject(CartService);
+  private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
+  protected readonly auth = inject(AuthService);
+
+  readonly id = input.required<string>();
+
+  protected readonly data = signal<ProductData | null>(null);
+  protected readonly notFound = signal(false);
+  protected readonly imageIndex = signal(0);
+
+  protected readonly product = computed(() => this.data()?.product ?? null);
+  protected readonly canBuy = computed(() => {
+    const p = this.product();
+    return !!p && p.offerType !== 'rent' && !!p.salePrice;
+  });
+  protected readonly canRent = computed(() => {
+    const p = this.product();
+    return !!p && p.offerType !== 'sale' && !!p.dailyPrice;
+  });
+  /** الشركة والمزوّد والأدمن يتصفحون فقط. */
+  protected readonly canOrder = computed(() => !this.auth.isLoggedIn() || this.auth.role() === 'Customer');
+
+  // ===== الشراء =====
+  protected readonly saleAvailable = computed(() => {
+    const d = this.data();
+    return d ? availableForSale(d.product, d.rentals, d.orders) : 0;
+  });
+  protected readonly buyForm = this.fb.group({
+    quantity: [1, [Validators.required, maxQuantityValidator(() => this.saleAvailable())]],
+  });
+
+  // ===== التأجير: البداية من الغد على الأقل (يحتاج توصيلاً). [ملحق §6.2] =====
+  protected readonly minRentDate = addDays(todayLocal(), 1);
+  protected readonly rentForm = this.fb.group(
+    {
+      startDate: [this.minRentDate, Validators.required],
+      endDate: [addDays(this.minRentDate, 2), Validators.required],
+      quantity: [1, [Validators.required, // rentAvailable يُعرَّف بعد النموذج (يعتمد على قيمه)، فنحمي أول تشغيل للـ validator.
+        maxQuantityValidator((): number => this.rentAvailable?.() ?? Number.MAX_SAFE_INTEGER)]],
+    },
+    {
+      validators: dateRangeValidator('startDate', 'endDate', () => ({
+        from: maxDate(this.minRentDate, this.product()?.availableFrom),
+        to: this.product()?.availableTo,
+      })),
+    },
+  );
+  private readonly rentValue = toSignal(
+    this.rentForm.valueChanges.pipe(
+      startWith(null),
+      map(() => this.rentForm.getRawValue()),
+    ),
+    { initialValue: this.rentForm.getRawValue() },
+  );
+
+  protected readonly rentAvailable: Signal<number> = computed(() => {
+    const d = this.data();
+    const v = this.rentValue();
+    if (!d || !v.startDate || !v.endDate || v.endDate < v.startDate) return 0;
+    return availableForPeriod(d.product, d.rentals, d.orders, v.startDate, v.endDate);
+  });
+
+  protected readonly rentCost = computed(() => {
+    const p = this.product();
+    const v = this.rentValue();
+    if (!p || !this.canRent() || !v.startDate || !v.endDate || v.endDate < v.startDate || v.quantity < 1) {
+      return null;
+    }
+    return calculateRentalCost(pricingSnapshotOf(p), v.startDate, v.endDate, v.quantity, p.deliveryFee);
+  });
+
+  protected readonly rentRows = computed<CostRow[]>(() => {
+    const c = this.rentCost();
+    if (!c) return [];
+    return [
+      { label: 'cost.rental', amount: c.rentalCost, params: { days: c.days } },
+      { label: 'cost.deposit', amount: c.deposit },
+      { label: 'cost.delivery', amount: c.deliveryFee },
+    ];
+  });
+
+  ngOnInit(): void {
+    this.productsApi
+      .getById(this.id())
+      .pipe(
+        switchMap((product) =>
+          forkJoin({
+            product: of(product),
+            owner: this.usersApi.getById(product.companyId).pipe(map((u) => u as User | null)),
+            rentals: this.rentalsApi.getAll({ productId: product.id }),
+            orders: this.ordersApi.getAll({ companyId: product.companyId }),
+          }),
+        ),
+      )
+      .subscribe({
+        next: (d) => {
+          // عنصر شركة غير معتمدة لا يُعرض. [ملحق §3.1]
+          if (d.owner?.status !== 'Approved') {
+            this.notFound.set(true);
+            return;
+          }
+          this.data.set(d);
+          this.buyForm.controls.quantity.updateValueAndValidity();
+          this.rentForm.updateValueAndValidity();
+        },
+        error: () => this.notFound.set(true),
+      });
+  }
+
+  protected ownerName(): string {
+    const o = this.data()?.owner;
+    return o?.business?.name ?? o?.fullName ?? '';
+  }
+
+  protected addToCartBuy(): void {
+    const p = this.product();
+    if (!p || this.buyForm.invalid || !this.ensureCustomer()) return;
+    this.cart.add({
+      kind: 'buy',
+      productId: p.id,
+      companyId: p.companyId,
+      name: p.name,
+      image: p.images[0],
+      quantity: this.buyForm.getRawValue().quantity,
+      unitPrice: p.salePrice!,
+      deliveryFee: p.deliveryFee,
+    });
+    this.toast.success('cart.added');
+  }
+
+  protected addToCartRent(): void {
+    const p = this.product();
+    if (!p || this.rentForm.invalid || !this.ensureCustomer()) return;
+    const v = this.rentForm.getRawValue();
+    this.cart.add({
+      kind: 'rent',
+      productId: p.id,
+      companyId: p.companyId,
+      name: p.name,
+      image: p.images[0],
+      quantity: v.quantity,
+      startDate: v.startDate,
+      endDate: v.endDate,
+      deliveryFee: p.deliveryFee,
+      pricing: pricingSnapshotOf(p),
+    });
+    this.toast.success('cart.added');
+  }
+
+  /** الزائر يُحوَّل للدخول أولاً ثم يعود إلى المنتج. */
+  private ensureCustomer(): boolean {
+    if (this.auth.isLoggedIn()) return true;
+    void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+    return false;
+  }
+}
+
+function maxDate(a: string, b?: string): string {
+  return b && b > a ? b : a;
+}

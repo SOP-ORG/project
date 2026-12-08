@@ -20,6 +20,18 @@ npm test           # Vitest
 npm run build
 ```
 
+### بيانات تجريبية (MockAPI)
+
+1. سجّل من `/register` حساب **شركة معدات** وحساب **مزوّد خدمة**، وخذ رقم كل منهما (`id`) من مورد `users`.
+2. شغّل السكربت. يضيف 10 تصنيفات و6 منتجات للشركة و6 خدمات وقاعات وتموين للمزوّد:
+
+```bash
+node scripts/seed.mjs --company <id> --provider <id> --dry-run   # يعرض ما سيُضاف فقط
+node scripts/seed.mjs --company <id> --provider <id>
+```
+
+آمن للتكرار: لا يضيف ما هو موجود بنفس الاسم، ولا يحذف شيئاً. العناصر لا تظهر حتى يعتمد الأدمن الحسابين من `/admin/businesses`.
+
 ### Ollama (المساعد الذكي)
 
 ```bash

@@ -43,5 +43,5 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 
-# المفاتيح الحقيقية (لا تُرفع)
-/src/environments/environment.local.ts
+
+

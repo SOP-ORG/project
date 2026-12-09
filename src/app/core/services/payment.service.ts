@@ -51,11 +51,13 @@ export class PaymentService {
 
   /** الطرق المسموحة لكل نوع. */
   methodsFor(kind: RequestKind): PaymentMethod[] {
-    return kind === 'order' ? ['Card', 'Wallet', 'CashOnDelivery'] : ['Card', 'Wallet'];
+    return kind === 'order'
+      ? ['Card', 'Wallet', 'PayPal', 'CashOnDelivery']
+      : ['Card', 'Wallet', 'PayPal'];
   }
 
   pay(kind: RequestKind, id: string, method: PaymentMethod): Observable<AnyRequest> {
-    if (!this.methodsFor(kind).includes(method)) {
+    if (method === 'PayPal' || !this.methodsFor(kind).includes(method)) {
       return throwError(() => new FlowError('METHOD_NOT_ALLOWED'));
     }
     const api = this.apiFor(kind);
@@ -136,7 +138,7 @@ export class PaymentService {
 
   /** دفع المبلغ المستحق بعد إرجاع متأخر أو ضرر، قبل Completed. [ملحق §7.3] */
   payDue(id: string, method: PaymentMethod): Observable<Rental> {
-    if (!this.methodsFor('rental').includes(method)) {
+    if (method === 'PayPal' || !this.methodsFor('rental').includes(method)) {
       return throwError(() => new FlowError('METHOD_NOT_ALLOWED'));
     }
     const check = (r: Rental) => {

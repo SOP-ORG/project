@@ -3,7 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, forkJoin, map, Observable, of, switchMap, tap } from 'rxjs';
 import { Booking, Order, Rental, RequestKind, RequestStatus } from '../../core/models';
@@ -18,7 +18,6 @@ import {
   ServicesApiService,
 } from '../../core/services/api';
 import { AuthService } from '../../core/services/auth.service';
-import { PaymentService } from '../../core/services/payment.service';
 import { BookingChangeService, pendingChange } from '../../core/services/booking-change.service';
 import { chatLink } from '../../core/services/chat.service';
 import { RequestFlowService } from '../../core/services/request-flow.service';
@@ -83,7 +82,7 @@ export class RequestListPage implements OnInit {
   private readonly flow = inject(RequestFlowService);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
-  private readonly payments = inject(PaymentService);
+  private readonly router = inject(Router);
   private readonly deliveryService = inject(DeliveryService);
   private readonly bookingChanges = inject(BookingChangeService);
   private readonly ordersApi = inject(OrdersApiService);
@@ -347,13 +346,7 @@ export class RequestListPage implements OnInit {
   }
 
   protected payDue(row: Row): void {
-    openConfirmDialog(this.dialog, {
-      title: 'rentalFlow.payDueTitle',
-      message: 'rentalFlow.payDueMessage',
-      confirmText: 'pay.confirm',
-    }).subscribe(
-      (ok) => ok && this.run(row, this.payments.payDue(row.r.id, 'Card'), 'rentalFlow.duePaid'),
-    );
+    void this.router.navigate(['/pay', 'rental', row.r.id], { queryParams: { purpose: 'due' } });
   }
 
   private dialogData(row: Row) {

@@ -8,6 +8,8 @@
 
 # Node
 /node_modules
+/server/.env.local
+/server/.data/
 npm-debug.log
 yarn-error.log
 

@@ -461,6 +461,18 @@
     "reject": "Reject"
   },
   "pay": {
+    "PayPal": "PayPal",
+    "paypalSandbox": "PayPal Sandbox — test payments only. No real money is collected.",
+    "paypalAmount": "PayPal amount: ${{usd}} USD ({{jod}} JOD at a test rate of {{rate}} USD per JOD).",
+    "paypalNotConfigured": "PayPal is ready for setup. Add your Sandbox credentials to the local payment server, then restart it and refresh this page.",
+    "paypalLoading": "Preparing PayPal checkout…",
+    "paypalNotAllowed": "Sign in with the customer account that owns this request.",
+    "paypalChanged": "This request has changed or is no longer payable. Refresh your requests before trying again.",
+    "paypalPending": "PayPal has not confirmed completed collection yet. Check the payment status again; do not start another payment.",
+    "paypalError": "Could not complete PayPal checkout. Make sure the local payment server is running. If you already approved payment, check its status below before trying another method.",
+    "paypalCancelled": "PayPal checkout was cancelled. The request has not been marked paid.",
+    "paypalRecoveryHint": "A PayPal payment is being checked. Use the button below to finish saving it without creating a second payment.",
+    "paypalRetry": "Check payment and finish saving",
     "title": "Payment",
     "timeLeft": "Time left to pay:",
     "deadlinePassed": "The payment deadline has passed.",

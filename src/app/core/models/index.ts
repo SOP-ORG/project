@@ -22,7 +22,17 @@ export type RequestStatus =
   | 'Expired'
   | 'Cancelled';
 
-export type PaymentMethod = 'Card' | 'Wallet' | 'CashOnDelivery';
+export type PaymentMethod = 'Card' | 'Wallet' | 'CashOnDelivery' | 'PayPal';
+
+export interface PayPalPayment {
+  orderId: string;
+  captureId: string;
+  currency: 'USD';
+  amount: string;
+  amountJod: string;
+  usdRate: number;
+  capturedAt: string;
+}
 
 /** نوع الطلب كما يظهر في المسارات والدردشة والتقييم. */
 export type RequestKind = 'order' | 'rental' | 'booking';
@@ -166,6 +176,8 @@ export interface ServiceItem {
 
 /** حقول الربط المشتركة بين الطلبات الثلاثة. [ملحق §6.4، §9، §10] */
 export interface RequestLinks {
+  paypalPayment?: PayPalPayment;
+  paypalDuePayment?: PayPalPayment;
   packageId?: string; // [ملحق §9] الباقة التي جاء منها الطلب
   bundleId?: string; // [ملحق §9، §10] نص مشترك بين طلبات الكتلة الواحدة
   rfqId?: string; // [ملحق §10]

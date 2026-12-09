@@ -368,6 +368,17 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
     ).rejects.toThrow('DAMAGE_DETAILS_REQUIRED');
   });
 
+  it('cannot confirm PayPal through the simulated payment service', async () => {
+    await expect(firstValueFrom(payments.pay('order', 'o1', 'PayPal'))).rejects.toThrow(
+      'METHOD_NOT_ALLOWED',
+    );
+    await expect(firstValueFrom(payments.payDue('r1', 'PayPal'))).rejects.toThrow(
+      'METHOD_NOT_ALLOWED',
+    );
+    http.expectNone({ method: 'PUT' });
+    http.expectNone({ method: 'POST' });
+  });
+
   it('does not complete a returned rental while an amount is still due [§7.3]', async () => {
     const returned: Rental = { ...delivered, status: 'Returned', amountDue: 15 };
     const result = firstValueFrom(flow.complete('rental', 'r1'));

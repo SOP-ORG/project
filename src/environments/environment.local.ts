@@ -25,7 +25,10 @@ export const environment: AppEnvironment = {
     notifications: `https://6b183783130972d84bdd258d.mockapi.io/Notifications`,
     packages: `https://6b1836b0130972d84bdd23f9.mockapi.io/api/v1/packages`,
     rfqs: `https://6b1836b0130972d84bdd23f9.mockapi.io/api/v1/rfqs`,
+<<<<<<< HEAD
     deliveries: `https://6b1918d6024dcaf4a4c1d91e.mockapi.io/api/v1/deliveries`,
+=======
+>>>>>>> 897644ef0351ad98bffea5847b464d9686f39e0c
   },
   firebase: {
     // يجب ألا يكون فارغاً، وإلا يرفض Firebase التهيئة.

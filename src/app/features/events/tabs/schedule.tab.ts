@@ -10,6 +10,7 @@ import { timeToMinutes } from '../../../core/utils/date.utils';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { timeRangeValidator } from '../../../shared/validators';
 import { EventContext } from '../event-context';
+import { ScheduleApply, ScheduleGeneratorComponent } from './schedule-generator.component';
 
 /** برنامج يوم الفعالية. [الدليل: EventScheduleTab] */
 @Component({
@@ -22,6 +23,7 @@ import { EventContext } from '../event-context';
     MatInputModule,
     TranslatePipe,
     EmptyStateComponent,
+    ScheduleGeneratorComponent,
   ],
   template: `
     @if (ctx.event(); as e) {
@@ -55,6 +57,12 @@ import { EventContext } from '../event-context';
       }
 
       @if (ctx.can('edit')) {
+        <app-schedule-generator
+          [event]="e"
+          [existing]="items().length"
+          [saving]="ctx.busy()"
+          (apply)="applyDraft($event)"
+        />
         <form class="add" [formGroup]="form" (ngSubmit)="add()" novalidate>
           <h3>{{ 'events.addScheduleItem' | translate }}</h3>
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="time">
@@ -129,6 +137,14 @@ export class ScheduleTab {
     this.ctx
       .save('edit', (current) => ({ schedule: [...current.schedule, item] }))
       .subscribe(() => this.form.reset({ start: v.end, end: '', title: '', speaker: '' }));
+  }
+
+  protected applyDraft(d: ScheduleApply): void {
+    this.ctx
+      .save('edit', (current) => ({
+        schedule: d.replace ? d.items : [...current.schedule, ...d.items],
+      }))
+      .subscribe();
   }
 
   protected remove(s: EventScheduleItem): void {

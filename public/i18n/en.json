@@ -1219,7 +1219,25 @@
     "noComment": "No comment.",
     "budgetPlan": "Suggested budget split",
     "budgetPlanHint": "Suggested by the AI budget planner. You can re-plan and save a new split at any time.",
-    "budgetPlanCleared": "Split deleted."
+    "budgetPlanCleared": "Split deleted.",
+    "aiSchedule": {
+      "open": "Generate a schedule with AI",
+      "title": "Schedule generator",
+      "intro": "Enter the start and end time, the number of sessions and breaks, and the speakers. I will propose a programme for you to review before saving.",
+      "sessions": "Sessions",
+      "breaks": "Breaks",
+      "speakers": "Speakers (optional)",
+      "speakersHint": "One name per line or comma-separated. I will not add names of my own.",
+      "generate": "Suggest a schedule",
+      "regenerate": "Suggest again",
+      "close": "Close",
+      "tooShort": "Not enough time: each session needs at least 15 minutes and each break 5.",
+      "previewTitle": "Proposed schedule",
+      "note": "AI suggestion. Review it before saving; you can edit the items after adding them.",
+      "add": "Add to schedule",
+      "replace": "Replace current schedule",
+      "discard": "Discard"
+    }
   },
   "rfq": {
     "myTitle": "Price requests",

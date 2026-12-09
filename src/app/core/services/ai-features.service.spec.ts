@@ -72,4 +72,28 @@ describe('AiFeaturesService', () => {
     expect(intent.categoryIds).toEqual(['c1']);
     expect(intent.offer).toBe('rent');
   });
+
+  it('scheduleDraft sends the window and speakers, and cleans the reply', async () => {
+    const { features, calls } = setup({
+      items: [
+        { start: '09:00', end: '10:00', title: 'Opening', speaker: null },
+        { start: '10:00', end: '11:30', title: 'Session 1', speaker: 'Sara' },
+        { start: '11:00', end: '12:00', title: 'Overlap', speaker: 'Made Up' },
+      ],
+    });
+    const out = await firstValueFrom(
+      features.scheduleDraft(
+        { start: '09:00', end: '12:00', sessions: 2, breaks: 1, speakers: ['Sara'] },
+        { name: 'Summit', type: 'Conference', attendees: 80 },
+      ),
+    );
+    expect(out).toEqual([
+      { start: '09:00', end: '10:00', title: 'Opening' },
+      { start: '10:00', end: '11:30', title: 'Session 1', speaker: 'Sara' },
+      { start: '11:30', end: '12:00', title: 'Overlap' },
+    ]);
+    expect(calls[0].system).toContain('exactly 2 main sessions');
+    expect(calls[0].system).toContain('Sara');
+    expect(calls[0].user).toContain('Summit');
+  });
 });

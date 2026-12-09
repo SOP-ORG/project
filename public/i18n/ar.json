@@ -1,4 +1,24 @@
 {
+  "marketDesign": {
+    "price": "السعر",
+    "condition": "الحالة",
+    "upToGuests": "حتى {{n}} ضيفاً",
+    "minGuests": "الحد الأدنى {{n}} أشخاص",
+    "bundleItems": "{{n}} بنود ضمن الباقة",
+    "noImage": "صورة غير متوفرة",
+    "businessSubtitle": "تعرّف على الشركات ومزوّدي الخدمات المعتمدين لتجهيز فعاليتك.",
+    "approved": "حساب معتمد",
+    "viewProfile": "عرض الملف"
+  },
+  "equipmentDesign": {
+    "resetFilters": "إعادة ضبط",
+    "searchLabel": "ابحث عن تجهيزات فعاليتك",
+    "allEquipment": "كل المعدات",
+    "approvedCompanies": "معدات من شركات معتمدة",
+    "showing": "عرض {{shown}} من {{total}} معدّة",
+    "rating": "التقييم {{score}} من 5، بناءً على {{count}} تقييم",
+    "viewDetails": "عرض التفاصيل"
+  },
   "app": {
     "name": "منصة الفعاليات الذكية",
     "tagline": "خطط فعاليتك من مكان واحد: معدات وخدمات وقاعات وضيافة."

@@ -1,4 +1,24 @@
 {
+  "marketDesign": {
+    "price": "Price",
+    "condition": "Condition",
+    "upToGuests": "Up to {{n}} guests",
+    "minGuests": "Minimum {{n}} guests",
+    "bundleItems": "{{n}} items in this package",
+    "noImage": "Image unavailable",
+    "businessSubtitle": "Explore approved companies and service providers for your event.",
+    "approved": "Approved account",
+    "viewProfile": "View business profile"
+  },
+  "equipmentDesign": {
+    "resetFilters": "Reset filters",
+    "searchLabel": "Find equipment for your event",
+    "allEquipment": "All equipment",
+    "approvedCompanies": "Equipment from approved companies",
+    "showing": "Showing {{shown}} of {{total}} items",
+    "rating": "Rated {{score}} out of 5 from {{count}} reviews",
+    "viewDetails": "View details"
+  },
   "app": {
     "name": "Smart Events",
     "tagline": "Plan your event in one place: equipment, services, venues and catering."

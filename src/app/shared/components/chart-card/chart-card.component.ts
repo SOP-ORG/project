@@ -1,5 +1,4 @@
-import { DOCUMENT } from '@angular/common';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, ElementRef, inject, input } from '@angular/core';
 import type { ChartConfiguration, ChartData, ChartType } from 'chart.js';
 import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { LanguageService } from '../../../core/services/language.service';
@@ -31,6 +30,10 @@ export interface ChartSeries {
     </section>
   `,
   styles: `
+    :host {
+      display: block;
+      min-inline-size: 0;
+    }
     .card {
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -43,6 +46,7 @@ export interface ChartSeries {
     }
     .canvas-wrap {
       position: relative;
+      min-inline-size: 0;
       height: 280px;
     }
   `,
@@ -50,9 +54,10 @@ export interface ChartSeries {
 export class ChartCardComponent {
   private readonly theme = inject(ThemeService);
   private readonly language = inject(LanguageService);
-  private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly title = input('');
+  readonly showLegend = input(true);
   readonly type = input<ChartType>('bar');
   readonly labels = input<string[]>([]);
   readonly series = input<ChartSeries[]>([]);
@@ -93,8 +98,9 @@ export class ChartCardComponent {
     return {
       responsive: true,
       maintainAspectRatio: false,
+      layout: this.showLegend() ? undefined : { padding: 8 },
       plugins: {
-        legend: { labels: { color: text }, rtl },
+        legend: { display: this.showLegend(), labels: { color: text }, rtl },
         tooltip: { rtl },
       },
       scales:
@@ -120,6 +126,6 @@ export class ChartCardComponent {
   }
 
   private readVar(name: string): string {
-    return getComputedStyle(this.document.documentElement).getPropertyValue(name).trim() || '#888';
+    return getComputedStyle(this.host.nativeElement).getPropertyValue(name).trim() || '#888';
   }
 }

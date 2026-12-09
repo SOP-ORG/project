@@ -95,6 +95,7 @@
     "deliveryHistory": "سجل التوصيل"
   },
   "settings": {
+    "controls": "أدوات لوحة التحكم",
     "language": "اللغة",
     "currency": "العملة",
     "theme": "الوضع",
@@ -157,6 +158,7 @@
     "edit": "تعديل"
   },
   "reports": {
+    "requestCount": "الطلبات: {{count}}",
     "from": "من",
     "to": "إلى",
     "excel": "Excel",
@@ -915,6 +917,9 @@
     "failed": "تعذّر حفظ التعليق."
   },
   "listing": {
+    "saveBeforeClosing": "هل تريد حفظ التغييرات قبل إغلاق المحرر؟",
+    "editSections": "أقسام تعديل المنتج",
+    "samplePhoto": "صورة توضيحية",
     "productsTitle": "منتجاتي",
     "servicesTitle": "خدماتي",
     "search": "ابحث بالاسم أو الكلمات المفتاحية",

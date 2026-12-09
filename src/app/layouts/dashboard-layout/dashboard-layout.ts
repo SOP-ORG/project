@@ -4,13 +4,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
-import { MatToolbarModule } from '@angular/material/toolbar';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { filter, map } from 'rxjs';
 import { Role } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
-import { LanguageService } from '../../core/services/language.service';
 import { SidebarComponent } from '../../shared/components/sidebar/sidebar.component';
 import {
   CurrencySwitcherComponent,
@@ -28,14 +26,13 @@ const PANEL_TITLE: Partial<Record<Role, string>> = {
   Admin: 'sidebar.adminPanel',
 };
 
-/** قالب لوحات الشركة والمزوّد والأدمن: Sidebar حسب الدور + Topbar. */
+/** Shared layout for staff dashboards with role-based sidebar navigation. */
 @Component({
   selector: 'app-dashboard-layout',
   imports: [
     RouterOutlet,
     RouterLink,
     MatSidenavModule,
-    MatToolbarModule,
     MatButtonModule,
     MatIconModule,
     TranslatePipe,
@@ -51,7 +48,6 @@ const PANEL_TITLE: Partial<Record<Role, string>> = {
 })
 export class DashboardLayout {
   protected readonly auth = inject(AuthService);
-  protected readonly language = inject(LanguageService);
   private readonly sidenav = viewChild.required(MatSidenav);
 
   protected readonly isMobile = toSignal(

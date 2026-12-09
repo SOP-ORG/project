@@ -95,6 +95,7 @@
     "deliveryHistory": "Delivery history"
   },
   "settings": {
+    "controls": "Dashboard controls",
     "language": "Language",
     "currency": "Currency",
     "theme": "Theme",
@@ -157,6 +158,7 @@
     "edit": "Edit"
   },
   "reports": {
+    "requestCount": "Requests: {{count}}",
     "from": "From",
     "to": "To",
     "excel": "Excel",
@@ -915,6 +917,9 @@
     "failed": "Could not save the comment."
   },
   "listing": {
+    "saveBeforeClosing": "Save your changes before closing the editor?",
+    "editSections": "Product editing sections",
+    "samplePhoto": "Illustrative photo",
     "productsTitle": "My products",
     "servicesTitle": "My services",
     "search": "Search by name or keyword",

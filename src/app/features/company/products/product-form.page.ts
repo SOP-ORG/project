@@ -1,6 +1,7 @@
 import { DELIVERY_SIZES } from '../../../core/utils/delivery.utils';
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, OnInit, signal, TemplateRef, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormArray,
@@ -11,13 +12,16 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { catchError, filter, finalize, map, Observable, of, switchMap } from 'rxjs';
+import { LanguageService } from '../../../core/services/language.service';
 import { DeliverySize, Category, Product, User } from '../../../core/models';
 import { HasUnsavedChanges } from '../../../core/guards/unsaved-changes.guard';
 import {
@@ -30,6 +34,7 @@ import { ListingService, ProductInput } from '../../../core/services/listing.ser
 import { ToastService } from '../../../core/services/toast.service';
 import { SellerDraft } from '../../../core/utils/ai-seller.utils';
 import { flowErrorKey } from '../../../core/utils/request.utils';
+import { ConfirmDialogComponent, type ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ImageUploaderComponent } from '../../../shared/components/image-uploader/image-uploader.component';
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
@@ -75,6 +80,7 @@ const money = () =>
 @Component({
   selector: 'app-product-form-page',
   imports: [
+    NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -90,7 +96,7 @@ const money = () =>
     SellerAssistantComponent,
   ],
   templateUrl: './product-form.page.html',
-  styleUrl: '../../owner/listing-form.scss',
+  styleUrls: ['../../owner/listing-form.scss', './product-form.page.scss'],
 })
 export class ProductFormPage implements OnInit, HasUnsavedChanges {
   protected readonly deliverySizes = DELIVERY_SIZES;
@@ -101,6 +107,12 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   private readonly usersApi = inject(UsersApiService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly translate = inject(TranslateService);
+  private readonly language = inject(LanguageService);
+  private readonly editor = viewChild.required<TemplateRef<unknown>>('productEditor');
+  private readonly sectionBody = viewChild<ElementRef<HTMLElement>>('sectionBody');
 
   /** من المسار /:id/edit. */
   readonly id = input<string>();
@@ -110,6 +122,16 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   protected readonly deliveryCompanies = signal<User[]>([]);
   protected readonly notFound = signal(false);
   protected readonly saving = signal(false);
+  protected readonly loading = signal(false);
+  protected readonly activeStage = signal(0);
+  protected readonly stages = [
+    { label: 'listing.basics', controls: ['name', 'categoryId', 'description', 'condition', 'keywords'], errors: [] },
+    { label: 'listing.pricing', controls: ['offerType', 'salePrice', 'dailyPrice', 'weeklyPrice', 'deposit', 'earlyReturnFeePercent'], errors: ['saleRequired', 'dailyRequired', 'weeklyPrice'] },
+    { label: 'delivery.productSection', controls: ['deliveryCompanyIds', 'deliverySize', 'needsSetup', 'setupFee'], errors: ['setupRequired'] },
+    { label: 'listing.stockSection', controls: ['totalQuantity', 'availableFrom', 'availableTo', 'rentalTerms'], errors: ['availableRange'] },
+    { label: 'listing.specs', controls: ['specifications'], errors: [] },
+    { label: 'listing.images', controls: ['images'], errors: [] },
+  ] as const;
   private saved = false;
 
   protected readonly offers: OfferType[] = ['sale', 'rent', 'both'];
@@ -212,6 +234,61 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
     this.toast.success('ai.seller.applied');
   }
 
+  constructor() {
+    afterNextRender(() => {
+      if (!this.editing()) return;
+      const ref = this.dialog.open(this.editor(), {
+        panelClass: 'product-editor-theme',
+        width: '880px',
+        height: 'min(660px, 90dvh)',
+        maxWidth: '96vw',
+        maxHeight: '90dvh',
+        ariaLabel: this.translate.instant('listing.editProduct'),
+        direction: this.language.dir(),
+        autoFocus: 'first-heading',
+        disableClose: true,
+        closeOnNavigation: false,
+      });
+      this.destroyRef.onDestroy(() => ref.close());
+      ref.keydownEvents()
+        .pipe(filter((event) => event.key === 'Escape' && !event.defaultPrevented), takeUntilDestroyed(this.destroyRef))
+        .subscribe((event) => {
+          event.preventDefault();
+          this.closeEditor();
+        });
+    });
+  }
+
+  protected closeEditor(): void {
+    if (!this.saving()) void this.router.navigateByUrl('/company/products');
+  }
+
+  confirmEditorExit(): boolean | Observable<boolean> {
+    if (!this.hasUnsavedChanges()) return true;
+    if (this.saving()) return false;
+
+    const data: ConfirmDialogData = {
+      title: 'common.unsavedTitle',
+      message: 'listing.saveBeforeClosing',
+      confirmText: 'common.save',
+      cancelText: 'common.cancel',
+    };
+    return this.dialog.open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
+      data,
+      panelClass: 'product-editor-theme',
+      width: '420px',
+      autoFocus: 'dialog',
+    }).afterClosed().pipe(
+      switchMap((save) => save === true ? this.saveProduct() : of(save === false)),
+    );
+  }
+
+  protected selectStage(index: number): void {
+    if (index < 0 || index >= this.stages.length) return;
+    this.activeStage.set(index);
+    this.sectionBody()?.nativeElement.scrollTo({ top: 0 });
+  }
+
   ngOnInit(): void {
     this.categoriesApi
       .getAll({ appliesTo: 'product' })
@@ -224,8 +301,10 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
       this.addSpec();
       return;
     }
-    this.productsApi.getById(id).subscribe({
+    this.loading.set(true);
+    this.productsApi.getById(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (p) => {
+        this.loading.set(false);
         if (p.companyId !== this.auth.currentUser()?.id) {
           this.notFound.set(true);
           return;
@@ -247,7 +326,10 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
           specifications: p.specifications,
         });
       },
-      error: () => this.notFound.set(true),
+      error: () => {
+        this.loading.set(false);
+        this.notFound.set(true);
+      },
     });
   }
 
@@ -291,13 +373,31 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   }
 
   protected submit(): void {
+    this.saveProduct().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((saved) => {
+      if (saved) void this.router.navigateByUrl('/company/products');
+    });
+  }
+
+  private saveProduct(): Observable<boolean> {
     const me = this.auth.currentUser();
-    if (!me) return;
+    if (!me || this.saving() || this.loading() || this.notFound()) return of(false);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.toast.error('validation.fixErrors');
-      scrollToFirstInvalid();
-      return;
+      if (this.editing()) {
+        const index = this.stages.findIndex((stage) =>
+          stage.controls.some((name) => this.form.controls[name].invalid) ||
+          stage.errors.some((error) => this.form.hasError(error)),
+        );
+        if (index >= 0) {
+          this.selectStage(index);
+          const section = this.sectionBody()?.nativeElement.querySelector(`[data-stage="${index}"]`);
+          if (section) scrollToFirstInvalid(section);
+        }
+      } else {
+        scrollToFirstInvalid();
+      }
+      return of(false);
     }
     const input = this.toInput();
     const id = this.id();
@@ -305,17 +405,18 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
     const save$ = id
       ? this.listings.updateProduct(id, me.id, input)
       : this.listings.createProduct(me.id, input);
-    save$.subscribe({
-      next: () => {
+    return save$.pipe(
+      map(() => {
         this.saved = true;
         this.toast.success(id ? 'listing.updated' : 'listing.created');
-        void this.router.navigateByUrl('/company/products');
-      },
-      error: (err: unknown) => {
-        this.saving.set(false);
+        return true;
+      }),
+      catchError((err: unknown) => {
         this.toast.error(flowErrorKey(err));
-      },
-    });
+        return of(false);
+      }),
+      finalize(() => this.saving.set(false)),
+    );
   }
 
   /** يحوّل قيم النموذج إلى المنتج: يحذف أسعار النوع غير المختار، ويرتّب الكلمات والمواصفات. */

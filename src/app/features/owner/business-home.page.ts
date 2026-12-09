@@ -11,6 +11,7 @@ import {
 } from '../../shared/components/chart-card/chart-card.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { StatCardComponent } from '../../shared/components/stat-card/stat-card.component';
+import { productDisplayName } from '../company/products/sample-product-display';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
 const BUCKETS: StatusBucket[] = [
@@ -39,11 +40,11 @@ const BUCKETS: StatusBucket[] = [
     EmptyStateComponent,
   ],
   template: `
-    <header class="head">
+    <header class="dashboard-page-header">
       <h2>{{ 'home.dashboardTitle' | translate }}</h2>
       <a class="link" [routerLink]="reportsLink()">
         {{ 'sidebar.reports' | translate }}
-        <mat-icon class="flip">arrow_back</mat-icon>
+        <mat-icon class="flip">arrow_forward</mat-icon>
       </a>
     </header>
 
@@ -51,6 +52,7 @@ const BUCKETS: StatusBucket[] = [
       <div class="stats">
         <app-stat-card
           icon="payments"
+          color="var(--accent-ink, var(--primary))"
           [label]="'reports.revenue' | translate"
           [value]="o.stats.revenue | money"
         />
@@ -82,6 +84,7 @@ const BUCKETS: StatusBucket[] = [
           <app-chart-card
             [title]="'reports.revenueMonthly' | translate"
             type="line"
+            [showLegend]="false"
             [labels]="monthLabels()"
             [series]="revenueSeries()"
           />
@@ -97,9 +100,9 @@ const BUCKETS: StatusBucket[] = [
           <h3>{{ 'reports.topItems' | translate }}</h3>
           <ol>
             @for (t of o.topItems; track t.id) {
-              <li>
-                <span class="name">{{ t.name }}</span>
-                <span class="count">{{ t.count }}</span>
+              <li class="requested-card">
+                <bdi>{{ productDisplayName(t.name) }}</bdi>
+                <span class="count">{{ 'reports.requestCount' | translate: { count: t.count } }}</span>
               </li>
             } @empty {
               <li class="muted">{{ 'reports.noData' | translate }}</li>
@@ -116,66 +119,94 @@ const BUCKETS: StatusBucket[] = [
   styles: `
     :host {
       display: grid;
+      container-type: inline-size;
+      max-inline-size: 1360px;
+      min-inline-size: 0;
       gap: 20px;
-    }
-    .head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    h2 {
-      margin: 0;
+      margin-inline: auto;
     }
     .link {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      color: var(--primary);
+      gap: 8px;
+      min-block-size: 44px;
+      padding: 6px 14px;
+      box-sizing: border-box;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
       text-decoration: none;
     }
-    .stats {
+    .link:is(:hover, :focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .link mat-icon {
+      color: var(--accent-ink, var(--primary));
+    }
+    .stats,
+    .charts {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
+      gap: 16px;
+      min-inline-size: 0;
+    }
+    .stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .charts {
+      grid-template-columns: minmax(0, 1fr);
     }
     .stat-link {
       color: inherit;
       text-decoration: none;
     }
-    .charts {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 12px;
-    }
-    .card {
+    .top {
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      background: var(--surface);
       padding: 16px;
     }
-    .card h3 {
-      margin: 0 0 8px;
-      font-size: 1rem;
+    .top h3 {
+      margin: 0 0 12px;
     }
-    ol {
-      margin: 0;
-      padding-inline-start: 20px;
+    .top ol {
       display: grid;
-      gap: 6px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+      gap: 10px;
+      list-style: none;
+      padding: 0;
+      margin: 0;
     }
-    li {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
+    .requested-card {
+      display: grid;
+      align-content: start;
+      gap: 6px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      overflow-wrap: anywhere;
+    }
+    .requested-card bdi {
+      font-weight: 600;
     }
     .count {
-      font-weight: 700;
-    }
-    .muted {
       color: var(--muted);
-      list-style: none;
+      font-size: 0.875rem;
+      font-variant-numeric: tabular-nums;
+    }
+    @container (max-width: 380px) {
+      .stats {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    @container (min-width: 760px) {
+      .stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .charts {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      }
     }
   `,
 })
@@ -184,6 +215,7 @@ export class BusinessHomePage implements OnInit {
   private readonly stats = inject(StatsService);
   private readonly translate = inject(TranslateService);
 
+  protected readonly productDisplayName = productDisplayName;
   protected readonly overview = signal<BusinessOverview | null>(null);
   protected readonly failed = signal(false);
 

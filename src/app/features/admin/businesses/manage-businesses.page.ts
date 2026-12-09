@@ -3,7 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { AccountStatus, User } from '../../../core/models';
+import { AccountStatus, Role, User } from '../../../core/models';
 import { matchesText } from '../../../core/services/catalog.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { AccountAdminService } from '../../../core/services/account-admin.service';
@@ -23,6 +23,7 @@ import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
 
 type Filter = AccountStatus | 'All';
 const PAGE = 6;
+type RoleFilter = Role | 'All';
 
 /** الشركات والمزوّدون: اعتماد الحسابات الجديدة وتعليقها. [الدليل: صفحة 53 + ملحق §3] */
 @Component({
@@ -45,18 +46,25 @@ const PAGE = 6;
       [kpis]="kpis()"
     />
 
-    <div class="bar">
+    <app-kit-toolbar
+      [placeholder]="'admin.searchBusinesses' | translate"
+      [q]="q()"
+      (qChange)="setQuery($event)"
+    >
       <app-kit-segmented
         [options]="options()"
         [value]="filter()"
         (valueChange)="setFilter($event)"
       />
-    </div>
-    <app-kit-toolbar
-      [placeholder]="'common.search' | translate"
-      [q]="q()"
-      (qChange)="setQuery($event)"
-    />
+      <label class="kit-select">
+        <select [value]="role()" (change)="setRole($any($event.target).value)">
+          <option value="All">{{ 'admin.allTypes' | translate }}</option>
+          @for (r of roles; track r) {
+            <option [value]="r">{{ 'role.' + r | translate }}</option>
+          }
+        </select>
+      </label>
+    </app-kit-toolbar>
 
     @if (loaded()) {
       <div class="kit-grid">
@@ -64,7 +72,7 @@ const PAGE = 6;
           <article class="kit-card kit-glass" [class.kit-attn]="u.status === 'Pending'">
             <header class="top">
               <span class="kit-avatar kit-tint" [class]="tone(u.role)">
-                <mat-icon>{{ u.role === 'Company' ? 'business' : 'design_services' }}</mat-icon>
+                <mat-icon>{{ roleIcon(u.role) }}</mat-icon>
               </span>
               <div class="who">
                 <h3>{{ u.business?.name ?? u.fullName }}</h3>
@@ -138,6 +146,9 @@ const PAGE = 6;
       display: grid;
       gap: 18px;
     }
+    .kit-card {
+      grid-template-rows: auto 1fr auto auto;
+    }
     .top {
       display: flex;
       align-items: center;
@@ -163,6 +174,8 @@ export class ManageBusinessesPage {
   protected readonly loaded = signal(false);
   protected readonly busyId = signal<string | null>(null);
 
+  protected readonly roles: Role[] = ['Company', 'ServiceProvider', 'DeliveryCompany'];
+  protected readonly role = signal<RoleFilter>('All');
   protected readonly q = signal('');
   protected readonly pageSize = PAGE;
   protected readonly current = signal(1);
@@ -172,6 +185,7 @@ export class ManageBusinessesPage {
   protected readonly matches = computed(() =>
     this.users()
       .filter((u) => this.filter() === 'All' || u.status === this.filter())
+      .filter((u) => this.role() === 'All' || u.role === this.role())
       .filter((u) =>
         matchesText(this.q(), u.business?.name, u.fullName, u.email, u.phone, u.business?.city),
       ),
@@ -214,7 +228,12 @@ export class ManageBusinessesPage {
         tone: 'kit-t-warn',
         value: count('Suspended'),
       },
-      { label: t('admin.statTotal'), icon: 'storefront', tone: 'kit-t-info', value: all.length },
+      {
+        label: t('admin.statBusinesses'),
+        icon: 'storefront',
+        tone: 'kit-t-info',
+        value: all.length,
+      },
     ];
   });
   protected readonly pendingCount = computed(
@@ -238,8 +257,22 @@ export class ManageBusinessesPage {
     this.current.set(1);
   }
 
+  protected setRole(r: string): void {
+    this.role.set(r as RoleFilter);
+    this.current.set(1);
+  }
+
+  protected roleIcon(role: string): string {
+    return role === 'Company'
+      ? 'business'
+      : role === 'DeliveryCompany'
+        ? 'local_shipping'
+        : 'design_services';
+  }
+
+  /** الشركات بالبرتقالي، وغيرها رمادي هادئ. */
   protected tone(role: string): string {
-    return role === 'Company' ? 'kit-t-warn' : 'kit-t-info';
+    return role === 'Company' ? 'kit-t-accent' : 'kit-t-ink';
   }
 
   protected approve(u: User): void {

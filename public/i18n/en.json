@@ -416,7 +416,10 @@
     "pagination": "Pagination",
     "prevPage": "Previous page",
     "nextPage": "Next page",
-    "businessesSubtitle": "Approve new accounts and follow companies and providers"
+    "businessesSubtitle": "Approve new accounts and follow companies and providers",
+    "searchBusinesses": "Search companies, providers...",
+    "allTypes": "All types",
+    "statBusinesses": "Total businesses"
   },
   "catalog": {
     "productsTitle": "Equipment",
@@ -1613,7 +1616,9 @@
     "used": "Used by {{n}} items",
     "deleteTitle": "Delete this category?",
     "deleteMsg": "The category \"{{name}}\" will be deleted permanently.",
-    "subtitle": "Organize categories for products, services, venues and catering"
+    "subtitle": "Organize categories for products, services, venues and catering",
+    "search": "Search categories...",
+    "quickAdd": "Quick add category"
   },
   "adminLists": {
     "offer": "Offer",

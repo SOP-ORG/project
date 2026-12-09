@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 /** شريط بحث + فلاتر زجاجي. الفلاتر تُمرَّر كمحتوى (مثلاً <label class="kit-select">). */
 @Component({
   selector: 'app-kit-toolbar',
+  host: { '[class.search-last]': 'searchLast()' },
   imports: [FormsModule, MatIconModule],
   template: `
     <label class="search">
@@ -44,6 +45,9 @@ import { MatIconModule } from '@angular/material/icon';
       background: var(--surface);
       color: var(--muted);
     }
+    :host(.search-last) .search {
+      order: 1;
+    }
     .search:focus-within {
       border-color: var(--accent);
       box-shadow: 0 0 0 3px var(--accent-soft);
@@ -62,5 +66,7 @@ import { MatIconModule } from '@angular/material/icon';
 })
 export class KitToolbarComponent {
   readonly placeholder = input('');
+  /** يضع البحث بعد المحتوى الممرَّر (فلاتر أو تبويبات) بدل قبله. */
+  readonly searchLast = input(false);
   readonly q = model('');
 }

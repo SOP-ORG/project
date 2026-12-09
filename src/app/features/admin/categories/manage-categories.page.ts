@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -13,6 +13,7 @@ import {
   ProductsApiService,
   ServicesApiService,
 } from '../../../core/services/api';
+import { matchesText } from '../../../core/services/catalog.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { openConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -21,6 +22,7 @@ import {
   KitKpi,
   KitOption,
   KitSegmentedComponent,
+  KitToolbarComponent,
 } from '../../../shared/admin-kit';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 
@@ -48,6 +50,7 @@ const name = () =>
     EmptyStateComponent,
     KitHeroComponent,
     KitSegmentedComponent,
+    KitToolbarComponent,
   ],
   template: `
     <app-kit-hero
@@ -56,23 +59,31 @@ const name = () =>
       [kpis]="kpis()"
     />
 
-    <div class="bar">
+    <app-kit-toolbar
+      [searchLast]="true"
+      [placeholder]="'categoriesAdmin.search' | translate"
+      [q]="q()"
+      (qChange)="q.set($event)"
+    >
       <app-kit-segmented
         [options]="options()"
         [value]="kind()"
         (valueChange)="kind.set($any($event))"
       />
-    </div>
+      <button type="button" class="kit-btn primary add" (click)="addNew()">
+        <mat-icon>add</mat-icon>{{ 'categoriesAdmin.add' | translate }}
+      </button>
+    </app-kit-toolbar>
 
     <form class="form kit-glass" [formGroup]="form" (ngSubmit)="save()" novalidate>
       <h3>
         <mat-icon aria-hidden="true">{{ editingId() ? 'edit' : 'add_circle' }}</mat-icon>
-        {{ (editingId() ? 'common.edit' : 'categoriesAdmin.add') | translate }}
+        {{ (editingId() ? 'common.edit' : 'categoriesAdmin.quickAdd') | translate }}
       </h3>
       <div class="fields">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'categoriesAdmin.nameAr' | translate }}</mat-label>
-          <input matInput formControlName="nameAr" dir="rtl" />
+          <input #nameAr matInput formControlName="nameAr" dir="rtl" />
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'categoriesAdmin.nameEn' | translate }}</mat-label>
@@ -91,16 +102,16 @@ const name = () =>
           <input matInput formControlName="icon" dir="ltr" placeholder="chair" />
           <mat-icon matSuffix>{{ form.controls.icon.value || 'category' }}</mat-icon>
         </mat-form-field>
-      </div>
-      <div class="actions">
-        <button type="submit" class="kit-btn primary" [disabled]="form.invalid || busy()">
-          {{ (editingId() ? 'common.save' : 'categoriesAdmin.add') | translate }}
-        </button>
-        @if (editingId()) {
-          <button type="button" class="kit-btn" (click)="reset()">
-            {{ 'common.cancel' | translate }}
+        <div class="actions">
+          <button type="submit" class="kit-btn primary" [disabled]="form.invalid || busy()">
+            {{ (editingId() ? 'common.save' : 'categoriesAdmin.add') | translate }}
           </button>
-        }
+          @if (editingId()) {
+            <button type="button" class="kit-btn" (click)="reset()">
+              {{ 'common.cancel' | translate }}
+            </button>
+          }
+        </div>
       </div>
     </form>
 
@@ -166,13 +177,21 @@ const name = () =>
     }
     .fields {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: 1.3fr 1.3fr 1fr 1fr auto;
       gap: 12px;
+      align-items: center;
     }
     .actions {
       display: flex;
       gap: 8px;
-      justify-content: flex-end;
+    }
+    .add {
+      order: 3;
+    }
+    @media (max-width: 1100px) {
+      .fields {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      }
     }
     .row {
       grid-template-columns: auto 1fr auto;
@@ -220,9 +239,22 @@ export class ManageCategoriesPage implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly language = inject(LanguageService);
 
+  protected readonly q = signal('');
+  private readonly nameAr = viewChild<ElementRef<HTMLInputElement>>('nameAr');
+
   protected readonly visible = computed(() =>
-    this.categories().filter((c) => c.appliesTo === this.kind()),
+    this.categories()
+      .filter((c) => c.appliesTo === this.kind())
+      .filter((c) => matchesText(this.q(), c.nameAr, c.nameEn)),
   );
+
+  /** زر "إضافة": يفرّغ النموذج ويضع المؤشر في أول حقل. */
+  protected addNew(): void {
+    this.reset();
+    const input = this.nameAr()?.nativeElement;
+    input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    input?.focus({ preventScroll: true });
+  }
 
   private count(kind: AppliesTo): number {
     return this.categories().filter((c) => c.appliesTo === kind).length;

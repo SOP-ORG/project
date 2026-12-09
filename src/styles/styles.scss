@@ -190,123 +190,12 @@ small {
   box-shadow: var(--focus-ring);
 }
 
-// ===== شريط الفلاتر (كل صفحات التصفح تستخدم .filters) =====
-// لوحة زجاجية واحدة، حقول مضغوطة بارتفاع موحّد 44px، ومفتاح مقسّم بأسلوب macOS.
-// التخطيط (الأعمدة) يحدده ملف كل صفحة؛ هنا المظهر فقط.
-.filters {
-  @include mat.form-field-density(-3);
-  @include mat.button-toggle-density(-2);
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  backdrop-filter: var(--glass);
-  -webkit-backdrop-filter: var(--glass);
-  box-shadow: var(--highlight), var(--shadow);
-
-  --mat-form-field-outlined-outline-color: var(--border);
-  --mat-form-field-outlined-hover-outline-color: var(--field-border);
-  --mat-form-field-outlined-focus-outline-color: var(--accent);
-  --mat-form-field-outlined-focus-label-text-color: var(--accent-strong);
-  --mat-form-field-outlined-label-text-color: var(--muted);
-  --mat-form-field-container-text-size: var(--fs-md);
-  --mat-select-trigger-text-size: var(--fs-md);
-
-  .mat-mdc-form-field {
-    min-width: 0;
-  }
-  .mat-mdc-text-field-wrapper {
-    background: var(--surface-strong);
-    border-radius: var(--radius-sm);
-  }
-  .mat-mdc-form-field-icon-prefix {
-    color: var(--muted);
-    padding-inline-start: var(--space-2);
-  }
-
-  // مفتاح مقسّم: مسار رمادي، والخيار المحدد سطح أبيض بظل
-  .mat-button-toggle-group {
-    --mat-button-toggle-divider-color: transparent;
-    --mat-button-toggle-text-color: var(--muted);
-    --mat-button-toggle-selected-state-background-color: var(--surface-solid);
-    --mat-button-toggle-selected-state-text-color: var(--text);
-    --mat-button-toggle-background-color: transparent;
-    --mat-button-toggle-label-text-size: var(--fs-sm);
-    --mat-button-toggle-label-text-weight: 600;
-    gap: 2px;
-    padding: 3px;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: var(--neutral-soft);
-    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06);
-  }
-  .mat-button-toggle {
-    border: 0 !important;
-    border-radius: calc(var(--radius-sm) - 2px);
-    transition:
-      background-color 0.15s ease,
-      color 0.15s ease;
-  }
-  .mat-button-toggle-checked {
-    box-shadow: var(--shadow-sm);
-  }
-}
-
-// شريط النتائج: العدد + الفلاتر النشطة كشرائح قابلة للإزالة
-.results-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  margin-block: var(--space-4);
-}
+// عدد النتائج في صفحات التصفح (القوائم تضيف تنسيقها في market-list.scss)
 .result-count {
   margin: 0;
   color: var(--muted);
   font-size: var(--fs-sm);
   font-weight: 600;
-}
-.active-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.filter-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 220px;
-  height: 30px;
-  padding-inline: var(--space-3) var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-  border-radius: 999px;
-  background: var(--primary-soft);
-  color: var(--accent-strong);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-
-  mat-icon {
-    flex-shrink: 0;
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-  }
-  &:hover {
-    background: color-mix(in srgb, var(--primary-soft) 70%, var(--accent) 12%);
-  }
-}
-.active-filters .clear {
-  --mat-button-text-label-text-color: var(--muted);
-  height: 30px;
-  font-size: var(--fs-sm);
 }
 
 // أيقونة مُعبّأة (نجوم التقييم مثلاً): الخط مُحمّل بمحور FILL من 0 إلى 1

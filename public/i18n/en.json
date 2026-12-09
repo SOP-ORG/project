@@ -1380,7 +1380,7 @@
     "retry": "Try again",
     "assistant": {
       "title": "Shopping assistant",
-      "welcome": "Hi! Tell me what your event needs, e.g. \"100 gold chairs to rent under 5 JOD a day\".",
+      "welcome": "Hi! Tell me what your event needs, e.g. \"100 gold chairs to rent under 5 JOD a day\". I can also answer questions about your order status, payment, delivery and cancellation.",
       "placeholder": "Type what you are looking for...",
       "send": "Send",
       "noMatch": "I couldn't find matching products. Try another description or a higher budget.",
@@ -1551,6 +1551,50 @@
       "rentOrBuy": "Buy or rent? Compare costs",
       "analyzeQuote": "Analyze quote",
       "analyzeEvent": "Analyze event"
+    },
+    "support": {
+      "link": {
+        "orders": "My orders",
+        "rentals": "My rentals",
+        "bookings": "My bookings",
+        "rfqs": "My quote requests",
+        "messages": "Messages",
+        "events": "My events",
+        "cart": "Cart",
+        "products": "Equipment",
+        "services": "Services",
+        "packages": "Packages",
+        "profile": "My profile",
+        "addresses": "My addresses",
+        "wishlist": "Wishlist",
+        "contact": "Contact us"
+      },
+      "needLogin": "Please log in first so I can show the status of your requests.",
+      "noRequests": "You do not have any orders, rentals or bookings yet.",
+      "statusHeader": "Here are your latest requests:",
+      "payBefore": " (pay before {{when}})",
+      "kind": {
+        "order": "Order",
+        "rental": "Rental",
+        "booking": "Booking"
+      },
+      "topic": {
+        "paymentTest": "Payment in this version is simulated. No real money is charged.",
+        "orderPayment": "Buying does not need company approval. After checkout you have {{orderHours}} hours to pay, and an unpaid order expires.",
+        "approval": "Rentals, service, venue and catering bookings, packages and quote requests are reviewed by the company or provider first, who accepts or rejects them. A pending request that gets no reply expires automatically when its start time arrives.",
+        "paymentDeadline": "Once a request is accepted its status becomes \"Awaiting payment\" and a payment deadline is shown on it (at least {{minHours}} hour before the start). If you do not pay by then it expires. After payment it becomes \"Confirmed\".",
+        "cancellation": "You can cancel a request only while it is \"Pending\" or \"Awaiting payment\", that is before payment. After payment there is no cancel button, so message the company or provider from the request page or from Messages.",
+        "delivery": "You do not choose a delivery company and you see one delivery fee. After payment the suitable delivery companies are notified, the first to accept takes the delivery, and then a worker is assigned. You can track the delivery on the order page and pin your location on the map, and the worker takes a live photo as proof of delivery.",
+        "deliveryNoAccept": "If no delivery company accepts within {{acceptHours}} hours, the order is cancelled and fully refunded. If the company that accepts has a lower fee than the one you paid, the difference is refunded.",
+        "lateReturn": "Returning rented items late costs the late days × the daily price × the quantity. The deposit is refunded minus the late fee and any damage deduction.",
+        "damageDeposit": "The deposit deduction depends on the condition on return: none 0%, minor {{minor}}%, moderate {{moderate}}%, severe {{severe}}%.",
+        "earlyReturn": "You can ask for an early return from the rental page. The unused days are refunded minus an early-return fee percentage set on the product.",
+        "bookingChange": "To change a booking (extra hours, number of guests, date), message the provider from the booking page. If there is an extra amount, pay it within {{changeHours}} hours.",
+        "completion": "A booking is marked \"Completed\" automatically {{days}} days after it ends, and other requests complete after delivery or return.",
+        "reviews": "You can write a review only after the order, rental or booking is completed, once per item.",
+        "statuses": "Pending: waiting for the owner. Awaiting payment: accepted. Confirmed: paid. Delivered: received. Returned: rental returned. Completed: finished. Rejected: declined by the owner. Expired: deadline passed. Cancelled: cancelled.",
+        "other": "I can help with questions about your orders, rentals, bookings, payment, delivery and cancellation on this platform. For anything else, you can contact us."
+      }
     }
   },
   "biz": {
@@ -1969,5 +2013,64 @@
     "example_street": "Street, building number and a nearby landmark",
     "requestHelp": "Fill in the details, review the cost, then send your request.",
     "timeSlot": "Selected time"
+  },
+  "compare": {
+    "title": "Compare products",
+    "intro": "Compare up to 4 products from different companies by price, rating, availability, deposit and rental terms, and get the best option for what matters to you.",
+    "needTwo": "Pick at least two products from the product list to compare them.",
+    "browse": "Browse products",
+    "mode": "Purpose",
+    "quantity": "Quantity",
+    "days": "Number of days",
+    "focus": "What matters most?",
+    "focusOption": {
+      "balanced": "Balanced",
+      "price": "Lowest price",
+      "rating": "Best rating",
+      "availability": "Stock availability",
+      "deposit": "Lowest deposit"
+    },
+    "askPlaceholder": "e.g. I need 100 chairs to rent for 3 days, price matters most",
+    "askButton": "Understand my request",
+    "bestTitle": "Best for you",
+    "noneEnough": "None of the offers has enough stock for the requested quantity.",
+    "noneComparable": "None of the selected products supports the chosen purpose (buy or rent).",
+    "attribute": "Attribute",
+    "remove": "Remove from comparison",
+    "company": "Company",
+    "rank": "Rank",
+    "notComparable": {
+      "buy": "Not for sale",
+      "rent": "Not for rent"
+    },
+    "costBuy": "Purchase price for the quantity",
+    "costRent": "Rental cost for the period",
+    "deposit": "Deposit",
+    "setup": "Setup fee",
+    "none": "None",
+    "stock": "Stock",
+    "enough": "(enough)",
+    "notEnough": "(not enough)",
+    "rating": "Rating",
+    "noRatings": "No ratings yet",
+    "delivery": "Delivery",
+    "deliveryCompanies": "{{n}} delivery companies",
+    "condition": "Condition",
+    "terms": "Rental terms",
+    "specs": "Specifications",
+    "note": "The ranking is calculated from the numbers shown in the table according to your priority, not from the AI model.",
+    "clear": "Clear comparison",
+    "add": "Compare",
+    "added": "In comparison",
+    "full": "You can compare up to {{max}} products.",
+    "selected": "{{n}} products to compare",
+    "open": "Compare now",
+    "reason": {
+      "cheapest": "The cheapest offer for the chosen quantity and period.",
+      "topRated": "Highest rated ({{rating}} out of 5).",
+      "inStock": "Its stock ({{stock}}) covers the requested quantity.",
+      "mostStock": "The most available among the offers.",
+      "lowestDeposit": "Lowest deposit required ({{deposit}})."
+    }
   }
 }

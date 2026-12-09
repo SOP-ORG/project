@@ -7,12 +7,27 @@ import {
   composeSchedule,
   ScheduleRequest,
 } from '../utils/ai-schedule.utils';
+import { COMPARE_FOCUSES, CompareCriteria, normalizeCriteria } from '../utils/ai-compare.utils';
+import {
+  normalizeTopics,
+  SUPPORT_TOPICS,
+  SupportConstants,
+  SupportTopic,
+  TOPIC_HINTS,
+} from '../utils/ai-support.utils';
+import { ACCEPT_HOURS } from '../utils/delivery.utils';
 import { normalizeSellerDraft, SellerDraft } from '../utils/ai-seller.utils';
 import { normalizeIntent, ShoppingIntent } from '../utils/ai-shopping.utils';
 import { AiError, AiService } from './ai.service';
-import { normalizeSuggestion } from './booking-change.service';
+import { CHANGE_PAYMENT_HOURS, normalizeSuggestion } from './booking-change.service';
 import { ChangeSuggestion } from './chat.service';
 import { LanguageService } from './language.service';
+import { DAMAGE_PERCENT } from './pricing.service';
+import {
+  AUTO_COMPLETE_DAYS,
+  MIN_PAYMENT_WINDOW_HOURS,
+  ORDER_PAYMENT_HOURS,
+} from './request-flow.service';
 
 interface RawChatIntent {
   intent: ChangeSuggestion['intent'];
@@ -20,6 +35,20 @@ interface RawChatIntent {
   guests: number | null;
   date: string | null;
 }
+
+/** ثوابت النظام الحقيقية التي تُبنى منها حقائق الدعم، فلا تنحرف عن الكود. */
+export const SUPPORT_CONSTANTS: SupportConstants = {
+  orderPaymentHours: ORDER_PAYMENT_HOURS,
+  acceptHours: ACCEPT_HOURS,
+  autoCompleteDays: AUTO_COMPLETE_DAYS,
+  changePaymentHours: CHANGE_PAYMENT_HOURS,
+  minPaymentWindowHours: MIN_PAYMENT_WINDOW_HOURS,
+  damagePercent: {
+    minor: DAMAGE_PERCENT.minor,
+    moderate: DAMAGE_PERCENT.moderate,
+    severe: DAMAGE_PERCENT.severe,
+  },
+};
 
 /** قائمة التصنيفات المختصرة التي تُرسَل للنموذج ليختار منها (لا نرسل كل المنتجات). */
 export function categoryList(categories: Category[]): string {
@@ -209,5 +238,78 @@ export class AiFeaturesService {
     return this.ai
       .ask<{ titles?: string[] }>(system, user, AiFeaturesService.scheduleSchema)
       .pipe(map((raw) => composeSchedule(slots, raw?.titles, lang)));
+  }
+
+  // ===== (14) دعم العملاء =====
+  static readonly routeSchema = {
+    type: 'object',
+    properties: { mode: { type: 'string', enum: ['shop', 'support'] } },
+    required: ['mode'],
+  };
+
+  /** shop: يبحث عن منتجات أو معدات. support: يسأل عن طلب أو سياسة أو طريقة استخدام المنصة. */
+  assistantMode(message: string): Observable<'shop' | 'support'> {
+    const system = [
+      'Classify a message sent to the assistant of an event equipment marketplace.',
+      '"shop": the user is looking for products or equipment to buy or rent (what they need, quantity, budget).',
+      '"support": the user asks about an existing order, rental or booking, its status, payment, delivery, cancellation, refund, deposit, late return, reviews, or how the platform works.',
+      'The message may be Arabic or English. Answer with the mode only.',
+    ].join('\n');
+    return this.ai
+      .ask<{ mode?: string }>(system, message, AiFeaturesService.routeSchema)
+      .pipe(map((raw) => (raw?.mode === 'support' ? 'support' : 'shop')));
+  }
+
+  static readonly supportSchema = {
+    type: 'object',
+    properties: {
+      topics: { type: 'array', items: { type: 'string', enum: SUPPORT_TOPICS } },
+    },
+    required: ['topics'],
+  };
+
+  /**
+   * يصنّف سؤال الدعم إلى مواضع معروفة (حتى اثنين). النموذج لا يكتب الجواب،
+   * فالنص ثابت ومبني على ثوابت النظام (ai-support.utils). other = خارج المنصة أو غير مغطّى.
+   */
+  supportTopics(message: string): Observable<SupportTopic[]> {
+    const system = [
+      'You classify a customer support question for an event equipment and services marketplace.',
+      'Choose 1 or 2 topics that best match the question, from this list (topic: meaning):',
+      ...SUPPORT_TOPICS.map((t) => `- ${t}: ${TOPIC_HINTS[t]}`),
+      'Use "other" ONLY if the question is not about this platform, or none of the topics fits.',
+      'The question may be in Arabic or English. Output the topic names only.',
+    ].join('\n');
+    return this.ai
+      .ask<{ topics?: string[] }>(system, message, AiFeaturesService.supportSchema)
+      .pipe(map((raw) => normalizeTopics(raw?.topics)));
+  }
+
+  // ===== (4) مقارنة العروض =====
+  static readonly compareSchema = {
+    type: 'object',
+    properties: {
+      mode: { type: 'string', enum: ['buy', 'rent'] },
+      quantity: { type: 'integer' },
+      days: { type: 'integer' },
+      focus: { type: 'string', enum: COMPARE_FOCUSES },
+    },
+    required: ['mode', 'quantity', 'days', 'focus'],
+  };
+
+  /**
+   * يفهم معيار العميل بجملة حرة (شراء أم إيجار، الكمية، عدد الأيام، ما يهمه).
+   * النموذج لا يرتّب ولا يكتب الأسباب: الترتيب من الكود (ai-compare.utils).
+   */
+  compareCriteria(text: string, current: CompareCriteria): Observable<CompareCriteria> {
+    const system = [
+      'Extract the buyer criteria for comparing equipment offers from a short message (Arabic or English).',
+      'mode: "rent" if the user wants to rent/hire, otherwise "buy".',
+      'quantity: number of units needed (1 if not stated). days: rental length in days (1 if not stated or buying).',
+      'focus: what matters most. "price" = cheapest/budget; "rating" = best quality/reviews; "availability" = enough stock/fast/large quantity; "deposit" = low deposit; "balanced" = nothing specific.',
+    ].join('\n');
+    return this.ai
+      .ask<Partial<CompareCriteria>>(system, text, AiFeaturesService.compareSchema)
+      .pipe(map((raw) => normalizeCriteria(raw, current)));
   }
 }

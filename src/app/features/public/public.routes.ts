@@ -56,6 +56,10 @@ export const PUBLIC_ROUTES: Routes = [
     path: 'products/:id',
     loadComponent: () => import('./catalog/product-details.page').then((m) => m.ProductDetailsPage),
   },
+  {
+    path: 'compare',
+    loadComponent: () => import('./compare/compare.page').then((m) => m.ComparePage),
+  },
   { path: 'services', data: { type: 'service' }, loadComponent: serviceList },
   { path: 'services/:id', data: { type: 'service' }, loadComponent: serviceDetails },
   {

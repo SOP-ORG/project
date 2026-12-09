@@ -104,4 +104,25 @@ describe('AiFeaturesService', () => {
     ).rejects.toMatchObject({ code: 'badResponse' });
     expect(calls).toHaveLength(0);
   });
+
+  it('assistantMode returns support when the model says so', async () => {
+    const { features } = setup({ mode: 'support' });
+    expect(await firstValueFrom(features.assistantMode('where is my order'))).toBe('support');
+  });
+
+  it('assistantMode falls back to shop for anything else', async () => {
+    const { features } = setup({ mode: 'weird' });
+    expect(await firstValueFrom(features.assistantMode('x'))).toBe('shop');
+  });
+
+  it('supportTopics validates the model output and lists topics in the prompt', async () => {
+    const { features, calls } = setup({ topics: ['cancellation', 'made-up'] });
+    expect(await firstValueFrom(features.supportTopics('can I cancel?'))).toEqual(['cancellation']);
+    expect(calls[0].system).toContain('cancellation:');
+  });
+
+  it('supportTopics falls back to other when nothing valid comes back', async () => {
+    const { features } = setup({ topics: [] });
+    expect(await firstValueFrom(features.supportTopics('hi'))).toEqual(['other']);
+  });
 });

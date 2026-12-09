@@ -1,3 +1,4 @@
+import { CompareToggleComponent } from '../../../shared/components/compare-toggle/compare-toggle.component';
 import { DetailIconComponent } from '../../../shared/components/detail-icon/detail-icon.component';
 import { CommentsSectionComponent } from '../../../shared/components/comments-section/comments-section.component';
 import { ReviewsSectionComponent } from '../../../shared/components/reviews-section/reviews-section.component';
@@ -63,6 +64,7 @@ import { WishlistButtonComponent } from '../../../shared/components/wishlist-but
   imports: [
     DetailIconComponent,
     WishlistButtonComponent,
+    CompareToggleComponent,
     ReviewsSectionComponent,
     CommentsSectionComponent,
     ReactiveFormsModule,

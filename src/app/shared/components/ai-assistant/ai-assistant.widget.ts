@@ -5,16 +5,30 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
-import { Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { catchError, forkJoin, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Product } from '../../../core/models';
 import { aiErrorKey } from '../../../core/services/ai.service';
-import { AiFeaturesService } from '../../../core/services/ai-features.service';
+import { AiFeaturesService, SUPPORT_CONSTANTS } from '../../../core/services/ai-features.service';
+import {
+  BookingsApiService,
+  OrdersApiService,
+  RentalsApiService,
+} from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
 import { CartService } from '../../../core/services/cart.service';
 import { Catalog, CatalogService } from '../../../core/services/catalog.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { rankProducts } from '../../../core/utils/ai-shopping.utils';
+import {
+  briefOf,
+  linksFor,
+  RequestBrief,
+  SupportLink,
+  supportParams,
+  SupportTopic,
+} from '../../../core/utils/ai-support.utils';
+import { silentContext } from '../../../core/http/http-context';
 import { MoneyPipe } from '../../pipes/money.pipe';
 
 interface ChatLine {
@@ -23,6 +37,8 @@ interface ChatLine {
   /** مفتاح ترجمة بدل النص (رسائل النظام والأخطاء). */
   key?: string;
   products?: Product[];
+  /** صفحات يوجّه إليها ردّ الدعم. */
+  links?: SupportLink[];
 }
 
 /**
@@ -96,6 +112,15 @@ interface ChatLine {
                       </li>
                     }
                   </ul>
+                }
+                @if (line.links?.length) {
+                  <p class="links">
+                    @for (l of line.links; track l.key) {
+                      <a mat-stroked-button [routerLink]="l.to" (click)="open.set(false)">
+                        {{ 'ai.support.link.' + l.key | translate }}
+                      </a>
+                    }
+                  </p>
                 }
               </div>
             }
@@ -199,6 +224,7 @@ interface ChatLine {
       background: var(--surface);
       max-width: 90%;
       line-height: 1.45;
+      white-space: pre-line;
     }
     .user .bubble {
       background: var(--primary-soft);
@@ -211,6 +237,12 @@ interface ChatLine {
       display: flex;
       align-items: center;
       gap: var(--space-2);
+    }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin: var(--space-2) 0 0;
     }
     .products {
       list-style: none;
@@ -276,6 +308,10 @@ export class AiAssistantWidget {
   private readonly catalogService = inject(CatalogService);
   private readonly cart = inject(CartService);
   private readonly toast = inject(ToastService);
+  private readonly translate = inject(TranslateService);
+  private readonly ordersApi = inject(OrdersApiService);
+  private readonly rentalsApi = inject(RentalsApiService);
+  private readonly bookingsApi = inject(BookingsApiService);
   private readonly logEl = viewChild<ElementRef<HTMLElement>>('log');
 
   protected readonly open = signal(false);
@@ -304,22 +340,9 @@ export class AiAssistantWidget {
     this.draft = '';
     this.push({ from: 'user', text: message });
     this.busy.set(true);
-    this.running = this.loadCatalog()
-      .pipe(
-        switchMap((catalog) =>
-          this.features.shoppingIntent(message, catalog.categories).pipe(
-            tap((intent) => {
-              const products = rankProducts(catalog.items, intent);
-              this.push({
-                from: 'assistant',
-                text: intent.reply,
-                key: products.length ? undefined : 'ai.assistant.noMatch',
-                products,
-              });
-            }),
-          ),
-        ),
-      )
+    this.running = this.features
+      .assistantMode(message)
+      .pipe(switchMap((mode) => (mode === 'support' ? this.support(message) : this.shop(message))))
       .subscribe({
         error: (err) => {
           this.push({ from: 'assistant', text: '', key: aiErrorKey(err) });
@@ -327,6 +350,90 @@ export class AiAssistantWidget {
         },
         complete: () => this.busy.set(false),
       });
+  }
+
+  /** بحث عن منتجات: النموذج يستخرج المعايير والكود يجلب المنتجات. */
+  private shop(message: string): Observable<unknown> {
+    return this.loadCatalog().pipe(
+      switchMap((catalog) =>
+        this.features.shoppingIntent(message, catalog.categories).pipe(
+          tap((intent) => {
+            const products = rankProducts(catalog.items, intent);
+            this.push({
+              from: 'assistant',
+              text: intent.reply,
+              key: products.length ? undefined : 'ai.assistant.noMatch',
+              products,
+            });
+          }),
+        ),
+      ),
+    );
+  }
+
+  /**
+   * دعم العملاء (الميزة 14): النموذج يصنّف السؤال فقط، والجواب نصّ ثابت من ثوابت النظام
+   * (وحالة طلبات العميل نفسه لسؤال «أين طلبي؟»)، ثم روابط إلى الصفحة المناسبة.
+   */
+  private support(message: string): Observable<unknown> {
+    return this.features.supportTopics(message).pipe(
+      switchMap((topics) =>
+        (topics.includes('status') ? this.loadRequests() : of([] as RequestBrief[])).pipe(
+          tap((requests) =>
+            this.push({
+              from: 'assistant',
+              text: this.supportText(topics, requests),
+              links: linksFor(topics),
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+
+  private supportText(topics: SupportTopic[], requests: RequestBrief[]): string {
+    const params = supportParams(SUPPORT_CONSTANTS);
+    return topics
+      .map((t) =>
+        t === 'status'
+          ? this.statusText(requests)
+          : this.translate.instant(`ai.support.topic.${t}`, params),
+      )
+      .join('\n\n');
+  }
+
+  private statusText(requests: RequestBrief[]): string {
+    if (!this.auth.isLoggedIn()) return this.translate.instant('ai.support.needLogin');
+    if (!requests.length) return this.translate.instant('ai.support.noRequests');
+    const lines = requests.map((r) => {
+      const when = r.paymentDeadline
+        ? this.translate.instant('ai.support.payBefore', {
+            when: r.paymentDeadline.slice(0, 16).replace('T', ' '),
+          })
+        : '';
+      return `• ${this.translate.instant(`ai.support.kind.${r.kind}`)} #${r.id.slice(-4)}: ${this.translate.instant(`status.${r.status}`)}${when}`;
+    });
+    return [this.translate.instant('ai.support.statusHeader'), ...lines].join('\n');
+  }
+
+  /** آخر طلبات العميل (حالتها فقط) ليجيب عن «أين طلبي؟». تفشل بصمت إلى قائمة فارغة. */
+  private loadRequests(): Observable<RequestBrief[]> {
+    const user = this.auth.currentUser();
+    if (!user) return of([]);
+    const q = { customerId: user.id };
+    const opts = { context: silentContext() };
+    const safe = <T>(o: Observable<T[]>) => o.pipe(catchError(() => of([] as T[])));
+    return forkJoin([
+      safe(this.ordersApi.getAll(q, opts)),
+      safe(this.rentalsApi.getAll(q, opts)),
+      safe(this.bookingsApi.getAll(q, opts)),
+    ]).pipe(
+      map(([o, r, b]) => [
+        ...briefOf('order', o, 3),
+        ...briefOf('rental', r, 3),
+        ...briefOf('booking', b, 3),
+      ]),
+    );
   }
 
   protected cancel(): void {

@@ -8,7 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
   template: `
     <div class="stat">
       @if (icon()) {
-        <mat-icon class="icon" [style.color]="color()">{{ icon() }}</mat-icon>
+        <span class="tile" [style.--c]="color()"><mat-icon class="icon">{{ icon() }}</mat-icon></span>
       }
       <div class="body">
         <span class="value">{{ value() }}</span>
@@ -23,17 +23,35 @@ import { MatIconModule } from '@angular/material/icon';
     .stat {
       display: flex;
       align-items: center;
-      gap: 14px;
-      padding: 18px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--surface);
+      gap: 16px;
+      padding: 20px;
+      border: 1px solid var(--glass-edge, var(--border));
+      border-radius: var(--radius-lg);
+      background: var(--glass-frost, var(--surface));
+      backdrop-filter: var(--glass-blur, none);
+      box-shadow: 0 10px 34px var(--glass-shadow, transparent);
+      transition:
+        transform 0.25s ease,
+        box-shadow 0.25s ease;
+    }
+    .stat:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 16px 40px var(--glass-shadow, transparent);
+    }
+    .tile {
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      color: var(--c);
+      background: color-mix(in srgb, var(--c) 14%, transparent);
     }
     .icon {
-      width: 40px;
-      height: 40px;
-      font-size: 34px;
-      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      font-size: 28px;
     }
     .body {
       display: grid;
@@ -41,9 +59,10 @@ import { MatIconModule } from '@angular/material/icon';
       min-width: 0;
     }
     .value {
-      font-size: 1.6rem;
+      font-size: 1.85rem;
       font-weight: 700;
       line-height: 1.1;
+      letter-spacing: -0.02em;
     }
     .label {
       color: var(--muted);

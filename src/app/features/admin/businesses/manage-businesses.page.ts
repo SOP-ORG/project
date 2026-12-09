@@ -1,97 +1,156 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { AccountStatus, User } from '../../../core/models';
+import { matchesText } from '../../../core/services/catalog.service';
+import { LanguageService } from '../../../core/services/language.service';
 import { AccountAdminService } from '../../../core/services/account-admin.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { openConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import {
+  KitHeroComponent,
+  KitKpi,
+  KitOption,
+  KitPagerComponent,
+  KitSegmentedComponent,
+  KitToolbarComponent,
+} from '../../../shared/admin-kit';
 import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
 
 type Filter = AccountStatus | 'All';
+const PAGE = 6;
 
 /** الشركات والمزوّدون: اعتماد الحسابات الجديدة وتعليقها. [الدليل: صفحة 53 + ملحق §3] */
 @Component({
   selector: 'app-manage-businesses-page',
   imports: [
-    MatButtonModule,
-    MatButtonToggleModule,
     MatIconModule,
     TranslatePipe,
     LocalDatePipe,
     StatusBadgeComponent,
     EmptyStateComponent,
+    KitHeroComponent,
+    KitToolbarComponent,
+    KitSegmentedComponent,
+    KitPagerComponent,
   ],
   template: `
-    <header class="head">
-      <h2>{{ 'admin.businessesTitle' | translate }}</h2>
-      <mat-button-toggle-group [value]="filter()" (change)="filter.set($event.value)">
-        @for (f of filters; track f) {
-          <mat-button-toggle [value]="f">
-            {{ (f === 'All' ? 'common.all' : 'status.' + f) | translate }}
-            @if (f === 'Pending' && pendingCount()) {
-              <span class="count">{{ pendingCount() }}</span>
-            }
-          </mat-button-toggle>
-        }
-      </mat-button-toggle-group>
-    </header>
+    <app-kit-hero
+      [title]="'admin.businessesTitle' | translate"
+      [subtitle]="'admin.businessesSubtitle' | translate"
+      [kpis]="kpis()"
+    />
+
+    <div class="bar">
+      <app-kit-segmented
+        [options]="options()"
+        [value]="filter()"
+        (valueChange)="setFilter($event)"
+      />
+    </div>
+    <app-kit-toolbar
+      [placeholder]="'common.search' | translate"
+      [q]="q()"
+      (qChange)="setQuery($event)"
+    />
 
     @if (loaded()) {
-      @for (u of visible(); track u.id) {
-        <article class="card">
-          <div class="info">
-            <h3>{{ u.business?.name ?? u.fullName }}</h3>
-            <p class="muted">
-              {{ 'role.' + u.role | translate }} · {{ u.business?.city }} · {{ u.email }} ·
-              <span dir="ltr">{{ u.phone }}</span>
-            </p>
+      <div class="kit-grid">
+        @for (u of visible(); track u.id) {
+          <article class="kit-card kit-glass" [class.kit-attn]="u.status === 'Pending'">
+            <header class="top">
+              <span class="kit-avatar kit-tint" [class]="tone(u.role)">
+                <mat-icon>{{ u.role === 'Company' ? 'business' : 'design_services' }}</mat-icon>
+              </span>
+              <div class="who">
+                <h3>{{ u.business?.name ?? u.fullName }}</h3>
+                <span class="kit-pill">{{ 'role.' + u.role | translate }}</span>
+              </div>
+              <app-status-badge [status]="u.status" />
+            </header>
+
             @if (u.business?.description) {
-              <p class="desc">{{ u.business?.description }}</p>
+              <p>{{ u.business?.description }}</p>
             }
-            <p class="muted small">
-              {{ 'admin.registeredAt' | translate }} {{ u.createdAt | localDate }}
-            </p>
-          </div>
-          <div class="side">
-            <app-status-badge [status]="u.status" />
+
+            <div class="meta">
+              @if (u.business?.city) {
+                <span
+                  ><mat-icon aria-hidden="true">location_on</mat-icon>{{ u.business?.city }}</span
+                >
+              }
+              <span><mat-icon aria-hidden="true">mail</mat-icon>{{ u.email }}</span>
+              <span dir="ltr"><mat-icon aria-hidden="true">call</mat-icon>{{ u.phone }}</span>
+              <span
+                ><mat-icon aria-hidden="true">calendar_month</mat-icon>
+                {{ 'admin.registeredAt' | translate }} {{ u.createdAt | localDate }}</span
+              >
+            </div>
+
             <div class="actions">
               @switch (u.status) {
                 @case ('Pending') {
-                  <button mat-flat-button [disabled]="busyId() === u.id" (click)="approve(u)">
-                    {{ 'admin.approve' | translate }}
+                  <button
+                    type="button"
+                    class="kit-btn primary"
+                    [disabled]="busyId() === u.id"
+                    (click)="approve(u)"
+                  >
+                    <mat-icon>check</mat-icon>{{ 'admin.approve' | translate }}
                   </button>
                 }
                 @case ('Approved') {
                   <button
-                    mat-stroked-button
-                    class="danger"
+                    type="button"
+                    class="kit-btn danger"
                     [disabled]="busyId() === u.id"
                     (click)="suspend(u)"
                   >
-                    {{ 'admin.suspend' | translate }}
+                    <mat-icon>block</mat-icon>{{ 'admin.suspend' | translate }}
                   </button>
                 }
                 @case ('Suspended') {
-                  <button mat-stroked-button [disabled]="busyId() === u.id" (click)="approve(u)">
-                    {{ 'admin.reactivate' | translate }}
+                  <button
+                    type="button"
+                    class="kit-btn"
+                    [disabled]="busyId() === u.id"
+                    (click)="approve(u)"
+                  >
+                    <mat-icon>lock_open</mat-icon>{{ 'admin.reactivate' | translate }}
                   </button>
                 }
               }
             </div>
-          </div>
-        </article>
-      } @empty {
-        <app-empty-state icon="storefront" />
-      }
+          </article>
+        } @empty {
+          <app-empty-state icon="storefront" />
+        }
+      </div>
+      <app-kit-pager [total]="matches().length" [pageSize]="pageSize" [(page)]="current" />
     }
   `,
-  styleUrl: '../../owner/owner-list.scss',
+  styles: `
+    :host {
+      display: grid;
+      gap: 18px;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .who {
+      flex: 1;
+      min-width: 0;
+      display: grid;
+      gap: 6px;
+      justify-items: start;
+    }
+  `,
 })
 export class ManageBusinessesPage {
   private readonly accounts = inject(AccountAdminService);
@@ -104,9 +163,60 @@ export class ManageBusinessesPage {
   protected readonly loaded = signal(false);
   protected readonly busyId = signal<string | null>(null);
 
-  protected readonly visible = computed(() =>
-    this.filter() === 'All' ? this.users() : this.users().filter((u) => u.status === this.filter()),
+  protected readonly q = signal('');
+  protected readonly pageSize = PAGE;
+  protected readonly current = signal(1);
+  private readonly translate = inject(TranslateService);
+  private readonly language = inject(LanguageService);
+
+  protected readonly matches = computed(() =>
+    this.users()
+      .filter((u) => this.filter() === 'All' || u.status === this.filter())
+      .filter((u) =>
+        matchesText(this.q(), u.business?.name, u.fullName, u.email, u.phone, u.business?.city),
+      ),
   );
+  protected readonly visible = computed(() => {
+    const start = (this.current() - 1) * PAGE;
+    return this.matches().slice(start, start + PAGE);
+  });
+
+  protected readonly options = computed<KitOption[]>(() => {
+    this.language.lang();
+    return this.filters.map((f) => ({
+      value: f,
+      label: this.translate.instant(f === 'All' ? 'common.all' : 'status.' + f),
+      badge: f === 'Pending' ? this.pendingCount() : null,
+    }));
+  });
+
+  protected readonly kpis = computed<KitKpi[]>(() => {
+    this.language.lang();
+    const all = this.users();
+    const count = (st: string) => all.filter((u) => u.status === st).length;
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      {
+        label: t('status.Pending'),
+        icon: 'hourglass_top',
+        tone: 'kit-t-accent',
+        value: count('Pending'),
+      },
+      {
+        label: t('status.Approved'),
+        icon: 'check_circle',
+        tone: 'kit-t-success',
+        value: count('Approved'),
+      },
+      {
+        label: t('status.Suspended'),
+        icon: 'pause_circle',
+        tone: 'kit-t-warn',
+        value: count('Suspended'),
+      },
+      { label: t('admin.statTotal'), icon: 'storefront', tone: 'kit-t-info', value: all.length },
+    ];
+  });
   protected readonly pendingCount = computed(
     () => this.users().filter((u) => u.status === 'Pending').length,
   );
@@ -116,6 +226,20 @@ export class ManageBusinessesPage {
       this.users.set(list);
       this.loaded.set(true);
     });
+  }
+
+  protected setFilter(f: string): void {
+    this.filter.set(f as Filter);
+    this.current.set(1);
+  }
+
+  protected setQuery(value: string): void {
+    this.q.set(value);
+    this.current.set(1);
+  }
+
+  protected tone(role: string): string {
+    return role === 'Company' ? 'kit-t-warn' : 'kit-t-info';
   }
 
   protected approve(u: User): void {

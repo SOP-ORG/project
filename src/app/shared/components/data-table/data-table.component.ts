@@ -1,11 +1,8 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatTableModule } from '@angular/material/table';
 import { TranslatePipe } from '@ngx-translate/core';
+import { KitPagerComponent } from '../../admin-kit';
 
 export interface TableColumn<T> {
   key: keyof T & string;
@@ -13,120 +10,183 @@ export interface TableColumn<T> {
   header: string;
   /** محاذاة، افتراضها البداية. */
   numeric?: boolean;
+  /** إن أعادت صنف لون (kit-t-success ...) يُعرض المحتوى كشارة ملوّنة. */
+  tone?: (row: T) => string | null;
 }
 
 /**
- * جدول Material عام: أعمدة من إعدادات، بحث، ترتيب بالنقر على العنوان، صفحات.
- * [الدليل: DataTableComponent] لا يستدعي MockAPI؛ يأخذ الصفوف جاهزة.
+ * جدول عام بتصميم زجاجي: أعمدة من إعدادات، بحث، ترتيب بالنقر على العنوان، ترقيم صفحات،
+ * وشارات حالة ملوّنة اختيارية. [الدليل: DataTableComponent] لا يستدعي MockAPI؛ يأخذ الصفوف جاهزة.
  */
 @Component({
   selector: 'app-data-table',
-  imports: [
-    FormsModule,
-    MatTableModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatIconModule,
-    MatButtonModule,
-    TranslatePipe,
-  ],
+  imports: [FormsModule, MatIconModule, TranslatePipe, KitPagerComponent],
   template: `
-    @if (searchable()) {
-      <mat-form-field appearance="outline" class="search">
-        <mat-icon matPrefix>search</mat-icon>
-        <input
-          matInput
-          [ngModel]="query()"
-          (ngModelChange)="onQuery($event)"
-          [placeholder]="searchPlaceholder() | translate"
-        />
-      </mat-form-field>
-    }
-
-    <div class="table-wrap">
-      <table mat-table [dataSource]="pageRows()">
-        @for (col of columns(); track col.key) {
-          <ng-container [matColumnDef]="col.key">
-            <th mat-header-cell *matHeaderCellDef (click)="sortBy(col.key)" class="sortable">
-              {{ col.header }}
-              @if (sortKey() === col.key) {
-                <mat-icon class="sort-ico">{{
-                  sortDir() === 'asc' ? 'arrow_upward' : 'arrow_downward'
-                }}</mat-icon>
+    <div class="box kit-glass">
+      @if (searchable()) {
+        <label class="search">
+          <mat-icon aria-hidden="true">search</mat-icon>
+          <input
+            type="search"
+            name="q"
+            [ngModel]="query()"
+            (ngModelChange)="onQuery($event)"
+            [placeholder]="searchPlaceholder() | translate"
+            [attr.aria-label]="searchPlaceholder() | translate"
+          />
+        </label>
+      }
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              @for (col of columns(); track col.key) {
+                <th
+                  [class.numeric]="col.numeric"
+                  [attr.aria-sort]="
+                    sortKey() === col.key
+                      ? sortDir() === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : null
+                  "
+                >
+                  <button type="button" (click)="sortBy(col.key)">
+                    {{ col.header }}
+                    @if (sortKey() === col.key) {
+                      <mat-icon>{{
+                        sortDir() === 'asc' ? 'arrow_upward' : 'arrow_downward'
+                      }}</mat-icon>
+                    }
+                  </button>
+                </th>
               }
-            </th>
-            <td mat-cell *matCellDef="let row" [class.numeric]="col.numeric">{{ row[col.key] }}</td>
-          </ng-container>
-        }
-        <tr mat-header-row *matHeaderRowDef="keys()"></tr>
-        <tr mat-row *matRowDef="let row; columns: keys()"></tr>
-      </table>
-    </div>
-
-    @if (!filtered().length) {
-      <p class="empty">{{ emptyMessage() | translate }}</p>
-    }
-
-    @if (pageCount() > 1) {
-      <div class="pager">
-        <button
-          mat-icon-button
-          [disabled]="page() === 0"
-          (click)="page.set(page() - 1)"
-          aria-label="prev"
-        >
-          <mat-icon>chevron_right</mat-icon>
-        </button>
-        <span>{{ page() + 1 }} / {{ pageCount() }}</span>
-        <button
-          mat-icon-button
-          [disabled]="page() >= pageCount() - 1"
-          (click)="page.set(page() + 1)"
-          aria-label="next"
-        >
-          <mat-icon>chevron_left</mat-icon>
-        </button>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of pageRows(); track $index) {
+              <tr (click)="rowClick.emit(row)">
+                @for (col of columns(); track col.key) {
+                  <td [class.numeric]="col.numeric">
+                    @if (col.tone && col.tone(row); as t) {
+                      <span class="kit-pill tone" [class]="t">{{ row[col.key] }}</span>
+                    } @else {
+                      {{ row[col.key] }}
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
+      @if (!filtered().length) {
+        <p class="empty">{{ emptyMessage() | translate }}</p>
+      }
+    </div>
+    @if (pageSize() > 0) {
+      <app-kit-pager
+        [total]="filtered().length"
+        [pageSize]="pageSize()"
+        [page]="page() + 1"
+        (pageChange)="page.set($event - 1)"
+      />
     }
   `,
   styles: `
-    .search {
-      width: 100%;
-      max-width: 320px;
+    :host {
+      display: grid;
+      gap: 14px;
     }
-    .table-wrap {
+    .box {
+      padding: 14px 10px 8px;
+    }
+    .search {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 340px;
+      margin: 0 8px 12px;
+      padding: 0 14px;
+      border: 1px solid var(--field-border);
+      border-radius: 14px;
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .search:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .search input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      padding: 11px 0;
+    }
+    .scroll {
       overflow-x: auto;
     }
     table {
       width: 100%;
-      background: transparent;
+      border-collapse: collapse;
     }
-    .sortable {
-      cursor: pointer;
-      user-select: none;
+    th {
+      padding: 10px 14px;
+      text-align: start;
+      color: var(--muted);
+      font-size: 0.8rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
       white-space: nowrap;
+      border-bottom: 1px solid var(--border);
     }
-    .sort-ico {
-      font-size: 16px;
+    th button {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    th mat-icon {
       width: 16px;
       height: 16px;
-      vertical-align: middle;
+      font-size: 16px;
+      color: var(--accent);
+    }
+    td {
+      padding: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr {
+      cursor: default;
+      transition: background 0.2s;
+    }
+    tbody tr:hover {
+      background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+    }
+    tbody tr:last-child td {
+      border-bottom: 0;
     }
     td.numeric,
-    th .numeric {
+    th.numeric {
       text-align: end;
+      font-variant-numeric: tabular-nums;
     }
     .empty {
-      padding: 24px;
+      padding: 28px;
       text-align: center;
       color: var(--muted);
-    }
-    .pager {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      margin-top: 12px;
     }
   `,
 })

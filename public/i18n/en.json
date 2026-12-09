@@ -192,7 +192,8 @@
       "cancelled": "Cancelled"
     },
     "colKind": "Type",
-    "colDate": "Date"
+    "colDate": "Date",
+    "adminSubtitle": "A full view of platform activity and revenue"
   },
   "account": {
     "pendingTitle": "Your account is under review",
@@ -242,7 +243,8 @@
     "trustText": "Every company and provider is reviewed and approved before it appears.",
     "ctaTitle": "Own a company or service?",
     "ctaText": "Join as a company, provider or delivery company and start receiving orders.",
-    "ctaButton": "Register now"
+    "ctaButton": "Register now",
+    "adminSubtitle": "A quick summary of platform activity"
   },
   "notFound": {
     "title": "Page not found",
@@ -395,7 +397,26 @@
     "suspended": "Account suspended, and its unpaid requests were cancelled.",
     "suspendTitle": "Suspend this account?",
     "suspendMessage": "Its listings disappear from browsing and its unpaid requests are cancelled. Confirmed requests stay for you to follow up.",
-    "review": "Review"
+    "review": "Review",
+    "usersSubtitle": "Manage platform users efficiently",
+    "statTotal": "Total users",
+    "statActive": "Active",
+    "statSuspended": "Suspended",
+    "statNew": "New this month",
+    "filterRole": "Role",
+    "filterStatus": "Status",
+    "colUser": "User",
+    "colRole": "Role",
+    "colEmail": "Email",
+    "colPhone": "Phone",
+    "colJoined": "Join date",
+    "colStatus": "Status",
+    "colActions": "Actions",
+    "showing": "Showing {{from}}–{{to}} of {{total}} users",
+    "pagination": "Pagination",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
+    "businessesSubtitle": "Approve new accounts and follow companies and providers"
   },
   "catalog": {
     "productsTitle": "Equipment",
@@ -1572,7 +1593,10 @@
       "service": "Service",
       "package": "Package",
       "business": "Business"
-    }
+    },
+    "subtitle": "Review ratings and comments and remove abusive ones",
+    "avgRating": "Average rating",
+    "lowRated": "Low ratings"
   },
   "categoriesAdmin": {
     "kind": {
@@ -1588,12 +1612,24 @@
     "add": "Add category",
     "used": "Used by {{n}} items",
     "deleteTitle": "Delete this category?",
-    "deleteMsg": "The category \"{{name}}\" will be deleted permanently."
+    "deleteMsg": "The category \"{{name}}\" will be deleted permanently.",
+    "subtitle": "Organize categories for products, services, venues and catering"
   },
   "adminLists": {
     "offer": "Offer",
     "stock": "In stock",
-    "customer": "Customer"
+    "customer": "Customer",
+    "kpiTotal": "Total",
+    "kpiInStock": "In stock",
+    "kpiOutOfStock": "Out of stock",
+    "kpiAvgRating": "Average rating",
+    "kpiAvgPrice": "Average price",
+    "subtitle": {
+      "products": "Every product listed on the platform",
+      "services": "Services, venues and catering",
+      "orders": "Purchase and rental orders on the platform",
+      "bookings": "Service and venue bookings"
+    }
   },
   "delivery": {
     "productSection": "Delivery and setup",
@@ -1765,5 +1801,35 @@
     "example_street": "Street, building number and a nearby landmark",
     "requestHelp": "Fill in the details, review the cost, then send your request.",
     "timeSlot": "Selected time"
+  },
+  "adminProducts": {
+    "search": "Search products or businesses...",
+    "allCategories": "All categories",
+    "allOffers": "All offer types",
+    "colProduct": "Product",
+    "colPrice": "Price / amount",
+    "noRating": "No rating",
+    "openPage": "Open product page",
+    "stock": {
+      "all": "All stock status",
+      "in": "In stock",
+      "low": "Low stock",
+      "out": "Out of stock"
+    }
+  },
+  "adminServices": {
+    "search": "Search services, venues or providers...",
+    "allTypes": "All types",
+    "colService": "Service",
+    "colProvider": "Provider",
+    "openPage": "Open public page",
+    "model": {
+      "perHour": "/ hour",
+      "perBooking": "/ booking",
+      "perPerson": "/ person"
+    }
+  },
+  "adminRequests": {
+    "search": "Search by request number, customer or business..."
   }
 }

@@ -1,7 +1,8 @@
 import { Routes } from '@angular/router';
 import { soon } from '../../shared/routing/coming-soon.route';
 
-const adminList = () => import('./lists/admin-list.page').then((m) => m.AdminListPage);
+const adminRequests = () =>
+  import('./requests/admin-requests.page').then((m) => m.AdminRequestsPage);
 
 /** لوحة الأدمن (/admin). الرقم = العضو المسؤول حسب الدليل. */
 export const ADMIN_ROUTES: Routes = [
@@ -26,23 +27,21 @@ export const ADMIN_ROUTES: Routes = [
   },
   {
     path: 'products',
-    data: { kind: 'products' },
-    loadComponent: adminList,
+    loadComponent: () => import('./products/admin-products.page').then((m) => m.AdminProductsPage),
   },
   {
     path: 'services',
-    data: { kind: 'services' },
-    loadComponent: adminList,
+    loadComponent: () => import('./services/admin-services.page').then((m) => m.AdminServicesPage),
   },
   {
     path: 'orders',
     data: { kind: 'orders' },
-    loadComponent: adminList,
+    loadComponent: adminRequests,
   },
   {
     path: 'bookings',
     data: { kind: 'bookings' },
-    loadComponent: adminList,
+    loadComponent: adminRequests,
   },
   {
     path: 'moderation',

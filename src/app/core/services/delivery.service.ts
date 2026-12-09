@@ -30,9 +30,8 @@ import {
   commonCompanyIds,
   feeDifference,
   isEligibleWorker,
-  isReselectExpired,
+  isAcceptExpired,
   maxSize,
-  RESELECT_HOURS,
   zoneFee,
 } from '../utils/delivery.utils';
 import { roundMoney } from '../utils/money.utils';
@@ -95,10 +94,13 @@ export class DeliveryService {
       .pipe(map((list) => list.filter((u) => u.status === 'Approved')));
   }
 
-  // ---------- القوائم (مع إلغاء كسول لمهلة اختيار البديلة) ----------
+  // ---------- القوائم (مع إلغاء كسول لمهلة القبول) ----------
 
+  /** المهام التي وصلت الشركة: المعروضة عليها (لم يقبلها أحد) وما قبلته هي. */
   forCompany(companyId: string): Observable<Delivery[]> {
-    return this.load({ deliveryCompanyId: companyId });
+    return this.load({}, (d) =>
+      d.deliveryCompanyId ? d.deliveryCompanyId === companyId : d.candidateIds?.includes(companyId),
+    );
   }
 
   forWorker(workerId: string): Observable<Delivery[]> {
@@ -113,26 +115,14 @@ export class DeliveryService {
     return this.load({ ownerId });
   }
 
-  private load(query: Record<string, string>): Observable<Delivery[]> {
+  private load(
+    query: Record<string, string>,
+    keep: (d: Delivery) => boolean = () => true,
+  ): Observable<Delivery[]> {
     return this.api.getAll(query).pipe(
+      map((list) => list.filter(keep)),
       map((list) => [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))),
       switchMap((list) => this.cancelExpired(list)),
-    );
-  }
-
-  /** الشركات المسموحة لرحلة: المشتركة بين كل منتجاتها (لاختيار بديلة بعد الرفض). */
-  allowedCompanyIds(d: Delivery): Observable<string[]> {
-    return this.requestsOf(d).pipe(
-      switchMap((requests) =>
-        forkJoin(
-          requests.flatMap((r) =>
-            d.kind === 'order'
-              ? (r as Order).items.map((i) => this.productsApi.getById(i.productId))
-              : [this.productsApi.getById((r as Rental).productId)],
-          ),
-        ),
-      ),
-      map((products) => commonCompanyIds(products.map((p) => p.deliveryCompanyIds ?? []))),
     );
   }
 
@@ -194,42 +184,75 @@ export class DeliveryService {
   // ---------- شركة التوصيل ----------
 
   /**
-   * قبول الشركة: يُحدَّد الحجم المطلوب من منتجات المهمة، ثم تُبثّ لعمال الشركة الصالحين.
-   * أول عامل يقبل تُسند له (claim) وتختفي عن الباقين.
+   * أول شركة توصيل تقبل تأخذ المهمة وتختفي عن الباقين (MockAPI بلا قفل، فنعيد القراءة بعد الكتابة).
+   * رسم الشركة القابلة هو رسم منطقتها: إن كان أقل مما دفعه العميل يُرد له الفرق.
+   * بعدها تُبثّ لعمال الشركة الصالحين، وأول عامل يقبل تُسند إليه.
    */
   accept(id: string, companyId: string): Observable<Delivery> {
-    return this.api.getById(id).pipe(
-      switchMap((d) => this.sizeOf(d)),
-      switchMap((requiredSize) => {
-        const changes: Partial<Delivery> = { requiredSize };
-        return this.step(id, 'Accepted', companyId, changes);
+    return forkJoin({ d: this.api.getById(id), company: this.usersApi.getById(companyId) }).pipe(
+      switchMap(({ d, company }) => {
+        if (d.status !== 'Requested' || d.deliveryCompanyId) {
+          return throwError(() => new FlowError('ALREADY_TAKEN'));
+        }
+        if (
+          company.role !== 'DeliveryCompany' ||
+          company.status !== 'Approved' ||
+          !d.candidateIds.includes(companyId)
+        ) {
+          return throwError(() => new FlowError('NOT_ALLOWED'));
+        }
+        const fee =
+          d.purpose === 'delivery' ? zoneFee(company.business?.deliveryZones, d.city) : d.fee;
+        if (fee === null) return throwError(() => new FlowError('DELIVERY_NOT_ALLOWED'));
+        return forkJoin({ size: this.sizeOf(d), requests: this.requestsOf(d) }).pipe(
+          map(({ size, requests }) => ({ d, fee, size, requests })),
+        );
+      }),
+      switchMap(({ d, fee, size, requests }) => {
+        const diff = d.purpose === 'delivery' ? feeDifference(d.fee, fee) : 0;
+        const body: Partial<Delivery> = {
+          status: 'Accepted',
+          deliveryCompanyId: companyId,
+          requiredSize: size,
+          fee,
+          ...(diff !== 0 ? { feeAdjustment: roundMoney((d.feeAdjustment ?? 0) + diff) } : {}),
+        };
+        return this.api
+          .patch(id, body, (cur) => {
+            if (cur.status !== 'Requested' || cur.deliveryCompanyId) {
+              throw new FlowError('ALREADY_TAKEN');
+            }
+            body.history = appendHistory(cur, 'Accepted');
+          })
+          .pipe(
+            switchMap(() => this.api.getById(id)),
+            switchMap((cur) =>
+              cur.deliveryCompanyId === companyId
+                ? of(cur)
+                : throwError(() => new FlowError('ALREADY_TAKEN')),
+            ),
+            switchMap((cur) =>
+              cur.purpose === 'delivery'
+                ? this.applyNewFee(cur, requests, companyId, fee, diff).pipe(map(() => cur))
+                : of(cur),
+            ),
+            switchMap((cur) =>
+              diff < 0
+                ? this.notifications
+                    .send(cur.customerId, 'RefundIssued', customerLink(cur.kind), {
+                      id: cur.requestIds[0],
+                      amount: String(-diff),
+                    })
+                    .pipe(map(() => cur))
+                : of(cur),
+            ),
+          );
       }),
       // قبول الاستلام (الإرجاع) لا يخص العميل: يُبثّ للعمال مباشرة.
       switchMap((d) =>
         d.purpose === 'delivery' ? this.notifyCustomer(d, 'DeliveryAccepted') : of(d),
       ),
       switchMap((d) => this.broadcast(d)),
-    );
-  }
-
-  /** الرفض بسبب إلزامي. يُفتح للعميل اختيار شركة بديلة. */
-  reject(id: string, companyId: string, reason: string): Observable<Delivery> {
-    const why = reason.trim();
-    if (!why) return throwError(() => new FlowError('INVALID_DELIVERY'));
-    const changes: Partial<Delivery> = {
-      rejectReason: why,
-      reselectUntil: new Date(Date.now() + RESELECT_HOURS * 3_600_000).toISOString(),
-    };
-    return this.step(id, 'Rejected', companyId, changes, (d) => {
-      if (d.purpose !== 'delivery') throw new FlowError('INVALID_DELIVERY');
-      changes.rejectedBy = [...new Set([...d.rejectedBy, d.deliveryCompanyId])];
-    }).pipe(
-      switchMap((d) => this.notifyCustomer(d, 'DeliveryRejected', { reason: why })),
-      switchMap((d) =>
-        this.notifications
-          .send(d.ownerId, 'DeliveryRejected', ownerLink(d.kind), { id: d.requestIds[0] })
-          .pipe(map(() => d)),
-      ),
     );
   }
 
@@ -352,90 +375,6 @@ export class DeliveryService {
     );
   }
 
-  // ---------- العميل ----------
-
-  /**
-   * اختيار شركة بديلة بعد الرفض. الرسم يُحسب من منطقة الشركة (لا يُؤخذ من الواجهة).
-   * فرق الرسم: يُدفع الآن إن زاد (دفع وهمي)، ويُرد إن نقص.
-   */
-  reselect(id: string, customerId: string, companyId: string): Observable<Delivery> {
-    return this.api.getById(id).pipe(
-      switchMap((d) => {
-        if (d.customerId !== customerId) return throwError(() => new FlowError('NOT_ALLOWED'));
-        if (d.status !== 'Rejected') return throwError(() => new FlowError('INVALID_DELIVERY'));
-        if (isReselectExpired(d)) return throwError(() => new FlowError('RESELECT_EXPIRED'));
-        if (d.rejectedBy.includes(companyId)) {
-          return throwError(() => new FlowError('DELIVERY_NOT_ALLOWED'));
-        }
-        return forkJoin({
-          company: this.usersApi.getById(companyId),
-          requests: this.requestsOf(d),
-        }).pipe(
-          switchMap(({ company, requests }) =>
-            forkJoin(
-              requests.flatMap((r) =>
-                d.kind === 'order'
-                  ? (r as Order).items.map((i) => this.productsApi.getById(i.productId))
-                  : [this.productsApi.getById((r as Rental).productId)],
-              ),
-            ).pipe(
-              map((products) => {
-                const allowed = commonCompanyIds(products.map((p) => p.deliveryCompanyIds ?? []));
-                const fee = zoneFee(company.business?.deliveryZones, d.city);
-                if (
-                  company.role !== 'DeliveryCompany' ||
-                  company.status !== 'Approved' ||
-                  !allowed.includes(company.id) ||
-                  fee === null
-                ) {
-                  throw new FlowError('DELIVERY_NOT_ALLOWED');
-                }
-                return { fee, requests };
-              }),
-            ),
-          ),
-          switchMap(({ fee, requests }) => {
-            const diff = feeDifference(d.fee, fee);
-            const body: Partial<Delivery> = {
-              status: 'Requested',
-              deliveryCompanyId: companyId,
-              fee,
-              workerId: undefined,
-              rejectReason: undefined,
-              reselectUntil: undefined,
-              feeAdjustment: roundMoney((d.feeAdjustment ?? 0) + diff),
-            };
-            const pay$ = diff > 0 ? of(null).pipe(delay(FAKE_PAYMENT_DELAY_MS)) : of(null);
-            return pay$.pipe(
-              switchMap(() => this.applyNewFee(d, requests, companyId, fee, diff)),
-              switchMap(() =>
-                this.api.patch(id, body, (cur) => {
-                  if (cur.status !== 'Rejected') throw new FlowError('INVALID_DELIVERY');
-                  body.history = appendHistory(cur, 'Requested');
-                }),
-              ),
-              switchMap((updated) =>
-                forkJoin([
-                  this.notifications.send(companyId, 'DeliveryRequested', '/delivery/requests', {
-                    id: updated.id,
-                  }),
-                  diff < 0
-                    ? this.notifications.send(
-                        customerId,
-                        'RefundIssued',
-                        customerLink(updated.kind),
-                        { id: updated.requestIds[0], amount: String(-diff) },
-                      )
-                    : of(null),
-                ]).pipe(map(() => updated)),
-              ),
-            );
-          }),
-        );
-      }),
-    );
-  }
-
   // ---------- صاحب المنتج ----------
 
   /** طلب استلام الإرجاع: لنفس شركة التوصيل، ولطلبات تأجير مُسلَّمة فقط. */
@@ -467,7 +406,7 @@ export class DeliveryService {
       }),
       switchMap((p) =>
         this.notifications
-          .send(p.deliveryCompanyId, 'DeliveryRequested', '/delivery/requests', {
+          .send(p.deliveryCompanyId!, 'DeliveryRequested', '/delivery/requests', {
             id: p.id,
             result: 'pickup',
           })
@@ -477,23 +416,6 @@ export class DeliveryService {
   }
 
   // ---------- داخلي ----------
-
-  /** انتقال بعد التحقق أن الشركة هي صاحبة المهمة. */
-  private step(
-    id: string,
-    to: DeliveryStatus,
-    companyId: string,
-    changes: Partial<Delivery> = {},
-    extra?: (cur: Delivery) => void,
-  ): Observable<Delivery> {
-    const body: Partial<Delivery> = { ...changes, status: to };
-    return this.api.patch(id, body, (cur) => {
-      if (cur.deliveryCompanyId !== companyId) throw new FlowError('NOT_ALLOWED');
-      assertDeliveryTransition(cur.status, to);
-      extra?.(cur);
-      body.history = appendHistory(cur, to);
-    });
-  }
 
   private stepByWorker(id: string, to: DeliveryStatus, workerId: string): Observable<Delivery> {
     const body: Partial<Delivery> = { status: to };
@@ -580,10 +502,10 @@ export class DeliveryService {
       .pipe(map(() => d));
   }
 
-  // ---------- الإلغاء الكسول بعد انتهاء مهلة البديلة ----------
+  // ---------- الإلغاء الكسول بعد انتهاء مهلة القبول ----------
 
   private cancelExpired(list: Delivery[]): Observable<Delivery[]> {
-    const due = list.filter((d) => isReselectExpired(d));
+    const due = list.filter((d) => isAcceptExpired(d));
     if (!due.length) return of(list);
     return from(due).pipe(
       concatMap((d) => this.cancelWithRefund(d).pipe(catchError(() => of(d)))),
@@ -604,7 +526,7 @@ export class DeliveryService {
       switchMap(() => {
         const body: Partial<Delivery> = { status: 'Cancelled' };
         return this.api.patch(d.id, body, (cur) => {
-          if (cur.status !== 'Rejected') throw new FlowError('INVALID_DELIVERY');
+          if (cur.status !== 'Requested') throw new FlowError('INVALID_DELIVERY');
           body.history = appendHistory(cur, 'Cancelled');
         });
       }),

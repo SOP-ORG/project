@@ -1560,7 +1560,7 @@
     "tab_done": "Finished",
     "purpose_delivery": "Delivery",
     "purpose_pickup": "Pickup (return)",
-    "status_Requested": "Awaiting delivery company approval",
+    "status_Requested": "Awaiting a delivery company",
     "status_Accepted": "Accepted by the company, waiting for the first worker",
     "status_Rejected": "Rejected by the delivery company",
     "status_Assigned": "Worker assigned",
@@ -1640,7 +1640,9 @@
     "trackPickup_Assigned": "A worker accepted the pickup",
     "trackPickup_PickedUp": "Worker collected the equipment from the customer",
     "trackPickup_OnTheWay": "On the way to the owner",
-    "trackPickup_Delivered": "Equipment handed to the owner"
+    "trackPickup_Delivered": "Equipment handed to the owner",
+    "fee": "Delivery fee",
+    "autoAssign": "After payment, the job is assigned automatically to the first delivery company that accepts it."
   },
   "map": {
     "label": "Location picker map",

@@ -66,6 +66,9 @@ export const MIN_PAYMENT_WINDOW_HOURS = 1;
 export const AUTO_COMPLETE_DAYS = 3;
 
 /** المهلة الفعلية = أقرب الوقتين: المدة المختارة أو لحظة البداية. [ملحق §6.2] */
+/** مهلة دفع طلب الشراء الذي لا ينتظر موافقة. */
+export const ORDER_PAYMENT_HOURS = 24;
+
 export function computePaymentDeadline(
   start: Date | null,
   hours: number,
@@ -101,10 +104,10 @@ export function lazyTransitionFor(
   return null;
 }
 
-/** شركة التوصيل التي اختارها العميل لرحلة، ورسمها لمدينة العنوان. المفتاح: Shipment.key. */
+/** عرض التوصيل لرحلة: الرسم والشركات التي سيصلها الطلب بعد الدفع. المفتاح: Shipment.key. */
 export interface DeliveryChoice {
-  companyId: string;
   fee: number;
+  candidateIds: string[];
 }
 export type DeliveryChoices = Record<string, DeliveryChoice>;
 
@@ -165,7 +168,8 @@ export class RequestFlowService {
     const pick = (key: string, allowedLists: string[][]): DeliveryChoice => {
       const c = choices[key];
       if (!c) throw new FlowError('NO_DELIVERY_COMPANY');
-      if (!commonCompanyIds(allowedLists).includes(c.companyId)) {
+      const allowed = commonCompanyIds(allowedLists);
+      if (!c.candidateIds.length || !c.candidateIds.every((id) => allowed.includes(id))) {
         throw new FlowError('DELIVERY_NOT_ALLOWED');
       }
       return c;
@@ -208,12 +212,14 @@ export class RequestFlowService {
               ...(i.setup && i.setupFee > 0 ? { setupFee: i.setupFee } : {}),
             })),
             addressId,
-            deliveryCompanyId: choice.companyId,
+            deliveryCandidateIds: choice.candidateIds,
             deliveryCity: address.city,
             deliveryFee: cost.deliveryFee,
             setupFee: cost.setupFee,
             totalCost: cost.total,
-            status: 'Pending',
+            // الشراء لا يحتاج موافقة الشركة: يذهب مباشرة للدفع بمهلة ثابتة.
+            status: 'AwaitingPayment',
+            paymentDeadline: computePaymentDeadline(null, ORDER_PAYMENT_HOURS),
             createdAt,
           })
           .pipe(map((order) => ({ keys: g.buy.map((i) => i.key), order })));
@@ -240,7 +246,7 @@ export class RequestFlowService {
             quantity: i.quantity,
             rentalCost: cost.rentalCost,
             deposit: cost.deposit,
-            deliveryCompanyId: choice.companyId,
+            deliveryCandidateIds: choice.candidateIds,
             deliveryCity: address.city,
             deliveryFee: cost.deliveryFee,
             setupFee: cost.setupFee,

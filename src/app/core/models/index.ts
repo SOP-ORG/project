@@ -190,7 +190,10 @@ export interface Order extends RequestLinks {
   eventId?: string;
   items: OrderItem[];
   addressId: string;
-  deliveryCompanyId: string; // شركة التوصيل التي اختارها العميل
+  /** شركة التوصيل التي قبلت المهمة (تُعرف بعد قبولها، ولا تظهر للعميل). */
+  deliveryCompanyId?: string;
+  /** شركات التوصيل المناسبة وقت الطلب: تصلها المهمة بعد الدفع. */
+  deliveryCandidateIds: string[];
   deliveryCity: string; // مدينة العنوان وقت الطلب (تحدد رسم الشركة)
   deliveryFee: number; // رسم شركة التوصيل لمدينة العنوان
   setupFee: number; // مجموع التركيب المختار (0 إن لم يُختر)
@@ -229,7 +232,8 @@ export interface Rental extends RequestLinks {
   quantity: number;
   rentalCost: number;
   deposit: number;
-  deliveryCompanyId: string;
+  deliveryCompanyId?: string;
+  deliveryCandidateIds: string[];
   deliveryCity: string;
   deliveryFee: number;
   setupFee: number; // التركيب إجباري ومشمول في الإجمالي إن كان للمنتج رسم تركيب
@@ -452,14 +456,7 @@ export interface AppNotification {
 // ===== 12b. deliveries (دورة التوصيل) =====
 export type DeliveryPurpose = 'delivery' | 'pickup';
 export type DeliveryStatus =
-  | 'Requested'
-  | 'Accepted'
-  | 'Rejected'
-  | 'Assigned'
-  | 'PickedUp'
-  | 'OnTheWay'
-  | 'Delivered'
-  | 'Cancelled';
+  'Requested' | 'Accepted' | 'Assigned' | 'PickedUp' | 'OnTheWay' | 'Delivered' | 'Cancelled';
 
 /**
  * مهمة توصيل واحدة لرحلة واحدة. الباقة (bundle) رحلة واحدة تشمل كل طلباتها.
@@ -482,7 +479,10 @@ export interface Delivery {
   bundleId?: string;
   customerId: string;
   ownerId: string; // الشركة صاحبة المنتج
-  deliveryCompanyId: string;
+  /** شركات التوصيل التي وصلها الطلب. أول من يقبل تأخذه وتختفي عن الباقين. */
+  candidateIds: string[];
+  /** الشركة التي قبلت. */
+  deliveryCompanyId?: string;
   workerId?: string;
   addressId: string;
   city: string; // نسخة من مدينة العنوان وقت الطلب
@@ -498,11 +498,6 @@ export interface Delivery {
   status: DeliveryStatus;
   /** سجل الحالات بأوقاتها لعرض التتبع. */
   history?: DeliveryEvent[];
-  rejectReason?: string;
-  /** شركات رفضت هذه المهمة، فلا تُعرض للعميل عند إعادة الاختيار. */
-  rejectedBy: string[];
-  /** آخر موعد ليختار العميل شركة بديلة بعد الرفض (ISO). */
-  reselectUntil?: string;
   note?: string;
   /** فرق الرسم بعد تغيير الشركة: موجب دفعه العميل، سالب رُدّ إليه. */
   feeAdjustment?: number;

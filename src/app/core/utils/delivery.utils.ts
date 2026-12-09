@@ -79,6 +79,28 @@ export function deliveryOffers(
     .sort((a, b) => a.fee - b.fee);
 }
 
+/**
+ * عرض التوصيل للعميل: لا يرى اسم الشركة، فقط رسماً واحداً هو الأعلى بين الشركات المناسبة.
+ * الشركة التي تقبل لاحقاً تأخذ رسمها، وفرق الرسم يُرد للعميل.
+ */
+export interface DeliveryQuote {
+  fee: number;
+  candidateIds: string[];
+}
+
+export function deliveryQuote(
+  companies: User[],
+  allowedIds: string[],
+  city: string,
+): DeliveryQuote | null {
+  const offers = deliveryOffers(companies, allowedIds, city);
+  if (!offers.length) return null;
+  return {
+    fee: Math.max(...offers.map((o) => o.fee)),
+    candidateIds: offers.map((o) => o.company.id),
+  };
+}
+
 /** تقاطع قوائم شركات التوصيل المسموحة (الباقة والطلب متعدد المنتجات: شركة واحدة مشتركة). */
 export function commonCompanyIds(lists: string[][]): string[] {
   if (!lists.length) return [];
@@ -98,12 +120,11 @@ export function setupCost(setupFee: number | undefined, quantity: number): numbe
 // ---------- حالات المهمة ----------
 
 export const DELIVERY_TRANSITIONS: Record<DeliveryStatus, DeliveryStatus[]> = {
-  Requested: ['Accepted', 'Rejected', 'Cancelled'],
+  Requested: ['Accepted', 'Cancelled'],
   Accepted: ['Assigned', 'Cancelled'],
   Assigned: ['Assigned', 'PickedUp', 'Cancelled'],
   PickedUp: ['OnTheWay'],
   OnTheWay: ['Delivered'],
-  Rejected: ['Requested', 'Cancelled'],
   Delivered: [],
   Cancelled: [],
 };
@@ -123,19 +144,22 @@ export const ACTIVE_DELIVERY_STATUSES: readonly DeliveryStatus[] = [
   'Assigned',
   'PickedUp',
   'OnTheWay',
-  'Rejected',
 ];
 
 export function isDeliveryActive(d: Pick<Delivery, 'status'>): boolean {
   return ACTIVE_DELIVERY_STATUSES.includes(d.status);
 }
 
-/** مهلة اختيار شركة بديلة بعد الرفض. */
-export const RESELECT_HOURS = 24;
+/** مهلة قبول إحدى شركات التوصيل، وبعدها يُلغى الطلب ويُرد المبلغ كاملاً. */
+export const ACCEPT_HOURS = 24;
 
-/** هل انتهت مهلة اختيار البديلة؟ (تُفحص عند التحميل، الإلغاء كسول) */
-export function isReselectExpired(d: Delivery, now: Date = new Date()): boolean {
-  return d.status === 'Rejected' && !!d.reselectUntil && new Date(d.reselectUntil) <= now;
+/** هل انتهت مهلة قبول شركة للمهمة؟ (تُفحص عند التحميل، الإلغاء كسول) */
+export function isAcceptExpired(d: Delivery, now: Date = new Date()): boolean {
+  return (
+    d.status === 'Requested' &&
+    d.purpose === 'delivery' &&
+    new Date(d.createdAt).getTime() + ACCEPT_HOURS * 3_600_000 <= now.getTime()
+  );
 }
 
 /** فرق الرسم عند تغيير الشركة: موجب = يدفعه العميل، سالب = يُرد إليه. */
@@ -159,14 +183,13 @@ export function buildDelivery(
     bundleId: first.bundleId,
     customerId: first.customerId,
     ownerId: first.companyId,
-    deliveryCompanyId: first.deliveryCompanyId,
+    candidateIds: first.deliveryCandidateIds,
     addressId: first.addressId,
     city: first.deliveryCity,
     fee: roundMoney(requests.reduce((s, r) => s + r.deliveryFee, 0)),
     setupRequired: requests.some((r) => r.setupFee > 0),
     status: 'Requested',
     history: [{ status: 'Requested', at: nowIso() }],
-    rejectedBy: [],
     createdAt: nowIso(),
   };
 }
@@ -180,6 +203,7 @@ export function buildPickup(delivery: Delivery): Omit<Delivery, 'id'> {
     bundleId: delivery.bundleId,
     customerId: delivery.customerId,
     ownerId: delivery.ownerId,
+    candidateIds: delivery.deliveryCompanyId ? [delivery.deliveryCompanyId] : [],
     deliveryCompanyId: delivery.deliveryCompanyId,
     addressId: delivery.addressId,
     city: delivery.city,
@@ -189,7 +213,6 @@ export function buildPickup(delivery: Delivery): Omit<Delivery, 'id'> {
     // الإرجاع تُرسله شركة التوصيل بقبولها، ولا يلزم أن يكون عامل التسليم نفسه.
     status: 'Requested',
     history: [{ status: 'Requested', at: nowIso() }],
-    rejectedBy: [],
     createdAt: nowIso(),
   };
 }

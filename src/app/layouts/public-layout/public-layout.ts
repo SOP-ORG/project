@@ -1,5 +1,5 @@
-import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { isActive, Router, RouterOutlet } from '@angular/router';
 import { AiAssistantWidget } from '../../shared/components/ai-assistant/ai-assistant.widget';
 import { FooterComponent } from '../../shared/components/footer/footer.component';
 import { PublicNavbarComponent } from '../../shared/components/public-navbar/public-navbar.component';
@@ -9,12 +9,16 @@ import { PublicNavbarComponent } from '../../shared/components/public-navbar/pub
   selector: 'app-public-layout',
   imports: [RouterOutlet, PublicNavbarComponent, FooterComponent, AiAssistantWidget],
   template: `
-    <app-public-navbar />
+    @if (!login() && !register()) {
+      <app-public-navbar />
+    }
     <main class="content">
       <router-outlet />
     </main>
-    <app-footer />
-    <app-ai-assistant />
+    @if (!login() && !register()) {
+      <app-footer />
+      <app-ai-assistant />
+    }
   `,
   styles: `
     :host {
@@ -27,4 +31,14 @@ import { PublicNavbarComponent } from '../../shared/components/public-navbar/pub
     }
   `,
 })
-export class PublicLayout {}
+export class PublicLayout {
+  private readonly router = inject(Router);
+  private readonly match = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    fragment: 'ignored',
+    matrixParams: 'ignored',
+  } as const;
+  protected readonly login = isActive('/login', this.router, this.match);
+  protected readonly register = isActive('/register', this.router, this.match);
+}

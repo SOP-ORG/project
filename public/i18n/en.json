@@ -1,4 +1,18 @@
 {
+  "authDesign": {
+    "faceMethod": "Face login",
+    "emailMethod": "Email & password",
+    "backHome": "Back to home",
+    "accountPrivacy": "Account privacy",
+    "rights": "Copyright",
+    "privacyInfo": "Email and password sign-in uses Firebase Authentication. If you choose face sign-in, the captured photo is sent to Face++ for recognition. You can skip face enrollment when creating an account.",
+    "optional": "Optional",
+    "loginHint": "Sign in to manage your events, bookings and requests.",
+    "registerHint": "Choose your account type and enter your details to get started.",
+    "ai": "AI planning",
+    "scene": "Everything your event needs. All in one place.",
+    "services": "Plan with AI, book your venue and catering, and rent or buy equipment for the day."
+  },
   "marketDesign": {
     "price": "Price",
     "condition": "Condition",
@@ -335,10 +349,10 @@
     "unavailable": "No camera is available on this device."
   },
   "auth": {
-    "loginTitle": "Log in",
+    "loginTitle": "Welcome back",
     "withFace": "With your face",
     "withEmail": "With email and password",
-    "faceHint": "Start the camera, look straight at it in good light, then capture.",
+    "faceHint": "Start the camera and center your face in the frame before taking a photo.",
     "email": "Email",
     "password": "Password",
     "checking": "Checking...",
@@ -1721,5 +1735,30 @@
     "myLocation": "My current location",
     "pinned": "Location set. Drag the pin to adjust.",
     "tapToPin": "Tap the map to set the delivery location."
+  },
+  "detailDesign": {
+    "purchaseOptions": "Order options",
+    "equipmentHint": "Choose the option and quantity your event needs.",
+    "bookingDetails": "Plan your booking",
+    "bookingHint": "Review the details, then choose your date and time.",
+    "schedule": "Date, time & guests",
+    "scheduleHint": "Choose when you need the service and how many guests to expect.",
+    "preferences": "Your event details",
+    "preferencesHint": "Choose any available options and share the details the provider needs.",
+    "requestHint": "Complete the details below and review your request before sending.",
+    "packageDetails": "Your package",
+    "included": "What’s included",
+    "deliveryDetails": "Delivery details",
+    "rentalDates": "Rental dates",
+    "rentalHint": "Choose the first and last day you need the equipment.",
+    "addressHint": "Choose a saved address or add the event location.",
+    "deliveryHint": "Choose a delivery company for your location.",
+    "packageSchedule": "Event details",
+    "weeklyRate": "Weekly rate",
+    "example_location": "e.g. venue name or event location in Amman",
+    "example_notes": "Setup requirements or details your provider should know",
+    "example_street": "Street, building number and a nearby landmark",
+    "requestHelp": "Fill in the details, review the cost, then send your request.",
+    "timeSlot": "Selected time"
   }
 }

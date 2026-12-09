@@ -1,0 +1,53 @@
+.panel form {
+  display: grid;
+  gap: 12px;
+}
+.two,
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+.field {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 8px;
+}
+.field > label {
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.required {
+  color: var(--danger);
+}
+.field:focus-within > label {
+  color: var(--primary);
+}
+mat-form-field {
+  width: 100%;
+  min-width: 0;
+  --mat-form-field-outlined-container-shape: 20px;
+  --mat-form-field-error-text-color: color-mix(in srgb, var(--danger) 76%, var(--text));
+  --mat-form-field-container-text-size: 16px;
+  --mat-form-field-container-vertical-padding: 14px;
+  --mat-form-field-container-height: 52px;
+}
+input,
+textarea {
+  caret-color: var(--primary);
+}
+mat-checkbox {
+  padding: 8px;
+  background: var(--neutral-soft);
+  border-radius: 12px;
+  margin-block-end: 4px;
+}
+@media (max-width: 600px) {
+  .two,
+  .field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

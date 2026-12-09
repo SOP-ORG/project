@@ -1,0 +1,100 @@
+@if (owner(); as u) {
+  <section class="container detail-page business-page">
+    <a class="back" routerLink="/businesses"
+      ><app-detail-icon name="back" />{{ 'nav.businesses' | translate }}</a
+    >
+    <div class="hero">
+      <div
+        class="cover"
+        [style.background-image]="u.business?.coverUrl ? 'url(' + u.business!.coverUrl + ')' : null"
+      ></div>
+      <div class="body">
+        <img
+          appImageFallback
+          class="logo"
+          [src]="u.business?.logoUrl || 'images/placeholder.svg'"
+          alt=""
+        />
+        <div>
+          <h1>{{ u.business?.name }}</h1>
+          <div class="owner-line">
+            <span>{{ 'role.' + u.role | translate }}</span><span class="badge"
+              ><app-detail-icon name="check" />{{ 'marketDesign.approved' | translate }}</span
+            >
+          </div>
+        </div>
+      </div>
+      <div class="meta">
+        @if (u.business?.city) {
+          <span
+            ><app-detail-icon name="pin" />{{ u.business!.city
+            }}{{ u.business!.location ? ' — ' + u.business!.location : '' }}</span
+          >
+        }
+        @if (u.business?.website) {
+          <a [href]="u.business!.website" target="_blank" rel="noopener"
+            ><app-detail-icon name="globe" />{{ u.business!.website }}</a
+          >
+        }
+      </div>
+      @if (u.business?.description) {
+        <p class="about">{{ u.business!.description }}</p>
+      }
+    </div>
+
+    @if (u.business?.coveredAreas?.length) {
+      <h2>{{ 'biz.coveredAreas' | translate }}</h2>
+      <div class="chips">
+        @for (a of u.business!.coveredAreas; track a) {
+          <span class="chip">{{ a }}</span>
+        }
+      </div>
+    }
+
+    @if (u.business?.gallery?.length) {
+      <h2>{{ 'biz.gallery' | translate }}</h2>
+      <div class="gallery">
+        @for (g of u.business!.gallery; track $index) {
+          <img appImageFallback [src]="g" alt="" loading="lazy" />
+        }
+      </div>
+    }
+
+    <h2>{{ (u.role === 'Company' ? 'biz.products' : 'biz.services') | translate }}</h2>
+    <div class="items">
+      @for (p of products(); track p.id) {
+        <app-market-card
+          [link]="['/products', p.id]"
+          [title]="p.name"
+          [description]="p.description"
+          priceMode="product"
+          [image]="p.images[0]"
+          [prices]="productPrices(p)"
+          [rating]="p.ratingAvg"
+          [ratingCount]="p.ratingCount"
+          [badge]="'offer.' + p.offerType"
+        />
+      }
+      @for (s of services(); track s.id) {
+        <app-market-card
+          [link]="serviceLink(s)"
+          [title]="s.name"
+          [description]="s.description"
+          [image]="s.images[0]"
+          [prices]="servicePrices(s)"
+          [rating]="s.ratingAvg"
+          [ratingCount]="s.ratingCount"
+        />
+      }
+      @if (!products().length && !services().length) {
+        <app-empty-state icon="inventory_2" message="biz.noItems" />
+      }
+    </div>
+  </section>
+} @else if (notFound()) {
+  <app-empty-state icon="storefront" message="biz.notFound">
+    <a routerLink="/businesses">{{ 'nav.businesses' | translate }}</a>
+  </app-empty-state>
+} @else {
+  <div class="loading" role="status" aria-busy="true">{{ 'common.loading' | translate }}</div>
+}

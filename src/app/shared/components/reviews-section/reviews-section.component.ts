@@ -51,7 +51,7 @@ import { StarRatingComponent } from '../star-rating/star-rating.component';
             }
           </ul>
         } @else {
-          <p class="muted">{{ 'reviews.none' | translate }}</p>
+          <p class="muted empty-feedback">{{ 'reviews.none' | translate }}</p>
         }
         <p class="muted small">{{ 'reviews.howTo' | translate }}</p>
       }
@@ -124,6 +124,44 @@ import { StarRatingComponent } from '../star-rating/star-rating.component';
     }
     .small {
       font-size: 12px;
+    }
+    :host-context(.detail-page) {
+      display: block;
+      min-width: 0;
+    }
+    :host-context(.detail-page) h2 {
+      margin: 0 0 20px;
+      font-size: 22px;
+      font-weight: 600;
+    }
+    :host-context(.detail-page) .summary {
+      padding-block: 8px 24px;
+      gap: 28px;
+    }
+    :host-context(.detail-page) .avg {
+      gap: 8px;
+    }
+    :host-context(.detail-page) .avg strong {
+      font-size: 44px;
+      font-weight: 600;
+    }
+    :host-context(.detail-page) .list li {
+      padding-block: 16px;
+    }
+    :host-context(.detail-page) .list p {
+      line-height: 1.8;
+      overflow-wrap: anywhere;
+    }
+    :host-context(.detail-page) .small {
+      font-size: 13px;
+      line-height: 1.8;
+    }
+    :host-context(.detail-page) .empty-feedback {
+      margin: 0 0 16px;
+      padding: 20px;
+      background: var(--primary-soft);
+      border-radius: 12px;
+      font-size: 15px;
     }
   `,
 })

@@ -2,14 +2,14 @@ import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { AiAssistantWidget } from '../../shared/components/ai-assistant/ai-assistant.widget';
 import { FooterComponent } from '../../shared/components/footer/footer.component';
-import { NavbarComponent } from '../../shared/components/navbar/navbar.component';
+import { PublicNavbarComponent } from '../../shared/components/public-navbar/public-navbar.component';
 
 /** قالب الصفحات العامة وحساب العميل: Navbar + المحتوى + Footer + المساعد العائم. */
 @Component({
   selector: 'app-public-layout',
-  imports: [RouterOutlet, NavbarComponent, FooterComponent, AiAssistantWidget],
+  imports: [RouterOutlet, PublicNavbarComponent, FooterComponent, AiAssistantWidget],
   template: `
-    <app-navbar />
+    <app-public-navbar />
     <main class="content">
       <router-outlet />
     </main>

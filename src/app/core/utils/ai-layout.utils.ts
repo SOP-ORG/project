@@ -46,13 +46,26 @@ export interface RoomLayout {
   seats: number;
   /** الطاولات المطلوبة لعدد الضيوف. */
   tablesNeeded: number;
+  /** ممر ومساحات وصول مقترحة، لا تمثل شهادة مطابقة للمكان الفعلي. */
+  aisle: LayoutRect;
+  accessible: LayoutRect[];
+  accessibleRequested: number;
+  capacity: number;
 }
 
 /** طاولة دائرية لـ 8 أشخاص بقطر 1.8 م، وممر 1.2 م بين الطاولات (مع الكراسي). */
 export const TABLE_SEATS = 8;
 const TABLE_DIAMETER = 1.8;
-const PITCH = TABLE_DIAMETER + 1.2;
+/** يشمل مساحة الكراسي حول سطح الطاولة، ثم فراغاً بين مجموعات الجلوس. */
+const CHAIR_CLEARANCE = 0.45;
+const FOOTPRINT_RADIUS = TABLE_DIAMETER / 2 + CHAIR_CLEARANCE;
+const PITCH = FOOTPRINT_RADIUS * 2 + 1.2;
 const EDGE = 0.6;
+
+export interface LayoutOptions {
+  aisleWidth?: number;
+  accessiblePlaces?: number;
+}
 
 const DEFAULT_ZONES: DesignZone[] = [
   { name: 'stage', kind: 'stage', share: 15 },
@@ -63,19 +76,23 @@ const DEFAULT_ZONES: DesignZone[] = [
 
 /** ينظّف مناطق النموذج: 6 كحد أقصى، نسب بين 5 و70، ومنطقة جلوس واحدة على الأقل. المجموع 100. */
 export function normalizeZones(raw: unknown[] | undefined): DesignZone[] {
-  const zones = (raw ?? [])
+  const zones = (Array.isArray(raw) ? raw : [])
     .map((x) => x as Partial<DesignZone>)
     .filter((z) => typeof z?.name === 'string' && z.name.trim())
     .slice(0, 6)
     .map((z) => ({
       name: String(z.name).trim().slice(0, 40),
       kind: ZONE_KINDS.includes(z.kind as ZoneKind) ? (z.kind as ZoneKind) : 'other',
-      share: Math.min(70, Math.max(5, Number(z.share) || 10)),
+      share: Number.isFinite(Number(z.share))
+        ? Math.min(70, Math.max(5, Number(z.share) || 10))
+        : 10,
     }));
   const list: DesignZone[] = zones;
   if (!list.length) return DEFAULT_ZONES.map((z) => ({ ...z }));
-  if (!list.some((z) => z.kind === 'seating'))
+  if (!list.some((z) => z.kind === 'seating')) {
+    if (list.length === 6) list.pop();
     list.push({ name: 'seating', kind: 'seating', share: 50 });
+  }
   const total = list.reduce((s, z) => s + z.share, 0);
   return list.map((z) => ({ ...z, share: Math.round((z.share / total) * 1000) / 10 }));
 }
@@ -89,7 +106,16 @@ export function layoutRoom(
   length: number,
   zones: DesignZone[],
   guests: number,
+  options: LayoutOptions = {},
 ): RoomLayout {
+  width = Number.isFinite(width) ? Math.max(0, Math.min(200, width)) : 0;
+  length = Number.isFinite(length) ? Math.max(0, Math.min(200, length)) : 0;
+  guests = Number.isFinite(guests) ? Math.max(0, Math.min(10000, Math.round(guests))) : 0;
+  const aisleWidth = Math.min(width, Math.max(1.2, Math.min(3, Number(options.aisleWidth) || 1.5)));
+  const accessibleRequested = Math.max(
+    0,
+    Math.min(20, Math.floor(Number(options.accessiblePlaces) || 0)),
+  );
   const ordered = [...zones].sort(
     (a, b) => ZONE_KINDS.indexOf(a.kind) - ZONE_KINDS.indexOf(b.kind),
   );
@@ -102,24 +128,55 @@ export function layoutRoom(
     return r;
   });
 
-  const tablesNeeded = Math.ceil(Math.max(0, guests) / TABLE_SEATS);
+  const stageEnd = Math.max(0, ...rects.filter((z) => z.kind === 'stage').map((z) => z.y + z.h));
+  const aisle: LayoutRect = {
+    name: 'aisle',
+    kind: 'other',
+    x: (width - aisleWidth) / 2,
+    y: stageEnd,
+    w: aisleWidth,
+    h: length - stageEnd,
+  };
+  const seating = rects.filter(
+    (z) =>
+      z.kind === 'seating' || (!rects.some((r) => r.kind === 'seating') && z.kind === 'dining'),
+  );
+  const accessible: LayoutRect[] = [];
+  // مساحات 1.5 × 1.5م بمحاذاة الممر، ضمن منطقة الجلوس، بلا افتراض مواضع مخارج حقيقية.
+  for (const z of [...seating].reverse()) {
+    for (let n = 0; accessible.length < accessibleRequested; n++) {
+      const y = z.y + z.h - EDGE - 1.5 * (n + 1);
+      if (y < z.y + EDGE || aisle.x - 1.5 < EDGE) break;
+      accessible.push({ name: 'accessible', kind: 'other', x: aisle.x - 1.5, y, w: 1.5, h: 1.5 });
+    }
+  }
+  const tablesNeeded = Math.ceil(Math.max(0, guests - accessible.length) / TABLE_SEATS);
   const tables: LayoutTable[] = [];
-  for (const z of rects.filter((r) => r.kind === 'seating' || r.kind === 'dining')) {
-    if (z.kind === 'dining' && rects.some((r) => r.kind === 'seating')) continue;
-    const cols = Math.floor((z.w - 2 * EDGE + 1.2) / PITCH);
-    const rows = Math.floor((z.h - 2 * EDGE + 1.2) / PITCH);
-    if (cols < 1 || rows < 1) continue;
-    const gridW = cols * PITCH - 1.2;
-    const gridH = rows * PITCH - 1.2;
-    const x0 = z.x + (z.w - gridW) / 2 + TABLE_DIAMETER / 2;
-    const y0 = z.y + (z.h - gridH) / 2 + TABLE_DIAMETER / 2;
-    for (let r = 0; r < rows && tables.length < tablesNeeded; r++) {
-      for (let c = 0; c < cols && tables.length < tablesNeeded; c++) {
-        tables.push({
-          x: round2(x0 + c * PITCH),
-          y: round2(y0 + r * PITCH),
-          r: TABLE_DIAMETER / 2,
-        });
+  for (const z of seating) {
+    const blocks = [
+      { x: EDGE, right: aisle.x - EDGE },
+      { x: aisle.x + aisle.w + EDGE, right: width - EDGE },
+    ];
+    for (const block of blocks) {
+      for (
+        let y = z.y + EDGE + FOOTPRINT_RADIUS;
+        y + FOOTPRINT_RADIUS <= z.y + z.h - EDGE + 1e-8 && tables.length < tablesNeeded;
+        y += PITCH
+      ) {
+        for (
+          let x = block.x + FOOTPRINT_RADIUS;
+          x + FOOTPRINT_RADIUS <= block.right + 1e-8 && tables.length < tablesNeeded;
+          x += PITCH
+        ) {
+          const collision = accessible.some(
+            (a) =>
+              x + FOOTPRINT_RADIUS > a.x &&
+              x - FOOTPRINT_RADIUS < a.x + a.w &&
+              y + FOOTPRINT_RADIUS > a.y &&
+              y - FOOTPRINT_RADIUS < a.y + a.h,
+          );
+          if (!collision) tables.push({ x: round2(x), y: round2(y), r: TABLE_DIAMETER / 2 });
+        }
       }
     }
   }
@@ -131,6 +188,10 @@ export function layoutRoom(
     tables,
     seats: tables.length * TABLE_SEATS,
     tablesNeeded,
+    aisle,
+    accessible,
+    accessibleRequested,
+    capacity: tables.length * TABLE_SEATS + accessible.length,
   };
 }
 

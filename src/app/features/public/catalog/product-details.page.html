@@ -53,6 +53,15 @@
       <aside class="info order-card">
         <h2>{{ 'detailDesign.purchaseOptions' | translate }}</h2>
         <p class="order-intro">{{ 'detailDesign.equipmentHint' | translate }}</p>
+        @if (canOrder()) {
+          <a
+            mat-stroked-button
+            class="ai-entry"
+            routerLink="/ai/availability"
+            [queryParams]="{ q: p.name }"
+            ><mat-icon>inventory</mat-icon>{{ 'ai.entry.availability' | translate }}</a
+          >
+        }
         @if (canOrder() && canBuy() && canRent()) {
           <a
             mat-stroked-button
@@ -137,8 +146,7 @@
                     </p>
                     @if (p.weeklyPrice) {
                       <p class="weekly-rate">
-                        <span>{{ 'detailDesign.weeklyRate' | translate }}</span
-                        ><strong
+                        <span>{{ 'detailDesign.weeklyRate' | translate }}</span><strong
                           >{{ p.weeklyPrice | money }}
                           <small>{{ 'price.perWeek' | translate }}</small></strong
                         >

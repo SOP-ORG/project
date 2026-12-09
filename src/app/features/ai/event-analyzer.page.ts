@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -243,6 +243,9 @@ export class EventAnalyzerPage implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly result = signal<EventAnalysis | null>(null);
   private running?: Subscription;
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
+  }
 
   protected readonly selected = computed(
     () => this.events().find((e) => e.id === this.eventId()) ?? null,
@@ -328,6 +331,7 @@ export class EventAnalyzerPage implements OnInit {
   protected select(id: string): void {
     // تحديث الفعالية بعد إضافة مهمة يعيد بناء خيارات القائمة؛ لا نمسح التحليل لنفس الفعالية
     if (id === this.eventId()) return;
+    this.cancel();
     this.eventId.set(id);
     this.added.set(new Set());
     this.result.set(null);
@@ -338,7 +342,7 @@ export class EventAnalyzerPage implements OnInit {
   protected analyze(): void {
     const e = this.selected();
     const m = this.metrics();
-    if (!e || !m) return;
+    if (!e || !m || this.busy()) return;
     this.busy.set(true);
     this.error.set(null);
     this.running = this.planning

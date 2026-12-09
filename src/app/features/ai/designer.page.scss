@@ -116,3 +116,14 @@ figcaption {
 .ok {
   color: var(--success);
 }
+.aisle {
+  fill: var(--surface-solid);
+  stroke: var(--info);
+  stroke-width: 0.06;
+  stroke-dasharray: 0.3 0.2;
+}
+.accessible-space {
+  fill: var(--info-soft);
+  stroke: var(--info);
+  stroke-width: 0.09;
+}

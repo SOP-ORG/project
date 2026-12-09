@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Product } from '../models';
+import { Product, ServiceItem } from '../models';
 import { normalizeBudgetLines, planBudget } from './ai-budget.utils';
 
 function product(p: Partial<Product>): Product {
@@ -76,9 +76,75 @@ describe('ai-budget.utils', () => {
     expect(plan[0].fits).toBe(true);
     // speaker costs 500 > 100
     expect(plan[1].fits).toBe(false);
+    expect(plan[1].cheapestOption?.total).toBe(500);
+    expect(plan.reduce((s, l) => s + (l.cheapestOption?.total ?? 0), 0)).toBe(600);
   });
 
   it('planBudget returns nothing for a zero budget', () => {
     expect(planBudget(0, normalizeBudgetLines([{ item: 'x', weight: 1 }]), [], CATS)).toEqual([]);
+  });
+
+  it('prices services by guests, hours or booking and respects venue and catering limits', () => {
+    const service = (p: Partial<ServiceItem>) =>
+      ({
+        id: 's',
+        type: 'service',
+        categoryId: 'sound',
+        name: 'Sound',
+        description: '',
+        basePrice: 10,
+        pricingModel: 'perHour',
+        capacity: 1,
+        ...p,
+      }) as ServiceItem;
+    const lines = normalizeBudgetLines([
+      { item: 'Sound', itemType: 'service', keywords: ['sound'], weight: 1, quantity: 1 },
+      { item: 'Venue', itemType: 'venue', keywords: ['hall'], weight: 1, quantity: 1 },
+      { item: 'Food', itemType: 'catering', keywords: ['food'], weight: 1, quantity: 100 },
+    ]);
+    const services = [
+      service({ id: 'hour' }),
+      service({
+        id: 'venue',
+        type: 'venue',
+        name: 'Hall',
+        pricingModel: 'perBooking',
+        basePrice: 200,
+        maxGuests: 100,
+      }),
+      service({ id: 'small', type: 'venue', name: 'Hall', maxGuests: 99 }),
+      service({
+        id: 'food',
+        type: 'catering',
+        name: 'Food',
+        pricingModel: 'perPerson',
+        minOrder: 50,
+        menu: [{ name: 'Basic', pricePerPerson: 3, items: [] }],
+      }),
+      service({ id: 'minimum', type: 'catering', name: 'Food', minOrder: 101 }),
+      service({ id: 'closed', type: 'service', capacity: 0 }),
+    ];
+    const r = planBudget(900, lines, [], CATS, services, { guests: 100, hours: 4 });
+    expect(r.map((l) => l.alternatives.map((a) => [a.product.id, a.total, a.route]))).toEqual([
+      [['hour', 40, '/services/hour']],
+      [['venue', 200, '/venues/venue']],
+      [['food', 300, '/catering/food']],
+    ]);
+  });
+
+  it('uses weekly plus daily rental pricing, mandatory setup, and excludes insufficient stock', () => {
+    const lines = normalizeBudgetLines([
+      { item: 'Chair', keywords: ['chair'], weight: 1, quantity: 2, rent: true },
+    ]);
+    const p = product({ dailyPrice: 2, weeklyPrice: 10, setupFee: 3 });
+    const result = planBudget(
+      100,
+      lines,
+      [p, product({ id: 'sold', totalQuantity: 2, soldQuantity: 1 })],
+      CATS,
+      [],
+      { days: 8 },
+    );
+    expect(result[0].alternatives.map((a) => [a.product.id, a.total])).toEqual([['p', 30]]);
   });
 });

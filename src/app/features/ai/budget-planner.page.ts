@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -8,14 +8,14 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Observable, of, Subscription, switchMap, tap } from 'rxjs';
-import { EventPlan, Product } from '../../core/models';
+import { forkJoin, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { Category, EventPlan, Product, ServiceItem } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
 import { AiToolsService } from '../../core/services/ai-tools.service';
 import { AuthService } from '../../core/services/auth.service';
 import { canDo, EventPlanningService } from '../../core/services/event-planning.service';
 import { ToastService } from '../../core/services/toast.service';
-import { Catalog, CatalogService } from '../../core/services/catalog.service';
+import { CatalogService } from '../../core/services/catalog.service';
 import { BudgetLine, planBudget } from '../../core/utils/ai-budget.utils';
 import { roundMoney, sumMoney } from '../../core/utils/money.utils';
 import { flowErrorKey } from '../../core/utils/request.utils';
@@ -70,6 +70,28 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
           <mat-label>{{ 'ai.budget.notes' | translate }}</mat-label>
           <input matInput [(ngModel)]="notes" name="notes" maxlength="300" />
         </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="small"
+          ><mat-label>{{ 'ai.budget.rentalDays' | translate }}</mat-label
+          ><input
+            matInput
+            type="number"
+            min="1"
+            max="365"
+            step="1"
+            [(ngModel)]="rentalDays"
+            name="rentalDays"
+        /></mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="small"
+          ><mat-label>{{ 'ai.budget.serviceHours' | translate }}</mat-label
+          ><input
+            matInput
+            type="number"
+            min="0.5"
+            max="24"
+            step="0.5"
+            [(ngModel)]="serviceHours"
+            name="serviceHours"
+        /></mat-form-field>
         @if (busy()) {
           <span class="busy">
             <mat-spinner diameter="20" />
@@ -95,6 +117,15 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
           <p class="advice"><mat-icon>tips_and_updates</mat-icon> {{ advice() }}</p>
         }
         <div class="totals">
+          @if (minimumTotal() > plannedTotal()) {
+            <p class="warn" role="alert">
+              {{
+                'ai.budget.exceeded'
+                  | translate
+                    : { cost: minimumTotal() | money, gap: minimumTotal() - plannedTotal() | money }
+              }}
+            </p>
+          }
           <span
             >{{ 'ai.budget.total' | translate }}:
             <strong>{{ plannedTotal() | money }}</strong></span
@@ -122,7 +153,12 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
                   <strong>{{ l.item }}</strong>
                   <span class="muted">× {{ l.quantity }}</span>
                   <span class="muted">{{
-                    (l.rent ? 'ai.budget.rent' : 'ai.budget.buy') | translate
+                    (l.itemType && l.itemType !== 'product'
+                      ? 'listing.type.' + l.itemType
+                      : l.rent
+                        ? 'ai.budget.rent'
+                        : 'ai.budget.buy'
+                    ) | translate
                   }}</span>
                   <span class="amount">{{ l.amount | money }}</span>
                 </div>
@@ -133,16 +169,22 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
                   <ul>
                     @for (a of l.alternatives; track a.product.id) {
                       <li>
-                        <a [routerLink]="['/products', a.product.id]">{{ a.product.name }}</a>
+                        <a [routerLink]="a.route">{{ a.product.name }}</a>
                         <span class="muted"
-                          >{{ a.unitPrice | money }} × {{ l.quantity }} =
-                          {{ a.total | money }}</span
+                          >{{ 'ai.budget.estimatedCost' | translate }}: {{ a.total | money }}</span
                         >
                       </li>
                     }
                   </ul>
                 } @else {
                   <p class="warn small">{{ 'ai.budget.noFit' | translate }}</p>
+                  @if (l.cheapestOption; as option) {
+                    <p>
+                      {{ 'ai.budget.lowestKnown' | translate }}:
+                      <a [routerLink]="option.route">{{ option.product.name }}</a> —
+                      {{ option.total | money }}
+                    </p>
+                  }
                 }
               </li>
             }
@@ -321,6 +363,8 @@ export class BudgetPlannerPage implements OnInit {
   protected guests: number | null = null;
   protected eventType = '';
   protected notes = '';
+  protected rentalDays = 1;
+  protected serviceHours = 4;
 
   protected readonly busy = signal(false);
   protected readonly done = signal(false);
@@ -333,13 +377,21 @@ export class BudgetPlannerPage implements OnInit {
     sumMoney(this.lines().map((l) => l.alternatives[0]?.total ?? 0)),
   );
   protected readonly missing = computed(() => this.lines().filter((l) => !l.fits).length);
+  protected readonly minimumTotal = computed(() =>
+    sumMoney(this.lines().map((l) => l.cheapestOption?.total ?? 0)),
+  );
   protected readonly chartLabels = computed(() => this.lines().map((l) => l.item));
   protected readonly chartSeries = computed<ChartSeries[]>(() => [
     { label: '', data: this.lines().map((l) => l.amount) },
   ]);
 
-  private catalog: Catalog<Product> | null = null;
+  private catalog: { products: Product[]; services: ServiceItem[]; categories: Category[] } | null =
+    null;
   private running?: Subscription;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
+  }
 
   ngOnInit(): void {
     const b = Number(this.budget());
@@ -367,6 +419,7 @@ export class BudgetPlannerPage implements OnInit {
       quantity: l.quantity,
       amount: l.amount,
       rent: l.rent,
+      itemType: l.itemType ?? 'product',
       ...(l.note ? { note: l.note } : {}),
     }));
     this.saving.set(true);
@@ -386,13 +439,26 @@ export class BudgetPlannerPage implements OnInit {
   }
 
   protected valid(): boolean {
-    return Number(this.total) > 0 && Number(this.guests) > 0;
+    return (
+      Number.isFinite(Number(this.total)) &&
+      Number(this.total) > 0 &&
+      Number(this.total) <= 10000000 &&
+      Number.isInteger(Number(this.guests)) &&
+      Number(this.guests) > 0 &&
+      Number.isInteger(this.rentalDays) &&
+      this.rentalDays >= 1 &&
+      this.rentalDays <= 365 &&
+      this.serviceHours >= 0.5 &&
+      this.serviceHours <= 24
+    );
   }
 
   protected plan(): void {
     if (!this.valid() || this.busy()) return;
     const total = roundMoney(Number(this.total));
     const guests = Math.round(Number(this.guests));
+    const hours = this.serviceHours;
+    const days = this.rentalDays;
     this.busy.set(true);
     this.error.set(null);
     this.running = this.loadCatalog()
@@ -403,7 +469,16 @@ export class BudgetPlannerPage implements OnInit {
             .pipe(
               tap((res) => {
                 this.advice.set(res.advice);
-                this.lines.set(planBudget(total, res.lines, catalog.items, catalog.categories));
+                this.lines.set(
+                  planBudget(
+                    total,
+                    res.lines,
+                    catalog.products,
+                    catalog.categories,
+                    catalog.services,
+                    { guests, hours, days },
+                  ),
+                );
                 this.savedTo.set(null);
                 this.done.set(true);
               }),
@@ -424,8 +499,29 @@ export class BudgetPlannerPage implements OnInit {
     this.busy.set(false);
   }
 
-  private loadCatalog(): Observable<Catalog<Product>> {
+  private loadCatalog(): Observable<{
+    products: Product[];
+    services: ServiceItem[];
+    categories: Category[];
+  }> {
     if (this.catalog) return of(this.catalog);
-    return this.catalogService.products().pipe(tap((c) => (this.catalog = c)));
+    return forkJoin({
+      products: this.catalogService.products(),
+      service: this.catalogService.services('service'),
+      venue: this.catalogService.services('venue'),
+      catering: this.catalogService.services('catering'),
+    }).pipe(
+      map((c) => ({
+        products: c.products.items,
+        services: [...c.service.items, ...c.venue.items, ...c.catering.items],
+        categories: [
+          ...c.products.categories,
+          ...c.service.categories,
+          ...c.venue.categories,
+          ...c.catering.categories,
+        ],
+      })),
+      tap((c) => (this.catalog = c)),
+    );
   }
 }

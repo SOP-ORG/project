@@ -52,4 +52,46 @@ describe('layoutRoom', () => {
     expect(l.tables.length).toBeLessThan(l.tablesNeeded);
     expect(l.seats).toBeLessThan(200);
   });
+
+  it('keeps chair footprints out of the continuous main aisle and the room edges', () => {
+    const l = layoutRoom(20, 30, zones, 160, { aisleWidth: 1.8 });
+    expect(l.aisle.w).toBe(1.8);
+    expect(l.aisle.y + l.aisle.h).toBe(30);
+    for (const t of l.tables) {
+      const radius = t.r + 0.45;
+      expect(t.x - radius).toBeGreaterThanOrEqual(0.6 - 0.01);
+      expect(t.x + radius).toBeLessThanOrEqual(20 - 0.6 + 0.01);
+      expect(t.x + radius <= l.aisle.x || t.x - radius >= l.aisle.x + l.aisle.w).toBe(true);
+    }
+  });
+
+  it('reserves accessible spaces next to the aisle without overlapping chair footprints', () => {
+    const l = layoutRoom(20, 30, zones, 80, { accessiblePlaces: 2 });
+    expect(l.accessible).toHaveLength(2);
+    expect(l.capacity).toBe(l.seats + 2);
+    for (const a of l.accessible) {
+      expect(a.x + a.w).toBeCloseTo(l.aisle.x);
+      for (const t of l.tables) {
+        const r = t.r + 0.45;
+        expect(
+          t.x + r <= a.x || t.x - r >= a.x + a.w || t.y + r <= a.y || t.y - r >= a.y + a.h,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('reports accessible places that cannot fit instead of drawing them outside the room', () => {
+    const l = layoutRoom(4, 4, zones, 20, { accessiblePlaces: 20 });
+    expect(l.accessibleRequested).toBe(20);
+    expect(l.accessible.length).toBeLessThan(20);
+    expect(l.capacity).toBeLessThan(20);
+  });
+
+  it('handles non-finite dimensions and malformed model zones without non-finite geometry', () => {
+    const z = normalizeZones([null, { name: 'X', share: Infinity }]);
+    expect(z.every((x) => Number.isFinite(x.share))).toBe(true);
+    const l = layoutRoom(NaN, Infinity, z, NaN);
+    expect(l.tables).toHaveLength(0);
+    expect(Number.isFinite(l.aisle.h)).toBe(true);
+  });
 });

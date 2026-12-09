@@ -4,9 +4,43 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { environment } from '../../../environments/environment';
-import { AiError, aiErrorKey, AiService, parseAiJson, stripDataUrl, toAiError } from './ai.service';
+import {
+  AiError,
+  aiErrorKey,
+  AiService,
+  matchesAiSchema,
+  parseAiJson,
+  stripDataUrl,
+  toAiError,
+} from './ai.service';
 
 describe('AiService helpers', () => {
+  it('rejects malformed nested JSON while allowing nullable schema fields', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        lines: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { quantity: { type: 'integer' } },
+            required: ['quantity'],
+          },
+        },
+        note: { type: ['string', 'null'] },
+      },
+      required: ['lines'],
+    };
+    expect(matchesAiSchema({ lines: [{ quantity: 2 }], note: null }, schema)).toBe(true);
+    for (const value of [
+      null,
+      {},
+      { lines: 'bad' },
+      { lines: [{ quantity: 1.5 }] },
+      { lines: [{}] },
+    ])
+      expect(matchesAiSchema(value, schema)).toBe(false);
+  });
   it('parseAiJson accepts plain and fenced JSON', () => {
     expect(parseAiJson<{ a: number }>('{"a":1}')).toEqual({ a: 1 });
     expect(parseAiJson<{ a: number }>('```json\n{"a":2}\n```')).toEqual({ a: 2 });
@@ -65,6 +99,29 @@ describe('AiService.ask', () => {
       .expectOne(environment.ollama.url)
       .error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
     await expect(p).rejects.toMatchObject({ code: 'unavailable' });
+    expect(ai.busy()).toBe(false);
+  });
+  it('rejects valid JSON with the wrong shape before a feature can crash', async () => {
+    const { ai, http } = setup();
+    const request = firstValueFrom(
+      ai.ask('s', 'u', {
+        type: 'object',
+        properties: { items: { type: 'array' } },
+        required: ['items'],
+      }),
+    );
+    http.expectOne(environment.ollama.url).flush({ message: { content: '{"items":null}' } });
+    await expect(request).rejects.toMatchObject({ code: 'badResponse' });
+    expect(ai.busy()).toBe(false);
+  });
+  it('does not mark itself busy until subscribed and releases a cancelled request', () => {
+    const { ai, http } = setup();
+    const pending = ai.ask('s', 'u', {});
+    expect(ai.busy()).toBe(false);
+    const sub = pending.subscribe();
+    expect(ai.busy()).toBe(true);
+    http.expectOne(environment.ollama.url);
+    sub.unsubscribe();
     expect(ai.busy()).toBe(false);
   });
 });

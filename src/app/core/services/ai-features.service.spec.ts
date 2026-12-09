@@ -6,10 +6,10 @@ import { AiFeaturesService, categoryList } from './ai-features.service';
 import { LanguageService } from './language.service';
 
 function setup(reply: unknown) {
-  const calls: { system: string; user: string; schema: object }[] = [];
+  const calls: { system: string; user: string; schema: object; images?: string[] }[] = [];
   const ai = {
-    ask: (system: string, user: string, schema: object): Observable<unknown> => {
-      calls.push({ system, user, schema });
+    ask: (system: string, user: string, schema: object, images?: string[]): Observable<unknown> => {
+      calls.push({ system, user, schema, images });
       return of(reply);
     },
   };
@@ -25,6 +25,19 @@ function setup(reply: unknown) {
 const booking = { date: '2027-01-10', startTime: '18:00', endTime: '22:00', guests: 50 };
 
 describe('AiFeaturesService', () => {
+  it('sellerDraft passes a product image to the vision model and only accepts known categories', async () => {
+    const { features, calls } = setup({
+      name: 'Chair',
+      description: 'Visible chair',
+      keywords: ['chair'],
+      categoryId: 'fake',
+      specifications: [],
+    });
+    const result = await firstValueFrom(features.sellerDraft('', '', [], 'BASE64'));
+    expect(calls[0].images).toEqual(['BASE64']);
+    expect(result.name).toBe('Chair');
+    expect(result.categoryId).toBeNull();
+  });
   it('categoryList lists id and both names', () => {
     expect(categoryList([{ id: '1', nameEn: 'Chairs', nameAr: 'كراسي' } as never])).toBe(
       '1: Chairs / كراسي',

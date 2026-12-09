@@ -36,6 +36,8 @@ import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 import { positivePriceValidator, weeklyPriceValidator } from '../../../shared/validators';
 import { SellerAssistantComponent } from './seller-assistant.component';
 import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
+import { ImageToolsComponent } from '../../../shared/components/image-tools/image-tools.component';
+import { PricingAdvisorComponent } from '../../../shared/components/pricing-advisor/pricing-advisor.component';
 
 type OfferType = Product['offerType'];
 
@@ -75,6 +77,8 @@ const money = () =>
 @Component({
   selector: 'app-product-form-page',
   imports: [
+    ImageToolsComponent,
+    PricingAdvisorComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -110,6 +114,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   protected readonly deliveryCompanies = signal<User[]>([]);
   protected readonly notFound = signal(false);
   protected readonly saving = signal(false);
+  protected readonly soldQuantity = signal(0);
   private saved = false;
 
   protected readonly offers: OfferType[] = ['sale', 'rent', 'both'];
@@ -190,6 +195,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   /** يطبّق مسودة الذكاء الاصطناعي: الوصف والكلمات دائماً، والتصنيف والمواصفات إن وُجدت. */
   protected applyDraft(d: SellerDraft): void {
     const c = this.form.controls;
+    if (!c.name.value.trim() && d.name) c.name.setValue(d.name);
     if (d.description) c.description.setValue(d.description);
     if (d.keywords.length) c.keywords.setValue(d.keywords.join('، '));
     if (d.categoryId) c.categoryId.setValue(d.categoryId);
@@ -212,6 +218,15 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
     this.toast.success('ai.seller.applied');
   }
 
+  protected applySuggestedPrice(value: { mode: 'sale' | 'rent' | 'service'; price: number }): void {
+    if (value.mode === 'sale') this.form.controls.salePrice.setValue(value.price);
+    if (value.mode === 'rent') this.form.controls.dailyPrice.setValue(value.price);
+    this.form.markAsDirty();
+  }
+  protected appendEnhancedImage(url: string): void {
+    this.setImages([...this.form.controls.images.value, url]);
+  }
+
   ngOnInit(): void {
     this.categoriesApi
       .getAll({ appliesTo: 'product' })
@@ -231,6 +246,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
           return;
         }
         p.specifications.forEach(() => this.addSpec());
+        this.soldQuantity.set(p.soldQuantity);
         this.form.reset({
           ...p,
           salePrice: p.salePrice ?? null,

@@ -1,12 +1,11 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { forkJoin, of, Subscription } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { forkJoin, Subscription } from 'rxjs';
 import { Order, Product, Rental } from '../../core/models';
 import { OrdersApiService, RentalsApiService } from '../../core/services/api';
 import { AiFeaturesService } from '../../core/services/ai-features.service';
@@ -290,6 +289,10 @@ export class AvailabilityPage implements OnInit {
     orders: Order[];
   } | null>(null);
   private running?: Subscription;
+  readonly q = input<string>();
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
+  }
 
   protected readonly missing = computed(() => {
     const r = this.request();
@@ -304,11 +307,15 @@ export class AvailabilityPage implements OnInit {
   });
 
   ngOnInit(): void {
+    this.text = this.q()?.slice(0, 500) ?? '';
     forkJoin({
       catalog: this.catalogs.products(),
-      rentals: this.rentalsApi.getAll().pipe(catchError(() => of([] as Rental[]))),
-      orders: this.ordersApi.getAll().pipe(catchError(() => of([] as Order[]))),
-    }).subscribe((d) => this.data.set(d));
+      rentals: this.rentalsApi.getAll(),
+      orders: this.ordersApi.getAll(),
+    }).subscribe({
+      next: (d) => this.data.set(d),
+      error: () => this.error.set('ai.availability.loadFailed'),
+    });
   }
 
   protected ownerName(id: string): string {

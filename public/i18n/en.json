@@ -291,7 +291,9 @@
       "MANY_FACES": "More than one face in the photo. Only you should appear.",
       "NO_MATCH": "We couldn't recognize you. Try again or log in with email.",
       "RATE_LIMIT": "The recognition service is busy. Wait a second and try again.",
-      "SERVICE": "Couldn't reach the face recognition service. Log in with email and password."
+      "SERVICE": "Couldn't reach the face recognition service. Log in with email and password.",
+      "INTERNAL_ERROR": "Face enrollment failed after retrying. Try later or register without a face.",
+      "ENROLLMENT_FAILED": "The provider could not enroll the face. You can continue registration without it."
     },
     "flow": {
       "INVALID_TRANSITION": "The request status changed. Refresh the page and try again.",
@@ -1390,7 +1392,8 @@
       "noMatch": "I couldn't find matching products. Try another description or a higher budget.",
       "cancelled": "Request cancelled.",
       "addToCart": "Add to cart",
-      "added": "\"{{name}}\" was added to the cart."
+      "added": "\"{{name}}\" was added to the cart.",
+      "book": "Book and check availability"
     },
     "chat": {
       "analyze": "Analyze my message",
@@ -1403,14 +1406,16 @@
       "intro": "Enter the product name and short notes (color, material, size...), and I'll suggest a description, keywords, category, specifications and a price range.",
       "notesPlaceholder": "e.g. gold metal chair, white fabric, for weddings, 45×45 cm",
       "suggest": "Suggest",
-      "needName": "Enter the product name first.",
+      "needName": "Enter a product name or attach a clear photo first.",
       "apply": "Apply to the form",
       "applied": "Suggestions applied. Review them before saving.",
       "priceTitle": "Price range on the platform (from {{n}} products in the same category)",
       "sale": "Sale",
       "daily": "Daily rental",
       "median": "median",
-      "noPrice": "Not enough similar products to suggest a price."
+      "noPrice": "Not enough similar products to suggest a price.",
+      "photo": "Equipment photo (optional, up to 5 MB)",
+      "badPhoto": "Choose a JPEG, PNG or WebP image up to 5 MB."
     },
     "room": {
       "intro": "Upload a photo of the empty venue, and I'll suggest where the equipment goes, with real products from the platform for each piece.",
@@ -1428,24 +1433,29 @@
       "after": "After"
     },
     "budget": {
-      "intro": "Enter your budget and number of guests, and I'll split it across the main items with the cheapest real products that fit each share.",
+      "intro": "Split the budget across equipment, venues, catering and services, with real catalogue options based on guests and duration.",
       "total": "Budget (JOD)",
       "notes": "Notes (optional)",
       "plan": "Plan the budget",
-      "cheapest": "Cheapest possible",
-      "missing": "{{n}} item(s) with no product within their share",
+      "cheapest": "Total of matched options only",
+      "missing": "{{n}} item(s) have no match within their allocation",
       "split": "Budget split",
       "rent": "Rent",
       "buy": "Buy",
-      "noFit": "No product on the platform fits this share. Try a higher budget or a smaller quantity.",
-      "disclaimer": "Prices are estimates: one-day rental, without delivery fees or deposits.",
+      "noFit": "No suitable listing fits this allocation and quantity or guest count. Adjust the budget or requirements.",
+      "disclaimer": "Catalogue estimates use duration and guest count and include rental setup fees where listed. Deposits and delivery are excluded. Date availability is not confirmed. Review the catering menu or service tier when booking.",
       "empty": "I couldn't suggest any items. Try another description.",
       "fromEvent": "Plan with AI",
       "saveTitle": "Save the split to your event",
       "saveHint": "It appears in the event's Budget tab and replaces any previous split.",
       "save": "Save to event",
       "saved": "Budget split saved to the event.",
-      "openEvent": "View in event"
+      "openEvent": "View in event",
+      "rentalDays": "Rental days",
+      "serviceHours": "Service hours",
+      "estimatedCost": "Estimated cost",
+      "exceeded": "Known matching options cost {{cost}}, exceeding the budget by {{gap}}. Unmatched items may add further costs.",
+      "lowestKnown": "Lowest known option above this allocation"
     },
     "designer": {
       "intro": "Describe your event freely and we'll suggest a theme, colors, layout and a list of needs with real products from the platform.",
@@ -1472,7 +1482,14 @@
       "toCart": "Go to cart",
       "needDate": "Set the event date (tomorrow or later) to add a rental product.",
       "notAvailable": "This product is not available to buy or rent right now.",
-      "addedPartial": "Added only {{n}} of {{want}} (currently available)."
+      "addedPartial": "Added only {{n}} of {{want}} (currently available).",
+      "aisleWidth": "Main aisle width (m)",
+      "accessiblePlaces": "Requested accessible spaces",
+      "accessSummary": "Main aisle: {{width}} m; reserved accessible spaces: {{count}}. Dashed area: aisle; shaded squares: accessible spaces.",
+      "accessShortage": "Not all requested accessible spaces fit. Adjust the dimensions or layout.",
+      "planningOnly": "An estimate based on entered dimensions, not venue safety or accessibility certification. Verify actual exits, obstacles and dimensions on site.",
+      "preferredStyle": "Preferred style",
+      "designBudget": "Design budget in JOD (optional)"
     },
     "visual": {
       "intro": "Upload a photo of an item you like and we'll find similar products on the platform. The photo is not saved.",
@@ -1554,7 +1571,8 @@
     "entry": {
       "rentOrBuy": "Buy or rent? Compare costs",
       "analyzeQuote": "Analyze quote",
-      "analyzeEvent": "Analyze event"
+      "analyzeEvent": "Analyze event",
+      "availability": "Check availability and alternatives with AI"
     },
     "support": {
       "link": {
@@ -1633,7 +1651,82 @@
       "company": "Company",
       "price": "Price",
       "available": "Available",
-      "note": "Availability is calculated from stock minus the orders and rentals already holding units in the chosen period, not from the AI model."
+      "note": "Availability is calculated from stock minus the orders and rentals already holding units in the chosen period, not from the AI model.",
+      "loadFailed": "Could not load reservations and inventory. Availability cannot be confirmed. Reload the page."
+    },
+    "packageBuilder": {
+      "title": "AI package builder",
+      "hint": "Suggest a package using only your catalogue. The reference total uses your current prices. Review the draft before saving.",
+      "notes": "Package preferences and target budget",
+      "generate": "Suggest a package",
+      "empty": "Add eligible products or services first.",
+      "price": "Reference total of selected items",
+      "apply": "Replace package fields with this draft"
+    },
+    "imageTools": {
+      "title": "Photo tools and equipment inspection",
+      "inspectTitle": "Equipment condition assistance",
+      "select": "Select an original image up to 5 MB",
+      "original": "Original image",
+      "result": "Processed image",
+      "brightness": "Brightness",
+      "contrast": "Contrast",
+      "enhance": "Adjust brightness and contrast",
+      "removeBackground": "Remove background and adjust image",
+      "download": "Download PNG",
+      "localHint": "Image processing runs in your browser. Background removal downloads a model on first use and may take some time.",
+      "inspect": "Analyze original equipment photo",
+      "upload": "Upload image and add it to the form",
+      "configureUpload": "Image upload is unavailable. You can download the processed image.",
+      "processing": "Processing…",
+      "badFile": "Choose JPEG, PNG or WebP up to 5 MB. A processed image may need resizing before upload.",
+      "failed": "Image processing failed. Try a smaller image and check connectivity for the background removal model.",
+      "uploadFailed": "Image upload failed. Please try again.",
+      "confidence": "Estimated confidence",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "reviewHint": "The analysis uses the original photo for manual review. Inspect the equipment and compare handover photos before deciding its condition or damage.",
+      "copyNotes": "Copy observations into return notes",
+      "applyCondition": "Apply suggested condition to the draft"
+    },
+    "pricing": {
+      "title": "Pricing advisor",
+      "hint": "Review comparable category prices and your recorded demand. Apply a suggestion explicitly, then save the form.",
+      "analyze": "Analyze pricing and demand",
+      "market": "Comparable price range ({{n}})",
+      "history": "Valid demand records",
+      "recent": "Units: last 30 days / previous 30 days",
+      "seasonal": "Seasonal history indicator",
+      "insufficient": "Insufficient data",
+      "observed": "Available from history",
+      "suggestion": "Suggested unit price",
+      "estimate": "An indicative adjustment capped at ±20% of the baseline using available records. It does not guarantee profit or demand.",
+      "apply": "Apply price to draft",
+      "explain": "Explain indicators with AI",
+      "noData": "Enter a reference price or add comparable listings before analysis.",
+      "reason": {
+        "market": "The comparison uses current published prices in the same category.",
+        "demand": "The suggestion accounts for demand in the last month compared with the previous month.",
+        "seasonality": "Available history supports an approximate seasonal indicator for this month.",
+        "availability": "Current reserved equipment utilization contributes to the estimate.",
+        "limitedData": "Some demand or seasonal indicators are unavailable, so no unsupported trend is assumed.",
+        "duration": "The requested duration relative to observed rental durations contributes when enough records exist."
+      },
+      "rentalDays": "Proposed rental duration in days",
+      "durationHistory": "Observed average rental duration (days)",
+      "periodEstimate": "Estimated rental of one unit for {{days}} days, excluding delivery, deposit and setup"
+    },
+    "requirementsDraft": {
+      "title": "Transfer suggestions to event requirements",
+      "hint": "Adds needs with a matching catalogue category. Review the list above. Existing needs and linked requests are preserved; matching title/category duplicates are skipped.",
+      "count": "Eligible requirements: {{n}}",
+      "add": "Add new requirements",
+      "noEvents": "No editable events are available. Sign in and create an event or join one as an editor.",
+      "events": "Open my events",
+      "saved": "Added {{n}} new requirement(s).",
+      "open": "View event requirements",
+      "suggest": "Suggest requirements with AI"
     }
   },
   "biz": {

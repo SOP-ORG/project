@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -22,6 +22,7 @@ import { layoutRoom, RoomLayout } from '../../core/utils/ai-layout.utils';
 import { inferCategoryIds, rankProducts } from '../../core/utils/ai-shopping.utils';
 import { addDays, todayLocal } from '../../core/utils/date.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { RequirementsDraftComponent } from '../../shared/components/requirements-draft/requirements-draft.component';
 import { loadAndDownscale } from './image-load';
 
 interface DesignLine extends BudgetLineRaw {
@@ -45,6 +46,7 @@ interface DesignLine extends BudgetLineRaw {
     MatProgressSpinnerModule,
     TranslatePipe,
     MoneyPipe,
+    RequirementsDraftComponent,
   ],
   template: `
     <section class="container page">
@@ -70,6 +72,24 @@ interface DesignLine extends BudgetLineRaw {
           <mat-label>{{ 'booking.guests' | translate }}</mat-label>
           <input matInput type="number" min="1" [(ngModel)]="guests" name="guests" />
         </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"
+          ><mat-label>{{ 'ai.room.eventType' | translate }}</mat-label
+          ><input matInput [(ngModel)]="eventType" name="eventType" maxlength="60"
+        /></mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"
+          ><mat-label>{{ 'ai.designer.preferredStyle' | translate }}</mat-label
+          ><input matInput [(ngModel)]="preferredStyle" name="preferredStyle" maxlength="100"
+        /></mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"
+          ><mat-label>{{ 'ai.designer.designBudget' | translate }}</mat-label
+          ><input
+            matInput
+            type="number"
+            min="1"
+            max="10000000"
+            [(ngModel)]="designBudget"
+            name="designBudget"
+        /></mat-form-field>
         <label class="upload">
           <input type="file" accept="image/*" (change)="pick($event)" hidden />
           <mat-icon>add_a_photo</mat-icon>
@@ -96,11 +116,7 @@ interface DesignLine extends BudgetLineRaw {
             </button>
           </span>
         } @else {
-          <button
-            mat-flat-button
-            type="submit"
-            [disabled]="description.trim().length < 10 || !(guests > 0)"
-          >
+          <button mat-flat-button type="submit" [disabled]="!validDesign()">
             <mat-icon>auto_awesome</mat-icon>{{ 'ai.designer.go' | translate }}
           </button>
         }
@@ -165,6 +181,32 @@ interface DesignLine extends BudgetLineRaw {
                 name="l"
               />
             </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
+              <mat-label>{{ 'ai.designer.aisleWidth' | translate }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="1.2"
+                max="3"
+                step="0.1"
+                [ngModel]="aisleWidth()"
+                (ngModelChange)="aisleWidth.set($event)"
+                name="aisle"
+              />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
+              <mat-label>{{ 'ai.designer.accessiblePlaces' | translate }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="0"
+                max="20"
+                step="1"
+                [ngModel]="accessiblePlaces()"
+                (ngModelChange)="accessiblePlaces.set($event)"
+                name="accessible"
+              />
+            </mat-form-field>
           </div>
           <ul class="zones">
             @for (z of r.zones; track $index) {
@@ -190,6 +232,22 @@ interface DesignLine extends BudgetLineRaw {
                 }
                 @for (t of pl.tables; track $index) {
                   <circle class="table" [attr.cx]="t.x" [attr.cy]="t.y" [attr.r]="t.r" />
+                }
+                <rect
+                  class="aisle"
+                  [attr.x]="pl.aisle.x"
+                  [attr.y]="pl.aisle.y"
+                  [attr.width]="pl.aisle.w"
+                  [attr.height]="pl.aisle.h"
+                />
+                @for (a of pl.accessible; track $index) {
+                  <rect
+                    class="accessible-space"
+                    [attr.x]="a.x"
+                    [attr.y]="a.y"
+                    [attr.width]="a.w"
+                    [attr.height]="a.h"
+                  />
                 }
                 @for (z of pl.zones; track $index) {
                   <text
@@ -226,12 +284,23 @@ interface DesignLine extends BudgetLineRaw {
               </svg>
               <figcaption dir="ltr">{{ pl.width }} × {{ pl.length }} m</figcaption>
             </figure>
-            <p [class]="pl.seats >= guestCount() ? 'ok' : 'warn'">
+            <p [class]="pl.capacity >= guestCount() ? 'ok' : 'warn'" aria-live="polite">
               {{
-                (pl.seats >= guestCount() ? 'ai.designer.fits' : 'ai.designer.tooSmall')
-                  | translate: { tables: pl.tables.length, seats: pl.seats, guests: guestCount() }
+                (pl.capacity >= guestCount() ? 'ai.designer.fits' : 'ai.designer.tooSmall')
+                  | translate
+                    : { tables: pl.tables.length, seats: pl.capacity, guests: guestCount() }
               }}
             </p>
+            <p class="muted small">
+              {{
+                'ai.designer.accessSummary'
+                  | translate: { width: pl.aisle.w, count: pl.accessible.length }
+              }}
+            </p>
+            @if (pl.accessible.length < pl.accessibleRequested) {
+              <p class="warn">{{ 'ai.designer.accessShortage' | translate }}</p>
+            }
+            <p class="muted small">{{ 'ai.designer.planningOnly' | translate }}</p>
           } @else {
             <p class="muted">{{ 'ai.designer.enterDims' | translate }}</p>
           }
@@ -307,7 +376,8 @@ interface DesignLine extends BudgetLineRaw {
             </a>
           }
         </div>
-        <a mat-stroked-button routerLink="/ai/budget" [queryParams]="{ guests }">
+        <app-requirements-draft [draft]="requirementDraft()" [eventId]="event()" />
+        <a mat-stroked-button routerLink="/ai/budget" [queryParams]="{ guests, event: event() }">
           <mat-icon>savings</mat-icon>{{ 'ai.designer.toBudget' | translate }}
         </a>
       }
@@ -316,6 +386,7 @@ interface DesignLine extends BudgetLineRaw {
   styleUrls: ['./ai-tool.scss', './designer.page.scss'],
 })
 export class DesignerPage {
+  readonly event = input<string>();
   private readonly ai = inject(AiToolsService);
   private readonly catalogService = inject(CatalogService);
   private readonly cart = inject(CartService);
@@ -326,23 +397,57 @@ export class DesignerPage {
   protected readonly Math = Math;
   protected description = '';
   protected guests = 50;
+  protected eventType = '';
+  protected preferredStyle = '';
+  protected designBudget: number | null = null;
+  protected validDesign(): boolean {
+    return (
+      this.description.trim().length >= 10 &&
+      Number.isInteger(this.guests) &&
+      this.guests > 0 &&
+      this.guests <= 5000 &&
+      (this.designBudget === null ||
+        (Number.isFinite(this.designBudget) &&
+          this.designBudget > 0 &&
+          this.designBudget <= 10000000))
+    );
+  }
   protected readonly image = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly result = signal<EventDesign | null>(null);
   protected readonly lines = signal<DesignLine[]>([]);
+  protected readonly requirementDraft = computed(() =>
+    this.lines()
+      .filter((l) => l.products.length)
+      .map((l) => ({ title: l.item, quantity: l.quantity, categoryId: l.products[0].categoryId })),
+  );
 
   // ===== محسّن التوزيع: الأبعاد بالمتر، والمخطط يُعاد حسابه فور تغييرها =====
   protected readonly widthM = signal<number | null>(null);
   protected readonly lengthM = signal<number | null>(null);
+  protected readonly aisleWidth = signal(1.5);
+  protected readonly accessiblePlaces = signal(2);
   /** عدد الضيوف الذي صُمّم عليه الاقتراح (لا يتغير بتعديل الحقل بعده). */
   protected readonly guestCount = signal(50);
   protected readonly plan = computed<RoomLayout | null>(() => {
     const r = this.result();
     const w = Number(this.widthM());
     const l = Number(this.lengthM());
-    if (!r || !(w >= 4 && w <= 200) || !(l >= 4 && l <= 200)) return null;
-    return layoutRoom(w, l, r.zones, this.guestCount());
+    if (
+      !r ||
+      !(w >= 4 && w <= 200) ||
+      !(l >= 4 && l <= 200) ||
+      !(this.aisleWidth() >= 1.2 && this.aisleWidth() <= 3) ||
+      !Number.isInteger(this.accessiblePlaces()) ||
+      this.accessiblePlaces() < 0 ||
+      this.accessiblePlaces() > 20
+    )
+      return null;
+    return layoutRoom(w, l, r.zones, this.guestCount(), {
+      aisleWidth: this.aisleWidth(),
+      accessiblePlaces: this.accessiblePlaces(),
+    });
   });
 
   // ===== السلة: التأجير ليوم الفعالية (من الغد على الأقل، مثل صفحة المنتج) =====
@@ -353,6 +458,10 @@ export class DesignerPage {
 
   private catalog: Catalog<Product> | null = null;
   private running?: Subscription;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
+  }
 
   protected labelSize(pl: RoomLayout): number {
     return Math.max(0.45, Math.min(pl.width, pl.length) * 0.045);
@@ -382,7 +491,7 @@ export class DesignerPage {
   }
 
   protected design(): void {
-    if (this.busy() || this.description.trim().length < 10) return;
+    if (this.busy() || !this.validDesign()) return;
     const guests = Math.max(1, Math.round(Number(this.guests)));
     const image = this.image();
     this.busy.set(true);
@@ -396,6 +505,11 @@ export class DesignerPage {
               guests,
               catalog.categories,
               image ? stripDataUrl(image) : undefined,
+              {
+                eventType: this.eventType.trim(),
+                style: this.preferredStyle.trim(),
+                budget: this.designBudget,
+              },
             )
             .pipe(
               tap((r) => {

@@ -29,6 +29,7 @@ import { ImageUploaderComponent } from '../../../shared/components/image-uploade
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 import { positivePriceValidator, timeRangeValidator } from '../../../shared/validators';
 import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
+import { PricingAdvisorComponent } from '../../../shared/components/pricing-advisor/pricing-advisor.component';
 
 type PricingModel = ServiceItem['pricingModel'];
 
@@ -80,6 +81,7 @@ const menuGroup = () =>
 @Component({
   selector: 'app-service-form-page',
   imports: [
+    PricingAdvisorComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,

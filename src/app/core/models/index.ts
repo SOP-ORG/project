@@ -336,6 +336,7 @@ export interface EventRequirement {
 
 /** بند في توزيع ميزانية الفعالية (من مخطط الميزانية بالذكاء الاصطناعي). */
 export interface EventBudgetLine {
+  itemType?: 'product' | 'service' | 'venue' | 'catering';
   item: string;
   quantity: number;
   amount: number;

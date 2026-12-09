@@ -1,12 +1,54 @@
 import { describe, expect, it } from 'vitest';
-import { Product } from '../models';
+import { Product, ServiceItem } from '../models';
 import {
   inferCategoryIds,
   normalizeIntent,
   rankProducts,
+  rankServices,
   referencePrice,
   ShoppingIntent,
 } from './ai-shopping.utils';
+
+describe('service shopping recommendations', () => {
+  it('matches real venues, excludes unrelated or unavailable services, and preserves price units', () => {
+    const service = (p: Partial<ServiceItem>) =>
+      ({
+        id: 'hall',
+        name: 'Conference hall',
+        description: '',
+        categoryId: 'venues',
+        capacity: 1,
+        basePrice: 50,
+        pricingModel: 'perBooking',
+        ratingAvg: 4,
+        ...p,
+      }) as ServiceItem;
+    const intent: ShoppingIntent = {
+      reply: '',
+      keywords: ['conference'],
+      categoryIds: ['venues'],
+      maxPrice: 100,
+      offer: 'any',
+      quantity: 50,
+    };
+    const r = rankServices(
+      [
+        service({}),
+        service({ id: 'closed', capacity: 0 }),
+        service({ id: 'expensive', basePrice: 101 }),
+        service({ id: 'food', name: 'Buffet', categoryId: 'food' }),
+      ],
+      intent,
+    );
+    expect(r.map((s) => s.id)).toEqual(['hall']);
+    expect(r[0].pricingModel).toBe('perBooking');
+  });
+  it('does not offer arbitrary services for an empty or malformed model response', () => {
+    const intent = normalizeIntent({ keywords: 'bad', categoryIds: null } as never, []);
+    expect(rankServices([], intent)).toEqual([]);
+    expect(normalizeIntent(null as never, []).keywords).toEqual([]);
+  });
+});
 
 function product(p: Partial<Product>): Product {
   return {

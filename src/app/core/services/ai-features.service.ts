@@ -88,7 +88,7 @@ export class AiFeaturesService {
 
   shoppingIntent(message: string, categories: Category[]): Observable<ShoppingIntent> {
     const system = [
-      'You are a shopping assistant for an event equipment marketplace (sale and rental).',
+      'You are a shopping assistant for an event equipment, services, venues and catering marketplace (sale, rental and booking).',
       'Extract search criteria from the user message. Do NOT invent products or prices.',
       'Choose categoryIds ONLY from this list (id: English / Arabic):',
       categoryList(categories),
@@ -163,6 +163,7 @@ export class AiFeaturesService {
   static readonly sellerSchema = {
     type: 'object',
     properties: {
+      name: { type: 'string' },
       description: { type: 'string' },
       keywords: { type: 'array', items: { type: 'string' } },
       categoryId: { type: ['string', 'null'] },
@@ -175,17 +176,25 @@ export class AiFeaturesService {
         },
       },
     },
-    required: ['description', 'keywords', 'categoryId', 'specifications'],
+    required: ['name', 'description', 'keywords', 'categoryId', 'specifications'],
   };
 
   /**
    * مسودة وصف وكلمات مفتاحية وتصنيف ومواصفات لمنتج جديد، من اسمه وملاحظات البائع.
    * لا أسعار من النموذج: نطاق السعر يحسبه الكود من منتجات حقيقية (priceHint).
    */
-  sellerDraft(name: string, notes: string, categories: Category[]): Observable<SellerDraft> {
+  sellerDraft(
+    name: string,
+    notes: string,
+    categories: Category[],
+    imageBase64?: string,
+  ): Observable<SellerDraft> {
     const system = [
       'You help a company list an event equipment product (sale and/or rental) on a marketplace.',
       'From the product name and the seller notes, write:',
+      imageBase64
+        ? 'A product image is attached. Propose a concise name and visible attributes ONLY. Do not guess hidden damage, dimensions, material certification or specifications that cannot be verified. Seller notes take priority.'
+        : 'name: keep the supplied product name.',
       '- description: 2-4 clear sentences for customers (use, material, size, suitable events). Do not invent certifications, brands or numbers that are not in the notes.',
       '- keywords: 5-10 short search words in BOTH Arabic and English.',
       '- categoryId: the best id from this list, or null if none fits (id: English / Arabic):',
@@ -196,7 +205,12 @@ export class AiFeaturesService {
     ].join('\n');
     const user = `Product name: ${name}\nSeller notes: ${notes || '(none)'}`;
     return this.ai
-      .ask<Parameters<typeof normalizeSellerDraft>[0]>(system, user, AiFeaturesService.sellerSchema)
+      .ask<Parameters<typeof normalizeSellerDraft>[0]>(
+        system,
+        user,
+        AiFeaturesService.sellerSchema,
+        imageBase64 ? [imageBase64] : undefined,
+      )
       .pipe(map((raw) => normalizeSellerDraft(raw, categories, name)));
   }
 
@@ -252,7 +266,7 @@ export class AiFeaturesService {
   assistantMode(message: string): Observable<'shop' | 'support'> {
     const system = [
       'Classify a message sent to the assistant of an event equipment marketplace.',
-      '"shop": the user is looking for products or equipment to buy or rent (what they need, quantity, budget).',
+      '"shop": the user is looking for products, equipment, services, venues or catering to buy, rent or book (what they need, quantity, budget).',
       '"support": the user asks about an existing order, rental or booking, its status, payment, delivery, cancellation, refund, deposit, late return, reviews, or how the platform works.',
       'The message may be Arabic or English. Answer with the mode only.',
     ].join('\n');

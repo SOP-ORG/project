@@ -4,6 +4,7 @@ import { roundMoney } from './money.utils';
 
 /** مسودة مساعد البائع بعد التنظيف. */
 export interface SellerDraft {
+  name?: string;
   description: string;
   keywords: string[];
   categoryId: string | null;
@@ -14,6 +15,7 @@ export interface SellerDraft {
 export function normalizeSellerDraft(
   raw: Partial<{
     description: string;
+    name: string;
     keywords: string[];
     categoryId: string | null;
     specifications: { key: string; value: string }[];
@@ -24,7 +26,11 @@ export function normalizeSellerDraft(
 ): SellerDraft {
   const valid = new Set(categories.map((c) => c.id));
   const keywords = [
-    ...new Set((raw.keywords ?? []).map((k) => String(k).trim()).filter((k) => k.length > 1)),
+    ...new Set(
+      (Array.isArray(raw.keywords) ? raw.keywords : [])
+        .map((k) => String(k).trim())
+        .filter((k) => k.length > 1),
+    ),
   ].slice(0, 12);
   const words = [productName, ...keywords]
     .flatMap((w) => w.toLowerCase().split(/\s+/))
@@ -34,12 +40,15 @@ export function normalizeSellerDraft(
       ? String(raw.categoryId)
       : (inferCategoryIds(words, categories)[0] ?? null);
   return {
+    ...(typeof raw.name === 'string' && raw.name.trim()
+      ? { name: raw.name.trim().slice(0, 100) }
+      : {}),
     description: String(raw.description ?? '')
       .trim()
       .slice(0, 2000),
     keywords,
     categoryId,
-    specifications: (raw.specifications ?? [])
+    specifications: (Array.isArray(raw.specifications) ? raw.specifications : [])
       .map((s) => ({
         key: String(s?.key ?? '')
           .trim()

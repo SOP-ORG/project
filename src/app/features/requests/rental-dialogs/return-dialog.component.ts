@@ -20,6 +20,7 @@ import {
   settleDeposit,
 } from '../../../core/services/pricing.service';
 import { ReturnCheck } from '../../../core/services/request-flow.service';
+import { ConditionDraft } from '../../../core/utils/ai-condition.utils';
 import { todayLocal } from '../../../core/utils/date.utils';
 import {
   CostBreakdownComponent,
@@ -28,6 +29,7 @@ import {
 import { ImageUploaderComponent } from '../../../shared/components/image-uploader/image-uploader.component';
 import { QrVerifyComponent } from '../../../shared/components/qr-verify/qr-verify.component';
 import { RentalDialogData } from './delivery-dialog.component';
+import { ImageToolsComponent } from '../../../shared/components/image-tools/image-tools.component';
 
 /**
  * استلام الإرجاع: مسح QR ← درجة الحالة (السبب والصور إلزامية لغير «سليمة») ← معاينة التسوية.
@@ -46,6 +48,7 @@ import { RentalDialogData } from './delivery-dialog.component';
     CostBreakdownComponent,
     ImageUploaderComponent,
     QrVerifyComponent,
+    ImageToolsComponent,
   ],
   template: `
     <h2 mat-dialog-title>{{ 'rentalFlow.receiveTitle' | translate }} — {{ data.title }}</h2>
@@ -54,6 +57,11 @@ import { RentalDialogData } from './delivery-dialog.component';
       <app-qr-verify [expected]="data.qrCode" (verified)="scanned.set(true)" />
 
       <h3>2. {{ 'rentalFlow.conditionIn' | translate }}</h3>
+      <app-image-tools
+        [inspectionOnly]="true"
+        (conditionSuggested)="appendConditionNotes($event)"
+        (uploaded)="appendImage($event)"
+      />
       <mat-radio-group class="grades" [ngModel]="grade()" (ngModelChange)="grade.set($event)">
         @for (g of grades; track g) {
           <mat-radio-button [value]="g">
@@ -139,6 +147,13 @@ export class ReturnDialogComponent {
   protected readonly reason = signal('');
   protected readonly images = signal<string[]>([]);
   protected notes = '';
+  protected appendConditionNotes(draft: ConditionDraft): void {
+    this.notes = [this.notes, draft.summary, ...draft.defects].filter(Boolean).join('\n');
+  }
+
+  protected appendImage(url: string): void {
+    this.images.update((list) => [...list, url]);
+  }
 
   protected readonly detailsOk = computed(
     () => this.grade() === 'none' || (!!this.reason().trim() && this.images().length > 0),

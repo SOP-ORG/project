@@ -9,6 +9,10 @@
       <a mat-button routerLink="/company/products">{{ 'common.cancel' | translate }}</a>
     </header>
 
+    <app-image-tools
+      (conditionSuggested)="form.controls.condition.setValue($event.condition!); form.markAsDirty()"
+      (uploaded)="appendEnhancedImage($event)"
+    />
     <app-seller-assistant
       [name]="nameValue()"
       [categories]="categories()"
@@ -67,6 +71,16 @@
 
     <fieldset>
       <legend>{{ 'listing.pricing' | translate }}</legend>
+      <app-pricing-advisor
+        class="wide"
+        [itemId]="id()"
+        [categoryId]="categoryValue()"
+        [salePrice]="form.controls.salePrice.value"
+        [dailyPrice]="form.controls.dailyPrice.value"
+        [weeklyPrice]="form.controls.weeklyPrice.value"
+        [stock]="form.controls.totalQuantity.value - soldQuantity()"
+        (apply)="applySuggestedPrice($event)"
+      />
       <mat-form-field appearance="outline">
         <mat-label>{{ 'listing.offerType' | translate }}</mat-label>
         <mat-select formControlName="offerType">

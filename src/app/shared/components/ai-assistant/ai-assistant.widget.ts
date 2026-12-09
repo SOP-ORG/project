@@ -1,4 +1,12 @@
-import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,7 +15,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { catchError, forkJoin, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
-import { Product } from '../../../core/models';
+import { Category, Product, ServiceItem } from '../../../core/models';
 import { aiErrorKey } from '../../../core/services/ai.service';
 import { AiFeaturesService, SUPPORT_CONSTANTS } from '../../../core/services/ai-features.service';
 import {
@@ -17,9 +25,9 @@ import {
 } from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
 import { CartService } from '../../../core/services/cart.service';
-import { Catalog, CatalogService } from '../../../core/services/catalog.service';
+import { CatalogService } from '../../../core/services/catalog.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { rankProducts } from '../../../core/utils/ai-shopping.utils';
+import { rankProducts, rankServices } from '../../../core/utils/ai-shopping.utils';
 import {
   briefOf,
   linksFor,
@@ -37,6 +45,7 @@ interface ChatLine {
   /** مفتاح ترجمة بدل النص (رسائل النظام والأخطاء). */
   key?: string;
   products?: Product[];
+  services?: ServiceItem[];
   /** صفحات يوجّه إليها ردّ الدعم. */
   links?: SupportLink[];
 }
@@ -109,6 +118,28 @@ interface ChatLine {
                             <mat-icon>add_shopping_cart</mat-icon>
                           </button>
                         }
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (line.services?.length) {
+                  <ul class="products">
+                    @for (s of line.services; track s.id) {
+                      <li>
+                        <span class="info"
+                          ><a [routerLink]="[serviceRoot(s), s.id]" (click)="open.set(false)">{{
+                            s.name
+                          }}</a
+                          ><span class="price"
+                            >{{ s.basePrice | money }} ·
+                            {{ 'listing.model.' + s.pricingModel | translate }}</span
+                          ></span
+                        ><a
+                          mat-stroked-button
+                          [routerLink]="[serviceRoot(s), s.id, 'book']"
+                          (click)="open.set(false)"
+                          >{{ 'ai.assistant.book' | translate }}</a
+                        >
                       </li>
                     }
                   </ul>
@@ -327,8 +358,15 @@ export class AiAssistantWidget {
     return !role || role === 'Customer';
   });
 
-  private catalog: Catalog<Product> | null = null;
+  private catalog: { items: Product[]; services: ServiceItem[]; categories: Category[] } | null =
+    null;
   private running?: Subscription;
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
+  }
+  protected serviceRoot(s: ServiceItem): string {
+    return { service: '/services', venue: '/venues', catering: '/catering' }[s.type];
+  }
 
   protected toggle(): void {
     this.open.update((v) => !v);
@@ -359,11 +397,13 @@ export class AiAssistantWidget {
         this.features.shoppingIntent(message, catalog.categories).pipe(
           tap((intent) => {
             const products = rankProducts(catalog.items, intent);
+            const services = rankServices(catalog.services, intent);
             this.push({
               from: 'assistant',
               text: intent.reply,
-              key: products.length ? undefined : 'ai.assistant.noMatch',
+              key: products.length || services.length ? undefined : 'ai.assistant.noMatch',
               products,
+              services,
             });
           }),
         ),
@@ -459,9 +499,30 @@ export class AiAssistantWidget {
     this.toast.success('ai.assistant.added', { name: p.name });
   }
 
-  private loadCatalog(): Observable<Catalog<Product>> {
+  private loadCatalog(): Observable<{
+    items: Product[];
+    services: ServiceItem[];
+    categories: Category[];
+  }> {
     if (this.catalog) return of(this.catalog);
-    return this.catalogService.products().pipe(tap((c) => (this.catalog = c)));
+    return forkJoin({
+      products: this.catalogService.products(),
+      service: this.catalogService.services('service'),
+      venue: this.catalogService.services('venue'),
+      catering: this.catalogService.services('catering'),
+    }).pipe(
+      map((c) => ({
+        items: c.products.items,
+        services: [...c.service.items, ...c.venue.items, ...c.catering.items],
+        categories: [
+          ...c.products.categories,
+          ...c.service.categories,
+          ...c.venue.categories,
+          ...c.catering.categories,
+        ],
+      })),
+      tap((c) => (this.catalog = c)),
+    );
   }
 
   private push(line: ChatLine): void {

@@ -76,6 +76,7 @@ export class AiToolsService {
         items: {
           type: 'object',
           properties: {
+            itemType: { type: 'string', enum: ['product', 'service', 'venue', 'catering'] },
             item: { type: 'string' },
             keywords: { type: 'array', items: { type: 'string' } },
             weight: { type: 'number' },
@@ -83,7 +84,7 @@ export class AiToolsService {
             rent: { type: 'boolean' },
             note: { type: 'string' },
           },
-          required: ['item', 'keywords', 'weight', 'quantity', 'rent', 'note'],
+          required: ['itemType', 'item', 'keywords', 'weight', 'quantity', 'rent', 'note'],
         },
       },
     },
@@ -101,13 +102,13 @@ export class AiToolsService {
     categories: Category[],
   ): Observable<{ advice: string; lines: BudgetLineRaw[] }> {
     const system = [
-      'You plan the equipment budget of an event on a marketplace for event equipment (rent or buy).',
-      'Return 4 to 8 budget lines for the main equipment this event needs.',
+      'Plan the COMPLETE event budget: venue, equipment, catering, decoration, photography and other relevant services.',
+      'Return 4 to 10 distinct budget lines. itemType must be product, service, venue or catering. Do not describe a venue or catering as a product.',
       'For each line: item (short name), keywords (2-4 search words in English and Arabic),',
       'weight = relative importance of its cost (e.g. venue setup 5, chairs 3, decoration 2); NOT money,',
       'quantity = how many units for the given number of guests, rent = true unless people usually buy it,',
       'note = one short tip to save money on this line.',
-      'Prefer items from these categories (English / Arabic):',
+      'Use these real categories (English / Arabic):',
       categories.map((c) => `${c.nameEn} / ${c.nameAr}`).join('\n'),
       'advice: 1-2 sentences of general advice for this budget. Never output prices or currency amounts.',
       this.features.langInstruction(),
@@ -168,9 +169,11 @@ export class AiToolsService {
     guests: number,
     categories: Category[],
     imageBase64?: string,
+    preferences?: { eventType: string; style: string; budget: number | null },
   ): Observable<EventDesign> {
     const system = [
       'You are an event designer for a marketplace of event equipment and services.',
+      'Respect the supplied event type, preferred style and budget. Prefer simpler or rentable equipment for a limited budget. Do not claim that the budget fits: actual catalogue costs must be checked in the budget planner.',
       imageBase64
         ? 'A photo of the venue is attached: adapt the layout, zones and equipment to what you see (size, light, shape).'
         : '',
@@ -197,7 +200,7 @@ export class AiToolsService {
         lines?: unknown[];
       }>(
         system,
-        `Guests: ${guests}. Description: ${description}`,
+        `Guests: ${guests}. Description: ${description}. Preferences: ${JSON.stringify(preferences ?? {})}`,
         AiToolsService.designerSchema,
         imageBase64 ? [imageBase64] : undefined,
       )

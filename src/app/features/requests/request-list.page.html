@@ -105,13 +105,6 @@
             <p class="muted">
               <mat-icon inline>local_shipping</mat-icon>
               {{ 'delivery.status_' + d.status | translate }}
-              @if (d.status === 'Rejected') {
-                — {{ d.rejectReason }}
-                @if (!isOwner() && d.reselectUntil) {
-                  · {{ 'delivery.reselectBy' | translate }}
-                  {{ d.reselectUntil | localDate: 'dateTime' }}
-                }
-              }
               <button mat-button type="button" (click)="toggleTracking(row.r.id)">
                 {{
                   (trackingOpen(row.r.id, d) ? 'delivery.hideTracking' : 'delivery.track')
@@ -156,11 +149,6 @@
                 (click)="reject(row)"
               >
                 {{ 'requests.reject' | translate }}
-              </button>
-            }
-            @if (canReselect(row.r)) {
-              <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="reselect(row)">
-                {{ 'delivery.reselect' | translate }}
               </button>
             }
             @if (canRequestPickup(row.r)) {

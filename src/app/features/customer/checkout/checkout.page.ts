@@ -20,7 +20,7 @@ import { DeliveryService } from '../../../core/services/delivery.service';
 import { DeliveryChoices, RequestFlowService } from '../../../core/services/request-flow.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { addDays, todayLocal } from '../../../core/utils/date.utils';
-import { DeliveryOffer } from '../../../core/utils/delivery.utils';
+import { DeliveryQuote } from '../../../core/utils/delivery.utils';
 import { flowErrorKey } from '../../../core/utils/request.utils';
 import { DeliveryPickerComponent } from '../../../shared/components/delivery-picker/delivery-picker.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -194,7 +194,7 @@ export class CheckoutPage {
   protected readonly companies = signal<User[]>([]);
   protected readonly shipments = computed(() => shipmentsOf(this.cart.items()));
   /** اختيار كل رحلة: المفتاح = Shipment.key. */
-  private readonly offers = signal<Record<string, DeliveryOffer | null>>({});
+  private readonly offers = signal<Record<string, DeliveryQuote | null>>({});
   protected readonly deliveryTotal = computed(() =>
     this.shipments().reduce((sum, sh) => sum + (this.offers()[sh.key]?.fee ?? 0), 0),
   );
@@ -234,7 +234,7 @@ export class CheckoutPage {
     this.delivery.companies().subscribe((list) => this.companies.set(list));
   }
 
-  protected choose(key: string, offer: DeliveryOffer | null): void {
+  protected choose(key: string, offer: DeliveryQuote | null): void {
     this.offers.update((o) => ({ ...o, [key]: offer }));
   }
 
@@ -277,7 +277,7 @@ export class CheckoutPage {
     const choices: DeliveryChoices = {};
     for (const sh of this.shipments()) {
       const o = this.offers()[sh.key];
-      if (o) choices[sh.key] = { companyId: o.company.id, fee: o.fee };
+      if (o) choices[sh.key] = { fee: o.fee, candidateIds: o.candidateIds };
     }
     this.flow.submitCart(user.id, address, groups, choices).subscribe({
       next: (res) => {

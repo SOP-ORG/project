@@ -29,7 +29,7 @@ import { UsersApiService } from '../../core/services/api';
 import { ListingService } from '../../core/services/listing.service';
 import { RfqConversion } from '../../core/services/rfq.service';
 import { DeliveryService } from '../../core/services/delivery.service';
-import { commonCompanyIds, DeliveryOffer } from '../../core/utils/delivery.utils';
+import { commonCompanyIds, DeliveryQuote } from '../../core/utils/delivery.utils';
 import { DeliveryPickerComponent } from '../../shared/components/delivery-picker/delivery-picker.component';
 import { todayLocal } from '../../core/utils/date.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
@@ -266,7 +266,7 @@ export class RfqConvertDialogComponent implements OnInit {
   protected readonly services = signal<ServiceItem[]>([]);
   protected readonly addresses = signal<Address[]>([]);
   protected readonly companies = signal<User[]>([]);
-  protected readonly offer = signal<DeliveryOffer | null>(null);
+  protected readonly offer = signal<DeliveryQuote | null>(null);
   protected readonly setup = signal(false);
 
   private readonly eventDate = this.data.rfq.eventDate >= this.today ? this.data.rfq.eventDate : '';
@@ -405,7 +405,7 @@ export class RfqConvertDialogComponent implements OnInit {
           items,
           input: {
             addressId: v.addressId,
-            deliveryCompanyId: this.offer()!.company.id,
+            deliveryCandidateIds: this.offer()!.candidateIds,
             deliveryCity: this.city(),
             deliveryFee: this.offer()!.fee,
             setup: this.setup(),

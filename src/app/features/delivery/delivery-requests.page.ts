@@ -61,7 +61,7 @@ interface Row {
             <span
               class="chip"
               [class.ok]="r.d.status === 'Delivered'"
-              [class.bad]="r.d.status === 'Rejected' || r.d.status === 'Cancelled'"
+              [class.bad]="r.d.status === 'Cancelled'"
             >
               {{ 'delivery.status_' + r.d.status | translate }}
             </span>
@@ -109,11 +109,6 @@ interface Row {
               <span class="chip ok">{{ r.det?.worker?.fullName }}</span>
             }
           </div>
-          @if (r.d.rejectReason) {
-            <p class="error small">
-              {{ 'delivery.rejectReasonLabel' | translate }}: {{ r.d.rejectReason }}
-            </p>
-          }
 
           <div class="actions">
             @switch (r.d.status) {
@@ -121,11 +116,6 @@ interface Row {
                 <button mat-flat-button [disabled]="busyId() === r.d.id" (click)="accept(r.d)">
                   {{ 'delivery.accept' | translate }}
                 </button>
-                @if (r.d.purpose === 'delivery') {
-                  <button mat-stroked-button [disabled]="busyId() === r.d.id" (click)="reject(r.d)">
-                    {{ 'delivery.reject' | translate }}
-                  </button>
-                }
               }
             }
           </div>
@@ -157,7 +147,7 @@ export class DeliveryRequestsPage {
     this.rows().filter((r) => {
       const s = r.d.status;
       if (this.tab() === 'new') return s === 'Requested';
-      if (this.tab() === 'done') return ['Delivered', 'Cancelled', 'Rejected'].includes(s);
+      if (this.tab() === 'done') return ['Delivered', 'Cancelled'].includes(s);
       return ['Accepted', 'Assigned', 'PickedUp', 'OnTheWay'].includes(s);
     }),
   );
@@ -168,14 +158,6 @@ export class DeliveryRequestsPage {
 
   protected accept(d: Delivery): void {
     this.run(d, this.service.accept(d.id, this.companyId()), 'delivery.accepted');
-  }
-
-  protected reject(d: Delivery): void {
-    openApproveDialog(this.dialog, { mode: 'reject' }).subscribe((res) => {
-      if (res?.mode === 'reject') {
-        this.run(d, this.service.reject(d.id, this.companyId(), res.reason), 'delivery.rejected');
-      }
-    });
   }
 
   private companyId(): string {

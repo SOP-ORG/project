@@ -1572,7 +1572,7 @@
     "tab_done": "المنتهية",
     "purpose_delivery": "توصيل",
     "purpose_pickup": "استلام (إرجاع)",
-    "status_Requested": "بانتظار موافقة شركة التوصيل",
+    "status_Requested": "بانتظار قبول شركة التوصيل",
     "status_Accepted": "قبلته الشركة، بانتظار أول عامل يقبل",
     "status_Rejected": "رفضته شركة التوصيل",
     "status_Assigned": "عُيّن عامل",
@@ -1652,7 +1652,9 @@
     "trackPickup_Assigned": "قبل عامل مهمة الاستلام",
     "trackPickup_PickedUp": "استلم العامل المعدات من العميل",
     "trackPickup_OnTheWay": "في الطريق إلى المالك",
-    "trackPickup_Delivered": "سُلّمت المعدات للمالك"
+    "trackPickup_Delivered": "سُلّمت المعدات للمالك",
+    "fee": "رسم التوصيل",
+    "autoAssign": "تُسند المهمة تلقائياً لأول شركة توصيل تقبلها بعد الدفع."
   },
   "map": {
     "label": "خريطة تحديد الموقع",

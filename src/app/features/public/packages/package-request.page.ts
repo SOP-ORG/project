@@ -17,7 +17,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
 import { Address, Package, Product, RequestKind, ServiceItem, User } from '../../../core/models';
 import { DeliveryService } from '../../../core/services/delivery.service';
-import { commonCompanyIds, DeliveryOffer, JORDAN_CITIES } from '../../../core/utils/delivery.utils';
+import { commonCompanyIds, DeliveryQuote, JORDAN_CITIES } from '../../../core/utils/delivery.utils';
 import { DeliveryPickerComponent } from '../../../shared/components/delivery-picker/delivery-picker.component';
 import { UsersApiService } from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
@@ -126,7 +126,7 @@ export class PackageRequestPage implements OnInit {
   });
 
   protected readonly companies = signal<User[]>([]);
-  protected readonly offer = signal<DeliveryOffer | null>(null);
+  protected readonly offer = signal<DeliveryQuote | null>(null);
   /** التركيب اختياري في الباقات الشرائية (إجباري في التأجير). */
   protected readonly setup = signal(false);
   protected readonly hasSetupItems = computed(() =>
@@ -247,7 +247,7 @@ export class PackageRequestPage implements OnInit {
     return this.quote()?.setup.reduce((a, b) => a + b, 0) ?? 0;
   }
 
-  protected choose(offer: DeliveryOffer | null): void {
+  protected choose(offer: DeliveryQuote | null): void {
     this.offer.set(offer);
   }
 
@@ -273,7 +273,7 @@ export class PackageRequestPage implements OnInit {
         ...(kind !== 'booking'
           ? {
               addressId: v.addressId,
-              deliveryCompanyId: this.offer()!.company.id,
+              deliveryCandidateIds: this.offer()!.candidateIds,
               deliveryCity: this.city(),
               deliveryFee: this.offer()!.fee,
               setup: this.setup(),

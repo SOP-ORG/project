@@ -34,13 +34,11 @@ import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { openReviewDialog } from './review-dialog/review-dialog.component';
 import { DeliveryTrackerComponent } from '../../shared/components/delivery-tracker/delivery-tracker.component';
-import { openReselectDialog } from './reselect-dialog.component';
 import { openEarlyReturnDialog } from './rental-dialogs/early-return-dialog.component';
 import { openReturnDialog } from './rental-dialogs/return-dialog.component';
 
 import { Delivery } from '../../core/models';
 import { DeliveryService } from '../../core/services/delivery.service';
-import { isReselectExpired } from '../../core/utils/delivery.utils';
 
 export type Perspective = 'customer' | 'owner';
 type Filter = 'open' | 'all';
@@ -207,11 +205,6 @@ export class RequestListPage implements OnInit {
     );
   }
 
-  protected canReselect(r: AnyRequest): boolean {
-    const d = this.deliveryOf(r);
-    return !this.isOwner() && d?.status === 'Rejected' && !isReselectExpired(d);
-  }
-
   /** استلام التأجير بعد التسليم: يطلبه المالك من شركة التوصيل نفسها. */
   protected canRequestPickup(r: AnyRequest): boolean {
     return (
@@ -221,23 +214,6 @@ export class RequestListPage implements OnInit {
       this.deliveryOf(r)?.status === 'Delivered' &&
       !this.deliveryOf(r, 'pickup')
     );
-  }
-
-  protected reselect(row: Row): void {
-    const d = this.deliveryOf(row.r);
-    const me = this.auth.currentUser();
-    if (!d || !me) return;
-    openReselectDialog(this.dialog, d).subscribe((companyId) => {
-      if (!companyId) return;
-      this.busyId.set(row.r.id);
-      this.deliveryService.reselect(d.id, me.id, companyId).subscribe({
-        next: () => this.afterDeliveryAction('delivery.reselected'),
-        error: (err: unknown) => {
-          this.busyId.set(null);
-          this.toast.error(flowErrorKey(err));
-        },
-      });
-    });
   }
 
   protected requestPickup(row: Row): void {

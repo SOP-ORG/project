@@ -62,7 +62,7 @@ export interface PackageRequestInput {
   location?: string;
   notes?: string;
   /** شركة التوصيل المختارة ورسمها لمدينة العنوان (لباقات الشركات). */
-  deliveryCompanyId?: string;
+  deliveryCandidateIds?: string[];
   deliveryCity?: string;
   deliveryFee?: number;
   /** التركيب في باقة البيع اختياري. في التأجير إجباري ويُحتسب دائماً. */
@@ -464,10 +464,10 @@ export class PackageService {
         // طلبات الشركات تحتاج شركة توصيل مسموحة لكل منتجات الباقة. المنتج بلا شركات لا يُباع.
         if (kind !== 'booking') {
           const allowed = commonCompanyIds(products.map((p) => p.deliveryCompanyIds ?? []));
-          if (!input.deliveryCompanyId || !input.deliveryCity) {
+          if (!input.deliveryCandidateIds?.length || !input.deliveryCity) {
             return throwError(() => new FlowError('NO_DELIVERY_COMPANY'));
           }
-          if (!allowed.includes(input.deliveryCompanyId)) {
+          if (!input.deliveryCandidateIds.every((id) => allowed.includes(id))) {
             return throwError(() => new FlowError('DELIVERY_NOT_ALLOWED'));
           }
         }
@@ -525,7 +525,7 @@ export class PackageService {
             ...(quote.setup[k] > 0 ? { setupFee: productOf(products, i.itemId).setupFee } : {}),
           })),
           addressId: input.addressId!,
-          deliveryCompanyId: input.deliveryCompanyId!,
+          deliveryCandidateIds: input.deliveryCandidateIds!,
           deliveryCity: input.deliveryCity!,
           deliveryFee: quote.deliveryFee,
           setupFee: sumMoney(quote.setup),
@@ -577,7 +577,7 @@ export class PackageService {
             quantity: i.quantity,
             rentalCost: quote.shares[k],
             deposit,
-            deliveryCompanyId: input.deliveryCompanyId!,
+            deliveryCandidateIds: input.deliveryCandidateIds!,
             deliveryCity: input.deliveryCity!,
             deliveryFee: fees[k],
             setupFee: quote.setup[k],

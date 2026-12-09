@@ -9,7 +9,8 @@ import {
   deliveryOffers,
   feeDifference,
   isEligibleWorker,
-  isReselectExpired,
+  isAcceptExpired,
+  deliveryQuote,
   maxSize,
   normalizeCity,
   setupCost,
@@ -46,6 +47,19 @@ describe('delivery zones and offers', () => {
     expect(deliveryOffers(list, ['a', 'b'], 'عمان', ['b']).map((o) => o.company.id)).toEqual(['a']);
   });
 
+  it('quotes the highest fee among candidates without naming a company', () => {
+    const list = [
+      company('a', [{ city: 'عمان', fee: 5 }]),
+      company('b', [{ city: 'عمان', fee: 3 }]),
+      company('c', [{ city: 'اربد', fee: 1 }]),
+    ];
+    expect(deliveryQuote(list, ['a', 'b', 'c'], 'عمان')).toEqual({
+      fee: 5,
+      candidateIds: ['b', 'a'],
+    });
+    expect(deliveryQuote(list, ['c'], 'عمان')).toBeNull();
+  });
+
   it('intersects the allowed companies of several products', () => {
     expect(
       commonCompanyIds([
@@ -78,15 +92,20 @@ describe('delivery lifecycle', () => {
     }
     expect(canDeliveryTransition('Requested', 'Delivered')).toBe(false);
     expect(canDeliveryTransition('Delivered', 'Cancelled')).toBe(false);
-    expect(canDeliveryTransition('Rejected', 'Requested')).toBe(true);
+    expect(canDeliveryTransition('Requested', 'Cancelled')).toBe(true);
     expect(() => assertDeliveryTransition('Accepted', 'OnTheWay')).toThrow();
   });
 
-  it('expires the reselect window only for rejected jobs past the deadline', () => {
-    const base = { status: 'Rejected', reselectUntil: '2026-06-10T10:00:00Z' } as Delivery;
-    expect(isReselectExpired(base, new Date('2026-06-10T11:00:00Z'))).toBe(true);
-    expect(isReselectExpired(base, new Date('2026-06-10T09:00:00Z'))).toBe(false);
-    expect(isReselectExpired({ ...base, status: 'Requested' }, new Date('2026-06-11'))).toBe(false);
+  it('expires an unaccepted delivery after the accept window', () => {
+    const base = {
+      status: 'Requested',
+      purpose: 'delivery',
+      createdAt: '2026-06-10T10:00:00Z',
+    } as Delivery;
+    expect(isAcceptExpired(base, new Date('2026-06-11T11:00:00Z'))).toBe(true);
+    expect(isAcceptExpired(base, new Date('2026-06-11T09:00:00Z'))).toBe(false);
+    expect(isAcceptExpired({ ...base, status: 'Accepted' }, new Date('2026-06-12'))).toBe(false);
+    expect(isAcceptExpired({ ...base, purpose: 'pickup' }, new Date('2026-06-12'))).toBe(false);
   });
 
   it('computes the fee difference: positive is paid, negative is refunded', () => {
@@ -101,7 +120,7 @@ describe('delivery lifecycle', () => {
         customerId: 'u',
         companyId: 'c1',
         addressId: 'a',
-        deliveryCompanyId: 'd1',
+        deliveryCandidateIds: ['d1'],
         deliveryCity: 'عمان',
         deliveryFee: fee,
         setupFee: setup,
@@ -113,7 +132,7 @@ describe('delivery lifecycle', () => {
       fee: 7,
       setupRequired: true,
       requestIds: ['o1', 'o2'],
-      deliveryCompanyId: 'd1',
+      candidateIds: ['d1'],
     });
     const pickup = buildPickup({ id: 'x', ...job } as Delivery);
     expect(pickup).toMatchObject({ purpose: 'pickup', status: 'Requested', fee: 0 });

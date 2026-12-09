@@ -10,6 +10,7 @@ import {
   switchMap,
   throwError,
   toArray,
+  forkJoin,
 } from 'rxjs';
 import { Order, OrderItem, PaymentMethod, Rental, RequestKind } from '../models';
 import { nowIso } from '../utils/date.utils';
@@ -121,16 +122,22 @@ export class PaymentService {
   }
 
   /**
-   * بعد التأكيد تُنشأ مهمة توصيل واحدة (الباقة رحلة واحدة) وتصل لشركة التوصيل التي اختارها العميل.
+   * بعد التأكيد تُنشأ مهمة توصيل واحدة (الباقة رحلة واحدة) وتصل لكل شركات التوصيل المناسبة. أول من يقبل تأخذها.
    * الحجوزات لا توصيل لها.
    */
   private requestDelivery(kind: RequestKind, list: AnyRequest[]): Observable<AnyRequest[]> {
     if (kind === 'booking') return of(list);
     return this.deliveriesApi.create(buildDelivery(kind, list as (Order | Rental)[])).pipe(
       switchMap((d) =>
-        this.notifications.send(d.deliveryCompanyId, 'DeliveryRequested', '/delivery/requests', {
-          id: d.id,
-        }),
+        d.candidateIds.length
+          ? forkJoin(
+              d.candidateIds.map((companyId) =>
+                this.notifications.send(companyId, 'DeliveryRequested', '/delivery/requests', {
+                  id: d.id,
+                }),
+              ),
+            )
+          : of([]),
       ),
       map(() => list),
     );

@@ -1,0 +1,237 @@
+// الشريط العام: لوح شعار متصل بميل ناعم، سطح شبه شفاف، وبدائل صلبة عند عدم دعم الشفافية.
+:host {
+  display: block;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 50;
+}
+
+.shell {
+  --plate: var(--brand-plate);
+  --glass: color-mix(in srgb, var(--surface) 82%, transparent);
+  --slope: 36px;
+  --bar-radius: var(--radius-lg);
+  max-width: 1440px;
+  margin: 12px auto 0;
+  padding-inline: 12px;
+}
+
+.bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding-inline: 0 12px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: var(--bar-radius);
+  box-shadow: 0 8px 24px rgb(15 56 61 / 0.1);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  backdrop-filter: blur(20px) saturate(1.2);
+  transition: box-shadow 0.2s;
+}
+.scrolled .bar {
+  box-shadow: 0 14px 32px rgb(15 56 61 / 0.16);
+}
+
+// لوح الشعار: صلب، ويمتد بميل ناعم نحو الشريط (CSS فقط، يتبدل تلقائياً مع RTL).
+.brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  padding-inline: 16px calc(var(--slope) * 0.4);
+  margin-inline-end: var(--slope);
+  background: var(--plate);
+  border-start-start-radius: calc(var(--bar-radius) - 1px);
+  border-end-start-radius: calc(var(--bar-radius) - 1px);
+  outline-offset: -3px;
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 100%;
+    width: var(--slope);
+    background: var(--plate);
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+  }
+  img {
+    display: block;
+    height: 40px;
+    width: auto;
+  }
+}
+:host-context([dir='rtl']) .brand::after {
+  clip-path: polygon(100% 0, 0 0, 100% 100%);
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.spacer {
+  flex: 1;
+}
+
+.link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
+  // الصفحة الحالية: لوح فاتح بارز مثل لوح الشعار، بشريط ذهبي في بدايته وظل ناعم.
+  &.active {
+    background: var(--brand-plate);
+    color: var(--on-plate);
+    font-weight: 600;
+    box-shadow: 0 6px 16px rgb(15 56 61 / 0.22);
+  }
+  &.active::before {
+    content: '';
+    position: absolute;
+    inset-block: 10px;
+    inset-inline-start: 6px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--accent);
+  }
+  &:not(.active):hover,
+  &:not(.active):focus-visible {
+    background: var(--primary-soft);
+  }
+  &:focus-visible,
+  .panel-link:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+.tools,
+.panel-tools,
+.panel-auth {
+  --mat-icon-button-state-layer-size: 44px;
+  --mat-icon-button-container-size: 44px;
+  --mat-button-text-container-height: 44px;
+  --mat-button-outlined-container-height: 44px;
+  --mat-button-filled-container-height: 44px;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tool {
+  min-width: 44px;
+  min-height: 44px;
+}
+.auth {
+  margin-inline-start: 4px;
+  border-radius: var(--radius);
+}
+
+// لوحة الشاشات الصغيرة: سطح صلب تحت الشريط.
+.panel {
+  margin-block-start: 8px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 14px 32px rgb(15 56 61 / 0.16);
+  display: grid;
+  gap: 12px;
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+}
+.panel nav {
+  display: grid;
+}
+.panel-link {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: 12px;
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 500;
+  &:hover {
+    background: var(--primary-soft);
+  }
+  &.active {
+    background: var(--primary-soft);
+    font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+}
+:host-context([dir='rtl']) .panel-link.active {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+.panel-tools,
+.panel-auth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.panel-auth {
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border);
+}
+
+@media (max-width: 1359px) {
+  .shell {
+    margin-block-start: 8px;
+    padding-inline: 8px;
+  }
+  .brand img {
+    height: 34px;
+  }
+}
+
+// بدائل صلبة.
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bar {
+    background: var(--surface);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .bar {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .bar,
+  .panel {
+    background: var(--surface);
+    border-color: var(--text);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .link,
+  .link::after {
+    transition: none;
+  }
+}

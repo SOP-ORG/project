@@ -23,7 +23,7 @@ export interface CostRow {
       }
       <div class="row total">
         <dt>{{ totalLabel() | translate }}</dt>
-        <dd>{{ total() | money }}</dd>
+        <dd aria-live="polite" aria-atomic="true">{{ total() | money }}</dd>
       </div>
     </dl>
   `,
@@ -34,8 +34,8 @@ export interface CostRow {
     .row {
       display: flex;
       justify-content: space-between;
-      gap: 16px;
-      padding-block: 6px;
+      gap: var(--space-4);
+      padding-block: var(--space-2);
     }
     dt {
       color: var(--muted);
@@ -45,13 +45,29 @@ export interface CostRow {
       font-variant-numeric: tabular-nums;
     }
     .total {
-      margin-block-start: 6px;
-      padding-block-start: 10px;
+      margin-block-start: var(--space-2);
+      padding-block-start: var(--space-3);
       border-block-start: 1px solid var(--border);
       font-weight: 700;
     }
     .total dt {
       color: var(--text);
+    }
+    :host-context(.detail-page) {
+      display: block;
+      font-size: 15px;
+    }
+    :host-context(.detail-page) .row {
+      padding-block: 10px;
+    }
+    :host-context(.detail-page) dd {
+      text-align: end;
+    }
+    :host-context(.detail-page) .total {
+      margin-block-start: 12px;
+      padding-block-start: 20px;
+      font-size: 20px;
+      font-weight: 600;
     }
   `,
 })

@@ -9,6 +9,15 @@
       <a mat-button routerLink="/provider/services">{{ 'common.cancel' | translate }}</a>
     </header>
 
+    <app-pricing-advisor
+      kind="service"
+      [itemId]="id()"
+      [categoryId]="form.controls.categoryId.value"
+      [serviceType]="type()"
+      [pricingModel]="form.controls.pricingModel.value"
+      [basePrice]="form.controls.basePrice.value"
+      (apply)="form.controls.basePrice.setValue($event.price); form.markAsDirty()"
+    />
     <fieldset>
       <legend>{{ 'listing.basics' | translate }}</legend>
       <mat-form-field appearance="outline">

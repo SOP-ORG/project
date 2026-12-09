@@ -8,6 +8,8 @@
 
 # Node
 /node_modules
+/server/.env.local
+/server/.data/
 npm-debug.log
 yarn-error.log
 
@@ -42,6 +44,3 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
-
-# المفاتيح الحقيقية (لا تُرفع)
-/src/environments/environment.local.ts

@@ -36,19 +36,33 @@ export function pendingSaleQty(
  * الذروة تحدث دائماً عند بداية فترة ما، فيكفي فحص from وبدايات التأجيرات.
  */
 function peakRentedQty(rentals: Rental[], from: string, to: string | null, today: string): number {
-  const spans = rentals.map((r) => ({ start: r.startDate, end: effectiveRentalEnd(r, today), qty: r.quantity }));
+  const spans = rentals.map((r) => ({
+    start: r.startDate,
+    end: effectiveRentalEnd(r, today),
+    qty: r.quantity,
+  }));
   const candidates = new Set<string>([from]);
-  for (const s of spans) if (s.start > from && (to === null || s.start <= to)) candidates.add(s.start);
+  for (const s of spans)
+    if (s.start > from && (to === null || s.start <= to)) candidates.add(s.start);
   let peak = 0;
   for (const day of candidates) {
-    const load = spans.filter((s) => s.start <= day && day <= s.end).reduce((sum, s) => sum + s.qty, 0);
+    const load = spans
+      .filter((s) => s.start <= day && day <= s.end)
+      .reduce((sum, s) => sum + s.qty, 0);
     peak = Math.max(peak, load);
   }
   return peak;
 }
 
-function activeRentalsOf(productId: string, rentals: Rental[], now: Date, excludeRentalId?: string) {
-  return rentals.filter((r) => r.productId === productId && r.id !== excludeRentalId && holdsCapacity(r, now));
+function activeRentalsOf(
+  productId: string,
+  rentals: Rental[],
+  now: Date,
+  excludeRentalId?: string,
+) {
+  return rentals.filter(
+    (r) => r.productId === productId && r.id !== excludeRentalId && holdsCapacity(r, now),
+  );
 }
 
 export interface AvailabilityOptions {
@@ -68,7 +82,8 @@ export function availableForPeriod(
   opts: AvailabilityOptions = {},
 ): number {
   const now = opts.now ?? new Date();
-  if ((p.availableFrom && start < p.availableFrom) || (p.availableTo && end > p.availableTo)) return 0;
+  if ((p.availableFrom && start < p.availableFrom) || (p.availableTo && end > p.availableTo))
+    return 0;
   const active = activeRentalsOf(p.id, rentals, now, opts.excludeRentalId).filter(
     (r) => r.startDate <= end && start <= effectiveRentalEnd(r, todayLocal(now)),
   );
@@ -101,7 +116,12 @@ export function availableForSale(
 }
 
 /** هل الوقت داخل أيام وساعات عمل المزوّد؟ */
-export function isWithinWorkingHours(s: ServiceItem, date: string, startTime: string, endTime: string): boolean {
+export function isWithinWorkingHours(
+  s: ServiceItem,
+  date: string,
+  startTime: string,
+  endTime: string,
+): boolean {
   const day = parseLocalDate(date).getDay();
   if (!s.workingDays.includes(day)) return false;
   return (
@@ -129,7 +149,10 @@ export function peakConcurrentBookings(
     .map((b) => ({ start: timeToMinutes(b.startTime), end: timeToMinutes(b.endTime) }))
     .filter((b) => b.start < end && start < b.end);
   const points = [start, ...overlapping.map((b) => b.start).filter((p) => p > start && p < end)];
-  return Math.max(0, ...points.map((p) => overlapping.filter((b) => b.start <= p && p < b.end).length));
+  return Math.max(
+    0,
+    ...points.map((p) => overlapping.filter((b) => b.start <= p && p < b.end).length),
+  );
 }
 
 /** يُقبل الحجز إذا كانت الحجوزات المتداخلة أقل من capacity، وداخل ساعات العمل. */

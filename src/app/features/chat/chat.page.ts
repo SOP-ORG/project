@@ -5,10 +5,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { catchError, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, map, Observable, of, Subscription, switchMap } from 'rxjs';
 import { Booking, ChatIntent, Message, Order, Rental, ServiceItem, User } from '../../core/models';
 import {
   BookingsApiService,
@@ -19,6 +21,8 @@ import {
   ServicesApiService,
   UsersApiService,
 } from '../../core/services/api';
+import { aiErrorKey } from '../../core/services/ai.service';
+import { AiFeaturesService } from '../../core/services/ai-features.service';
 import { AuthService } from '../../core/services/auth.service';
 import {
   BookingChangeService,
@@ -53,7 +57,7 @@ type ChangeIntent = Exclude<ChatIntent, 'None'>;
 /**
  * محادثة مرتبطة بطلب أو تأجير أو حجز أو RFQ. الرسائل تُجلب كل 5 ثوانٍ ما دامت الصفحة مفتوحة.
  * في الحجز: العميل يطلب تعديلاً منظّماً، والمالك يطبّقه بضغطة بعد معاينة الفرق. [الدليل + ملحق §8]
- * تحليل النص بـ Ollama لاستخراج الطلب تلقائياً: مرحلة الذكاء الاصطناعي.
+ * زر «حلّل رسالتي» يستخرج طلب التعديل من النص بـ Ollama ويملأ النموذج، ولا يرسل شيئاً بنفسه.
  */
 @Component({
   selector: 'app-chat-page',
@@ -66,6 +70,8 @@ type ChangeIntent = Exclude<ChatIntent, 'None'>;
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
     TranslatePipe,
     LocalDatePipe,
     MoneyPipe,
@@ -82,6 +88,7 @@ export class ChatPage implements OnInit {
   private readonly changes = inject(BookingChangeService);
   private readonly feed = inject(NotificationFeedService);
   private readonly toast = inject(ToastService);
+  private readonly ai = inject(AiFeaturesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly ordersApi = inject(OrdersApiService);
   private readonly rentalsApi = inject(RentalsApiService);
@@ -132,6 +139,42 @@ export class ChatPage implements OnInit {
   protected guests = 1;
   protected date = '';
   protected readonly minDate = todayLocal();
+
+  // ===== تحليل الرسالة بالذكاء الاصطناعي (الميزة 2) =====
+  protected readonly analyzing = signal(false);
+  /** النموذج ملأ طلب التعديل: يراجعه العميل ثم يرسله بنفسه. */
+  protected readonly aiFilled = signal(false);
+  private analyzeSub?: Subscription;
+
+  protected analyze(): void {
+    const b = this.ctx()?.booking;
+    const message = this.text.value.trim();
+    if (!b || !message) return;
+    this.analyzing.set(true);
+    this.analyzeSub = this.ai.chatIntent(message, b).subscribe({
+      next: (s) => {
+        this.analyzing.set(false);
+        if (s.intent === 'None') {
+          this.toast.info('ai.chat.noIntent');
+          return;
+        }
+        if (s.params.hours != null) this.hours = s.params.hours;
+        if (s.params.guests != null) this.guests = s.params.guests;
+        if (s.params.date) this.date = s.params.date;
+        this.intent.set(s.intent);
+        this.aiFilled.set(true);
+      },
+      error: (err: unknown) => {
+        this.analyzing.set(false);
+        this.toast.error(aiErrorKey(err));
+      },
+    });
+  }
+
+  protected cancelAnalyze(): void {
+    this.analyzeSub?.unsubscribe();
+    this.analyzing.set(false);
+  }
 
   /** العميل يستطيع طلب تعديل: حجز بانتظار الدفع، أو مؤكد قبل بدايته وبلا تعديل غير مدفوع. [ملحق §8] */
   protected readonly canRequestChange = computed(() => {
@@ -222,6 +265,7 @@ export class ChatPage implements OnInit {
           this.messages.update((list) => [...list, m]);
           this.text.reset();
           this.intent.set(null);
+          this.aiFilled.set(false);
           this.sending.set(false);
         },
         error: () => {

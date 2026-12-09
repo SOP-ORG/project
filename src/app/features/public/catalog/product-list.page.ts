@@ -2,15 +2,16 @@ import { Component, computed, inject, input, linkedSignal, signal } from '@angul
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { CompareService } from '../../../core/services/compare.service';
+import { CompareToggleComponent } from '../../../shared/components/compare-toggle/compare-toggle.component';
+import { MarketCardComponent } from '../../../shared/components/market-card/market-card.component';
 import { Product } from '../../../core/models';
 import { Catalog, CatalogService, matchesText } from '../../../core/services/catalog.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
-import { ItemCardComponent, ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
+import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 
 type OfferFilter = 'all' | 'sale' | 'rent';
@@ -30,86 +31,27 @@ function displayPrice(p: Product): number {
     FormsModule,
     MatButtonModule,
     MatButtonToggleModule,
-    MatFormFieldModule,
-    MatInputModule,
     MatSelectModule,
-    MatIconModule,
     TranslatePipe,
     CategoryNamePipe,
-    ItemCardComponent,
     EmptyStateComponent,
+    MarketCardComponent,
+    CompareToggleComponent,
+    RouterLink,
   ],
-  template: `
-    <section class="container page">
-      <header class="page-head">
-        <h1>{{ 'catalog.productsTitle' | translate }}</h1>
-        <p class="muted">{{ 'catalog.productsSubtitle' | translate }}</p>
-      </header>
-
-      <div class="filters">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
-          <mat-icon matPrefix>search</mat-icon>
-          <input matInput [placeholder]="'catalog.searchPlaceholder' | translate" [(ngModel)]="text" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>{{ 'catalog.category' | translate }}</mat-label>
-          <mat-select [(ngModel)]="categoryId">
-            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
-            @for (c of catalog()?.categories ?? []; track c.id) {
-              <mat-option [value]="c.id">{{ c | categoryName }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>{{ 'catalog.sort' | translate }}</mat-label>
-          <mat-select [(ngModel)]="sort">
-            @for (s of sorts; track s) {
-              <mat-option [value]="s">{{ 'catalog.sort_' + s | translate }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <mat-button-toggle-group [(ngModel)]="offer" [attr.aria-label]="'catalog.offerType' | translate">
-          <mat-button-toggle value="all">{{ 'common.all' | translate }}</mat-button-toggle>
-          <mat-button-toggle value="sale">{{ 'offer.sale' | translate }}</mat-button-toggle>
-          <mat-button-toggle value="rent">{{ 'offer.rent' | translate }}</mat-button-toggle>
-        </mat-button-toggle-group>
-      </div>
-
-      @if (catalog()) {
-        <p class="muted result-count">{{ 'catalog.resultCount' | translate: { n: filtered().length } }}</p>
-        <div class="grid">
-          @for (p of visible(); track p.id) {
-            <app-item-card
-              [link]="['/products', p.id]"
-              [title]="p.name"
-              [subtitle]="ownerName(p.companyId)"
-              [image]="p.images[0]"
-              [prices]="pricesOf(p)"
-              [rating]="p.ratingAvg"
-              [ratingCount]="p.ratingCount"
-              [badge]="'offer.' + p.offerType"
-            />
-          } @empty {
-            <app-empty-state icon="search_off" message="catalog.noResults" />
-          }
-        </div>
-        @if (visible().length < filtered().length) {
-          <div class="more">
-            <button mat-stroked-button (click)="limit.set(limit() + pageSize)">{{ 'common.loadMore' | translate }}</button>
-          </div>
-        }
-      }
-    </section>
-  `,
-  styleUrl: './catalog.scss',
+  templateUrl: './product-list.page.html',
+  styleUrl: './product-list.page.scss',
 })
 export class ProductListPage {
   /** ?q= من البحث العام في الشريط العلوي. */
   readonly q = input<string>('');
 
+  protected readonly compare = inject(CompareService);
   protected readonly catalog = signal<Catalog<Product> | null>(null);
   protected readonly text = linkedSignal(() => this.q() ?? '');
-  protected readonly categoryId = signal('');
+  /** ?category= من روابط «ابحث عن مزوّد» (الاحتياجات ومحلل الفعالية). */
+  readonly category = input<string>('');
+  protected readonly categoryId = linkedSignal(() => this.category() ?? '');
   protected readonly offer = signal<OfferFilter>('all');
   protected readonly sort = signal<Sort>('newest');
   protected readonly limit = signal(PAGE_SIZE);
@@ -151,7 +93,8 @@ export class ProductListPage {
   protected pricesOf(p: Product): ItemCardPrice[] {
     const prices: ItemCardPrice[] = [];
     if (p.offerType !== 'rent' && p.salePrice) prices.push({ amount: p.salePrice });
-    if (p.offerType !== 'sale' && p.dailyPrice) prices.push({ amount: p.dailyPrice, unit: 'price.perDay' });
+    if (p.offerType !== 'sale' && p.dailyPrice)
+      prices.push({ amount: p.dailyPrice, unit: 'price.perDay' });
     return prices;
   }
 }

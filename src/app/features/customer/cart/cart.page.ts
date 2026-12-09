@@ -1,10 +1,11 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CartItem, cartItemTotal, CartService } from '../../../core/services/cart.service';
-import { calculateOrderCost, calculateRentalCost } from '../../../core/services/pricing.service';
+import { calculateRentalCost } from '../../../core/services/pricing.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
 import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
@@ -13,7 +14,17 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 /** السلة (شراء + تأجير) مجمّعة حسب الشركة. [الدليل: صفحة 30] */
 @Component({
   selector: 'app-cart-page',
-  imports: [RouterLink, MatButtonModule, MatIconModule, TranslatePipe, MoneyPipe, LocalDatePipe, ImageFallbackDirective, EmptyStateComponent],
+  imports: [
+    RouterLink,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatIconModule,
+    TranslatePipe,
+    MoneyPipe,
+    LocalDatePipe,
+    ImageFallbackDirective,
+    EmptyStateComponent,
+  ],
   template: `
     <section class="container page">
       <h1>{{ 'cart.title' | translate }}</h1>
@@ -32,39 +43,71 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
                 </h2>
                 @for (i of [...g.buy, ...g.rent]; track i.key) {
                   <article class="line">
-                    <img appImageFallback [src]="i.image || 'images/placeholder.svg'" [alt]="i.name" />
+                    <img
+                      appImageFallback
+                      [src]="i.image || 'images/placeholder.svg'"
+                      [alt]="i.name"
+                    />
                     <div>
                       <h3>{{ i.name }}</h3>
                       @if (i.kind === 'rent') {
                         <p class="muted">
-                          {{ 'offer.rent' | translate }} · {{ i.startDate | localDate }} ← {{ i.endDate | localDate }}
-                          ({{ 'cost.days' | translate: { n: days(i) } }})
+                          {{ 'offer.rent' | translate }} · {{ i.startDate | localDate }} ←
+                          {{ i.endDate | localDate }} ({{
+                            'cost.days' | translate: { n: days(i) }
+                          }})
                         </p>
                         <p class="muted">{{ 'cart.rentIncludes' | translate }}</p>
+                        @if (i.setupFee > 0) {
+                          <p class="muted">
+                            {{
+                              'delivery.setupIncludedAmount'
+                                | translate: { fee: (i.setupFee * i.quantity | money) }
+                            }}
+                          </p>
+                        }
                       } @else {
-                        <p class="muted">{{ 'offer.sale' | translate }} · {{ i.unitPrice | money }}</p>
+                        <p class="muted">
+                          {{ 'offer.sale' | translate }} · {{ i.unitPrice | money }}
+                        </p>
+                        @if (i.setupFee > 0) {
+                          <mat-checkbox
+                            [checked]="i.setup"
+                            (change)="cart.setSetup(i.key, $event.checked)"
+                          >
+                            {{
+                              'delivery.setupOptional' | translate: { fee: (i.setupFee | money) }
+                            }}
+                          </mat-checkbox>
+                        }
                       }
                     </div>
                     <div class="line-end">
                       <span class="qty">
-                        <button mat-icon-button (click)="cart.setQuantity(i.key, i.quantity - 1)" [attr.aria-label]="'cart.decrease' | translate">
+                        <button
+                          mat-icon-button
+                          (click)="cart.setQuantity(i.key, i.quantity - 1)"
+                          [attr.aria-label]="'cart.decrease' | translate"
+                        >
                           <mat-icon>remove</mat-icon>
                         </button>
                         <span>{{ i.quantity }}</span>
-                        <button mat-icon-button (click)="cart.setQuantity(i.key, i.quantity + 1)" [attr.aria-label]="'cart.increase' | translate">
+                        <button
+                          mat-icon-button
+                          (click)="cart.setQuantity(i.key, i.quantity + 1)"
+                          [attr.aria-label]="'cart.increase' | translate"
+                        >
                           <mat-icon>add</mat-icon>
                         </button>
                       </span>
                       <span class="amount">{{ total(i) | money }}</span>
-                      <button mat-button class="error" (click)="cart.remove(i.key)">{{ 'common.remove' | translate }}</button>
+                      <button mat-button class="error" (click)="cart.remove(i.key)">
+                        {{ 'common.remove' | translate }}
+                      </button>
                     </div>
                   </article>
                 }
-                @if (g.buy.length) {
-                  <p class="muted note">
-                    {{ 'cart.deliveryOnce' | translate: { fee: (deliveryOf(g.buy) | money) } }}
-                  </p>
-                }
+                <p class="muted note">{{ 'cart.deliveryAtCheckout' | translate }}</p>
               </div>
             }
           </div>
@@ -73,7 +116,9 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
             <h2>{{ 'cost.summary' | translate }}</h2>
             <p class="amount">{{ 'cost.total' | translate }}: {{ cart.total() | money }}</p>
             <p class="muted note">{{ 'cart.splitNote' | translate }}</p>
-            <a mat-flat-button class="full" routerLink="/checkout">{{ 'cart.checkout' | translate }}</a>
+            <a mat-flat-button class="full" routerLink="/checkout">{{
+              'cart.checkout' | translate
+            }}</a>
           </aside>
         </div>
       }
@@ -90,9 +135,5 @@ export class CartPage {
 
   protected days(i: CartItem): number {
     return i.kind === 'rent' ? calculateRentalCost(i.pricing, i.startDate, i.endDate, 1).days : 0;
-  }
-
-  protected deliveryOf(items: CartItem[]): number {
-    return calculateOrderCost(items.filter((i) => i.kind === 'buy')).deliveryFee;
   }
 }

@@ -88,7 +88,10 @@
         <div class="change">
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'chat.requestChange' | translate }}</mat-label>
-            <mat-select [value]="intent()" (selectionChange)="intent.set($event.value)">
+            <mat-select
+              [value]="intent()"
+              (selectionChange)="intent.set($event.value); aiFilled.set(false)"
+            >
               <mat-option [value]="null">{{ 'chat.noChange' | translate }}</mat-option>
               @for (i of intents; track i) {
                 <mat-option [value]="i">{{ 'chat.intentLabel.' + i | translate }}</mat-option>
@@ -123,7 +126,33 @@
               </mat-form-field>
             }
           }
+          @if (analyzing()) {
+            <span class="ai-busy">
+              <mat-spinner diameter="18" />
+              {{ 'ai.thinking' | translate }}
+              <button mat-button type="button" (click)="cancelAnalyze()">
+                {{ 'ai.cancel' | translate }}
+              </button>
+            </span>
+          } @else {
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="!text.value.trim()"
+              (click)="analyze()"
+              [matTooltip]="'ai.chat.analyzeHint' | translate"
+            >
+              <mat-icon>auto_awesome</mat-icon>
+              {{ 'ai.chat.analyze' | translate }}
+            </button>
+          }
         </div>
+        @if (aiFilled()) {
+          <p class="ai-note">
+            <mat-icon>auto_awesome</mat-icon>
+            {{ 'ai.chat.filled' | translate }}
+          </p>
+        }
       }
       <div class="row">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">

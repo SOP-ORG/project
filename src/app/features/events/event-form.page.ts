@@ -16,6 +16,7 @@ import { todayLocal } from '../../core/utils/date.utils';
 import { flowErrorKey } from '../../core/utils/request.utils';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { futureDateValidator, timeRangeValidator } from '../../shared/validators';
+import { scrollToFirstInvalid } from '../../core/utils/form-focus.utils';
 
 /** إنشاء أو تعديل فعالية. البيانات والميزانية للمالك فقط. [الدليل: EventFormPage + ملحق §11.1] */
 @Component({
@@ -124,7 +125,7 @@ import { futureDateValidator, timeRangeValidator } from '../../shared/validators
   styles: `
     .page {
       max-width: 860px;
-      padding-block: 32px 64px;
+      padding-block: var(--space-8) var(--space-16);
     }
   `,
 })
@@ -224,6 +225,7 @@ export class EventFormPage implements OnInit, HasUnsavedChanges {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.toast.error('validation.fixErrors');
+      scrollToFirstInvalid();
       return;
     }
     const v = this.form.getRawValue();

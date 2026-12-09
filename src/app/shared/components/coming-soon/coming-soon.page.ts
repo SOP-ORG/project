@@ -21,7 +21,7 @@ import { TranslatePipe } from '@ngx-translate/core';
   `,
   styles: `
     .placeholder {
-      padding-block: 64px;
+      padding-block: var(--space-16);
       text-align: center;
     }
     .icon {
@@ -32,7 +32,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     }
     .owner {
       display: inline-block;
-      padding: 4px 12px;
+      padding: var(--space-1) var(--space-3);
       border-radius: 999px;
       background: var(--surface);
       border: 1px solid var(--border);

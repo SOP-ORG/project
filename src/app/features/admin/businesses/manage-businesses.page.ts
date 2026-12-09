@@ -54,7 +54,9 @@ type Filter = AccountStatus | 'All';
             @if (u.business?.description) {
               <p class="desc">{{ u.business?.description }}</p>
             }
-            <p class="muted small">{{ 'admin.registeredAt' | translate }} {{ u.createdAt | localDate }}</p>
+            <p class="muted small">
+              {{ 'admin.registeredAt' | translate }} {{ u.createdAt | localDate }}
+            </p>
           </div>
           <div class="side">
             <app-status-badge [status]="u.status" />
@@ -66,7 +68,12 @@ type Filter = AccountStatus | 'All';
                   </button>
                 }
                 @case ('Approved') {
-                  <button mat-stroked-button class="danger" [disabled]="busyId() === u.id" (click)="suspend(u)">
+                  <button
+                    mat-stroked-button
+                    class="danger"
+                    [disabled]="busyId() === u.id"
+                    (click)="suspend(u)"
+                  >
                     {{ 'admin.suspend' | translate }}
                   </button>
                 }
@@ -100,7 +107,9 @@ export class ManageBusinessesPage {
   protected readonly visible = computed(() =>
     this.filter() === 'All' ? this.users() : this.users().filter((u) => u.status === this.filter()),
   );
-  protected readonly pendingCount = computed(() => this.users().filter((u) => u.status === 'Pending').length);
+  protected readonly pendingCount = computed(
+    () => this.users().filter((u) => u.status === 'Pending').length,
+  );
 
   constructor() {
     this.accounts.businesses().subscribe((list) => {

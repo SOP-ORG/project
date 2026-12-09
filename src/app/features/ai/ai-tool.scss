@@ -1,0 +1,217 @@
+// أنماط مشتركة لصفحات أدوات الذكاء الاصطناعي
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--primary);
+  text-decoration: none;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: var(--fs-sm);
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+.controls .narrow {
+  width: 130px;
+}
+.controls .grow {
+  flex: 1;
+  min-width: 240px;
+}
+.busy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+}
+.error {
+  color: var(--danger);
+}
+.warn {
+  color: var(--warning);
+}
+.ok {
+  color: var(--success);
+}
+.panel {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  margin-bottom: var(--space-3);
+}
+.panel h2,
+.panel h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-lg);
+}
+.panel ul,
+.panel ol {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  display: grid;
+  gap: var(--space-1);
+}
+.highlight {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-3);
+}
+.products {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-1) 0 0;
+  display: grid;
+  gap: 2px;
+}
+.products li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.products a {
+  color: var(--primary);
+  text-decoration: none;
+}
+.upload {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--primary);
+  border-radius: var(--radius);
+  color: var(--primary);
+  cursor: pointer;
+}
+textarea.big {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 180px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+table.lines {
+  width: 100%;
+  border-collapse: collapse;
+}
+table.lines td {
+  padding: var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--border);
+}
+table.lines td.num {
+  text-align: end;
+  white-space: nowrap;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.chip {
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  background: var(--neutral-soft);
+  font-size: var(--fs-sm);
+}
+.badge {
+  display: inline-block;
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  font-weight: 600;
+}
+.badge.good {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.badge.risky {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.badge.critical {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+// قوائم فيها إجراء لكل بند (تحويل لمهمة، بحث عن مزوّد)
+.actions-list {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.actions-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  padding-block-end: var(--space-2);
+  border-block-end: 1px solid var(--border);
+}
+.actions-list li > span:first-child {
+  flex: 1 1 200px;
+}
+.added {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--success);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.added mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+// نص العقد مع تمييز التكاليف المخفية والمخاطر
+.marked-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.legend {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--fs-xs);
+}
+.marked {
+  max-height: 420px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  line-height: 2;
+}
+mark {
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: inherit;
+}
+mark.cost {
+  background: var(--warning-soft);
+  box-shadow: inset 0 -2px 0 var(--warning);
+}
+mark.risk {
+  background: var(--danger-soft);
+  box-shadow: inset 0 -2px 0 var(--danger);
+}

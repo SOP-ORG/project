@@ -34,7 +34,7 @@ const product: Product = {
   salePrice: 10,
   dailyPrice: 2,
   deposit: 5,
-  deliveryFee: 3,
+  deliveryCompanyIds: ['d1'],
   earlyReturnFeePercent: 20,
   totalQuantity: 10,
   soldQuantity: 1,

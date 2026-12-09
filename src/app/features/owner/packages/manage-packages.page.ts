@@ -114,7 +114,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
       margin: 0;
     }
     .small {
-      font-size: 0.8rem;
+      font-size: var(--fs-xs);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;

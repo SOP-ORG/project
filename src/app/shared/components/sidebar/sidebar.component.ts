@@ -37,6 +37,17 @@ export const SIDEBAR_ITEMS: Partial<Record<Role, SidebarItem[]>> = {
     { path: '/provider/reports', label: 'sidebar.reports', icon: 'bar_chart' },
     { path: '/provider/profile', label: 'sidebar.profile', icon: 'storefront' },
   ],
+  DeliveryCompany: [
+    { path: '/delivery', label: 'sidebar.home', icon: 'space_dashboard' },
+    { path: '/delivery/requests', label: 'sidebar.deliveryRequests', icon: 'local_shipping' },
+    { path: '/delivery/workers', label: 'sidebar.workers', icon: 'badge' },
+    { path: '/delivery/zones', label: 'sidebar.zones', icon: 'map' },
+    { path: '/delivery/profile', label: 'sidebar.profile', icon: 'storefront' },
+  ],
+  DeliveryWorker: [
+    { path: '/worker', label: 'sidebar.myDeliveries', icon: 'local_shipping' },
+    { path: '/worker/history', label: 'sidebar.deliveryHistory', icon: 'history' },
+  ],
   Admin: [
     { path: '/admin', label: 'sidebar.home', icon: 'space_dashboard' },
     { path: '/admin/users', label: 'sidebar.users', icon: 'group' },

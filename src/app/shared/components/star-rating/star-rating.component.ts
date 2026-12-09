@@ -17,7 +17,7 @@ import { TranslatePipe } from '@ngx-translate/core';
         [attr.aria-label]="'reviews.starsLabel' | translate: { n: value() }"
       >
         @for (s of stars; track s) {
-          <mat-icon [class.on]="s <= rounded()">{{ icon(s) }}</mat-icon>
+          <mat-icon [class.on]="s - 0.5 <= rounded()">{{ icon(s) }}</mat-icon>
         }
       </span>
     } @else {
@@ -49,13 +49,14 @@ import { TranslatePipe } from '@ngx-translate/core';
       vertical-align: middle;
     }
     mat-icon {
-      color: var(--mat-sys-outline);
+      color: var(--muted);
       font-size: var(--star-size, 18px);
       width: var(--star-size, 18px);
       height: var(--star-size, 18px);
     }
     mat-icon.on {
-      color: #f5a623;
+      color: var(--accent);
+      font-variation-settings: 'FILL' 1;
     }
     .pick {
       --star-size: 32px;
@@ -68,7 +69,7 @@ import { TranslatePipe } from '@ngx-translate/core';
       border-radius: 6px;
     }
     button:focus-visible {
-      outline: 2px solid var(--mat-sys-primary);
+      outline: 2px solid var(--primary);
     }
   `,
 })

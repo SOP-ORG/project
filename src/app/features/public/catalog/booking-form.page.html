@@ -1,105 +1,247 @@
-<section class="container page">
+<section class="container detail-page">
   @if (notFound()) {
     <app-empty-state icon="event_busy" message="catalog.notFound">
       <a mat-stroked-button [routerLink]="base()">{{ 'common.back' | translate }}</a>
     </app-empty-state>
   } @else if (service(); as s) {
-    <header class="page-head">
+    <a class="back" [routerLink]="[base(), s.id]"><app-detail-icon name="back" />{{ s.name }}</a>
+    <header class="detail-heading">
       <h1>{{ 'booking.title' | translate: { name: s.name } }}</h1>
-      <p class="muted">
-        {{ 'catalog.workingHours' | translate }}: <span dir="ltr">{{ s.openTime }} – {{ s.closeTime }}</span>
-      </p>
+      <p class="muted">{{ 'detailDesign.requestHelp' | translate }}</p>
     </header>
 
-    <div class="details">
-      <form class="panel" [formGroup]="form" (ngSubmit)="submit()">
-        <div class="two">
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'booking.date' | translate }}</mat-label>
-            <input matInput type="date" [min]="today" formControlName="date" />
-            @if (form.controls.date.invalid) {
-              <mat-error>{{ 'validation.futureDate' | translate: form.controls.date.getError('futureDate') }}</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'booking.guests' | translate }}</mat-label>
-            <input matInput type="number" min="1" formControlName="guests" />
-            @if (form.controls.guests.hasError('minGuests')) {
-              <mat-error>{{ 'validation.minGuests' | translate: form.controls.guests.getError('minGuests') }}</mat-error>
-            } @else if (form.controls.guests.hasError('maxGuests')) {
-              <mat-error>{{ 'validation.maxGuests' | translate: form.controls.guests.getError('maxGuests') }}</mat-error>
-            } @else if (form.controls.guests.invalid) {
-              <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
-            }
-          </mat-form-field>
-        </div>
+    <div class="request-layout">
+      <form id="client-booking-form" class="request-form" [formGroup]="form" (ngSubmit)="submit()">
+        <section class="form-section">
+          <h2><app-detail-icon name="calendar" />{{ 'detailDesign.schedule' | translate }}</h2>
+          <p class="muted">{{ 'detailDesign.scheduleHint' | translate }}</p>
+          <div class="two">
+            <div class="field">
+              <label id="booking-form-date-1-label" for="booking-form-date-1"
+                >{{ 'booking.date' | translate }}
+                <span class="required" aria-hidden="true">*</span></label
+              ><mat-form-field appearance="outline">
+                <input
+                  dir="ltr"
+                  id="booking-form-date-1"
+                  aria-labelledby="booking-form-date-1-label"
+                  matInput
+                  type="date"
+                  [min]="today"
+                  formControlName="date"
+                />
+                @if (form.controls.date.invalid) {
+                  <mat-error>{{
+                    'validation.futureDate' | translate: form.controls.date.getError('futureDate')
+                  }}</mat-error>
+                }
+              </mat-form-field>
+            </div>
+            <div class="field">
+              <label id="booking-form-guests-2-label" for="booking-form-guests-2"
+                >{{ 'booking.guests' | translate }}
+                <span class="required" aria-hidden="true">*</span></label
+              ><mat-form-field appearance="outline">
+                <input
+                  dir="ltr"
+                  id="booking-form-guests-2"
+                  aria-labelledby="booking-form-guests-2-label"
+                  matInput
+                  type="number"
+                  min="1"
+                  formControlName="guests"
+                />
+                @if (form.controls.guests.hasError('minGuests')) {
+                  <mat-error>{{
+                    'validation.minGuests' | translate: form.controls.guests.getError('minGuests')
+                  }}</mat-error>
+                } @else if (form.controls.guests.hasError('maxGuests')) {
+                  <mat-error>{{
+                    'validation.maxGuests' | translate: form.controls.guests.getError('maxGuests')
+                  }}</mat-error>
+                } @else if (form.controls.guests.invalid) {
+                  <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
+                }
+              </mat-form-field>
+            </div>
+          </div>
 
-        <div class="two">
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'booking.startTime' | translate }}</mat-label>
-            <input matInput type="time" step="1800" formControlName="startTime" />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'booking.endTime' | translate }}</mat-label>
-            <input matInput type="time" step="1800" formControlName="endTime" />
-          </mat-form-field>
-        </div>
-        @if (form.hasError('timeRange')) {
-          <p class="error">{{ 'validation.timeRange' | translate }}</p>
-        } @else if (form.hasError('outsideWorkingHours')) {
-          <p class="error">{{ 'validation.outsideWorkingHours' | translate: form.getError('outsideWorkingHours') }}</p>
-        } @else if (slotProblem(); as problem) {
-          <p class="error">{{ problem | translate }}</p>
-        } @else {
-          <p class="available">{{ 'booking.slotFree' | translate }}</p>
-        }
+          <div class="two">
+            <div class="field">
+              <label id="booking-form-startTime-3-label" for="booking-form-startTime-3"
+                >{{ 'booking.startTime' | translate }}
+                <span class="required" aria-hidden="true">*</span></label
+              ><mat-form-field appearance="outline">
+                <input
+                  dir="ltr"
+                  id="booking-form-startTime-3"
+                  aria-labelledby="booking-form-startTime-3-label"
+                  matInput
+                  type="time"
+                  step="1800"
+                  formControlName="startTime"
+                />
+              </mat-form-field>
+            </div>
+            <div class="field">
+              <label id="booking-form-endTime-4-label" for="booking-form-endTime-4"
+                >{{ 'booking.endTime' | translate }}
+                <span class="required" aria-hidden="true">*</span></label
+              ><mat-form-field appearance="outline">
+                <input
+                  dir="ltr"
+                  id="booking-form-endTime-4"
+                  aria-labelledby="booking-form-endTime-4-label"
+                  matInput
+                  type="time"
+                  step="1800"
+                  formControlName="endTime"
+                />
+              </mat-form-field>
+            </div>
+          </div>
+          @if (form.hasError('timeRange')) {
+            <p class="error" role="alert">{{ 'validation.timeRange' | translate }}</p>
+          } @else if (form.hasError('outsideWorkingHours')) {
+            <p class="error" role="alert">
+              {{
+                'validation.outsideWorkingHours' | translate: form.getError('outsideWorkingHours')
+              }}
+            </p>
+          } @else if (slotProblem(); as problem) {
+            <p class="error" role="alert">{{ problem | translate }}</p>
+          } @else {
+            <p class="available" role="status">{{ 'booking.slotFree' | translate }}</p>
+          }
+        </section>
+        <section class="form-section">
+          <h2><app-detail-icon name="settings" />{{ 'detailDesign.preferences' | translate }}</h2>
+          <p class="muted">{{ 'detailDesign.preferencesHint' | translate }}</p>
+          @if (s.tiers.length) {
+            <div class="field">
+              <label id="booking-form-tierName-5-label" for="booking-form-tierName-5">{{
+                'catalog.tiers' | translate
+              }}</label
+              ><mat-form-field appearance="outline">
+                <mat-select
+                  id="booking-form-tierName-5"
+                  aria-labelledby="booking-form-tierName-5-label"
+                  formControlName="tierName"
+                >
+                  <mat-option value="">{{ 'booking.noTier' | translate }}</mat-option>
+                  @for (t of s.tiers; track t.name) {
+                    <mat-option [value]="t.name">{{ t.name }} — {{ t.price | money }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+          }
+          @if (s.menu?.length) {
+            <div class="field">
+              <label id="booking-form-menuName-6-label" for="booking-form-menuName-6">{{
+                'catalog.menu' | translate
+              }}</label
+              ><mat-form-field appearance="outline">
+                <mat-select
+                  id="booking-form-menuName-6"
+                  aria-labelledby="booking-form-menuName-6-label"
+                  formControlName="menuName"
+                >
+                  <mat-option value="">{{ 'booking.defaultMenu' | translate }}</mat-option>
+                  @for (m of s.menu; track m.name) {
+                    <mat-option [value]="m.name"
+                      >{{ m.name }} — {{ m.pricePerPerson | money }}</mat-option
+                    >
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+          }
 
-        @if (s.tiers.length) {
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'catalog.tiers' | translate }}</mat-label>
-            <mat-select formControlName="tierName">
-              <mat-option value="">{{ 'booking.noTier' | translate }}</mat-option>
-              @for (t of s.tiers; track t.name) {
-                <mat-option [value]="t.name">{{ t.name }} — {{ t.price | money }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-        }
-        @if (s.menu?.length) {
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'catalog.menu' | translate }}</mat-label>
-            <mat-select formControlName="menuName">
-              <mat-option value="">{{ 'booking.defaultMenu' | translate }}</mat-option>
-              @for (m of s.menu; track m.name) {
-                <mat-option [value]="m.name">{{ m.name }} — {{ m.pricePerPerson | money }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-        }
-
-        @if (s.type !== 'venue') {
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'booking.location' | translate }}</mat-label>
-            <input matInput formControlName="location" />
-          </mat-form-field>
-        }
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'booking.notes' | translate }}</mat-label>
-          <textarea matInput rows="3" formControlName="notes"></textarea>
-        </mat-form-field>
-
-        <button mat-flat-button type="submit" [disabled]="saving() || form.invalid || !!slotProblem()">
-          <mat-icon>send</mat-icon>{{ 'booking.send' | translate }}
-        </button>
-        <p class="muted small">{{ 'booking.noPaymentYet' | translate }}</p>
+          @if (s.type !== 'venue') {
+            <div class="field">
+              <label id="booking-form-location-7-label" for="booking-form-location-7">{{
+                'booking.location' | translate
+              }}</label
+              ><mat-form-field appearance="outline">
+                <input
+                  [placeholder]="'detailDesign.example_location' | translate"
+                  id="booking-form-location-7"
+                  aria-labelledby="booking-form-location-7-label"
+                  matInput
+                  formControlName="location"
+                />
+              </mat-form-field>
+            </div>
+          }
+          <div class="field">
+            <label id="booking-form-notes-8-label" for="booking-form-notes-8">{{
+              'booking.notes' | translate
+            }}</label
+            ><mat-form-field appearance="outline">
+              <textarea
+                [placeholder]="'detailDesign.example_notes' | translate"
+                id="booking-form-notes-8"
+                aria-labelledby="booking-form-notes-8-label"
+                matInput
+                rows="3"
+                formControlName="notes"
+              ></textarea>
+            </mat-form-field>
+          </div>
+        </section>
       </form>
 
-      <aside class="panel">
+      <aside class="request-summary">
+        <div class="summary-item">
+          <img appImageFallback [src]="s.images[0] || 'images/placeholder.svg'" alt="" />
+          <div>
+            <strong>{{ s.name }}</strong
+            ><span
+              >{{ 'catalog.workingHours' | translate }}:
+              <bdi>{{ s.openTime }} – {{ s.closeTime }}</bdi></span
+            >
+          </div>
+        </div>
+        <dl class="selection-summary">
+          @if (form.controls.date.valid && form.controls.date.value) {
+            <div>
+              <dt>{{ 'booking.date' | translate }}</dt>
+              <dd>{{ form.controls.date.value | localDate }}</dd>
+            </div>
+          }
+          <div>
+            <dt>{{ 'booking.guests' | translate }}</dt>
+            <dd>{{ form.controls.guests.value }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'detailDesign.timeSlot' | translate }}</dt>
+            <dd>
+              <bdi>{{ form.controls.startTime.value }} – {{ form.controls.endTime.value }}</bdi>
+            </dd>
+          </div>
+        </dl>
         <h2>{{ 'cost.summary' | translate }}</h2>
         @if (cost(); as c) {
           <app-cost-breakdown [rows]="costRows()" [total]="c.total" />
         }
+        <button
+          form="client-booking-form"
+          class="submit"
+          mat-flat-button
+          type="submit"
+          [disabled]="saving() || form.invalid || !!slotProblem()"
+        >
+          <app-detail-icon name="send" />{{
+            (saving() ? 'common.loading' : 'booking.send') | translate
+          }}
+        </button>
+        <p class="next-step">
+          <app-detail-icon name="info" /><span>{{ 'booking.noPaymentYet' | translate }}</span>
+        </p>
       </aside>
     </div>
+  } @else {
+    <div class="loading" role="status" aria-busy="true">{{ 'common.loading' | translate }}</div>
   }
 </section>

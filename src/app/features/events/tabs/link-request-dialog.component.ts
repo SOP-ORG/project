@@ -63,14 +63,14 @@ export interface LinkDialogData {
   styles: `
     .list {
       display: grid;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .label {
       display: block;
       font-weight: 500;
     }
     .small {
-      font-size: 0.8rem;
+      font-size: var(--fs-xs);
     }
   `,
 })

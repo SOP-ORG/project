@@ -9,6 +9,12 @@
       <a mat-button [routerLink]="listLink()">{{ 'common.cancel' | translate }}</a>
     </header>
 
+    <app-package-builder
+      [candidates]="aiCandidates()"
+      [eventType]="form.controls.eventType.value"
+      [attendees]="form.controls.attendees.value"
+      (apply)="applyAiDraft($event)"
+    />
     <fieldset>
       <legend>{{ 'listing.basics' | translate }}</legend>
       <mat-form-field appearance="outline" class="wide">

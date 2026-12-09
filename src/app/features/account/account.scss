@@ -1,0 +1,108 @@
+.muted {
+  color: var(--muted);
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--primary);
+  text-decoration: none;
+}
+.narrow {
+  max-width: 680px;
+}
+form {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--space-2);
+}
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+.tile {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--card-pad);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow: var(--highlight), var(--shadow);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+  color: var(--text);
+  text-decoration: none;
+}
+.tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--highlight), var(--shadow-lg);
+}
+// أيقونة داخل مربع برتقالي متدرّج (لمسة حيوية)
+.tile mat-icon {
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+  box-sizing: border-box;
+  font-size: 24px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-grad);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-sm);
+}
+.card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--card-pad);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow: var(--highlight), var(--shadow);
+}
+.card .grow {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.list {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--neutral-soft);
+}
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}

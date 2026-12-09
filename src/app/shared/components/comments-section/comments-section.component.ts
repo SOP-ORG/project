@@ -37,33 +37,41 @@ import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
     TranslatePipe,
     TimeAgoPipe,
   ],
+  styleUrl: '../feedback.scss',
   template: `
-    <section class="comments" [attr.aria-labelledby]="'comments-' + targetId()">
-      <h2 [id]="'comments-' + targetId()">
-        {{ 'comments.title' | translate }}
+    <section [attr.aria-labelledby]="'comments-' + targetId()">
+      <header class="fb-head">
+        <span class="fb-icon"><mat-icon>forum</mat-icon></span>
+        <h2 [id]="'comments-' + targetId()">{{ 'comments.title' | translate }}</h2>
         @if (total()) {
-          <span class="muted">({{ total() }})</span>
+          <span class="count">{{ total() }}</span>
         }
-      </h2>
+      </header>
 
-      @if (me()) {
-        <form class="new" (ngSubmit)="post()">
+      @if (me(); as u) {
+        <form class="new" (submit)="$event.preventDefault(); post()">
+          <span class="avatar">{{ u.fullName.charAt(0) }}</span>
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
             <mat-label>{{ 'comments.placeholder' | translate }}</mat-label>
             <textarea matInput rows="2" [formControl]="text" [maxlength]="max"></textarea>
+            <mat-hint align="end">{{ text.value.length }} / {{ max }}</mat-hint>
           </mat-form-field>
-          <button mat-flat-button type="submit" [disabled]="text.invalid || busy()">
-            {{ 'comments.post' | translate }}
+          <button mat-flat-button type="submit" class="send" [disabled]="text.invalid || busy()">
+            <mat-icon class="flip">send</mat-icon>{{ 'comments.post' | translate }}
           </button>
         </form>
       } @else {
-        <p class="muted">
-          <a routerLink="/login">{{ 'comments.loginToComment' | translate }}</a>
-        </p>
+        <div class="login">
+          <mat-icon>lock_person</mat-icon>
+          <span>{{ 'comments.beFirst' | translate }}</span>
+          <a mat-stroked-button routerLink="/login">{{ 'comments.loginToComment' | translate }}</a>
+        </div>
       }
 
       @if (failed()) {
-        <p class="muted">{{ 'comments.unavailable' | translate }}</p>
+        <div class="fb-empty">
+          <mat-icon>cloud_off</mat-icon><span>{{ 'comments.unavailable' | translate }}</span>
+        </div>
       } @else {
         <ul class="list">
           @for (node of tree(); track node.comment.id) {
@@ -71,69 +79,90 @@ import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
               <ng-container
                 *ngTemplateOutlet="item; context: { $implicit: node.comment, root: node.comment }"
               />
-              @if (node.replies.length) {
+              @if (node.replies.length || replyTo() === node.comment.id) {
                 <ul class="replies">
                   @for (r of node.replies; track r.id) {
                     <li>
                       <ng-container
-                        *ngTemplateOutlet="item; context: { $implicit: r, root: node.comment }"
+                        *ngTemplateOutlet="
+                          item;
+                          context: { $implicit: r, root: node.comment, sm: true }
+                        "
                       />
+                    </li>
+                  }
+                  @if (replyTo() === node.comment.id) {
+                    <li>
+                      <form
+                        class="new reply"
+                        (submit)="$event.preventDefault(); post(node.comment.id)"
+                      >
+                        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
+                          <mat-label>{{ 'comments.replyPlaceholder' | translate }}</mat-label>
+                          <textarea
+                            matInput
+                            rows="1"
+                            [formControl]="replyText"
+                            [maxlength]="max"
+                          ></textarea>
+                        </mat-form-field>
+                        <div class="reply-actions">
+                          <button mat-button type="button" (click)="replyTo.set(null)">
+                            {{ 'common.cancel' | translate }}
+                          </button>
+                          <button
+                            mat-flat-button
+                            type="submit"
+                            [disabled]="replyText.invalid || busy()"
+                          >
+                            {{ 'comments.reply' | translate }}
+                          </button>
+                        </div>
+                      </form>
                     </li>
                   }
                 </ul>
               }
-              @if (replyTo() === node.comment.id) {
-                <form class="new reply" (ngSubmit)="post(node.comment.id)">
-                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
-                    <mat-label>{{ 'comments.replyPlaceholder' | translate }}</mat-label>
-                    <textarea
-                      matInput
-                      rows="1"
-                      [formControl]="replyText"
-                      [maxlength]="max"
-                    ></textarea>
-                  </mat-form-field>
-                  <button mat-flat-button type="submit" [disabled]="replyText.invalid || busy()">
-                    {{ 'comments.reply' | translate }}
-                  </button>
-                  <button mat-button type="button" (click)="replyTo.set(null)">
-                    {{ 'common.cancel' | translate }}
-                  </button>
-                </form>
-              }
             </li>
           } @empty {
-            <p class="muted">{{ 'comments.none' | translate }}</p>
+            <li class="fb-empty">
+              <mat-icon>chat_bubble_outline</mat-icon><span>{{ 'comments.none' | translate }}</span>
+            </li>
           }
         </ul>
       }
 
-      <ng-template #item let-c let-root="root">
-        <div class="comment">
-          <div class="head">
-            <strong>{{ c.userName }}</strong>
-            <span class="muted small">{{ c.createdAt | timeAgo }}</span>
-          </div>
-          <p>{{ c.text }}</p>
-          <div class="actions">
-            <button
-              mat-button
-              type="button"
-              [disabled]="!me()"
-              [class.liked]="liked(c)"
-              [attr.aria-pressed]="liked(c)"
-              (click)="like(c)"
-            >
-              <mat-icon>{{ liked(c) ? 'favorite' : 'favorite_border' }}</mat-icon>
-              {{ c.likes?.length || 0 }}
-            </button>
-            @if (me()) {
-              <button mat-button type="button" (click)="openReply(root.id)">
-                <mat-icon>reply</mat-icon>{{ 'comments.reply' | translate }}
+      <ng-template #item let-c let-root="root" let-sm="sm">
+        <article class="comment">
+          <span class="avatar" [class.sm]="sm">{{ c.userName?.charAt(0) || '؟' }}</span>
+          <div class="main">
+            <div class="bubble">
+              <div class="head">
+                <strong>{{ c.userName }}</strong>
+                <span class="time">{{ c.createdAt | timeAgo }}</span>
+              </div>
+              <p>{{ c.text }}</p>
+            </div>
+            <div class="actions">
+              <button
+                type="button"
+                class="act"
+                [disabled]="!me()"
+                [class.liked]="liked(c)"
+                [attr.aria-pressed]="liked(c)"
+                (click)="like(c)"
+              >
+                <mat-icon [class.fill]="liked(c)">favorite</mat-icon>
+                {{ c.likes?.length || 0 }}
               </button>
-            }
+              @if (me()) {
+                <button type="button" class="act" (click)="openReply(root.id)">
+                  <mat-icon>reply</mat-icon>{{ 'comments.reply' | translate }}
+                </button>
+              }
+            </div>
           </div>
-        </div>
+        </article>
       </ng-template>
     </section>
   `,
@@ -141,48 +170,152 @@ import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
     .new {
       display: flex;
       align-items: flex-start;
-      gap: 8px;
-      margin-block-end: 16px;
+      gap: var(--space-3);
+      margin-block-end: var(--space-5);
     }
     .grow {
       flex: 1;
+      min-width: 0;
+    }
+    .send {
+      height: 44px;
+      margin-block-start: 6px;
+    }
+    .send mat-icon {
+      margin-inline-end: var(--space-1);
+    }
+    .login {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2) var(--space-3);
+      margin-block-end: var(--space-5);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius);
+      background: var(--primary-soft);
+      color: var(--accent-strong);
+      font-size: var(--fs-sm);
+    }
+    .login span {
+      flex: 1 1 160px;
     }
     .list,
     .replies {
-      list-style: none;
-      padding: 0;
-      margin: 0;
       display: grid;
-      gap: 12px;
+      gap: var(--space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
     }
+    /* خيط الردود: خط عمودي يربطها بالتعليق الأصلي */
     .replies {
-      margin-block-start: 8px;
-      padding-inline-start: 24px;
-      border-inline-start: 2px solid var(--mat-sys-outline-variant);
+      gap: var(--space-3);
+      margin-block-start: var(--space-3);
+      margin-inline-start: 19px;
+      padding-inline-start: var(--space-5);
+      border-inline-start: 2px solid var(--border);
     }
     .reply {
-      margin: 8px 0 0;
-      padding-inline-start: 24px;
+      flex-wrap: wrap;
+      margin: 0;
+    }
+    .reply-actions {
+      display: flex;
+      gap: var(--space-2);
+      margin-inline-start: auto;
+    }
+    .comment {
+      display: flex;
+      gap: var(--space-3);
+    }
+    .main {
+      flex: 1;
+      min-width: 0;
+    }
+    .bubble {
+      padding: var(--space-3) var(--space-4);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      border-start-start-radius: 4px;
+      background: var(--surface-strong);
     }
     .head {
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
-      gap: 8px;
+      justify-content: space-between;
+      gap: 0 var(--space-2);
+    }
+    .head strong {
+      font-size: var(--fs-sm);
+    }
+    .time {
+      color: var(--muted);
+      font-size: var(--fs-2xs);
     }
     .comment p {
-      margin: 4px 0;
+      margin: var(--space-1) 0 0;
+      font-size: var(--fs-sm);
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
     .actions {
       display: flex;
+      gap: var(--space-1);
+      margin-block-start: var(--space-1);
+      padding-inline-start: var(--space-2);
+    }
+    .act {
+      display: inline-flex;
+      align-items: center;
       gap: 4px;
+      height: 28px;
+      padding-inline: var(--space-2);
+      border: 0;
+      border-radius: 999px;
+      background: none;
+      color: var(--muted);
+      font: inherit;
+      font-size: var(--fs-xs);
+      font-weight: 600;
+      cursor: pointer;
     }
-    .liked mat-icon {
-      color: #e53935;
+    .act:hover:not(:disabled) {
+      background: var(--neutral-soft);
+      color: var(--text);
     }
-    .small {
-      font-size: 12px;
+    .act:disabled {
+      cursor: default;
+    }
+    .act mat-icon {
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
+    }
+    .liked {
+      color: var(--danger);
+    }
+    /* على عرض المكوّن لا الشاشة: في صفحة التفاصيل يكون عموداً ضيقاً على شاشة واسعة */
+    @container (max-width: 480px) {
+      .new {
+        flex-wrap: wrap;
+      }
+      .new > .avatar {
+        display: none;
+      }
+      .send {
+        width: 100%;
+        margin: 0;
+      }
+      .replies {
+        margin-inline-start: var(--space-2);
+        padding-inline-start: var(--space-3);
+      }
+    }
+    /* داخل صفحة التفاصيل الجديدة (عمود في شبكة): لا يتجاوز عرض العمود */
+    :host-context(.detail-page) {
+      display: block;
+      min-width: 0;
     }
   `,
 })

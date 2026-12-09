@@ -1,9 +1,11 @@
+import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
+import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
+import { DetailIconComponent } from '../../../shared/components/detail-icon/detail-icon.component';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
@@ -56,20 +58,22 @@ function halfHourSteps(start: string, end: string, perHour: boolean): string | n
 @Component({
   selector: 'app-booking-form-page',
   imports: [
+    LocalDatePipe,
+    ImageFallbackDirective,
+    DetailIconComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatIconModule,
     TranslatePipe,
     MoneyPipe,
     CostBreakdownComponent,
     EmptyStateComponent,
   ],
   templateUrl: './booking-form.page.html',
-  styleUrl: './catalog.scss',
+  styleUrls: ['../detail-page.scss', '../detail-fields.scss', '../request-form.scss'],
 })
 export class BookingFormPage implements OnInit {
   private readonly fb = inject(FormBuilder).nonNullable;

@@ -101,31 +101,31 @@ interface Row {
   styles: `
     .page {
       max-width: 1040px;
-      padding-block: 32px 64px;
+      padding-block: var(--space-8) var(--space-16);
     }
     .head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-block-end: 24px;
+      gap: var(--space-3);
+      margin-block-end: var(--space-6);
     }
     h1 {
       margin: 0;
-      font-size: 1.6rem;
+      font-size: var(--fs-3xl);
     }
     h2 {
-      margin: 32px 0 12px;
-      font-size: 1.1rem;
+      margin: var(--space-8) 0 var(--space-3);
+      font-size: var(--fs-lg);
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+      gap: var(--space-4);
     }
     .card {
       display: block;
-      padding: 18px 20px;
+      padding: var(--space-5);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--bg);
@@ -140,31 +140,31 @@ interface Row {
     .top {
       display: flex;
       justify-content: space-between;
-      gap: 8px;
-      font-size: 0.8rem;
+      gap: var(--space-2);
+      font-size: var(--fs-xs);
     }
     .type {
       color: var(--primary);
       font-weight: 600;
     }
     .role {
-      padding: 0 8px;
+      padding: 0 var(--space-2);
       border: 1px solid var(--border);
       border-radius: 999px;
     }
     h3 {
-      margin: 8px 0 4px;
-      font-size: 1.1rem;
+      margin: var(--space-2) 0 var(--space-1);
+      font-size: var(--fs-lg);
     }
     p {
       margin: 2px 0;
     }
     .small {
-      font-size: 0.85rem;
+      font-size: var(--fs-sm);
     }
     .progress {
       height: 6px;
-      margin-block: 12px 4px;
+      margin-block: var(--space-3) var(--space-1);
       border-radius: 999px;
       background: var(--border);
       overflow: hidden;

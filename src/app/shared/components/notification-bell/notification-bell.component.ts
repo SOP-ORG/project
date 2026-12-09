@@ -5,35 +5,13 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { AppNotification, NotificationType } from '../../../core/models';
+import { AppNotification } from '../../../core/models';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationFeedService } from '../../../core/services/notification-feed.service';
+import { notificationIcon } from '../../../core/utils/notification.utils';
 import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
-
-/** أيقونة لكل نوع إشعار. */
-const ICONS: Partial<Record<NotificationType, string>> = {
-  RequestReceived: 'inbox',
-  RequestApproved: 'check_circle',
-  RequestRejected: 'cancel',
-  RequestCancelled: 'cancel',
-  PaymentDue: 'payments',
-  PaymentReceived: 'paid',
-  Expired: 'timer_off',
-  Delivered: 'local_shipping',
-  DeliveryDue: 'local_shipping',
-  ReturnDue: 'event_busy',
-  ReturnRequested: 'assignment_return',
-  Returned: 'assignment_returned',
-  RefundIssued: 'currency_exchange',
-  NewMessage: 'chat',
-  ChangeProposed: 'edit_calendar',
-  ChangeApplied: 'event_available',
-  AccountApproved: 'verified_user',
-  AccountSuspended: 'block',
-  NewBusinessPending: 'store',
-};
 
 /**
  * الجرس: عدّاد غير المقروء، وآخر الإشعارات بلغة المستخدم الحالية.
@@ -48,6 +26,7 @@ const ICONS: Partial<Record<NotificationType, string>> = {
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
+    RouterLink,
     TranslatePipe,
     TimeAgoPipe,
   ],
@@ -88,6 +67,11 @@ const ICONS: Partial<Record<NotificationType, string>> = {
         } @empty {
           <p class="empty">{{ 'notificationsUi.none' | translate }}</p>
         }
+        <mat-divider />
+        <a mat-menu-item routerLink="/me/notifications">
+          <mat-icon>list</mat-icon>
+          <span>{{ 'notificationsUi.viewAll' | translate }}</span>
+        </a>
       </mat-menu>
     }
   `,
@@ -96,17 +80,17 @@ const ICONS: Partial<Record<NotificationType, string>> = {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 4px 8px 4px 16px;
+      gap: var(--space-2);
+      padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
     }
     .item {
       height: auto;
       min-height: 64px;
       align-items: flex-start;
-      padding-block: 8px;
+      padding-block: var(--space-2);
     }
     .item.unread {
-      background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+      background: var(--primary-soft);
     }
     .text {
       display: grid;
@@ -118,16 +102,16 @@ const ICONS: Partial<Record<NotificationType, string>> = {
       font-weight: 600;
     }
     .body {
-      font-size: 13px;
+      font-size: var(--fs-xs);
     }
     .time {
-      font-size: 12px;
-      color: var(--mat-sys-on-surface-variant);
+      font-size: var(--fs-2xs);
+      color: var(--muted);
     }
     .empty {
-      padding: 16px;
+      padding: var(--space-4);
       margin: 0;
-      color: var(--mat-sys-on-surface-variant);
+      color: var(--muted);
     }
   `,
 })
@@ -139,7 +123,7 @@ export class NotificationBellComponent {
   protected readonly latest = computed(() => this.feed.items().slice(0, 15));
 
   protected icon(n: AppNotification): string {
-    return ICONS[n.type] ?? 'notifications';
+    return notificationIcon(n.type);
   }
 
   protected open(n: AppNotification): void {

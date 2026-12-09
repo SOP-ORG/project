@@ -73,6 +73,9 @@ import { EventContext } from './event-context';
             }
             @if (ctx.can('manage')) {
               <div class="actions">
+                <a mat-stroked-button routerLink="/ai/analyzer" [queryParams]="{ event: e.id }"
+                  ><mat-icon>insights</mat-icon>{{ 'ai.entry.analyzeEvent' | translate }}</a
+                >
                 <a mat-stroked-button [routerLink]="['/events', e.id, 'edit']"
                   ><mat-icon>edit</mat-icon>{{ 'listing.edit' | translate }}</a
                 >
@@ -108,30 +111,30 @@ import { EventContext } from './event-context';
   styles: `
     .page {
       max-width: 1040px;
-      padding-block: 24px 64px;
+      padding-block: var(--space-6) var(--space-16);
     }
     .back {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      margin-block-end: 12px;
+      gap: var(--space-1);
+      margin-block-end: var(--space-3);
     }
     .hero {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 16px;
-      margin-block-end: 16px;
+      gap: var(--space-4);
+      margin-block-end: var(--space-4);
     }
     .type {
       margin: 0;
       color: var(--primary);
-      font-size: 0.85rem;
+      font-size: var(--fs-sm);
       font-weight: 600;
     }
     h1 {
-      margin: 4px 0;
-      font-size: 1.7rem;
+      margin: var(--space-1) 0;
+      font-size: var(--fs-3xl);
     }
     p {
       margin: 0;
@@ -140,17 +143,17 @@ import { EventContext } from './event-context';
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      gap: 6px;
+      gap: var(--space-2);
     }
     .count strong {
-      font-size: 1.6rem;
+      font-size: var(--fs-3xl);
     }
     .small {
-      font-size: 0.85rem;
+      font-size: var(--fs-sm);
     }
     .actions {
       display: flex;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .danger {
       color: var(--danger);
@@ -159,7 +162,7 @@ import { EventContext } from './event-context';
       margin-inline-end: 6px;
     }
     .tab {
-      padding-block: 24px;
+      padding-block: var(--space-6);
     }
     @media (max-width: 600px) {
       .side {

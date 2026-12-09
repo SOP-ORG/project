@@ -10,8 +10,17 @@ const serviceForm = () => import('./services/service-form.page').then((m) => m.S
 
 /** لوحة مزوّد الخدمة (/provider). الرقم = العضو المسؤول حسب الدليل. */
 export const PROVIDER_ROUTES: Routes = [
-  soon('', 7, { pathMatch: 'full' }),
-  soon('profile', 2),
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('../owner/business-home.page').then((m) => m.BusinessHomePage),
+  },
+  {
+    path: 'profile',
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () =>
+      import('../owner/business-profile.page').then((m) => m.BusinessProfilePage),
+  },
   {
     path: 'services',
     loadComponent: () =>
@@ -27,12 +36,20 @@ export const PROVIDER_ROUTES: Routes = [
   { path: 'packages/new', loadComponent: packageForm, canDeactivate: [unsavedChangesGuard] },
   { path: 'packages/:id/edit', loadComponent: packageForm, canDeactivate: [unsavedChangesGuard] },
   { path: 'bookings', data: { kind: 'booking', perspective: 'owner' }, loadComponent: requestList },
-  soon('calendar', 4),
+  {
+    path: 'calendar',
+    loadComponent: () =>
+      import('../owner/availability-calendar.page').then((m) => m.AvailabilityCalendarPage),
+  },
   {
     path: 'rfqs',
     loadComponent: () => import('../rfq/open-rfqs.page').then((m) => m.OpenRfqsPage),
   },
   { path: 'messages', loadComponent: inbox },
-  soon('reports', 7),
+  {
+    path: 'reports',
+    loadComponent: () =>
+      import('../owner/business-reports.page').then((m) => m.BusinessReportsPage),
+  },
   soon('**', 1),
 ];

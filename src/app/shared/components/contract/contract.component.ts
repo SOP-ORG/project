@@ -77,11 +77,11 @@ import { SignaturePadComponent } from '../signature-pad/signature-pad.component'
     .terms {
       display: grid;
       grid-template-columns: auto 1fr;
-      gap: 4px 16px;
-      margin: 0 0 12px;
+      gap: var(--space-1) var(--space-4);
+      margin: 0 0 var(--space-3);
     }
     dt {
-      color: var(--mat-sys-on-surface-variant);
+      color: var(--muted);
     }
     dd {
       margin: 0;
@@ -91,19 +91,19 @@ import { SignaturePadComponent } from '../signature-pad/signature-pad.component'
     }
     .sigs {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+      gap: var(--space-4);
     }
     h3 {
-      font-size: 14px;
-      margin: 8px 0;
+      font-size: var(--fs-sm);
+      margin: var(--space-2) 0;
     }
     .sigs img {
       max-width: 100%;
       height: 100px;
       object-fit: contain;
       background: #fff;
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
     }
   `,
 })

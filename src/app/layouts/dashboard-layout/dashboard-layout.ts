@@ -23,6 +23,8 @@ import { UserMenuComponent } from '../../shared/components/user-menu/user-menu.c
 const PANEL_TITLE: Partial<Record<Role, string>> = {
   Company: 'sidebar.companyPanel',
   ServiceProvider: 'sidebar.providerPanel',
+  DeliveryCompany: 'sidebar.deliveryPanel',
+  DeliveryWorker: 'sidebar.workerPanel',
   Admin: 'sidebar.adminPanel',
 };
 

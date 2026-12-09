@@ -16,12 +16,18 @@ import { SubmittedState } from './checkout.page';
       <p>{{ 'checkout.submittedBody' | translate }}</p>
       <div class="actions">
         @if (state.orders) {
-          <a mat-flat-button routerLink="/me/orders">{{ 'checkout.viewOrders' | translate: { n: state.orders } }}</a>
+          <a mat-flat-button routerLink="/me/orders">{{
+            'checkout.viewOrders' | translate: { n: state.orders }
+          }}</a>
         }
         @if (state.rentals) {
-          <a mat-flat-button routerLink="/me/rentals">{{ 'checkout.viewRentals' | translate: { n: state.rentals } }}</a>
+          <a mat-flat-button routerLink="/me/rentals">{{
+            'checkout.viewRentals' | translate: { n: state.rentals }
+          }}</a>
         }
-        <a mat-stroked-button routerLink="/products">{{ 'checkout.continueShopping' | translate }}</a>
+        <a mat-stroked-button routerLink="/products">{{
+          'checkout.continueShopping' | translate
+        }}</a>
       </div>
     </section>
   `,

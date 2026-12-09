@@ -1,4 +1,9 @@
 {
+  "/api/paypal/**": {
+    "target": "http://127.0.0.1:3001",
+    "secure": false,
+    "changeOrigin": true
+  },
   "/facepp": {
     "target": "https://api-us.faceplusplus.com",
     "secure": true,

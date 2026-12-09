@@ -81,15 +81,15 @@ interface Draft {
   `,
   styles: `
     .target {
-      padding-block: 12px;
-      border-block-end: 1px solid var(--mat-sys-outline-variant);
+      padding-block: var(--space-3);
+      border-block-end: 1px solid var(--border);
       display: grid;
-      gap: 8px;
+      gap: var(--space-2);
       justify-items: start;
     }
     h3 {
       margin: 0;
-      font-size: 15px;
+      font-size: var(--fs-md);
     }
     .full {
       width: 100%;
@@ -97,7 +97,7 @@ interface Draft {
     .ok {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--space-2);
       margin: 0;
       color: var(--success);
     }

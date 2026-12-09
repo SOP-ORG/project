@@ -13,6 +13,7 @@ import {
   toArray,
 } from 'rxjs';
 import {
+  Address,
   Booking,
   ConditionCheck,
   Order,
@@ -22,6 +23,7 @@ import {
   RequestStatus,
 } from '../models';
 import { hoursUntil, nowIso, todayLocal } from '../utils/date.utils';
+import { commonCompanyIds } from '../utils/delivery.utils';
 import { roundMoney } from '../utils/money.utils';
 import { isPaymentOverdue } from '../utils/status.utils';
 import {
@@ -64,6 +66,9 @@ export const MIN_PAYMENT_WINDOW_HOURS = 1;
 export const AUTO_COMPLETE_DAYS = 3;
 
 /** المهلة الفعلية = أقرب الوقتين: المدة المختارة أو لحظة البداية. [ملحق §6.2] */
+/** مهلة دفع طلب الشراء الذي لا ينتظر موافقة. */
+export const ORDER_PAYMENT_HOURS = 24;
+
 export function computePaymentDeadline(
   start: Date | null,
   hours: number,
@@ -98,6 +103,13 @@ export function lazyTransitionFor(
   }
   return null;
 }
+
+/** عرض التوصيل لرحلة: الرسم والشركات التي سيصلها الطلب بعد الدفع. المفتاح: Shipment.key. */
+export interface DeliveryChoice {
+  fee: number;
+  candidateIds: string[];
+}
+export type DeliveryChoices = Record<string, DeliveryChoice>;
 
 export interface SubmitResult {
   orders: Order[];
@@ -146,16 +158,48 @@ export class RequestFlowService {
    */
   submitCart(
     customerId: string,
-    addressId: string,
+    address: Address,
     groups: CompanyGroup[],
+    choices: DeliveryChoices,
   ): Observable<SubmitResult> {
     const createdAt = nowIso();
+    const addressId = address.id;
+    // كل رحلة لها شركة توصيل مسموحة لكل منتجاتها، وإلا لا يُنشأ شيء. [دورة التوصيل]
+    const pick = (key: string, allowedLists: string[][]): DeliveryChoice => {
+      const c = choices[key];
+      if (!c) throw new FlowError('NO_DELIVERY_COMPANY');
+      const allowed = commonCompanyIds(allowedLists);
+      if (!c.candidateIds.length || !c.candidateIds.every((id) => allowed.includes(id))) {
+        throw new FlowError('DELIVERY_NOT_ALLOWED');
+      }
+      return c;
+    };
+    try {
+      groups.forEach((g) => {
+        if (g.buy.length)
+          pick(
+            `order:${g.companyId}`,
+            g.buy.map((i) => i.deliveryCompanyIds),
+          );
+        g.rent.forEach((i) => pick(`rental:${i.key}`, [i.deliveryCompanyIds]));
+      });
+    } catch (e) {
+      return throwError(() => e);
+    }
     type Created = { keys: string[]; order?: Order; rental?: Rental } | null;
 
     const orders$ = groups
       .filter((g) => g.buy.length)
       .map((g): Observable<Created> => {
-        const cost = calculateOrderCost(g.buy);
+        const choice = choices[`order:${g.companyId}`];
+        const cost = calculateOrderCost(
+          g.buy.map((i) => ({
+            unitPrice: i.unitPrice,
+            quantity: i.quantity,
+            setupFee: i.setup ? i.setupFee : 0,
+          })),
+          choice.fee,
+        );
         return this.ordersApi
           .create({
             customerId,
@@ -165,11 +209,17 @@ export class RequestFlowService {
               name: i.name,
               quantity: i.quantity,
               unitPrice: i.unitPrice,
+              ...(i.setup && i.setupFee > 0 ? { setupFee: i.setupFee } : {}),
             })),
             addressId,
+            deliveryCandidateIds: choice.candidateIds,
+            deliveryCity: address.city,
             deliveryFee: cost.deliveryFee,
+            setupFee: cost.setupFee,
             totalCost: cost.total,
-            status: 'Pending',
+            // الشراء لا يحتاج موافقة الشركة: يذهب مباشرة للدفع بمهلة ثابتة.
+            status: 'AwaitingPayment',
+            paymentDeadline: computePaymentDeadline(null, ORDER_PAYMENT_HOURS),
             createdAt,
           })
           .pipe(map((order) => ({ keys: g.buy.map((i) => i.key), order })));
@@ -177,12 +227,14 @@ export class RequestFlowService {
     const rentals$ = groups
       .flatMap((g) => g.rent)
       .map((i): Observable<Created> => {
+        const choice = choices[`rental:${i.key}`];
         const cost = calculateRentalCost(
           i.pricing,
           i.startDate,
           i.endDate,
           i.quantity,
-          i.deliveryFee,
+          choice.fee,
+          i.setupFee,
         );
         return this.rentalsApi
           .create({
@@ -194,7 +246,10 @@ export class RequestFlowService {
             quantity: i.quantity,
             rentalCost: cost.rentalCost,
             deposit: cost.deposit,
+            deliveryCandidateIds: choice.candidateIds,
+            deliveryCity: address.city,
             deliveryFee: cost.deliveryFee,
+            setupFee: cost.setupFee,
             totalCost: cost.total,
             addressId,
             status: 'Pending',

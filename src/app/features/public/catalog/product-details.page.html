@@ -1,23 +1,45 @@
-<section class="container page">
+<section class="container detail-page">
   @if (notFound()) {
     <app-empty-state icon="inventory_2" message="catalog.notFound">
       <a mat-stroked-button routerLink="/products">{{ 'catalog.backToProducts' | translate }}</a>
     </app-empty-state>
   } @else if (product(); as p) {
+    <a class="back" routerLink="/products"
+      ><app-detail-icon name="back" />{{ 'catalog.backToProducts' | translate }}</a
+    >
+    <header class="detail-heading">
+      <div class="title-row">
+        <h1>{{ p.name }}</h1>
+        <app-wishlist-button itemType="product" [itemId]="p.id" />
+        <app-compare-toggle [productId]="p.id" />
+      </div>
+      <div class="owner-line">
+        <a class="owner-link" [routerLink]="['/businesses', p.companyId]"
+          ><app-detail-icon name="building" />{{ ownerName() }}</a
+        ><span class="condition">{{ 'condition.' + p.condition | translate }}</span
+        ><span class="badge">{{ 'offer.' + p.offerType | translate }}</span>
+      </div>
+    </header>
     <div class="details">
       <div class="gallery">
-        <img
-          class="main"
-          appImageFallback
-          [src]="p.images[imageIndex()] || 'images/placeholder.svg'"
-          [alt]="p.name"
-        />
+        <div class="media-stage">
+          <img
+            class="main"
+            appImageFallback
+            [src]="p.images[imageIndex()] || 'images/placeholder.svg'"
+            [alt]="p.name"
+          />
+          <div class="photo-fallback">
+            <app-detail-icon name="camera" /><span>{{ 'marketDesign.noImage' | translate }}</span>
+          </div>
+        </div>
         @if (p.images.length > 1) {
           <div class="thumbs">
             @for (img of p.images; track $index) {
               <button
                 type="button"
                 [class.active]="$index === imageIndex()"
+                [attr.aria-pressed]="$index === imageIndex()"
                 (click)="imageIndex.set($index)"
                 [attr.aria-label]="'catalog.image' | translate: { n: $index + 1 }"
               >
@@ -26,7 +48,213 @@
             }
           </div>
         }
+      </div>
 
+      <aside class="info order-card">
+        <h2>{{ 'detailDesign.purchaseOptions' | translate }}</h2>
+        <p class="order-intro">{{ 'detailDesign.equipmentHint' | translate }}</p>
+        @if (canOrder()) {
+          <a
+            mat-stroked-button
+            class="ai-entry"
+            routerLink="/ai/availability"
+            [queryParams]="{ q: p.name }"
+            ><mat-icon>inventory</mat-icon>{{ 'ai.entry.availability' | translate }}</a
+          >
+        }
+        @if (canOrder() && canBuy() && canRent()) {
+          <a
+            mat-stroked-button
+            class="ai-entry"
+            routerLink="/ai/rent-or-buy"
+            [queryParams]="{ item: p.id }"
+          >
+            <mat-icon>balance</mat-icon>{{ 'ai.entry.rentOrBuy' | translate }}
+          </a>
+        }
+        @if (!canOrder()) {
+          <p class="helper">{{ 'catalog.browseOnly' | translate }}</p>
+        } @else {
+          <mat-tab-group class="purchase-tabs" animationDuration="0ms">
+            @if (canBuy()) {
+              <mat-tab [label]="'offer.sale' | translate"
+                ><ng-template mat-tab-label
+                  ><app-detail-icon name="cart" /><span class="tab-label">{{
+                    'offer.sale' | translate
+                  }}</span></ng-template
+                >
+                <div class="panel">
+                  <p class="price-line">{{ p.salePrice | money }}</p>
+                  <p class="available" [class.none]="saleAvailable() === 0">
+                    {{ 'catalog.availableNow' | translate: { n: saleAvailable() } }}
+                  </p>
+                  <form [formGroup]="buyForm" (ngSubmit)="addToCartBuy()">
+                    <div class="field">
+                      <label id="product-details-quantity-1-label" for="product-details-quantity-1"
+                        >{{ 'catalog.quantity' | translate }}
+                        <span class="required" aria-hidden="true">*</span></label
+                      ><mat-form-field appearance="outline">
+                        <input
+                          dir="ltr"
+                          id="product-details-quantity-1"
+                          aria-labelledby="product-details-quantity-1-label"
+                          matInput
+                          type="number"
+                          min="1"
+                          formControlName="quantity"
+                        />
+                        @if (buyForm.controls.quantity.hasError('maxQuantity')) {
+                          <mat-error>{{
+                            'validation.maxQuantity' | translate: { max: saleAvailable() }
+                          }}</mat-error>
+                        } @else if (buyForm.controls.quantity.invalid) {
+                          <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
+                        }
+                      </mat-form-field>
+                    </div>
+                    @if (setupFee() > 0) {
+                      <mat-checkbox [checked]="buySetup()" (change)="buySetup.set($event.checked)">
+                        {{ 'delivery.setupOptional' | translate: { fee: (setupFee() | money) } }}
+                      </mat-checkbox>
+                    }
+                    <p class="helper">
+                      <app-detail-icon name="truck" />{{ 'delivery.feeAtCheckout' | translate }}
+                    </p>
+                    <button
+                      class="submit"
+                      mat-flat-button
+                      type="submit"
+                      [disabled]="buyForm.invalid || saleAvailable() === 0"
+                    >
+                      <app-detail-icon name="cart" />{{ 'cart.add' | translate }}
+                    </button>
+                  </form>
+                </div>
+              </mat-tab>
+            }
+            @if (canRent()) {
+              <mat-tab [label]="'offer.rent' | translate"
+                ><ng-template mat-tab-label
+                  ><app-detail-icon name="calendar" /><span class="tab-label">{{
+                    'offer.rent' | translate
+                  }}</span></ng-template
+                >
+                <div class="panel">
+                  <div class="rental-rates">
+                    <p class="price-line">
+                      {{ p.dailyPrice | money }}<small>{{ 'price.perDay' | translate }}</small>
+                    </p>
+                    @if (p.weeklyPrice) {
+                      <p class="weekly-rate">
+                        <span>{{ 'detailDesign.weeklyRate' | translate }}</span><strong
+                          >{{ p.weeklyPrice | money }}
+                          <small>{{ 'price.perWeek' | translate }}</small></strong
+                        >
+                      </p>
+                    }
+                  </div>
+                  <form [formGroup]="rentForm" (ngSubmit)="addToCartRent()">
+                    <div class="two">
+                      <div class="field">
+                        <label
+                          id="product-details-startDate-2-label"
+                          for="product-details-startDate-2"
+                          >{{ 'catalog.startDate' | translate }}
+                          <span class="required" aria-hidden="true">*</span></label
+                        ><mat-form-field appearance="outline">
+                          <input
+                            dir="ltr"
+                            id="product-details-startDate-2"
+                            aria-labelledby="product-details-startDate-2-label"
+                            matInput
+                            type="date"
+                            [min]="minRentDate"
+                            formControlName="startDate"
+                          />
+                        </mat-form-field>
+                      </div>
+                      <div class="field">
+                        <label id="product-details-endDate-3-label" for="product-details-endDate-3"
+                          >{{ 'catalog.endDate' | translate }}
+                          <span class="required" aria-hidden="true">*</span></label
+                        ><mat-form-field appearance="outline">
+                          <input
+                            dir="ltr"
+                            id="product-details-endDate-3"
+                            aria-labelledby="product-details-endDate-3-label"
+                            matInput
+                            type="date"
+                            [min]="rentForm.controls.startDate.value"
+                            formControlName="endDate"
+                          />
+                        </mat-form-field>
+                      </div>
+                    </div>
+                    @if (rentForm.hasError('dateRange')) {
+                      <p class="error" role="alert">{{ 'validation.dateRange' | translate }}</p>
+                    }
+                    @if (rentForm.hasError('outOfAvailability')) {
+                      <p class="error" role="alert">
+                        {{
+                          'validation.outOfAvailability'
+                            | translate: rentForm.getError('outOfAvailability')
+                        }}
+                      </p>
+                    }
+                    <p class="available" role="status" [class.none]="rentAvailable() === 0">
+                      {{ 'catalog.availableForPeriod' | translate: { n: rentAvailable() } }}
+                    </p>
+                    <div class="field">
+                      <label id="product-details-quantity-4-label" for="product-details-quantity-4"
+                        >{{ 'catalog.quantity' | translate }}
+                        <span class="required" aria-hidden="true">*</span></label
+                      ><mat-form-field appearance="outline">
+                        <input
+                          dir="ltr"
+                          id="product-details-quantity-4"
+                          aria-labelledby="product-details-quantity-4-label"
+                          matInput
+                          type="number"
+                          min="1"
+                          formControlName="quantity"
+                        />
+                        @if (rentForm.controls.quantity.hasError('maxQuantity')) {
+                          <mat-error>{{
+                            'validation.maxQuantity' | translate: { max: rentAvailable() }
+                          }}</mat-error>
+                        } @else if (rentForm.controls.quantity.invalid) {
+                          <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
+                        }
+                      </mat-form-field>
+                    </div>
+                    @if (rentCost(); as c) {
+                      <section class="cost-preview">
+                        <h3>{{ 'cost.summary' | translate }}</h3>
+                        <app-cost-breakdown [rows]="rentRows()" [total]="c.total" />
+                      </section>
+                      <p class="helper">
+                        {{ 'delivery.feeAtCheckout' | translate }}
+                        @if (setupFee() > 0) {
+                          · {{ 'delivery.setupIncluded' | translate }}
+                        }
+                      </p>
+                    }
+                    <button
+                      class="submit"
+                      mat-flat-button
+                      type="submit"
+                      [disabled]="rentForm.invalid || rentAvailable() === 0"
+                    >
+                      <app-detail-icon name="calendar" />{{ 'cart.addRental' | translate }}
+                    </button>
+                  </form>
+                </div>
+              </mat-tab>
+            }
+          </mat-tab-group>
+        }
+      </aside>
+      <div class="detail-body" id="offer-details">
         <div class="section">
           <h2>{{ 'catalog.description' | translate }}</h2>
           <p class="description">{{ p.description }}</p>
@@ -51,128 +279,13 @@
           </div>
         }
       </div>
-
-      <div class="info">
-        <h1>{{ p.name }}</h1>
-        <p>
-          <a class="owner-link" [routerLink]="['/businesses', p.companyId]">{{ ownerName() }}</a>
-          · {{ 'condition.' + p.condition | translate }}
-        </p>
-
-        @if (!canOrder()) {
-          <p class="muted">{{ 'catalog.browseOnly' | translate }}</p>
-        } @else {
-          <mat-tab-group animationDuration="0ms">
-            @if (canBuy()) {
-              <mat-tab [label]="'offer.sale' | translate">
-                <div class="panel">
-                  <p class="price-line">{{ p.salePrice | money }}</p>
-                  <p class="available" [class.none]="saleAvailable() === 0">
-                    {{ 'catalog.availableNow' | translate: { n: saleAvailable() } }}
-                  </p>
-                  <form [formGroup]="buyForm" (ngSubmit)="addToCartBuy()">
-                    <mat-form-field appearance="outline">
-                      <mat-label>{{ 'catalog.quantity' | translate }}</mat-label>
-                      <input matInput type="number" min="1" formControlName="quantity" />
-                      @if (buyForm.controls.quantity.hasError('maxQuantity')) {
-                        <mat-error>{{
-                          'validation.maxQuantity' | translate: { max: saleAvailable() }
-                        }}</mat-error>
-                      } @else if (buyForm.controls.quantity.invalid) {
-                        <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
-                      }
-                    </mat-form-field>
-                    <p class="muted">
-                      {{ 'cost.delivery' | translate }}: {{ p.deliveryFee | money }}
-                    </p>
-                    <button
-                      mat-flat-button
-                      type="submit"
-                      [disabled]="buyForm.invalid || saleAvailable() === 0"
-                    >
-                      <mat-icon>add_shopping_cart</mat-icon>{{ 'cart.add' | translate }}
-                    </button>
-                  </form>
-                </div>
-              </mat-tab>
-            }
-            @if (canRent()) {
-              <mat-tab [label]="'offer.rent' | translate">
-                <div class="panel">
-                  <p class="price-line">
-                    {{ p.dailyPrice | money }} <small>{{ 'price.perDay' | translate }}</small>
-                    @if (p.weeklyPrice) {
-                      · {{ p.weeklyPrice | money }} <small>{{ 'price.perWeek' | translate }}</small>
-                    }
-                  </p>
-                  <form [formGroup]="rentForm" (ngSubmit)="addToCartRent()">
-                    <div class="two">
-                      <mat-form-field appearance="outline">
-                        <mat-label>{{ 'catalog.startDate' | translate }}</mat-label>
-                        <input
-                          matInput
-                          type="date"
-                          [min]="minRentDate"
-                          formControlName="startDate"
-                        />
-                      </mat-form-field>
-                      <mat-form-field appearance="outline">
-                        <mat-label>{{ 'catalog.endDate' | translate }}</mat-label>
-                        <input
-                          matInput
-                          type="date"
-                          [min]="rentForm.controls.startDate.value"
-                          formControlName="endDate"
-                        />
-                      </mat-form-field>
-                    </div>
-                    @if (rentForm.hasError('dateRange')) {
-                      <p class="error">{{ 'validation.dateRange' | translate }}</p>
-                    }
-                    @if (rentForm.hasError('outOfAvailability')) {
-                      <p class="error">
-                        {{
-                          'validation.outOfAvailability'
-                            | translate: rentForm.getError('outOfAvailability')
-                        }}
-                      </p>
-                    }
-                    <p class="available" [class.none]="rentAvailable() === 0">
-                      {{ 'catalog.availableForPeriod' | translate: { n: rentAvailable() } }}
-                    </p>
-                    <mat-form-field appearance="outline">
-                      <mat-label>{{ 'catalog.quantity' | translate }}</mat-label>
-                      <input matInput type="number" min="1" formControlName="quantity" />
-                      @if (rentForm.controls.quantity.hasError('maxQuantity')) {
-                        <mat-error>{{
-                          'validation.maxQuantity' | translate: { max: rentAvailable() }
-                        }}</mat-error>
-                      } @else if (rentForm.controls.quantity.invalid) {
-                        <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
-                      }
-                    </mat-form-field>
-                    @if (rentCost(); as c) {
-                      <app-cost-breakdown [rows]="rentRows()" [total]="c.total" />
-                    }
-                    <button
-                      mat-flat-button
-                      type="submit"
-                      [disabled]="rentForm.invalid || rentAvailable() === 0"
-                    >
-                      <mat-icon>event_available</mat-icon>{{ 'cart.addRental' | translate }}
-                    </button>
-                  </form>
-                </div>
-              </mat-tab>
-            }
-          </mat-tab-group>
-        }
-      </div>
     </div>
 
     <div class="feedback">
       <app-reviews-section targetType="product" [targetId]="p.id" />
       <app-comments-section targetType="product" [targetId]="p.id" />
     </div>
+  } @else {
+    <div class="loading" role="status" aria-busy="true">{{ 'common.loading' | translate }}</div>
   }
 </section>

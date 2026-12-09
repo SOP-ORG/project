@@ -1,14 +1,25 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, map, Observable, switchMap, throwError } from 'rxjs';
+import { catchError, map, Observable, retry, switchMap, throwError, timer } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { silentContext } from '../http/http-context';
 
 /** أخطاء Face++ التي تعرضها الصفحات: errors.face.<code>. */
-export type FaceErrorCode = 'NO_FACE' | 'MANY_FACES' | 'NO_MATCH' | 'RATE_LIMIT' | 'SERVICE';
+export type FaceErrorCode =
+  | 'NO_FACE'
+  | 'MANY_FACES'
+  | 'NO_MATCH'
+  | 'RATE_LIMIT'
+  | 'SERVICE'
+  | 'INTERNAL_ERROR'
+  | 'ENROLLMENT_FAILED';
 
 export class FaceError extends Error {
-  constructor(readonly code: FaceErrorCode) {
+  constructor(
+    readonly code: FaceErrorCode,
+    readonly reason?: string,
+    readonly requestId?: string,
+  ) {
     super(code);
     this.name = 'FaceError';
   }
@@ -19,6 +30,7 @@ interface DetectResponse {
 }
 
 interface AddFaceResponse {
+  request_id?: string;
   face_added?: number;
   failure_detail?: { face_token: string; reason: string }[];
 }
@@ -68,14 +80,30 @@ export class FaceAuthService {
         return res.faces![0].face_token;
       }),
       switchMap((token) =>
-        this.post<AddFaceResponse>('faceset/addface', { outer_id: this.cfg.outerId, face_tokens: token }).pipe(
+        this.post<AddFaceResponse>('faceset/addface', {
+          outer_id: this.cfg.outerId,
+          face_tokens: token,
+        }).pipe(
           map((res) => {
             // Face++ يرجع 200 حتى لو لم يُضف الوجه، ويضع السبب في failure_detail.
             if (!res.face_added) {
-              console.warn('[Face++] addface', res.failure_detail);
-              throw new FaceError('SERVICE');
+              const reason = res.failure_detail?.[0]?.reason ?? 'UNKNOWN';
+              console.warn('[Face++] addface failed', { reason, requestId: res.request_id });
+              throw new FaceError(
+                reason === 'INTERNAL_ERROR' ? 'INTERNAL_ERROR' : 'ENROLLMENT_FAILED',
+                reason,
+                res.request_id,
+              );
             }
             return token;
+          }),
+          // Retry only an explicit provider internal error; never repeat face detection or an ambiguous network failure.
+          retry({
+            count: 2,
+            delay: (error, index) =>
+              error instanceof FaceError && error.code === 'INTERNAL_ERROR'
+                ? timer(index * 1000)
+                : throwError(() => error),
           }),
         ),
       ),

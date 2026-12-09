@@ -2,9 +2,13 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 10;
-  gap: 4px;
+  gap: var(--space-1);
   height: var(--header-height);
-  background: var(--bg);
+  // شريط زجاجي مصنفر (macOS)
+  background: var(--surface);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow: var(--highlight);
   color: var(--text);
   border-block-end: 1px solid var(--border);
 }
@@ -12,11 +16,11 @@
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-inline-end: 12px;
+  gap: var(--space-2);
+  margin-inline-end: var(--space-3);
   color: var(--primary);
   font-weight: 700;
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -26,21 +30,21 @@
   gap: 2px;
 
   a.active {
-    color: var(--primary);
-    background: var(--surface);
+    color: var(--accent-strong);
+    background: var(--primary-soft);
   }
 }
 
 .search {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-inline-start: 12px;
-  padding-inline: 10px;
-  height: 40px;
-  min-width: 200px;
-  border-radius: 999px;
-  background: var(--surface);
+  gap: var(--space-2);
+  margin-inline-start: var(--space-3);
+  padding-inline: var(--space-3);
+  height: 36px;
+  min-width: 220px;
+  border-radius: var(--radius-sm);
+  background: var(--neutral-soft);
   border: 1px solid var(--border);
 
   input {
@@ -50,11 +54,12 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 0.9rem;
+    font-size: var(--fs-md);
   }
 
   &:focus-within {
-    border-color: var(--primary);
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
   }
 }
 
@@ -88,5 +93,20 @@
 @media (max-width: 600px) {
   .brand span {
     display: none;
+  }
+  // الشاشات الصغيرة: حشو أقل للشريط وأزراره حتى تتسع كل الأدوات في سطر واحد
+  .navbar {
+    padding-inline: var(--space-2);
+    gap: 0;
+    // إن بقي أضيق من المحتوى: يُمرَّر الشريط أفقياً بدل أن يوسّع الصفحة
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .brand {
+    margin-inline-end: var(--space-1);
+  }
+  :host ::ng-deep .navbar .mdc-button {
+    min-width: 0;
+    padding-inline: var(--space-2);
   }
 }

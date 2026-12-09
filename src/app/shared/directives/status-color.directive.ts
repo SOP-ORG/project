@@ -38,5 +38,7 @@ export function statusTone(status: string | null | undefined): StatusTone {
 })
 export class StatusColorDirective {
   readonly appStatusColor = input<string | null | undefined>();
-  protected readonly toneClass = computed(() => `status-tone status-${statusTone(this.appStatusColor())}`);
+  protected readonly toneClass = computed(
+    () => `status-tone status-${statusTone(this.appStatusColor())}`,
+  );
 }

@@ -27,6 +27,11 @@ import {
 } from '../../../shared/components/cost-breakdown/cost-breakdown.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { PaymentCountdownComponent } from '../../../shared/components/payment-countdown/payment-countdown.component';
+import { PayPalButtonComponent } from '../../../shared/components/paypal-button/paypal-button.component';
+import {
+  PayPalCheckoutService,
+  PaymentPurpose,
+} from '../../../core/services/paypal-checkout.service';
 
 /**
  * الدفع الوهمي بعد الموافقة. [الدليل: صفحة 32 + ملحق §6]
@@ -47,6 +52,7 @@ import { PaymentCountdownComponent } from '../../../shared/components/payment-co
     EmptyStateComponent,
     PaymentCountdownComponent,
     ContractComponent,
+    PayPalButtonComponent,
   ],
   template: `
     <section class="container page narrow">
@@ -59,7 +65,9 @@ import { PaymentCountdownComponent } from '../../../shared/components/payment-co
       } @else if (request(); as r) {
         <div class="panel">
           <h2>#{{ r.id }}</h2>
-          <app-payment-countdown [deadline]="r.paymentDeadline!" />
+          @if (purpose() === 'initial' && !recoveryOnly()) {
+            <app-payment-countdown [deadline]="r.paymentDeadline!" />
+          }
           @if (members().length > 1) {
             <p class="muted note">{{ 'packages.payAll' | translate: { n: members().length } }}</p>
           }
@@ -67,45 +75,63 @@ import { PaymentCountdownComponent } from '../../../shared/components/payment-co
         </div>
 
         @if (rental(); as x) {
-          <div class="panel">
-            <app-contract
-              [rental]="x"
-              [title]="itemName()"
-              [canSign]="true"
-              [busy]="signing()"
-              (sign)="signContract($event)"
-            />
-          </div>
+          @if (purpose() === 'initial' && !recoveryOnly()) {
+            <div class="panel">
+              <app-contract
+                [rental]="x"
+                [title]="itemName()"
+                [canSign]="true"
+                [busy]="signing()"
+                (sign)="signContract($event)"
+              />
+            </div>
+          }
         }
 
         <div class="panel">
           <h2>{{ 'pay.method' | translate }}</h2>
-          <mat-radio-group class="methods" [(ngModel)]="method">
+          <mat-radio-group
+            class="methods"
+            [(ngModel)]="method"
+            [disabled]="paying() || recoveryOnly()"
+          >
             @for (m of methods(); track m) {
               <mat-radio-button [value]="m">{{ 'pay.' + m | translate }}</mat-radio-button>
             }
           </mat-radio-group>
           @if (method() === 'CashOnDelivery') {
             <p class="muted note">{{ 'pay.cashNote' | translate }}</p>
-          } @else {
+          } @else if (method() !== 'PayPal') {
             <p class="muted note">{{ 'pay.fakeNote' | translate }}</p>
           }
           @if (needsSignature()) {
             <p class="danger note">{{ 'contract.signFirst' | translate }}</p>
           }
-          <button
-            mat-flat-button
-            class="full"
-            [disabled]="paying() || needsSignature()"
-            (click)="pay()"
-          >
-            @if (paying()) {
-              <mat-spinner diameter="20" />
-            } @else {
-              <mat-icon>lock</mat-icon>
+          @if (method() === 'PayPal') {
+            @if (!needsSignature()) {
+              <app-paypal-button
+                [kind]="kind()"
+                [requestId]="id()"
+                [purpose]="purpose()"
+                (working)="paying.set($event)"
+                (completed)="paypalCompleted()"
+              />
             }
-            {{ 'pay.confirm' | translate }}
-          </button>
+          } @else {
+            <button
+              mat-flat-button
+              class="full"
+              [disabled]="paying() || needsSignature()"
+              (click)="pay()"
+            >
+              @if (paying()) {
+                <mat-spinner diameter="20" />
+              } @else {
+                <mat-icon>lock</mat-icon>
+              }
+              {{ 'pay.confirm' | translate }}
+            </button>
+          }
         </div>
       }
     </section>
@@ -116,14 +142,14 @@ import { PaymentCountdownComponent } from '../../../shared/components/payment-co
       max-width: 560px;
     }
     .panel {
-      margin-block-end: 16px;
+      margin-block-end: var(--space-4);
     }
     .methods {
       display: grid;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .full {
-      margin-block-start: 12px;
+      margin-block-start: var(--space-3);
     }
   `,
 })
@@ -136,15 +162,24 @@ export class PayPage implements OnInit {
   private readonly bookingsApi = inject(BookingsApiService);
   private readonly productsApi = inject(ProductsApiService);
   private readonly flow = inject(RequestFlowService);
+  private readonly paypal = inject(PayPalCheckoutService);
 
   readonly kind = input.required<RequestKind>();
   readonly id = input.required<string>();
+  readonly purpose = input<PaymentPurpose, string | undefined>('initial', {
+    transform: (value) => (value ?? 'initial') as PaymentPurpose,
+  });
+  protected readonly recoveryOnly = signal(false);
 
   protected readonly request = signal<AnyRequest | null>(null);
   protected readonly problem = signal<string | null>(null);
   protected readonly paying = signal(false);
-  protected readonly method = signal<PaymentMethod>('Card');
-  protected readonly methods = computed(() => this.payments.methodsFor(this.kind()));
+  protected readonly method = signal<PaymentMethod>('PayPal');
+  protected readonly methods = computed(() =>
+    this.purpose() === 'due'
+      ? (['Card', 'Wallet', 'PayPal'] as PaymentMethod[])
+      : this.payments.methodsFor(this.kind()),
+  );
   protected readonly backLink = computed(() => customerLink(this.kind()));
   protected readonly signing = signal(false);
   protected readonly itemName = signal('');
@@ -152,7 +187,11 @@ export class PayPage implements OnInit {
     this.kind() === 'rental' ? (this.request() as Rental | null) : null,
   );
   protected readonly needsSignature = computed(
-    () => !!this.rental() && !this.rental()!.contract?.customerSignature,
+    () =>
+      this.purpose() === 'initial' &&
+      !this.recoveryOnly() &&
+      !!this.rental() &&
+      !this.rental()!.contract?.customerSignature,
   );
 
   /** كل طلبات الباقة تُدفع في صفحة واحدة، والطلب العادي وحده. [ملحق §9] */
@@ -160,11 +199,17 @@ export class PayPage implements OnInit {
   private readonly all = computed(() =>
     this.members().length ? this.members() : this.request() ? [this.request()!] : [],
   );
-  protected readonly total = computed(() => sumMoney(this.all().map((r) => r.totalCost)));
+  protected readonly total = computed(() =>
+    this.purpose() === 'due'
+      ? ((this.request() as Rental | null)?.amountDue ?? 0)
+      : sumMoney(this.all().map((r) => r.totalCost)),
+  );
 
   protected readonly rows = computed<CostRow[]>(() => {
     const list = this.all();
     if (!list.length) return [];
+    if (this.purpose() === 'due')
+      return [{ label: 'rentalFlow.payDueTitle', amount: this.total() }];
     const sum = (f: (r: AnyRequest) => number) => sumMoney(list.map(f));
     switch (this.kind()) {
       case 'order':
@@ -184,20 +229,44 @@ export class PayPage implements OnInit {
   });
 
   ngOnInit(): void {
-    if (!['order', 'rental', 'booking'].includes(this.kind())) {
+    if (
+      !['order', 'rental', 'booking'].includes(this.kind()) ||
+      !['initial', 'due'].includes(this.purpose()) ||
+      (this.purpose() === 'due' && this.kind() !== 'rental')
+    ) {
       this.problem.set('pay.notFound');
       return;
     }
     this.api()
       .getById(this.id())
       .subscribe({
-        next: (r) => {
-          if (r.customerId !== this.auth.currentUser()?.id) this.problem.set('pay.notFound');
-          else if (r.status !== 'AwaitingPayment') this.problem.set('pay.notAwaiting');
-          else if (isPaymentOverdue(r)) this.problem.set('errors.flow.PAYMENT_EXPIRED');
+        next: async (r) => {
+          if (r.customerId !== this.auth.currentUser()?.id) {
+            this.problem.set('pay.notFound');
+            return;
+          }
+          // Recover a collected payment even if the request changed status before a failed side effect.
+          try {
+            if ((await this.paypal.config()).configured) {
+              const q = await this.paypal.quote(this.kind(), this.id(), this.purpose());
+              this.recoveryOnly.set(!!q.recoveryOrderId);
+            }
+          } catch {
+            /* The PayPal component provides its own connection/error message. */
+          }
+          const due = this.purpose() === 'due';
+          if (
+            !this.recoveryOnly() &&
+            (due
+              ? r.status !== 'Returned' || !(r as Rental).amountDue || !!(r as Rental).duePaidAt
+              : r.status !== 'AwaitingPayment')
+          )
+            this.problem.set('pay.notAwaiting');
+          else if (!this.recoveryOnly() && !due && isPaymentOverdue(r))
+            this.problem.set('errors.flow.PAYMENT_EXPIRED');
           else {
             this.request.set(r);
-            if (r.bundleId) {
+            if (r.bundleId && !due) {
               this.api()
                 .getAll({ bundleId: r.bundleId })
                 .subscribe({ next: (list) => this.members.set(list), error: () => undefined });
@@ -214,8 +283,13 @@ export class PayPage implements OnInit {
   }
 
   protected pay(): void {
+    if (this.method() === 'PayPal' || this.recoveryOnly()) return;
     this.paying.set(true);
-    this.payments.pay(this.kind(), this.id(), this.method()).subscribe({
+    const payment =
+      this.purpose() === 'due'
+        ? this.payments.payDue(this.id(), this.method())
+        : this.payments.pay(this.kind(), this.id(), this.method());
+    payment.subscribe({
       next: () =>
         void this.router.navigateByUrl('/pay/success', {
           state: { kind: this.kind(), cash: this.method() === 'CashOnDelivery' },
@@ -225,6 +299,10 @@ export class PayPage implements OnInit {
         this.problem.set(flowErrorKey(err));
       },
     });
+  }
+
+  protected paypalCompleted(): void {
+    void this.router.navigateByUrl('/pay/success', { state: { kind: this.kind(), cash: false } });
   }
 
   protected signContract(signature: string): void {

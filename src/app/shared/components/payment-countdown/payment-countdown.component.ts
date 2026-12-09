@@ -13,7 +13,9 @@ import { formatRemaining } from '../../pipes/countdown.pipe';
     <div class="countdown" [class.over]="remaining() <= 0">
       <mat-icon>timer</mat-icon>
       @if (remaining() > 0) {
-        <span>{{ 'pay.timeLeft' | translate }} <b dir="ltr">{{ text() }}</b></span>
+        <span
+          >{{ 'pay.timeLeft' | translate }} <b dir="ltr">{{ text() }}</b></span
+        >
       } @else {
         <span>{{ 'pay.deadlinePassed' | translate }}</span>
       }
@@ -27,12 +29,12 @@ import { formatRemaining } from '../../pipes/countdown.pipe';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: var(--space-3);
     }
     .countdown {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--space-2);
       color: var(--warning);
     }
     .countdown.over {

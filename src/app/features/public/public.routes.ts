@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard, customerGuards, guestGuard, statusGuard } from '../../core/guards/auth.guards';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { soon } from '../../shared/routing/coming-soon.route';
+import { AI_ROUTES } from '../ai/ai.routes';
 
 const productList = () => import('./catalog/product-list.page').then((m) => m.ProductListPage);
 const serviceList = () => import('./catalog/service-list.page').then((m) => m.ServiceListPage);
@@ -55,6 +56,10 @@ export const PUBLIC_ROUTES: Routes = [
     path: 'products/:id',
     loadComponent: () => import('./catalog/product-details.page').then((m) => m.ProductDetailsPage),
   },
+  {
+    path: 'compare',
+    loadComponent: () => import('./compare/compare.page').then((m) => m.ComparePage),
+  },
   { path: 'services', data: { type: 'service' }, loadComponent: serviceList },
   { path: 'services/:id', data: { type: 'service' }, loadComponent: serviceDetails },
   {
@@ -107,7 +112,28 @@ export const PUBLIC_ROUTES: Routes = [
   },
 
   // ===== حساب العميل =====
-  soon('me', 5, { canActivate: customerGuards, data: { owner: 5, roles: ['Customer'] } }),
+  {
+    path: 'me',
+    pathMatch: 'full',
+    ...customer,
+    loadComponent: () => import('../account/me-home.page').then((m) => m.MeHomePage),
+  },
+  {
+    path: 'me/profile',
+    ...customer,
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('../account/profile.page').then((m) => m.ProfilePage),
+  },
+  {
+    path: 'me/addresses',
+    ...customer,
+    loadComponent: () => import('../account/addresses.page').then((m) => m.AddressesPage),
+  },
+  {
+    path: 'me/wishlist',
+    ...customer,
+    loadComponent: () => import('../account/wishlist.page').then((m) => m.WishlistPage),
+  },
   {
     path: 'me/orders',
     ...customer,
@@ -144,6 +170,13 @@ export const PUBLIC_ROUTES: Routes = [
     loadComponent: () => import('../rfq/rfq-details.page').then((m) => m.RfqDetailsPage),
   },
   { path: 'me/messages', ...customer, loadComponent: inbox },
+  // الإشعارات لكل الأدوار. [الدليل: /me/notifications]
+  {
+    path: 'me/notifications',
+    canActivate: [authGuard, statusGuard],
+    loadComponent: () =>
+      import('../notifications/notifications.page').then((m) => m.NotificationsPage),
+  },
   // المحادثة لكل الأدوار (رابط إشعار NewMessage). الصفحة نفسها تتحقق أن المستخدم طرف فيها.
   { path: 'chat/:type/:id', canActivate: [authGuard, statusGuard], loadComponent: chat },
   // ===== الفعاليات [الدليل: الصفحات 26–29 + ملحق §11] =====
@@ -195,9 +228,19 @@ export const PUBLIC_ROUTES: Routes = [
   },
   soon('planner', 5, { canActivate: customerGuards, data: { owner: 5, roles: ['Customer'] } }),
 
-  // ===== صفحات عامة لم تُبنَ بعد (المرحلة 3) =====
-  soon('businesses', 3),
-  soon('businesses/:id', 3),
+  // ===== أدوات الذكاء الاصطناعي =====
+  ...AI_ROUTES,
+
+  // ===== الشركات والمزوّدون =====
+  {
+    path: 'businesses',
+    loadComponent: () => import('./businesses/business-list.page').then((m) => m.BusinessListPage),
+  },
+  {
+    path: 'businesses/:id',
+    loadComponent: () =>
+      import('./businesses/business-details.page').then((m) => m.BusinessDetailsPage),
+  },
   {
     path: 'packages',
     loadComponent: () => import('./packages/package-list.page').then((m) => m.PackageListPage),
@@ -213,9 +256,18 @@ export const PUBLIC_ROUTES: Routes = [
     loadComponent: () =>
       import('./packages/package-request.page').then((m) => m.PackageRequestPage),
   },
-  soon('search', 5),
-  soon('about', 5),
-  soon('contact', 5),
+  {
+    path: 'search',
+    loadComponent: () => import('./search/search.page').then((m) => m.SearchPage),
+  },
+  {
+    path: 'about',
+    loadComponent: () => import('./static/about.page').then((m) => m.AboutPage),
+  },
+  {
+    path: 'contact',
+    loadComponent: () => import('./static/contact.page').then((m) => m.ContactPage),
+  },
 
   {
     path: '**',

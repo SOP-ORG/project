@@ -4,28 +4,28 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-block-end: 16px;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
 }
 
 h2 {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: var(--fs-xl);
 }
 
 fieldset {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 4px 16px;
-  margin: 0 0 20px;
-  padding: 16px 20px 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-4) var(--space-5) var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
 }
 
 legend {
-  padding-inline: 8px;
+  padding-inline: var(--space-2);
   font-weight: 600;
 }
 
@@ -35,28 +35,28 @@ legend {
 
 .rows {
   display: grid;
-  gap: 8px;
-  margin-block-end: 12px;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
 }
 
 .row {
   display: grid;
   grid-template-columns: 1fr 1fr auto;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 
 .error {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: var(--danger);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .checks {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-block-end: 12px;
+  gap: var(--space-1) var(--space-4);
+  margin-block-end: var(--space-3);
 }
 
 .submit {
@@ -64,8 +64,8 @@ legend {
   bottom: 0;
   display: flex;
   justify-content: flex-end;
-  padding-block: 12px;
-  background: var(--bg-soft, var(--mat-sys-surface));
+  padding-block: var(--space-3);
+  background: var(--bg-soft, var(--bg));
 }
 
 .row-3 {

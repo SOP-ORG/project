@@ -1,0 +1,175 @@
+<section class="container equipment-page">
+  <header class="catalog-header">
+    <div class="heading-group">
+      <span class="heading-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+          <path d="m3 8 9 5 9-5M3 8v9l9 5 9-5V8M12 13v9M7.5 5.5l9 5" />
+        </svg>
+      </span>
+      <div>
+        <h1>{{ 'catalog.productsTitle' | translate }}</h1>
+        <p>{{ 'catalog.productsSubtitle' | translate }}</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="filter-panel">
+    <div class="filter-fields">
+      <label class="search-control">
+        <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="7.5" />
+          <path d="m16 16 5 5" />
+        </svg>
+        <span class="search-copy">
+          <span class="control-label">{{ 'equipmentDesign.searchLabel' | translate }}</span>
+          <input
+            type="search"
+            [placeholder]="'catalog.searchPlaceholder' | translate"
+            [(ngModel)]="text"
+          />
+        </span>
+      </label>
+      <div class="select-control category-field">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+        <div class="select-copy">
+          <span class="control-label">{{ 'catalog.category' | translate }}</span>
+          <mat-select [(ngModel)]="categoryId" [aria-label]="'catalog.category' | translate">
+            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+            @for (c of catalog()?.categories ?? []; track c.id) {
+              <mat-option [value]="c.id">{{ c | categoryName }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
+      <div class="select-control sort-field">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 6h16M4 12h10M4 18h4M18 11v10m-3-3 3 3 3-3" />
+        </svg>
+        <div class="select-copy">
+          <span class="control-label">{{ 'catalog.sort' | translate }}</span>
+          <mat-select [(ngModel)]="sort" [aria-label]="'catalog.sort' | translate">
+            @for (s of sorts; track s) {
+              <mat-option [value]="s">{{ 'catalog.sort_' + s | translate }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
+    </div>
+    <div class="filter-bottom">
+      <mat-button-toggle-group
+        [(ngModel)]="offer"
+        [attr.aria-label]="'catalog.offerType' | translate"
+        hideSingleSelectionIndicator
+      >
+        <mat-button-toggle value="all">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          {{ 'equipmentDesign.allEquipment' | translate }}
+        </mat-button-toggle>
+        <mat-button-toggle value="sale">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 3h2l3 12h10l3-9H6M9 20h.01M18 20h.01" />
+          </svg>
+          {{ 'offer.sale' | translate }}
+        </mat-button-toggle>
+        <mat-button-toggle value="rent">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="2" />
+            <path d="M16 3v4M8 3v4M3 11h18M9 16h6" />
+          </svg>
+          {{ 'offer.rent' | translate }}
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+      <div class="filter-summary">
+        @if (catalog()) {
+          <p class="result-count" aria-live="polite">
+            {{
+              'equipmentDesign.showing'
+                | translate: { shown: visible().length, total: filtered().length }
+            }}
+          </p>
+        }
+        <button
+          class="reset-filters"
+          type="button"
+          [disabled]="!text() && !categoryId() && offer() === 'all' && sort() === 'newest'"
+          (click)="text.set(''); categoryId.set(''); offer.set('all'); sort.set('newest')"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
+          {{ 'equipmentDesign.resetFilters' | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  @if (compare.ids().length) {
+    <div class="compare-tray" role="region" [attr.aria-label]="'compare.title' | translate">
+      <span>{{ 'compare.selected' | translate: { n: compare.ids().length } }}</span>
+      <button mat-button type="button" (click)="compare.clear()">
+        {{ 'compare.clear' | translate }}
+      </button>
+      <a mat-flat-button routerLink="/compare" [class.disabled]="compare.ids().length < 2">
+        {{ 'compare.open' | translate }}
+      </a>
+    </div>
+  }
+
+  @if (catalog()) {
+    <div class="equipment-grid">
+      @for (p of visible(); track p.id) {
+        <div class="cmp-cell">
+          <app-market-card
+            [link]="['/products', p.id]"
+            [title]="p.name"
+            [subtitle]="ownerName(p.companyId)"
+            [image]="p.images[0]"
+            [description]="p.description"
+            [prices]="pricesOf(p)"
+            [badge]="'offer.' + p.offerType"
+            [rating]="p.ratingAvg"
+            [ratingCount]="p.ratingCount"
+            priceMode="product"
+            [facts]="[
+              ('marketDesign.condition' | translate) +
+                ': ' +
+                ('condition.' + p.condition | translate),
+            ]"
+          />
+          <app-compare-toggle [productId]="p.id" />
+        </div>
+      } @empty {
+        <div class="empty-results">
+          <app-empty-state icon="search_off" message="catalog.noResults" />
+        </div>
+      }
+    </div>
+    @if (visible().length < filtered().length) {
+      <div class="load-more">
+        <button mat-stroked-button (click)="limit.set(limit() + pageSize)">
+          {{ 'common.loadMore' | translate }}
+        </button>
+      </div>
+    }
+  } @else {
+    <div
+      class="equipment-grid loading-grid"
+      role="status"
+      [attr.aria-label]="'common.loading' | translate"
+      aria-busy="true"
+    >
+      @for (placeholder of [1, 2, 3, 4]; track placeholder) {
+        <div class="loading-card" aria-hidden="true"></div>
+      }
+    </div>
+  }
+</section>

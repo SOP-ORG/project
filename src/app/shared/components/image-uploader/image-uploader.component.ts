@@ -66,7 +66,7 @@ import { UploadService } from '../../../core/services/upload.service';
     .grid {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: var(--space-2);
     }
     figure,
     .tile {
@@ -74,9 +74,9 @@ import { UploadService } from '../../../core/services/upload.service';
       width: 88px;
       height: 88px;
       margin: 0;
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       overflow: hidden;
-      border: 1px dashed var(--mat-sys-outline-variant);
+      border: 1px dashed var(--border);
       display: grid;
       place-items: center;
     }
@@ -89,19 +89,19 @@ import { UploadService } from '../../../core/services/upload.service';
       position: absolute;
       inset-block-start: 0;
       inset-inline-end: 0;
-      background: color-mix(in srgb, var(--mat-sys-surface) 80%, transparent);
+      background: color-mix(in srgb, var(--bg) 80%, transparent);
     }
     .link {
       display: flex;
-      gap: 8px;
-      margin-block-start: 8px;
+      gap: var(--space-2);
+      margin-block-start: var(--space-2);
     }
     .link input {
       flex: 1;
       min-width: 0;
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--mat-sys-outline-variant);
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
       background: transparent;
       color: inherit;
       font: inherit;
@@ -109,7 +109,7 @@ import { UploadService } from '../../../core/services/upload.service';
     .add {
       cursor: pointer;
       text-align: center;
-      font-size: 12px;
+      font-size: var(--fs-2xs);
       align-content: center;
     }
   `,

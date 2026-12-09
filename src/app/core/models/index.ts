@@ -6,7 +6,8 @@
 // =====================================================================
 
 // ===== أنواع مشتركة =====
-export type Role = 'Customer' | 'Company' | 'ServiceProvider' | 'Admin';
+export type Role =
+  'Customer' | 'Company' | 'ServiceProvider' | 'DeliveryCompany' | 'DeliveryWorker' | 'Admin';
 export type AccountStatus = 'Pending' | 'Approved' | 'Suspended';
 
 export type RequestStatus =
@@ -21,7 +22,17 @@ export type RequestStatus =
   | 'Expired'
   | 'Cancelled';
 
-export type PaymentMethod = 'Card' | 'Wallet' | 'CashOnDelivery';
+export type PaymentMethod = 'Card' | 'Wallet' | 'CashOnDelivery' | 'PayPal';
+
+export interface PayPalPayment {
+  orderId: string;
+  captureId: string;
+  currency: 'USD';
+  amount: string;
+  amountJod: string;
+  usdRate: number;
+  capturedAt: string;
+}
 
 /** نوع الطلب كما يظهر في المسارات والدردشة والتقييم. */
 export type RequestKind = 'order' | 'rental' | 'booking';
@@ -32,6 +43,9 @@ export interface Address {
   city: string;
   street: string;
   details?: string;
+  /** موقع العنوان على الخريطة (اختياري). */
+  lat?: number;
+  lng?: number;
 }
 
 export interface WishlistItem {
@@ -53,8 +67,24 @@ export interface User {
   faceToken?: string; // من Face++
   addresses: Address[];
   wishlist: WishlistItem[];
-  business?: BusinessProfile; // للشركة والمزوّد فقط
+  business?: BusinessProfile; // للشركة والمزوّد وشركة التوصيل
+  worker?: WorkerProfile; // لعامل التوصيل فقط
   createdAt: string;
+}
+
+/** منطقة خدمة لشركة التوصيل: المدينة ورسم التوصيل إليها (JOD) لكل توصيلة. */
+export interface DeliveryZone {
+  city: string;
+  fee: number;
+}
+
+/** بيانات عامل التوصيل. حسابه تنشئه شركته، ويدخل به بالإيميل وكلمة المرور. */
+export interface WorkerProfile {
+  deliveryCompanyId: string;
+  nationalId: string;
+  vehicleType: string;
+  plateNumber?: string;
+  active: boolean;
 }
 
 export interface BusinessProfile {
@@ -67,6 +97,7 @@ export interface BusinessProfile {
   website?: string;
   coveredAreas: string[];
   gallery: string[]; // صور الأعمال السابقة
+  deliveryZones?: DeliveryZone[]; // لشركة التوصيل فقط
 }
 
 // ===== 2. categories =====
@@ -92,7 +123,12 @@ export interface Product {
   dailyPrice?: number;
   weeklyPrice?: number;
   deposit: number;
-  deliveryFee: number;
+  /** شركات التوصيل المسموحة لهذا المنتج (واحدة على الأقل). التوصيل الذاتي غير مسموح. */
+  deliveryCompanyIds: string[];
+  /** رسم تركيب الوحدة الواحدة. 0 أو غيابه = لا يحتاج تركيب. إجباري في التأجير واختياري في الشراء. */
+  setupFee?: number;
+  /** حجم المنتج للتوصيل: يحدد أصغر مركبة تصلح له. غائب = medium. */
+  deliverySize?: DeliverySize;
   earlyReturnFeePercent: number;
   totalQuantity: number;
   soldQuantity: number;
@@ -140,6 +176,8 @@ export interface ServiceItem {
 
 /** حقول الربط المشتركة بين الطلبات الثلاثة. [ملحق §6.4، §9، §10] */
 export interface RequestLinks {
+  paypalPayment?: PayPalPayment;
+  paypalDuePayment?: PayPalPayment;
   packageId?: string; // [ملحق §9] الباقة التي جاء منها الطلب
   bundleId?: string; // [ملحق §9، §10] نص مشترك بين طلبات الكتلة الواحدة
   rfqId?: string; // [ملحق §10]
@@ -153,6 +191,8 @@ export interface OrderItem {
   name: string;
   quantity: number;
   unitPrice: number;
+  /** رسم تركيب الوحدة وقت الطلب إن اختار العميل التركيب لهذا البند. */
+  setupFee?: number;
 }
 
 export interface Order extends RequestLinks {
@@ -162,7 +202,13 @@ export interface Order extends RequestLinks {
   eventId?: string;
   items: OrderItem[];
   addressId: string;
-  deliveryFee: number; // أعلى رسم بين منتجات الطلب [ملحق §4.3]
+  /** شركة التوصيل التي قبلت المهمة (تُعرف بعد قبولها، ولا تظهر للعميل). */
+  deliveryCompanyId?: string;
+  /** شركات التوصيل المناسبة وقت الطلب: تصلها المهمة بعد الدفع. */
+  deliveryCandidateIds: string[];
+  deliveryCity: string; // مدينة العنوان وقت الطلب (تحدد رسم الشركة)
+  deliveryFee: number; // رسم شركة التوصيل لمدينة العنوان
+  setupFee: number; // مجموع التركيب المختار (0 إن لم يُختر)
   totalCost: number;
   status: RequestStatus;
   paymentDeadline?: string;
@@ -198,7 +244,11 @@ export interface Rental extends RequestLinks {
   quantity: number;
   rentalCost: number;
   deposit: number;
+  deliveryCompanyId?: string;
+  deliveryCandidateIds: string[];
+  deliveryCity: string;
   deliveryFee: number;
+  setupFee: number; // التركيب إجباري ومشمول في الإجمالي إن كان للمنتج رسم تركيب
   totalCost: number;
   addressId: string;
   status: RequestStatus;
@@ -284,6 +334,16 @@ export interface EventRequirement {
   linkedId?: string;
 }
 
+/** بند في توزيع ميزانية الفعالية (من مخطط الميزانية بالذكاء الاصطناعي). */
+export interface EventBudgetLine {
+  itemType?: 'product' | 'service' | 'venue' | 'catering';
+  item: string;
+  quantity: number;
+  amount: number;
+  rent: boolean;
+  note?: string;
+}
+
 export interface EventTask {
   id: string;
   title: string;
@@ -317,6 +377,8 @@ export interface EventPlan {
   budget: number;
   description?: string;
   venueImageUrl?: string;
+  /** توزيع الميزانية المحفوظ من «مخطط الميزانية» (اختياري؛ الفعاليات القديمة بدونه). */
+  budgetPlan?: EventBudgetLine[];
   requirements: EventRequirement[];
   tasks: EventTask[];
   team: EventTeamMember[];
@@ -393,7 +455,15 @@ export type NotificationType =
   | 'QuoteAccepted'
   | 'QuoteRejected'
   | 'ChangeProposed'
-  | 'ChangeApplied';
+  | 'ChangeApplied'
+  // دورة التوصيل
+  | 'DeliveryRequested'
+  | 'DeliveryAccepted'
+  | 'DeliveryRejected'
+  | 'DeliveryAssigned'
+  | 'DeliveryPickedUp'
+  | 'DeliveryCancelled'
+  | 'DeliveryAvailable';
 
 export interface AppNotification {
   id: string;
@@ -404,6 +474,58 @@ export interface AppNotification {
   link: string; // مسار الصفحة داخل التطبيق
   params?: Record<string, string>; // [ملحق §12.2] قيم تُدرج في نص الترجمة
   read: boolean;
+  createdAt: string;
+}
+
+// ===== 12b. deliveries (دورة التوصيل) =====
+export type DeliveryPurpose = 'delivery' | 'pickup';
+export type DeliveryStatus =
+  'Requested' | 'Accepted' | 'Assigned' | 'PickedUp' | 'OnTheWay' | 'Delivered' | 'Cancelled';
+
+/**
+ * مهمة توصيل واحدة لرحلة واحدة. الباقة (bundle) رحلة واحدة تشمل كل طلباتها.
+ * delivery: من صاحب المنتج إلى العميل. pickup: استلام الإرجاع من العميل وتسليمه لصاحب المنتج.
+ */
+/** حجم المنتج عند التوصيل: small دراجة فما فوق، medium سيارة، large فان، xlarge شاحنة. */
+export type DeliverySize = 'small' | 'medium' | 'large' | 'xlarge';
+
+/** خطوة في سجل مهمة التوصيل: تغذي التتبع. */
+export interface DeliveryEvent {
+  status: DeliveryStatus;
+  at: string;
+}
+
+export interface Delivery {
+  id: string;
+  purpose: DeliveryPurpose;
+  kind: 'order' | 'rental';
+  requestIds: string[];
+  bundleId?: string;
+  customerId: string;
+  ownerId: string; // الشركة صاحبة المنتج
+  /** شركات التوصيل التي وصلها الطلب. أول من يقبل تأخذه وتختفي عن الباقين. */
+  candidateIds: string[];
+  /** الشركة التي قبلت. */
+  deliveryCompanyId?: string;
+  workerId?: string;
+  addressId: string;
+  city: string; // نسخة من مدينة العنوان وقت الطلب
+  fee: number;
+  setupRequired: boolean;
+  setupDone?: boolean;
+  /** صورة ملتقطة مباشرة لحظة التسليم (رابط أو Data URL). */
+  proofPhoto?: string;
+  /** صورة التركيب بعد إنجازه، إن كانت المهمة تتطلب تركيباً. */
+  setupPhoto?: string;
+  /** أكبر حجم بين منتجات المهمة: يحدد العمال الذين تُبثّ لهم. */
+  requiredSize?: DeliverySize;
+  status: DeliveryStatus;
+  /** سجل الحالات بأوقاتها لعرض التتبع. */
+  history?: DeliveryEvent[];
+  note?: string;
+  /** فرق الرسم بعد تغيير الشركة: موجب دفعه العميل، سالب رُدّ إليه. */
+  feeAdjustment?: number;
+  deliveredAt?: string;
   createdAt: string;
 }
 

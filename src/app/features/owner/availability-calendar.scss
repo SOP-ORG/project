@@ -1,0 +1,80 @@
+// الصفحة بلا تغليف (ViewEncapsulation.None) حتى تصل الأنماط إلى عناصر FullCalendar،
+// فكل القواعد هنا تحت app-availability-calendar-page.
+app-availability-calendar-page {
+  display: grid;
+  gap: var(--space-3);
+
+  .cal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+  h2 {
+    margin: 0;
+  }
+  .legend {
+    display: flex;
+    gap: var(--space-4);
+    color: var(--muted);
+    font-size: var(--fs-md);
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .dot.confirmed {
+    background: var(--primary);
+  }
+  .dot.tentative {
+    border: 2px dashed var(--warning);
+  }
+  .cal-wrap {
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .cal-hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+
+  // ألوان الثيم بدل ألوان FullCalendar الافتراضية
+  .fc {
+    --fc-border-color: var(--border);
+    --fc-page-bg-color: var(--surface);
+    --fc-neutral-bg-color: var(--neutral-soft);
+    --fc-today-bg-color: var(--primary-soft);
+    --fc-event-bg-color: var(--primary);
+    --fc-event-border-color: var(--primary);
+    --fc-event-text-color: var(--on-primary);
+    --fc-button-bg-color: var(--primary);
+    --fc-button-border-color: var(--primary);
+    --fc-button-text-color: var(--on-primary);
+    --fc-button-active-bg-color: var(--primary);
+    --fc-button-hover-bg-color: var(--primary);
+    color: var(--text);
+  }
+  .fc a {
+    color: inherit;
+  }
+  .fc .ev-tentative {
+    background: var(--warning-soft);
+    border: 2px dashed var(--warning);
+    color: var(--text);
+  }
+  .fc .fc-event {
+    cursor: pointer;
+  }
+}

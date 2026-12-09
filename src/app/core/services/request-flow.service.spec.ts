@@ -32,12 +32,16 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
     quantity: 6,
     rentalCost: 36,
     deposit: 30,
+    deliveryCandidateIds: ['d1'],
+    deliveryCity: 'عمّان',
+    setupFee: 0,
     deliveryFee: 10,
     totalCost: 76,
     addressId: 'a1',
     status: 'Pending',
     createdAt: new Date().toISOString(),
   };
+  const address = { id: 'a1', label: 'x', city: 'عمّان', street: 's' };
   const product = { id: 'p1', companyId: 'c1', totalQuantity: 10, soldQuantity: 0 };
 
   /** يجيب على كل طلبات GET المعلّقة للرابط. */
@@ -103,6 +107,9 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
       companyId: 'c1',
       items: [],
       addressId: 'a1',
+      deliveryCandidateIds: ['d1'],
+      deliveryCity: 'عمّان',
+      setupFee: 0,
       deliveryFee: 0,
       totalCost: 10,
       status: 'AwaitingPayment',
@@ -128,6 +135,9 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
       companyId: 'c1',
       items: [{ productId: 'p1', name: 'Chair', quantity: 2, unitPrice: 5 }],
       addressId: 'a1',
+      deliveryCandidateIds: ['d1'],
+      deliveryCity: 'عمّان',
+      setupFee: 0,
       deliveryFee: 0,
       totalCost: 10,
       status: 'AwaitingPayment',
@@ -166,13 +176,23 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
       name: key,
       quantity: 1,
       unitPrice: 5,
-      deliveryFee: 0,
+      deliveryCompanyIds: ['d1'],
+      setupFee: 0,
+      setup: false,
     });
     const result = firstValueFrom(
-      flow.submitCart('u1', 'a1', [
-        { companyId: 'c1', buy: [buy('buy:p1', 'c1')], rent: [] },
-        { companyId: 'c2', buy: [buy('buy:p2', 'c2')], rent: [] },
-      ]),
+      flow.submitCart(
+        'u1',
+        address,
+        [
+          { companyId: 'c1', buy: [buy('buy:p1', 'c1')], rent: [] },
+          { companyId: 'c2', buy: [buy('buy:p2', 'c2')], rent: [] },
+        ],
+        {
+          'order:c1': { candidateIds: ['d1'], fee: 4 },
+          'order:c2': { candidateIds: ['d1'], fee: 4 },
+        },
+      ),
     );
     const posts = http.match({ method: 'POST', url: api.orders });
     expect(posts.length).toBe(2);
@@ -198,6 +218,9 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
       companyId: 'c1',
       items: [],
       addressId: 'a1',
+      deliveryCandidateIds: ['d1'],
+      deliveryCity: 'عمّان',
+      setupFee: 0,
       deliveryFee: 0,
       totalCost: 10,
       status: 'AwaitingPayment',
@@ -343,6 +366,17 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
         flow.receiveReturn('r1', { grade: 'minor', reason: '', notes: '', images: [] }),
       ),
     ).rejects.toThrow('DAMAGE_DETAILS_REQUIRED');
+  });
+
+  it('cannot confirm PayPal through the simulated payment service', async () => {
+    await expect(firstValueFrom(payments.pay('order', 'o1', 'PayPal'))).rejects.toThrow(
+      'METHOD_NOT_ALLOWED',
+    );
+    await expect(firstValueFrom(payments.payDue('r1', 'PayPal'))).rejects.toThrow(
+      'METHOD_NOT_ALLOWED',
+    );
+    http.expectNone({ method: 'PUT' });
+    http.expectNone({ method: 'POST' });
   });
 
   it('does not complete a returned rental while an amount is still due [§7.3]', async () => {

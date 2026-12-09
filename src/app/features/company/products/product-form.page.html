@@ -9,6 +9,18 @@
       <a mat-button routerLink="/company/products">{{ 'common.cancel' | translate }}</a>
     </header>
 
+    <app-image-tools
+      (conditionSuggested)="form.controls.condition.setValue($event.condition!); form.markAsDirty()"
+      (uploaded)="appendEnhancedImage($event)"
+    />
+    <app-seller-assistant
+      [name]="nameValue()"
+      [categories]="categories()"
+      [categoryId]="categoryValue()"
+      [productId]="id()"
+      (apply)="applyDraft($event)"
+    />
+
     <fieldset>
       <legend>{{ 'listing.basics' | translate }}</legend>
       <mat-form-field appearance="outline">
@@ -59,6 +71,16 @@
 
     <fieldset>
       <legend>{{ 'listing.pricing' | translate }}</legend>
+      <app-pricing-advisor
+        class="wide"
+        [itemId]="id()"
+        [categoryId]="categoryValue()"
+        [salePrice]="form.controls.salePrice.value"
+        [dailyPrice]="form.controls.dailyPrice.value"
+        [weeklyPrice]="form.controls.weeklyPrice.value"
+        [stock]="form.controls.totalQuantity.value - soldQuantity()"
+        (apply)="applySuggestedPrice($event)"
+      />
       <mat-form-field appearance="outline">
         <mat-label>{{ 'listing.offerType' | translate }}</mat-label>
         <mat-select formControlName="offerType">
@@ -102,12 +124,6 @@
           }
         </mat-form-field>
       }
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'listing.deliveryFee' | translate }}</mat-label>
-        <input matInput type="number" min="0" step="0.5" formControlName="deliveryFee" />
-        <span matTextSuffix>JOD</span>
-      </mat-form-field>
-
       @if (form.touched || form.dirty) {
         @if (form.hasError('saleRequired')) {
           <p class="error wide">{{ 'listing.saleRequired' | translate }}</p>
@@ -119,6 +135,56 @@
           <p class="error wide">
             {{ 'validation.weeklyPrice' | translate: { max: form.getError('weeklyPrice').max } }}
           </p>
+        }
+      }
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ 'delivery.productSection' | translate }}</legend>
+
+      <div class="wide">
+        <p class="muted">{{ 'delivery.pickCompanies' | translate }}</p>
+        @for (c of deliveryCompanies(); track c.id) {
+          <mat-checkbox
+            [checked]="form.controls.deliveryCompanyIds.value.includes(c.id)"
+            (change)="toggleCompany(c.id, $event.checked)"
+          >
+            <b>{{ c.business?.name ?? c.fullName }}</b>
+            <span class="muted">· {{ zonesLabel(c) }}</span>
+          </mat-checkbox>
+        } @empty {
+          <p class="error">{{ 'delivery.noCompaniesYet' | translate }}</p>
+        }
+        @if (form.controls.deliveryCompanyIds.invalid && (form.touched || form.dirty)) {
+          <p class="error">{{ 'delivery.pickAtLeastOne' | translate }}</p>
+        }
+      </div>
+
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'delivery.sizeLabel' | translate }}</mat-label>
+        <mat-select formControlName="deliverySize">
+          @for (sz of deliverySizes; track sz) {
+            <mat-option [value]="sz">{{ 'delivery.sizeOption_' + sz | translate }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>{{ 'delivery.sizeHint' | translate }}</mat-hint>
+      </mat-form-field>
+
+      <div class="wide">
+        <mat-checkbox formControlName="needsSetup">{{
+          'delivery.needsSetup' | translate
+        }}</mat-checkbox>
+        <p class="muted">{{ 'delivery.setupHint' | translate }}</p>
+      </div>
+      @if (form.controls.needsSetup.value) {
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'delivery.setupFee' | translate }}</mat-label>
+          <input matInput type="number" min="0" step="0.5" formControlName="setupFee" />
+          <span matTextSuffix>JOD</span>
+          <mat-hint>{{ 'listing.perUnit' | translate }}</mat-hint>
+        </mat-form-field>
+        @if (form.hasError('setupRequired') && (form.touched || form.dirty)) {
+          <p class="error wide">{{ 'delivery.setupRequired' | translate }}</p>
         }
       }
     </fieldset>

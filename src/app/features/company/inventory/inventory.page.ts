@@ -123,13 +123,13 @@ import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog
     }
     th,
     td {
-      padding: 10px 14px;
+      padding: var(--space-3) var(--space-4);
       text-align: start;
       border-block-end: 1px solid var(--border);
       white-space: nowrap;
     }
     thead th {
-      font-size: 0.8rem;
+      font-size: var(--fs-xs);
       font-weight: 600;
       color: var(--muted, inherit);
     }
@@ -151,7 +151,7 @@ import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog
       vertical-align: middle;
     }
     .small {
-      font-size: 0.8rem;
+      font-size: var(--fs-xs);
     }
   `,
 })

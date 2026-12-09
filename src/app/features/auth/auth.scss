@@ -1,59 +1,200 @@
-.auth-card {
-  max-width: 520px;
-  padding-block: var(--space-10) var(--space-16);
+:host {
+  display: block;
 }
-
+.auth-form {
+  --mat-stepper-header-height: 48px;
+  --mat-stepper-line-color: var(--border);
+  --mat-stepper-header-icon-background-color: var(--neutral-soft);
+  --mat-stepper-header-icon-foreground-color: var(--muted);
+  --mat-stepper-header-selected-state-label-text-weight: 600;
+  --mat-form-field-outlined-container-shape: 14px;
+  --mat-form-field-outlined-outline-color: var(--field-border);
+  --mat-form-field-outlined-hover-outline-color: var(--primary);
+  --mat-form-field-container-height: 48px;
+  --mat-form-field-container-vertical-padding: 12px;
+  --mat-button-filled-container-height: 46px;
+  --mat-button-filled-label-text-weight: 600;
+  --mat-button-outlined-container-height: 44px;
+  min-width: 0;
+}
+.form-heading {
+  margin-bottom: 24px;
+}
 h1 {
-  margin: 0 0 var(--space-4);
-  font-size: var(--fs-3xl);
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(32px, 3.2vw, 48px);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.035em;
 }
-
+h1:dir(rtl) {
+  letter-spacing: normal;
+  line-height: 1.45;
+}
+.form-heading p,
+.muted {
+  margin: 8px 0 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
 .tab {
   display: grid;
-  gap: var(--space-2);
-  padding-block: var(--space-5) var(--space-2);
+  gap: 16px;
+  padding: 18px 2px 4px;
 }
-
-.status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-block-start: var(--space-3);
-  color: var(--muted);
+.tab > p {
+  margin: 0;
 }
-
-.error {
-  margin-block: var(--space-3) 0;
-  color: var(--danger);
-}
-
-.switch {
-  margin-block-start: var(--space-6);
-  color: var(--muted);
-}
-
-.step-actions {
-  display: flex;
-  gap: var(--space-2);
-  justify-content: flex-end;
-  margin-block-start: var(--space-2);
-}
-
+.field,
 .two {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 var(--space-3);
+  min-width: 0;
 }
-
-@media (max-width: 600px) {
-  .two {
-    grid-template-columns: 1fr;
-  }
+.field {
+  align-content: start;
+  gap: 5px;
 }
-
+.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.field label,
+.field-label {
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  font-weight: 600;
+}
+.field mat-form-field {
+  width: 100%;
+  min-width: 0;
+}
+mat-icon[matIconPrefix] {
+  color: var(--muted);
+  font-size: 19px;
+  width: 19px;
+  height: 19px;
+}
+.field:focus-within label,
+.field:focus-within mat-icon {
+  color: var(--primary);
+}
+mat-error,
+.error {
+  color: color-mix(in srgb, var(--danger) 68%, var(--text));
+}
+.step-actions,
+.status,
 .ok {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  color: var(--success);
+  gap: 10px;
+}
+.step-actions {
+  justify-content: flex-end;
+}
+.step-actions button[mat-flat-button] {
+  min-width: 110px;
+}
+.status,
+.error,
+.ok {
+  padding: 10px 14px;
+  margin: 14px 0 0;
+  border-radius: var(--radius-sm);
+}
+.status {
+  background: var(--neutral-soft);
+}
+.ok {
+  background: var(--success-soft);
+}
+.error {
+  background: var(--danger-soft);
+  border-inline-start: 3px solid var(--danger);
+}
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 22px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+}
+.switch a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding-inline: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+.switch a:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.auth-form button[mat-flat-button]:not(:disabled):hover {
+  --mat-button-filled-container-color: color-mix(in srgb, var(--primary) 88%, var(--text));
+}
+.auth-form :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+:host ::ng-deep .auth-form {
+  .mat-mdc-form-field-error-wrapper,
+  .mat-mdc-form-field-hint-wrapper {
+    position: static;
+    padding: 4px 2px 0;
+  }
+  .mat-mdc-text-field-wrapper {
+    background: color-mix(in srgb, var(--neutral-soft) 50%, var(--surface));
+    border-radius: 14px;
+  }
+  .mat-mdc-text-field-wrapper:focus-within {
+    background: var(--surface);
+  }
+}
+@media (max-width: 560px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .form-heading {
+    margin-bottom: 18px;
+  }
+  .tab {
+    gap: 14px;
+  }
+}
+@media (min-width: 861px) and (max-height: 900px) {
+  .auth-form {
+    --mat-stepper-header-height: 40px;
+    --mat-form-field-container-height: 44px;
+    --mat-form-field-container-vertical-padding: 10px;
+  }
+  .form-heading {
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-size: clamp(30px, 4.4dvh, 40px);
+  }
+  .form-heading p,
+  .muted {
+    line-height: 1.5;
+  }
+  .tab {
+    gap: 8px;
+    padding-block: 10px 4px;
+  }
+  .field {
+    gap: 4px;
+  }
+  .switch {
+    margin-block-start: 12px;
+    padding-block-start: 10px;
+  }
 }

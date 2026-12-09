@@ -93,6 +93,8 @@
   --page-narrow: 760px;
   --gutter: clamp(16px, 3.2vw, 32px); // الحشو الجانبي للصفحة
   --card-pad: clamp(16px, 0.9rem + 0.8vw, 24px); // حشو البطاقات
+  --on-plate: #164b50;
+  --brand-plate: #ffffff; // لوح الشعار يبقى فاتحاً في الداكن ليظهر الشعار البترولي
 }
 
 :root.dark {
@@ -134,4 +136,6 @@
   --accent-strong: #f2956d;
   --focus-ring: 0 0 0 3px rgb(237 101 53 / 0.45);
   --field-border: #77756f;
+  --on-plate: #164b50;
+  --brand-plate: #e7f0ee;
 }

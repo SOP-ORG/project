@@ -1,3 +1,6 @@
+import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
+import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
+import { DetailIconComponent } from '../../../shared/components/detail-icon/detail-icon.component';
 import {
   LatLng,
   LocationPickerComponent,
@@ -8,7 +11,6 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
@@ -48,12 +50,14 @@ import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
 @Component({
   selector: 'app-package-request-page',
   imports: [
+    LocalDatePipe,
+    ImageFallbackDirective,
+    DetailIconComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
     MatCheckboxModule,
     MatFormFieldModule,
-    MatIconModule,
     MatInputModule,
     MatRadioModule,
     MatSelectModule,
@@ -64,7 +68,12 @@ import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
     DeliveryPickerComponent,
   ],
   templateUrl: './package-request.page.html',
-  styleUrl: './package-request.page.scss',
+  styleUrls: [
+    '../detail-page.scss',
+    '../detail-fields.scss',
+    '../request-form.scss',
+    './package-request.page.scss',
+  ],
 })
 export class PackageRequestPage implements OnInit {
   protected readonly location = signal<LatLng | null>(null);

@@ -1,0 +1,78 @@
+<section class="container market-page">
+  <header class="market-header">
+    <span class="heading-icon" aria-hidden="true"
+      ><svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 21h18M5 21V5h9v16M14 10h5v11M8 8h3M8 12h3M8 16h3" /></svg
+    ></span>
+    <div>
+      <h1>{{ 'nav.businesses' | translate }}</h1>
+      <p>{{ 'marketDesign.businessSubtitle' | translate }}</p>
+    </div>
+  </header>
+  <div class="filter-panel">
+    <div class="filter-fields">
+      <label class="search-control"
+        ><svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="7.5" />
+          <path d="m16 16 5 5" /></svg
+        ><span class="control-copy"
+          ><span class="control-label">{{ 'common.search' | translate }}</span
+          ><input
+            type="search"
+            [placeholder]="'catalog.searchPlaceholder' | translate"
+            [ngModel]="q()"
+            (ngModelChange)="q.set($event)"
+            name="q" /></span
+      ></label>
+    </div>
+    <mat-button-toggle-group
+      [value]="role()"
+      (change)="role.set($event.value)"
+      hideSingleSelectionIndicator
+      [attr.aria-label]="'catalog.category' | translate"
+      ><mat-button-toggle value="all">{{ 'common.all' | translate }}</mat-button-toggle
+      ><mat-button-toggle value="Company">{{ 'role.Company' | translate }}</mat-button-toggle
+      ><mat-button-toggle value="ServiceProvider">{{
+        'role.ServiceProvider' | translate
+      }}</mat-button-toggle></mat-button-toggle-group
+    >
+    @if (loaded()) {
+      <p class="result-count" aria-live="polite">
+        {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
+      </p>
+    }
+  </div>
+  @if (loaded()) {
+    <div class="market-grid">
+      @for (b of filtered(); track b.id) {
+        <app-market-card
+          [link]="['/businesses', b.id]"
+          [title]="b.business?.name ?? ''"
+          [subtitle]="b.business?.city ?? ''"
+          [image]="b.business?.coverUrl || b.business?.logoUrl"
+          [description]="b.business?.description"
+          [tags]="['role.' + b.role | translate]"
+          badge="marketDesign.approved"
+          action="marketDesign.viewProfile"
+        />
+      } @empty {
+        <div class="empty-results">
+          <app-empty-state icon="storefront" message="catalog.noResults" />
+        </div>
+      }
+    </div>
+  } @else if (failed()) {
+    <app-empty-state icon="cloud_off" message="errors.generic" />
+  } @else {
+    <div
+      class="market-grid"
+      role="status"
+      [attr.aria-label]="'common.loading' | translate"
+      aria-busy="true"
+    >
+      @for (n of [1, 2, 3, 4]; track n) {
+        <div class="loading-card" aria-hidden="true"></div>
+      }
+    </div>
+  }
+</section>

@@ -295,7 +295,8 @@ import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
     .liked {
       color: var(--danger);
     }
-    @media (max-width: 480px) {
+    /* على عرض المكوّن لا الشاشة: في صفحة التفاصيل يكون عموداً ضيقاً على شاشة واسعة */
+    @container (max-width: 480px) {
       .new {
         flex-wrap: wrap;
       }
@@ -310,6 +311,11 @@ import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
         margin-inline-start: var(--space-2);
         padding-inline-start: var(--space-3);
       }
+    }
+    /* داخل صفحة التفاصيل الجديدة (عمود في شبكة): لا يتجاوز عرض العمود */
+    :host-context(.detail-page) {
+      display: block;
+      min-width: 0;
     }
   `,
 })

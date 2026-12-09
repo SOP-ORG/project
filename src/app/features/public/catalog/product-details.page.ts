@@ -1,3 +1,4 @@
+import { DetailIconComponent } from '../../../shared/components/detail-icon/detail-icon.component';
 import { CommentsSectionComponent } from '../../../shared/components/comments-section/comments-section.component';
 import { ReviewsSectionComponent } from '../../../shared/components/reviews-section/reviews-section.component';
 import {
@@ -14,9 +15,9 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTabsModule } from '@angular/material/tabs';
 import { Router, RouterLink } from '@angular/router';
@@ -60,16 +61,17 @@ import { WishlistButtonComponent } from '../../../shared/components/wishlist-but
 @Component({
   selector: 'app-product-details-page',
   imports: [
+    DetailIconComponent,
     WishlistButtonComponent,
     ReviewsSectionComponent,
     CommentsSectionComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
+    MatIconModule,
     MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
-    MatIconModule,
     MatTabsModule,
     TranslatePipe,
     MoneyPipe,
@@ -78,7 +80,7 @@ import { WishlistButtonComponent } from '../../../shared/components/wishlist-but
     EmptyStateComponent,
   ],
   templateUrl: './product-details.page.html',
-  styleUrl: './catalog.scss',
+  styleUrls: ['../detail-page.scss', '../detail-fields.scss'],
 })
 export class ProductDetailsPage implements OnInit {
   private readonly fb = inject(FormBuilder).nonNullable;

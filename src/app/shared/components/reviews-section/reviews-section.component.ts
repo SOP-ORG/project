@@ -254,11 +254,16 @@ const PAGE = 4;
       margin-block-start: var(--space-3);
     }
 
-    @media (max-width: 480px) {
+    @container (max-width: 480px) {
       .summary {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--space-3);
       }
+    }
+    /* داخل صفحة التفاصيل الجديدة (عمود في شبكة): لا يتجاوز عرض العمود */
+    :host-context(.detail-page) {
+      display: block;
+      min-width: 0;
     }
   `,
 })

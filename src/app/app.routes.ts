@@ -26,6 +26,21 @@ export const routes: Routes = [
       import('./features/provider/provider.routes').then((m) => m.PROVIDER_ROUTES),
   },
   {
+    path: 'delivery',
+    component: DashboardLayout,
+    canActivate: dashboardGuards,
+    data: { roles: ['DeliveryCompany'] },
+    loadChildren: () =>
+      import('./features/delivery/delivery.routes').then((m) => m.DELIVERY_ROUTES),
+  },
+  {
+    path: 'worker',
+    component: DashboardLayout,
+    canActivate: dashboardGuards,
+    data: { roles: ['DeliveryWorker'] },
+    loadChildren: () => import('./features/delivery/worker.routes').then((m) => m.WORKER_ROUTES),
+  },
+  {
     path: 'admin',
     component: DashboardLayout,
     canActivate: dashboardGuards,

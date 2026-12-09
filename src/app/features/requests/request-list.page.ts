@@ -3,9 +3,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, switchMap, tap } from 'rxjs';
 import { Booking, Order, Rental, RequestKind, RequestStatus } from '../../core/models';
 import { silentContext } from '../../core/http/http-context';
 import { bundleStatus } from '../../core/services/package.service';
@@ -18,7 +18,6 @@ import {
   ServicesApiService,
 } from '../../core/services/api';
 import { AuthService } from '../../core/services/auth.service';
-import { PaymentService } from '../../core/services/payment.service';
 import { BookingChangeService, pendingChange } from '../../core/services/booking-change.service';
 import { chatLink } from '../../core/services/chat.service';
 import { RequestFlowService } from '../../core/services/request-flow.service';
@@ -34,9 +33,12 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
 import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { openReviewDialog } from './review-dialog/review-dialog.component';
-import { openDeliveryDialog } from './rental-dialogs/delivery-dialog.component';
+import { DeliveryTrackerComponent } from '../../shared/components/delivery-tracker/delivery-tracker.component';
 import { openEarlyReturnDialog } from './rental-dialogs/early-return-dialog.component';
 import { openReturnDialog } from './rental-dialogs/return-dialog.component';
+
+import { Delivery } from '../../core/models';
+import { DeliveryService } from '../../core/services/delivery.service';
 
 export type Perspective = 'customer' | 'owner';
 type Filter = 'open' | 'all';
@@ -66,6 +68,7 @@ interface Row {
     MoneyPipe,
     LocalDatePipe,
     StatusBadgeComponent,
+    DeliveryTrackerComponent,
     PaymentCountdownComponent,
     EmptyStateComponent,
   ],
@@ -77,7 +80,8 @@ export class RequestListPage implements OnInit {
   private readonly flow = inject(RequestFlowService);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
-  private readonly payments = inject(PaymentService);
+  private readonly router = inject(Router);
+  private readonly deliveryService = inject(DeliveryService);
   private readonly bookingChanges = inject(BookingChangeService);
   private readonly ordersApi = inject(OrdersApiService);
   private readonly rentalsApi = inject(RentalsApiService);
@@ -97,6 +101,22 @@ export class RequestListPage implements OnInit {
     const list = this.filter() === 'open' ? this.rows().filter((x) => isOpen(x.r)) : this.rows();
     return [...list].sort((a, b) => b.r.createdAt.localeCompare(a.r.createdAt));
   });
+  protected readonly deliveries = signal<Delivery[]>([]);
+  /** الطلبات التي عكس العميل حالتها الافتراضية (مفتوح للنشطة، مغلق للمنتهية). */
+  protected readonly tracking = signal<Set<string>>(new Set());
+
+  protected trackingOpen(id: string, d: Delivery): boolean {
+    const active = d.status !== 'Delivered' && d.status !== 'Cancelled';
+    return active !== this.tracking().has(id);
+  }
+
+  protected toggleTracking(id: string): void {
+    this.tracking.update((s) => {
+      const n = new Set(s);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
+  }
   protected readonly isOwner = computed(() => this.perspective() === 'owner');
 
   ngOnInit(): void {
@@ -104,9 +124,18 @@ export class RequestListPage implements OnInit {
     if (!user) return;
     const kind = this.kind();
     const field = this.isOwner() ? (kind === 'booking' ? 'providerId' : 'companyId') : 'customerId';
-    this.api(kind)
-      .getAll({ [field]: user.id })
+    // الإلغاء الكسول لمهلة اختيار شركة بديلة يسبق قراءة الطلبات، فتظهر حالتها المحدثة.
+    const deliveries$: Observable<Delivery[]> =
+      kind === 'booking'
+        ? of([])
+        : (this.isOwner()
+            ? this.deliveryService.forOwner(user.id)
+            : this.deliveryService.forCustomer(user.id)
+          ).pipe(catchError(() => of([] as Delivery[])));
+    deliveries$
       .pipe(
+        tap((list) => this.deliveries.set(list)),
+        switchMap(() => this.api(kind).getAll({ [field]: user.id })),
         // تعديل حجز لم يُدفع فرقه يتراجع أولاً، ثم الإلغاء الكسول. [ملحق §8]
         switchMap((list) =>
           kind === 'booking'
@@ -164,8 +193,47 @@ export class RequestListPage implements OnInit {
     return !this.isOwner() && (r.status === 'Pending' || r.status === 'AwaitingPayment');
   }
 
-  protected canDeliver(r: AnyRequest): boolean {
-    return this.isOwner() && this.kind() !== 'booking' && r.status === 'Confirmed';
+  /** رحلة التوصيل الأحدث لهذا الطلب (توصيل أو استلام)، وللاستلام لمعرفة هل طُلب. */
+  protected deliveryOf(
+    r: AnyRequest,
+    purpose: 'delivery' | 'pickup' = 'delivery',
+  ): Delivery | null {
+    return (
+      this.deliveries()
+        .filter((d) => d.purpose === purpose && d.requestIds.includes(r.id))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
+    );
+  }
+
+  /** استلام التأجير بعد التسليم: يطلبه المالك من شركة التوصيل نفسها. */
+  protected canRequestPickup(r: AnyRequest): boolean {
+    return (
+      this.isOwner() &&
+      this.kind() === 'rental' &&
+      (r.status === 'Delivered' || r.status === 'EarlyReturnRequested') &&
+      this.deliveryOf(r)?.status === 'Delivered' &&
+      !this.deliveryOf(r, 'pickup')
+    );
+  }
+
+  protected requestPickup(row: Row): void {
+    const d = this.deliveryOf(row.r);
+    const me = this.auth.currentUser();
+    if (!d || !me) return;
+    this.busyId.set(row.r.id);
+    this.deliveryService.requestPickup(d.id, me.id).subscribe({
+      next: () => this.afterDeliveryAction('delivery.pickupRequested'),
+      error: (err: unknown) => {
+        this.busyId.set(null);
+        this.toast.error(flowErrorKey(err));
+      },
+    });
+  }
+
+  private afterDeliveryAction(successKey: string): void {
+    this.busyId.set(null);
+    this.toast.success(successKey);
+    this.ngOnInit();
   }
 
   protected canComplete(r: AnyRequest): boolean {
@@ -254,13 +322,7 @@ export class RequestListPage implements OnInit {
   }
 
   protected payDue(row: Row): void {
-    openConfirmDialog(this.dialog, {
-      title: 'rentalFlow.payDueTitle',
-      message: 'rentalFlow.payDueMessage',
-      confirmText: 'pay.confirm',
-    }).subscribe(
-      (ok) => ok && this.run(row, this.payments.payDue(row.r.id, 'Card'), 'rentalFlow.duePaid'),
-    );
+    void this.router.navigate(['/pay', 'rental', row.r.id], { queryParams: { purpose: 'due' } });
   }
 
   private dialogData(row: Row) {
@@ -300,25 +362,6 @@ export class RequestListPage implements OnInit {
       (ok) =>
         ok &&
         this.run(row, this.flow.cancelByCustomer(this.kind(), row.r.id), 'requests.cancelled'),
-    );
-  }
-
-  protected deliver(row: Row): void {
-    const kind = this.kind() as 'order' | 'rental';
-    if (kind === 'rental') {
-      openDeliveryDialog(this.dialog, this.dialogData(row)).subscribe(
-        (d) =>
-          d && this.run(row, this.flow.markDelivered('rental', row.r.id, d), 'requests.delivered'),
-      );
-      return;
-    }
-    const cash = this.isCashPending(row.r);
-    openConfirmDialog(this.dialog, {
-      title: 'requests.deliverTitle',
-      message: cash ? 'requests.deliverCashMessage' : 'requests.deliverMessage',
-      confirmText: 'requests.deliver',
-    }).subscribe(
-      (ok) => ok && this.run(row, this.flow.markDelivered(kind, row.r.id), 'requests.delivered'),
     );
   }
 

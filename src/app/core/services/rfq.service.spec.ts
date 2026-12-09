@@ -172,20 +172,17 @@ describe('agreed price split [ملحق §10]', () => {
       salePrice: 10,
       dailyPrice: 5,
       deposit: 20,
-      deliveryFee: 0,
+      deliveryCompanyIds: ['d1'],
       ...over,
     }) as Product;
   const items = [
     { itemType: 'product' as const, itemId: 'a', name: 'a', quantity: 2 },
     { itemType: 'product' as const, itemId: 'b', name: 'b', quantity: 1 },
   ];
-  const products = [
-    p('a', { salePrice: 10, deliveryFee: 5 }),
-    p('b', { salePrice: 30, deliveryFee: 8 }),
-  ];
+  const products = [p('a', { salePrice: 10 }), p('b', { salePrice: 30 })];
 
   it('splits the quote price by normal sale cost, with one bundle delivery fee', () => {
-    const q = quoteExactSale(100, items, products);
+    const q = quoteExactSale(100, items, products, { deliveryFee: 8, setup: false });
     expect(q.normal).toEqual([20, 30]);
     expect(q.shares).toEqual([40, 60]);
     expect(q.deliveryFee).toBe(8);

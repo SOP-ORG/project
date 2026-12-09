@@ -1,0 +1,134 @@
+.hero {
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+  overflow: hidden;
+  margin-block-end: 32px;
+}
+.cover {
+  height: 240px;
+  background: var(--primary-soft) center / cover no-repeat;
+}
+.body {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+  padding-inline: 32px;
+  margin-block-start: -40px;
+}
+.body > div {
+  min-width: 0;
+  padding-block-start: 56px;
+}
+.logo {
+  width: 112px;
+  height: 112px;
+  flex: 0 0 112px;
+  border: 6px solid var(--surface);
+  border-radius: 24px;
+  background: var(--neutral-soft);
+  object-fit: cover;
+}
+.badge app-detail-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  padding: 24px 32px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.meta span,
+.meta a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.meta a {
+  color: var(--primary);
+  text-underline-offset: 4px;
+}
+.meta app-detail-icon {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+.about {
+  padding: 0 32px 32px;
+  margin: 0;
+  white-space: pre-line;
+  line-height: 1.9;
+  max-width: 80ch;
+}
+.business-page > h2 {
+  margin-block: 32px 20px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  padding: 6px 14px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.gallery img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+@media (max-width: 960px) {
+  .items,
+  .gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .cover {
+    height: 160px;
+  }
+  .body {
+    align-items: flex-start;
+    gap: 12px;
+    padding-inline: 20px;
+    flex-direction: column;
+  }
+  .body > div {
+    padding-block-start: 4px;
+  }
+  .logo {
+    width: 88px;
+    height: 88px;
+    flex-basis: 88px;
+  }
+  .meta {
+    padding: 20px;
+  }
+  .about {
+    padding: 0 20px 24px;
+  }
+  .items {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

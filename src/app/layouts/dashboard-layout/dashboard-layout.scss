@@ -1,6 +1,6 @@
-.shell {
+.dashboard-shell {
   height: 100vh;
-  background: var(--bg);
+  background-color: var(--bg);
 }
 
 .sidebar {
@@ -9,48 +9,91 @@
   border-inline-end: 1px solid var(--border);
 }
 
-.brand {
-  display: flex;
-  align-items: center;
+.dashboard-drawer {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  block-size: 100%;
   gap: 8px;
-  height: var(--header-height);
-  padding-inline: 16px;
-  color: var(--primary);
-  font-weight: 700;
-  text-decoration: none;
-  border-block-end: 1px solid var(--border);
 }
 
-.topbar {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 5;
-  gap: 4px;
-  height: var(--header-height);
-  background: var(--bg);
-  color: var(--text);
-  border-block-end: 1px solid var(--border);
+.dashboard-drawer app-sidebar {
+  display: block;
+  min-block-size: 0;
+  overflow: auto;
 }
 
-.title {
-  margin: 0;
-  font-size: 1.1rem;
-  font-weight: 600;
+.sidebar-tools,
+.drawer-menu {
+  border: 1px solid var(--glass-edge, var(--border));
+  background: var(--glass-frost, var(--surface));
+  backdrop-filter: var(--glass-blur, blur(22px));
 }
 
-.spacer {
-  flex: 1;
+.sidebar-tools {
+  border-radius: 20px;
+  margin: 0 4px 4px;
 }
 
-.content {
-  padding: 24px;
+.sidebar-tools summary {
+  display: grid;
+  place-items: center;
+  min-block-size: 44px;
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
 }
 
-@media (max-width: 600px) {
-  .title {
-    display: none;
+.sidebar-tools summary::-webkit-details-marker {
+  display: none;
+}
+
+.sidebar-actions {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: center;
+  padding: 4px 4px 8px;
+}
+
+.sidebar-actions > * {
+  min-inline-size: 0;
+}
+
+.drawer-menu {
+  margin-block-end: 12px;
+}
+
+@media (min-width: 961px) {
+  .dashboard-shell {
+    --dashboard-rail-size: 76px;
+    --dashboard-rail-label-opacity: 0;
+    --dashboard-rail-motion: 240ms cubic-bezier(0.2, 0.65, 0.3, 1);
   }
-  .content {
-    padding: 16px;
+
+  .dashboard-shell:has(.sidebar:hover),
+  .dashboard-shell:has(.sidebar:focus-within),
+  .dashboard-shell:has(.sidebar-tools[open]) {
+    --dashboard-rail-size: 250px;
+    --dashboard-rail-label-opacity: 1;
+  }
+
+  .dashboard-shell .sidebar {
+    inline-size: var(--dashboard-rail-size);
+    padding: 10px 8px;
+    background: transparent;
+    border: 0;
+    backdrop-filter: none;
+    transition: inline-size var(--dashboard-rail-motion);
+  }
+
+  .dashboard-shell > mat-sidenav-content {
+    // Material sets inline margins as the drawer opens. Use the animated rail size on desktop.
+    margin-inline: var(--dashboard-rail-size) 0 !important;
+    transition: margin-inline-start var(--dashboard-rail-motion);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-shell {
+    --dashboard-rail-motion: 0s;
   }
 }

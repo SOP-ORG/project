@@ -39,7 +39,10 @@ export class AccountAdminService {
     return forkJoin([
       this.usersApi.getAll({ role: 'Company' }),
       this.usersApi.getAll({ role: 'ServiceProvider' }),
-    ]).pipe(map(([a, b]) => [...a, ...b].sort((x, y) => y.createdAt.localeCompare(x.createdAt))));
+      this.usersApi.getAll({ role: 'DeliveryCompany' }),
+    ]).pipe(
+      map(([a, b, c]) => [...a, ...b, ...c].sort((x, y) => y.createdAt.localeCompare(x.createdAt))),
+    );
   }
 
   approve(user: User): Observable<User> {
@@ -79,7 +82,11 @@ export class AccountAdminService {
               { kind: 'order', api: this.as(this.ordersApi), field: 'companyId' },
               { kind: 'rental', api: this.as(this.rentalsApi), field: 'companyId' },
             ]
-          : [{ kind: 'booking', api: this.as(this.bookingsApi), field: 'providerId' }];
+          : user.role === 'ServiceProvider'
+            ? [{ kind: 'booking', api: this.as(this.bookingsApi), field: 'providerId' }]
+            : [];
+    // شركة التوصيل وعمالها بلا طلبات مباشرة: مهامها تُعالَج من DeliveryService.
+    if (!queries.length) return of(undefined);
 
     return forkJoin(
       queries.map((q) =>

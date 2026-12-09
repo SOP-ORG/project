@@ -72,7 +72,7 @@ import { ZXingScannerModule } from '@zxing/ngx-scanner';
       display: flex;
       align-items: center;
       gap: 6px;
-      color: var(--app-success, #2e7d32);
+      color: var(--success);
       font-weight: 600;
     }
     .manual {

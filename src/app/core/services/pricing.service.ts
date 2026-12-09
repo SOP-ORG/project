@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Product, RentalPricingSnapshot, ServiceItem } from '../models';
 import { daysInclusive, timeToMinutes } from '../utils/date.utils';
+import { setupCost } from '../utils/delivery.utils';
 import { roundMoney } from '../utils/money.utils';
 
 // =====================================================================
@@ -13,6 +14,8 @@ export interface RentalCost {
   rentalCost: number;
   deposit: number;
   deliveryFee: number;
+  /** رسم التركيب (إجباري ومشمول في الإجمالي). */
+  setupFee: number;
   total: number;
 }
 
@@ -29,7 +32,8 @@ export function pricingSnapshotOf(p: Product): RentalPricingSnapshot {
 
 /**
  * تكلفة التأجير: الأيام شاملة لليومين، كل 7 أيام بالسعر الأسبوعي والباقي باليومي.
- * الإجمالي = التأجير + التأمين + التوصيل.
+ * الإجمالي = التأجير + التأمين + التوصيل + التركيب (إجباري إن كان للمنتج رسم تركيب).
+ * deliveryFee: رسم شركة التوصيل المختارة. setupUnitFee: رسم تركيب الوحدة × الكمية.
  */
 export function calculateRentalCost(
   pricing: RentalPricingSnapshot,
@@ -37,6 +41,7 @@ export function calculateRentalCost(
   end: string,
   quantity: number,
   deliveryFee = 0,
+  setupUnitFee = 0,
 ): RentalCost {
   const days = daysInclusive(start, end);
   const weeks = Math.floor(days / 7);
@@ -46,12 +51,14 @@ export function calculateRentalCost(
   );
   const deposit = roundMoney(pricing.deposit * quantity);
   const fee = roundMoney(deliveryFee);
+  const setupFee = setupCost(setupUnitFee, quantity);
   return {
     days,
     rentalCost,
     deposit,
     deliveryFee: fee,
-    total: roundMoney(rentalCost + deposit + fee),
+    setupFee,
+    total: roundMoney(rentalCost + deposit + fee + setupFee),
   };
 }
 
@@ -132,20 +139,26 @@ export function settleDeposit(
 export interface OrderLine {
   unitPrice: number;
   quantity: number;
-  deliveryFee: number;
+  /** رسم تركيب الوحدة إن اختاره العميل لهذا البند، وإلا 0. */
+  setupFee?: number;
 }
 
 export interface OrderCost {
   subtotal: number;
+  setupFee: number;
   deliveryFee: number;
   total: number;
 }
 
-/** طلب الشراء: رسم توصيل واحد = أعلى رسم بين منتجاته (رحلة واحدة). [ملحق §4.3] */
-export function calculateOrderCost(lines: OrderLine[]): OrderCost {
+/**
+ * طلب الشراء: رسم توصيل واحد هو رسم شركة التوصيل المختارة (رحلة واحدة). [ملحق §4.3]
+ * التركيب اختياري لكل بند، ويُحسب للبنود التي اختاره العميل لها فقط.
+ */
+export function calculateOrderCost(lines: OrderLine[], deliveryFee = 0): OrderCost {
   const subtotal = roundMoney(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0));
-  const deliveryFee = roundMoney(Math.max(0, ...lines.map((l) => l.deliveryFee)));
-  return { subtotal, deliveryFee, total: roundMoney(subtotal + deliveryFee) };
+  const setupFee = roundMoney(lines.reduce((s, l) => s + setupCost(l.setupFee, l.quantity), 0));
+  const fee = roundMoney(deliveryFee);
+  return { subtotal, setupFee, deliveryFee: fee, total: roundMoney(subtotal + setupFee + fee) };
 }
 
 export interface BookingChoice {

@@ -26,8 +26,12 @@ describe('validators', () => {
   it('dateRangeValidator checks order and availability bounds', () => {
     const v = dateRangeValidator('start', 'end', () => ({ from: '2026-06-01', to: '2026-06-30' }));
     expect(v(group({ start: '2026-06-05', end: '2026-06-04' }))).toEqual({ dateRange: true });
-    expect(v(group({ start: '2026-05-30', end: '2026-06-04' }))).toHaveProperty('outOfAvailability');
-    expect(v(group({ start: '2026-06-05', end: '2026-07-01' }))).toHaveProperty('outOfAvailability');
+    expect(v(group({ start: '2026-05-30', end: '2026-06-04' }))).toHaveProperty(
+      'outOfAvailability',
+    );
+    expect(v(group({ start: '2026-06-05', end: '2026-07-01' }))).toHaveProperty(
+      'outOfAvailability',
+    );
     expect(v(group({ start: '2026-06-05', end: '2026-06-05' }))).toBeNull();
   });
 
@@ -57,7 +61,9 @@ describe('validators', () => {
     expect(positivePriceValidator(ctrl(0.5))).toBeNull();
     const weekly = weeklyPriceValidator();
     expect(weekly(group({ dailyPrice: 10, weeklyPrice: 60 }))).toBeNull();
-    expect(weekly(group({ dailyPrice: 10, weeklyPrice: 70 }))).toEqual({ weeklyPrice: { max: 70 } });
+    expect(weekly(group({ dailyPrice: 10, weeklyPrice: 70 }))).toEqual({
+      weeklyPrice: { max: 70 },
+    });
   });
 
   it('guestsValidator checks venue limits', () => {

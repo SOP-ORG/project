@@ -49,13 +49,13 @@ import { TranslatePipe } from '@ngx-translate/core';
       vertical-align: middle;
     }
     mat-icon {
-      color: var(--mat-sys-outline);
+      color: var(--muted);
       font-size: var(--star-size, 18px);
       width: var(--star-size, 18px);
       height: var(--star-size, 18px);
     }
     mat-icon.on {
-      color: #f5a623;
+      color: var(--accent);
     }
     .pick {
       --star-size: 32px;
@@ -68,7 +68,7 @@ import { TranslatePipe } from '@ngx-translate/core';
       border-radius: 6px;
     }
     button:focus-visible {
-      outline: 2px solid var(--mat-sys-primary);
+      outline: 2px solid var(--primary);
     }
   `,
 })

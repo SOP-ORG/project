@@ -1,0 +1,367 @@
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
+import { Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { Product } from '../../../core/models';
+import { aiErrorKey } from '../../../core/services/ai.service';
+import { AiFeaturesService } from '../../../core/services/ai-features.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { CartService } from '../../../core/services/cart.service';
+import { Catalog, CatalogService } from '../../../core/services/catalog.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { rankProducts } from '../../../core/utils/ai-shopping.utils';
+import { MoneyPipe } from '../../pipes/money.pipe';
+
+interface ChatLine {
+  from: 'user' | 'assistant';
+  text: string;
+  /** مفتاح ترجمة بدل النص (رسائل النظام والأخطاء). */
+  key?: string;
+  products?: Product[];
+}
+
+/**
+ * الزر العائم: مساعد التسوق (الميزة 6). [الدليل: AiAssistantWidget]
+ * النموذج يستخرج معايير البحث فقط، والكود يجلب المنتجات الحقيقية ويرتّبها،
+ * وكل اقتراح ينتهي بإجراء: فتح المنتج أو إضافته للسلة.
+ * يظهر للزوار والعملاء فقط (لا لحسابات الأعمال والأدمن).
+ */
+@Component({
+  selector: 'app-ai-assistant',
+  imports: [
+    FormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    TranslatePipe,
+    MoneyPipe,
+  ],
+  template: `
+    @if (visible()) {
+      @if (open()) {
+        <section class="panel" role="dialog" [attr.aria-label]="'ai.assistant.title' | translate">
+          <header>
+            <mat-icon>smart_toy</mat-icon>
+            <strong>{{ 'ai.assistant.title' | translate }}</strong>
+            <button
+              mat-icon-button
+              (click)="open.set(false)"
+              [attr.aria-label]="'common.close' | translate"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          </header>
+
+          <div class="log" #log>
+            @for (line of lines(); track $index) {
+              <div class="line" [class.user]="line.from === 'user'">
+                <p class="bubble" [class.error]="line.key?.startsWith('ai.errors')">
+                  {{ line.key ? (line.key | translate) : line.text }}
+                </p>
+                @if (line.products?.length) {
+                  <ul class="products">
+                    @for (p of line.products; track p.id) {
+                      <li>
+                        <img [src]="p.images[0] || 'images/placeholder.svg'" alt="" />
+                        <span class="info">
+                          <a [routerLink]="['/products', p.id]" (click)="open.set(false)">{{
+                            p.name
+                          }}</a>
+                          <span class="price">
+                            @if (p.salePrice) {
+                              {{ p.salePrice | money }}
+                            }
+                            @if (p.dailyPrice) {
+                              · {{ p.dailyPrice | money }} {{ 'price.perDay' | translate }}
+                            }
+                          </span>
+                        </span>
+                        @if (p.salePrice && p.offerType !== 'rent') {
+                          <button
+                            mat-icon-button
+                            (click)="addToCart(p)"
+                            [matTooltip]="'ai.assistant.addToCart' | translate"
+                            [attr.aria-label]="'ai.assistant.addToCart' | translate"
+                          >
+                            <mat-icon>add_shopping_cart</mat-icon>
+                          </button>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+            @if (busy()) {
+              <div class="line">
+                <p class="bubble thinking">
+                  <mat-spinner diameter="16" />
+                  {{ 'ai.thinking' | translate }}
+                  <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
+                </p>
+              </div>
+            }
+          </div>
+
+          <form class="input" (ngSubmit)="send()">
+            <input
+              name="msg"
+              [(ngModel)]="draft"
+              [placeholder]="'ai.assistant.placeholder' | translate"
+              [disabled]="busy()"
+              autocomplete="off"
+            />
+            <button
+              mat-icon-button
+              type="submit"
+              [disabled]="busy() || !draft.trim()"
+              [attr.aria-label]="'ai.assistant.send' | translate"
+            >
+              <mat-icon class="flip">send</mat-icon>
+            </button>
+          </form>
+        </section>
+      }
+      <button
+        class="fab"
+        mat-fab
+        (click)="toggle()"
+        [matTooltip]="'ai.assistant.title' | translate"
+        [attr.aria-label]="'ai.assistant.title' | translate"
+      >
+        <mat-icon>{{ open() ? 'close' : 'smart_toy' }}</mat-icon>
+      </button>
+    }
+  `,
+  styles: `
+    .fab {
+      position: fixed;
+      inset-block-end: 20px;
+      inset-inline-end: 20px;
+      z-index: 900;
+    }
+    .panel {
+      position: fixed;
+      inset-block-end: 88px;
+      inset-inline-end: 20px;
+      z-index: 900;
+      width: min(380px, calc(100vw - 40px));
+      height: min(560px, calc(100vh - 120px));
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg);
+      box-shadow: 0 8px 28px rgb(0 0 0 / 0.25);
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 8px 8px 16px;
+      border-block-end: 1px solid var(--border);
+      background: var(--surface);
+    }
+    header strong {
+      flex: 1;
+    }
+    header mat-icon {
+      color: var(--primary);
+    }
+    .log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: grid;
+      align-content: start;
+      gap: 10px;
+    }
+    .line {
+      display: grid;
+      justify-items: start;
+      gap: 6px;
+    }
+    .line.user {
+      justify-items: end;
+    }
+    .bubble {
+      margin: 0;
+      padding: 8px 12px;
+      border-radius: 14px;
+      background: var(--surface);
+      max-width: 90%;
+      line-height: 1.45;
+    }
+    .user .bubble {
+      background: var(--primary-soft);
+    }
+    .bubble.error {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .thinking {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .products {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      display: grid;
+      gap: 6px;
+    }
+    .products li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .products img {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 8px;
+      background: var(--surface);
+    }
+    .info {
+      flex: 1;
+      min-width: 0;
+      display: grid;
+    }
+    .info a {
+      color: var(--text);
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .price {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .input {
+      display: flex;
+      gap: 4px;
+      padding: 8px;
+      border-block-start: 1px solid var(--border);
+    }
+    .input input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+    }
+  `,
+})
+export class AiAssistantWidget {
+  private readonly auth = inject(AuthService);
+  private readonly features = inject(AiFeaturesService);
+  private readonly catalogService = inject(CatalogService);
+  private readonly cart = inject(CartService);
+  private readonly toast = inject(ToastService);
+  private readonly logEl = viewChild<ElementRef<HTMLElement>>('log');
+
+  protected readonly open = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly lines = signal<ChatLine[]>([
+    { from: 'assistant', text: '', key: 'ai.assistant.welcome' },
+  ]);
+  protected draft = '';
+
+  /** للزوار والعملاء فقط. */
+  protected readonly visible = computed(() => {
+    const role = this.auth.currentUser()?.role;
+    return !role || role === 'Customer';
+  });
+
+  private catalog: Catalog<Product> | null = null;
+  private running?: Subscription;
+
+  protected toggle(): void {
+    this.open.update((v) => !v);
+  }
+
+  protected send(): void {
+    const message = this.draft.trim();
+    if (!message || this.busy()) return;
+    this.draft = '';
+    this.push({ from: 'user', text: message });
+    this.busy.set(true);
+    this.running = this.loadCatalog()
+      .pipe(
+        switchMap((catalog) =>
+          this.features.shoppingIntent(message, catalog.categories).pipe(
+            tap((intent) => {
+              const products = rankProducts(catalog.items, intent);
+              this.push({
+                from: 'assistant',
+                text: intent.reply,
+                key: products.length ? undefined : 'ai.assistant.noMatch',
+                products,
+              });
+            }),
+          ),
+        ),
+      )
+      .subscribe({
+        error: (err) => {
+          this.push({ from: 'assistant', text: '', key: aiErrorKey(err) });
+          this.busy.set(false);
+        },
+        complete: () => this.busy.set(false),
+      });
+  }
+
+  protected cancel(): void {
+    this.running?.unsubscribe();
+    this.busy.set(false);
+    this.push({ from: 'assistant', text: '', key: 'ai.assistant.cancelled' });
+  }
+
+  protected addToCart(p: Product): void {
+    if (!p.salePrice) return;
+    this.cart.add({
+      kind: 'buy',
+      productId: p.id,
+      companyId: p.companyId,
+      name: p.name,
+      image: p.images[0],
+      quantity: 1,
+      deliveryCompanyIds: p.deliveryCompanyIds,
+      setupFee: p.setupFee ?? 0,
+      setup: false,
+      unitPrice: p.salePrice,
+    });
+    this.toast.success('ai.assistant.added', { name: p.name });
+  }
+
+  private loadCatalog(): Observable<Catalog<Product>> {
+    if (this.catalog) return of(this.catalog);
+    return this.catalogService.products().pipe(tap((c) => (this.catalog = c)));
+  }
+
+  private push(line: ChatLine): void {
+    this.lines.update((l) => [...l, line]);
+    queueMicrotask(() => {
+      const el = this.logEl()?.nativeElement;
+      if (el) el.scrollTop = el.scrollHeight;
+    });
+  }
+}

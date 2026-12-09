@@ -1,6 +1,6 @@
 import { Booking, Order, Rental } from '../models';
 import { canTransition } from '../utils/request.utils';
-import { cartTotal, groupByCompany, CartItem } from './cart.service';
+import { cartTotal, shipmentsOf, groupByCompany, CartItem } from './cart.service';
 import { bestMatch, stripDataUrl } from './face-auth.service';
 import { computePaymentDeadline, lazyTransitionFor } from './request-flow.service';
 
@@ -28,7 +28,9 @@ describe('payment deadline [ملحق §6.2]', () => {
   });
 
   it('refuses when less than one hour remains', () => {
-    expect(() => computePaymentDeadline(new Date('2026-06-01T10:30:00Z'), 24, now)).toThrow('NOT_ENOUGH_TIME');
+    expect(() => computePaymentDeadline(new Date('2026-06-01T10:30:00Z'), 24, now)).toThrow(
+      'NOT_ENOUGH_TIME',
+    );
   });
 
   it('orders have no start moment', () => {
@@ -40,8 +42,14 @@ describe('lazy transitions [ملحق §2]', () => {
   const now = new Date(2026, 5, 10, 12, 0);
 
   it('expires an overdue AwaitingPayment', () => {
-    const o = { status: 'AwaitingPayment', paymentDeadline: new Date(2026, 5, 10, 11).toISOString() } as Order;
-    expect(lazyTransitionFor('order', o, now)).toEqual({ status: 'Expired', cancelReason: 'paymentTimeout' });
+    const o = {
+      status: 'AwaitingPayment',
+      paymentDeadline: new Date(2026, 5, 10, 11).toISOString(),
+    } as Order;
+    expect(lazyTransitionFor('order', o, now)).toEqual({
+      status: 'Expired',
+      cancelReason: 'paymentTimeout',
+    });
   });
 
   it('expires a Pending order after 72 hours without a reply', () => {
@@ -57,7 +65,12 @@ describe('lazy transitions [ملحق §2]', () => {
   });
 
   it('auto-completes a booking 3 days after it ended, unless a change is unpaid', () => {
-    const b = { status: 'Confirmed', date: '2026-06-06', endTime: '20:00', changes: [] } as unknown as Booking;
+    const b = {
+      status: 'Confirmed',
+      date: '2026-06-06',
+      endTime: '20:00',
+      changes: [],
+    } as unknown as Booking;
     expect(lazyTransitionFor('booking', b, now)?.status).toBe('Completed');
     const unpaid = { ...b, changes: [{ paid: false }] } as unknown as Booking;
     expect(lazyTransitionFor('booking', unpaid, now)).toBeNull();
@@ -72,8 +85,30 @@ describe('lazy transitions [ملحق §2]', () => {
 describe('cart [الدليل §7]', () => {
   const pricing = { dailyPrice: 2, weeklyPrice: 10, deposit: 5, earlyReturnFeePercent: 20 };
   const items: CartItem[] = [
-    { key: 'a', kind: 'buy', productId: 'p1', companyId: 'c1', name: 'a', quantity: 2, unitPrice: 30, deliveryFee: 10 },
-    { key: 'b', kind: 'buy', productId: 'p2', companyId: 'c1', name: 'b', quantity: 1, unitPrice: 5, deliveryFee: 15 },
+    {
+      key: 'a',
+      kind: 'buy',
+      productId: 'p1',
+      companyId: 'c1',
+      name: 'a',
+      quantity: 2,
+      unitPrice: 30,
+      deliveryCompanyIds: ['d1'],
+      setupFee: 0,
+      setup: false,
+    },
+    {
+      key: 'b',
+      kind: 'buy',
+      productId: 'p2',
+      companyId: 'c1',
+      name: 'b',
+      quantity: 1,
+      unitPrice: 5,
+      deliveryCompanyIds: ['d1'],
+      setupFee: 0,
+      setup: false,
+    },
     {
       key: 'c',
       kind: 'rent',
@@ -81,7 +116,8 @@ describe('cart [الدليل §7]', () => {
       companyId: 'c2',
       name: 'c',
       quantity: 10,
-      deliveryFee: 10,
+      deliveryCompanyIds: ['d1'],
+      setupFee: 0,
       startDate: '2026-06-01',
       endDate: '2026-06-03',
       pricing,
@@ -96,9 +132,16 @@ describe('cart [الدليل §7]', () => {
     ]);
   });
 
-  it('totals one delivery fee per company order plus full rental costs', () => {
-    // شراء: 65 + توصيل 15 = 80. تأجير: 60 + تأمين 50 + توصيل 10 = 120.
-    expect(cartTotal(items)).toBe(200);
+  it('totals items and rentals before delivery (delivery is chosen at checkout)', () => {
+    // شراء: 65. تأجير: 60 + تأمين 50.
+    expect(cartTotal(items)).toBe(175);
+  });
+
+  it('splits the cart into shipments: one per company order, one per rental', () => {
+    const s = shipmentsOf(items);
+    expect(s.map((x) => x.key)).toEqual(['order:c1', 'rental:c']);
+    expect(s[0].items.length).toBe(2);
+    expect(s[0].allowedIds).toEqual(['d1']);
   });
 });
 

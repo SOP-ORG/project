@@ -1,7 +1,7 @@
 @use '@angular/material' as mat;
 @use './themes';
 
-$font: 'Noto Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+$font: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
 
 // ثيم Angular Material يتبع color-scheme: مضيء افتراضياً، وداكن مع الكلاس dark.
 html {
@@ -9,8 +9,8 @@ html {
   @include mat.theme(
     (
       color: (
-        primary: mat.$violet-palette,
-        tertiary: mat.$rose-palette,
+        primary: mat.$cyan-palette,
+        tertiary: mat.$orange-palette,
         theme-type: color-scheme,
       ),
       typography: (
@@ -24,6 +24,44 @@ html {
 
 html.dark {
   color-scheme: dark;
+}
+
+// هوية Rattiva: نربط متغيرات Material بمتغيراتنا فتتبع كل المكوّنات الألوان نفسها.
+html {
+  --mat-sys-primary: var(--primary);
+  --mat-sys-on-primary: var(--on-primary);
+  --mat-sys-primary-container: var(--primary-soft);
+  --mat-sys-on-primary-container: var(--primary);
+  --mat-sys-secondary: var(--primary);
+  --mat-sys-on-secondary: var(--on-primary);
+  --mat-sys-secondary-container: var(--primary-soft);
+  --mat-sys-on-secondary-container: var(--text);
+  --mat-sys-tertiary: var(--accent);
+  --mat-sys-on-tertiary: #1d2a2c;
+  --mat-sys-background: var(--bg);
+  --mat-sys-on-background: var(--text);
+  --mat-sys-surface: var(--surface);
+  --mat-sys-on-surface: var(--text);
+  --mat-sys-on-surface-variant: var(--muted);
+  --mat-sys-surface-variant: var(--neutral-soft);
+  --mat-sys-surface-container-lowest: var(--surface);
+  --mat-sys-surface-container-low: var(--surface);
+  --mat-sys-surface-container: var(--surface);
+  --mat-sys-surface-container-high: var(--neutral-soft);
+  --mat-sys-surface-container-highest: var(--neutral-soft);
+  --mat-sys-outline: var(--field-border);
+  --mat-sys-outline-variant: var(--border);
+  --mat-sys-error: var(--danger);
+  --mat-sys-corner-extra-small: var(--radius-sm);
+  --mat-sys-corner-small: var(--radius-sm);
+  --mat-sys-corner-medium: var(--radius);
+  --mat-sys-corner-large: var(--radius-lg);
+  --mat-sys-corner-extra-large: 28px;
+  --mat-button-filled-container-shape: var(--radius);
+  --mat-button-outlined-container-shape: var(--radius);
+  --mat-button-text-container-shape: var(--radius);
+  --mat-button-protected-container-shape: var(--radius);
+  --mat-form-field-outlined-container-shape: var(--radius);
 }
 
 html,
@@ -107,4 +145,11 @@ a {
   inset-block-start: 0;
   inset-inline: 0;
   z-index: 1000;
+}
+
+/* عنوان مع زر المفضلة بجانبه (صفحات التفاصيل) */
+.with-heart {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }

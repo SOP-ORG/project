@@ -35,7 +35,7 @@ import SignaturePad from 'signature_pad';
     canvas {
       width: 100%;
       height: 160px;
-      border: 1px dashed var(--mat-sys-outline);
+      border: 1px dashed var(--border);
       border-radius: 8px;
       background: #fff;
       touch-action: none;
@@ -61,7 +61,7 @@ export class SignaturePadComponent implements AfterViewInit, OnDestroy {
     el.width = el.offsetWidth * ratio;
     el.height = el.offsetHeight * ratio;
     el.getContext('2d')?.scale(ratio, ratio);
-    this.pad = new SignaturePad(el, { penColor: '#1a237e' });
+    this.pad = new SignaturePad(el, { penColor: '#164b50' });
     this.pad.addEventListener('endStroke', () => {
       this.empty.set(false);
       this.signed.emit(this.pad!.toDataURL('image/png'));

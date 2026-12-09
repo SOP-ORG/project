@@ -1,0 +1,78 @@
+<app-auth-shell>
+  <section class="auth-form" aria-labelledby="auth-title">
+    <header class="form-heading">
+      <h1 id="auth-title">{{ 'auth.loginTitle' | translate }}</h1>
+      <p>{{ 'authDesign.loginHint' | translate }}</p>
+    </header>
+
+    <mat-tab-group mat-stretch-tabs animationDuration="0ms">
+      <mat-tab>
+        <ng-template mat-tab-label
+          ><mat-icon>face</mat-icon>{{ 'authDesign.faceMethod' | translate }}</ng-template
+        >
+        <div class="tab">
+          <p class="muted">{{ 'auth.faceHint' | translate }}</p>
+          <app-camera-capture (captured)="loginWithFace($event)" />
+        </div>
+      </mat-tab>
+
+      <mat-tab>
+        <ng-template mat-tab-label
+          ><mat-icon>mail</mat-icon>{{ 'authDesign.emailMethod' | translate }}</ng-template
+        >
+        <form class="tab" [formGroup]="form" (ngSubmit)="loginWithEmail()">
+          <div class="field">
+            <label for="login-email">{{ 'auth.email' | translate }}</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-icon matIconPrefix>mail</mat-icon>
+              <input
+                id="login-email"
+                matInput
+                type="email"
+                dir="ltr"
+                formControlName="email"
+                autocomplete="email"
+              />
+              @if (form.controls.email.invalid && form.controls.email.touched) {
+                <mat-error>{{ 'validation.email' | translate }}</mat-error>
+              }
+            </mat-form-field>
+          </div>
+          <div class="field">
+            <label for="login-password">{{ 'auth.password' | translate }}</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-icon matIconPrefix>lock</mat-icon>
+              <input
+                id="login-password"
+                matInput
+                type="password"
+                formControlName="password"
+                autocomplete="current-password"
+              />
+              @if (form.controls.password.invalid && form.controls.password.touched) {
+                <mat-error>{{ 'validation.required' | translate }}</mat-error>
+              }
+            </mat-form-field>
+          </div>
+          <button mat-flat-button type="submit" [disabled]="busy()">
+            {{ 'nav.login' | translate }}
+          </button>
+        </form>
+      </mat-tab>
+    </mat-tab-group>
+
+    @if (busy()) {
+      <div class="status" role="status">
+        <mat-spinner diameter="24" /> {{ 'auth.checking' | translate }}
+      </div>
+    }
+    @if (error(); as e) {
+      <p class="error" role="alert">{{ e | translate }}</p>
+    }
+
+    <p class="switch">
+      {{ 'auth.noAccount' | translate }}
+      <a routerLink="/register">{{ 'auth.createAccount' | translate }}</a>
+    </p>
+  </section>
+</app-auth-shell>

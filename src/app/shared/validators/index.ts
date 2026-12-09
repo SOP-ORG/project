@@ -95,7 +95,10 @@ export const positivePriceValidator: ValidatorFn = (control) => {
 };
 
 /** على مستوى المجموعة: السعر الأسبوعي أقل من 7 × اليومي. */
-export function weeklyPriceValidator(dailyKey = 'dailyPrice', weeklyKey = 'weeklyPrice'): ValidatorFn {
+export function weeklyPriceValidator(
+  dailyKey = 'dailyPrice',
+  weeklyKey = 'weeklyPrice',
+): ValidatorFn {
   return (group: AbstractControl): ValidationErrors | null => {
     const daily = group.get(dailyKey)?.value;
     const weekly = group.get(weeklyKey)?.value;

@@ -36,7 +36,16 @@ export type FlowErrorCode =
   | 'NOT_APPROVED'
   | 'ALREADY_CONVERTED'
   | 'INVALID_RFQ'
-  | 'INVALID_QUOTE';
+  | 'INVALID_QUOTE'
+  | 'NO_DELIVERY_COMPANY'
+  | 'ALREADY_TAKEN'
+  | 'PROOF_REQUIRED'
+  | 'VEHICLE_TOO_SMALL'
+  | 'DELIVERY_NOT_ALLOWED'
+  | 'INVALID_DELIVERY'
+  | 'INVALID_WORKER'
+  | 'SETUP_REQUIRED'
+  | 'RESELECT_EXPIRED';
 
 export class FlowError extends Error {
   constructor(readonly code: FlowErrorCode) {

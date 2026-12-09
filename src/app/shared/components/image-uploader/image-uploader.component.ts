@@ -76,7 +76,7 @@ import { UploadService } from '../../../core/services/upload.service';
       margin: 0;
       border-radius: 8px;
       overflow: hidden;
-      border: 1px dashed var(--mat-sys-outline-variant);
+      border: 1px dashed var(--border);
       display: grid;
       place-items: center;
     }
@@ -89,7 +89,7 @@ import { UploadService } from '../../../core/services/upload.service';
       position: absolute;
       inset-block-start: 0;
       inset-inline-end: 0;
-      background: color-mix(in srgb, var(--mat-sys-surface) 80%, transparent);
+      background: color-mix(in srgb, var(--bg) 80%, transparent);
     }
     .link {
       display: flex;
@@ -101,7 +101,7 @@ import { UploadService } from '../../../core/services/upload.service';
       min-width: 0;
       padding: 8px 10px;
       border-radius: 8px;
-      border: 1px solid var(--mat-sys-outline-variant);
+      border: 1px solid var(--border);
       background: transparent;
       color: inherit;
       font: inherit;

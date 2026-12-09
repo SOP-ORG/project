@@ -69,12 +69,12 @@ interface InboxRow extends ThreadSummary {
       gap: 12px;
       padding: 12px 16px;
       border-radius: 12px;
-      background: var(--mat-sys-surface-container);
+      background: var(--surface);
       color: inherit;
       text-decoration: none;
     }
     a:hover {
-      background: var(--mat-sys-surface-container-high);
+      background: var(--neutral-soft);
     }
     a.unread .name,
     a.unread .last {
@@ -86,7 +86,7 @@ interface InboxRow extends ThreadSummary {
       display: grid;
     }
     .last {
-      color: var(--mat-sys-on-surface-variant);
+      color: var(--muted);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -98,7 +98,7 @@ interface InboxRow extends ThreadSummary {
     }
     .time {
       font-size: 12px;
-      color: var(--mat-sys-on-surface-variant);
+      color: var(--muted);
     }
     .count {
       min-width: 20px;
@@ -106,8 +106,8 @@ interface InboxRow extends ThreadSummary {
       border-radius: 10px;
       text-align: center;
       font-size: 12px;
-      background: var(--mat-sys-primary);
-      color: var(--mat-sys-on-primary);
+      background: var(--primary);
+      color: var(--on-primary);
     }
   `,
 })

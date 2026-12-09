@@ -17,7 +17,7 @@ import { addDays, todayLocal } from '../utils/date.utils';
 import { sumMoney } from '../utils/money.utils';
 import { FlowError } from '../utils/request.utils';
 import {
-  bundleDeliveryFees,
+  splitDeliveryFee,
   bundleStatus,
   companyItemsValue,
   PackageService,
@@ -39,7 +39,7 @@ const product = (over: Partial<Product>): Product =>
     salePrice: 10,
     dailyPrice: 2,
     deposit: 5,
-    deliveryFee: 3,
+    deliveryCompanyIds: ['d1'],
     earlyReturnFeePercent: 20,
     totalQuantity: 100,
     soldQuantity: 0,
@@ -53,7 +53,7 @@ const tables = product({
   salePrice: 40,
   dailyPrice: 8,
   deposit: 20,
-  deliveryFee: 7,
+  deliveryCompanyIds: ['d1'],
 });
 
 const companyPkg = (over: Partial<Package>): Package => ({
@@ -109,11 +109,11 @@ describe('package pricing [ملحق §9]', () => {
   });
 
   it('splits a sale package price by item value, with one delivery fee', () => {
-    const q = quoteSalePackage(companyPkg({}), [chairs, tables]);
+    const q = quoteSalePackage(companyPkg({}), [chairs, tables], { deliveryFee: 7, setup: false });
     expect(q.normal).toEqual([100, 120]);
     expect(sumMoney(q.shares)).toBe(200);
     expect(q.shares[0]).toBeCloseTo(90.91, 2);
-    expect(q.deliveryFee).toBe(7); // الأعلى بين البنود
+    expect(q.deliveryFee).toBe(7); // رسم الشركة المختارة، مرة واحدة
     expect(q.total).toBe(207);
     expect(q.saving).toBe(20);
   });
@@ -134,7 +134,10 @@ describe('package pricing [ملحق §9]', () => {
   it('applies the daily ratio to the weekly/daily rental cost and keeps the full deposit', () => {
     // ratio = 33 ÷ (10×2 + 3×8 = 44) = 0.75، لمدة يومين.
     const pkg = companyPkg({ offerType: 'rent', price: 33 });
-    const q = quoteRentPackage(pkg, [chairs, tables], '2026-06-10', '2026-06-11');
+    const q = quoteRentPackage(pkg, [chairs, tables], '2026-06-10', '2026-06-11', {
+      deliveryFee: 7,
+      setup: false,
+    });
     expect(q.normal).toEqual([40, 48]);
     expect(sumMoney(q.shares)).toBe(66);
     expect(q.deposit).toBe(10 * 5 + 3 * 20);
@@ -165,7 +168,7 @@ describe('package pricing [ملحق §9]', () => {
   });
 
   it('charges one delivery fee per bundle, on the first request', () => {
-    expect(bundleDeliveryFees([3, 7, 5])).toEqual([7, 0, 0]);
+    expect(splitDeliveryFee(7, 3)).toEqual([7, 0, 0]);
   });
 
   it('shows the slowest status, or the failure that ended the bundle', () => {
@@ -217,7 +220,10 @@ describe('bundles over HTTP [ملحق §9]', () => {
       quantity: 1,
       rentalCost: 10,
       deposit: 5,
+      deliveryCandidateIds: ['d1'],
+      deliveryCity: 'عمّان',
       deliveryFee: 0,
+      setupFee: 0,
       totalCost: 15,
       addressId: 'a1',
       status: 'Pending',
@@ -298,6 +304,9 @@ describe('bundles over HTTP [ملحق §9]', () => {
         startDate: start,
         endDate: addDays(start, 1),
         addressId: 'a1',
+        deliveryCandidateIds: ['d1'],
+        deliveryCity: 'عمّان',
+        deliveryFee: 7,
       }),
     ).catch((e: unknown) => e);
     flushGet(`${api.products}/p1`, chairs);

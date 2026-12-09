@@ -10,9 +10,11 @@ import {
   switchMap,
   throwError,
   toArray,
+  forkJoin,
 } from 'rxjs';
 import { Order, OrderItem, PaymentMethod, Rental, RequestKind } from '../models';
 import { nowIso } from '../utils/date.utils';
+import { buildDelivery } from '../utils/delivery.utils';
 import { isPaymentOverdue } from '../utils/status.utils';
 import {
   AnyRequest,
@@ -24,6 +26,7 @@ import {
 import {
   BaseApiService,
   BookingsApiService,
+  DeliveriesApiService,
   OrdersApiService,
   ProductsApiService,
   RentalsApiService,
@@ -43,16 +46,19 @@ export class PaymentService {
   private readonly ordersApi = inject(OrdersApiService);
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly bookingsApi = inject(BookingsApiService);
+  private readonly deliveriesApi = inject(DeliveriesApiService);
   private readonly productsApi = inject(ProductsApiService);
   private readonly notifications = inject(NotificationService);
 
   /** الطرق المسموحة لكل نوع. */
   methodsFor(kind: RequestKind): PaymentMethod[] {
-    return kind === 'order' ? ['Card', 'Wallet', 'CashOnDelivery'] : ['Card', 'Wallet'];
+    return kind === 'order'
+      ? ['Card', 'Wallet', 'PayPal', 'CashOnDelivery']
+      : ['Card', 'Wallet', 'PayPal'];
   }
 
   pay(kind: RequestKind, id: string, method: PaymentMethod): Observable<AnyRequest> {
-    if (!this.methodsFor(kind).includes(method)) {
+    if (method === 'PayPal' || !this.methodsFor(kind).includes(method)) {
       return throwError(() => new FlowError('METHOD_NOT_ALLOWED'));
     }
     const api = this.apiFor(kind);
@@ -105,6 +111,7 @@ export class PaymentService {
       }),
       delay(cash ? 0 : FAKE_PAYMENT_DELAY_MS),
       switchMap((list) => from(list).pipe(concatMap(payOne), toArray())),
+      switchMap((list) => this.requestDelivery(kind, list)),
       map((list) => list.find((r) => r.id === id) ?? list[0]),
       switchMap((paid) =>
         this.notifications
@@ -114,9 +121,31 @@ export class PaymentService {
     );
   }
 
+  /**
+   * بعد التأكيد تُنشأ مهمة توصيل واحدة (الباقة رحلة واحدة) وتصل لكل شركات التوصيل المناسبة. أول من يقبل تأخذها.
+   * الحجوزات لا توصيل لها.
+   */
+  private requestDelivery(kind: RequestKind, list: AnyRequest[]): Observable<AnyRequest[]> {
+    if (kind === 'booking') return of(list);
+    return this.deliveriesApi.create(buildDelivery(kind, list as (Order | Rental)[])).pipe(
+      switchMap((d) =>
+        d.candidateIds.length
+          ? forkJoin(
+              d.candidateIds.map((companyId) =>
+                this.notifications.send(companyId, 'DeliveryRequested', '/delivery/requests', {
+                  id: d.id,
+                }),
+              ),
+            )
+          : of([]),
+      ),
+      map(() => list),
+    );
+  }
+
   /** دفع المبلغ المستحق بعد إرجاع متأخر أو ضرر، قبل Completed. [ملحق §7.3] */
   payDue(id: string, method: PaymentMethod): Observable<Rental> {
-    if (!this.methodsFor('rental').includes(method)) {
+    if (method === 'PayPal' || !this.methodsFor('rental').includes(method)) {
       return throwError(() => new FlowError('METHOD_NOT_ALLOWED'));
     }
     const check = (r: Rental) => {

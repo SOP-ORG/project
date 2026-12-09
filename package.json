@@ -4,6 +4,8 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "paypal:server": "node server/paypal-server.mjs",
+    "paypal:test": "node --test server/*.test.mjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
@@ -33,6 +35,7 @@
     "fullcalendar": "7.1.5",
     "jspdf": "4.2.1",
     "jspdf-autotable": "5.0.9",
+    "leaflet": "^1.9.4",
     "ng2-charts": "11.0.0",
     "rxjs": "7.8.2",
     "signature_pad": "5.1.8",
@@ -44,6 +47,7 @@
     "@angular/build": "22.3.0",
     "@angular/cli": "22.3.0",
     "@angular/compiler-cli": "22.3.2",
+    "@types/leaflet": "^1.9.23",
     "jsdom": "31.0.1",
     "prettier": "3.10.2",
     "typescript": "6.0.3",

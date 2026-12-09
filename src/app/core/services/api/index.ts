@@ -13,3 +13,4 @@ export * from './messages-api.service';
 export * from './notifications-api.service';
 export * from './packages-api.service';
 export * from './rfqs-api.service';
+export * from './deliveries-api.service';

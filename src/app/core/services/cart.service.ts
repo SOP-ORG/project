@@ -1,7 +1,8 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { AuthService } from './auth.service';
 import { RentalPricingSnapshot } from '../models';
-import { calculateOrderCost, calculateRentalCost } from './pricing.service';
+import { commonCompanyIds, setupCost } from '../utils/delivery.utils';
+import { calculateRentalCost } from './pricing.service';
 import { roundMoney } from '../utils/money.utils';
 
 // =====================================================================
@@ -17,12 +18,17 @@ interface CartItemBase {
   name: string;
   image?: string;
   quantity: number;
-  deliveryFee: number;
+  /** شركات التوصيل المسموحة لهذا المنتج، والعميل يختار منها عند الإرسال. */
+  deliveryCompanyIds: string[];
+  /** رسم تركيب الوحدة (0 = لا يحتاج). */
+  setupFee: number;
 }
 
 export interface BuyCartItem extends CartItemBase {
   kind: 'buy';
   unitPrice: number;
+  /** التركيب اختياري في الشراء: اختيار العميل. */
+  setup: boolean;
 }
 
 export interface RentCartItem extends CartItemBase {
@@ -36,11 +42,48 @@ export type CartItem = BuyCartItem | RentCartItem;
 
 export type NewCartItem = Omit<BuyCartItem, 'key'> | Omit<RentCartItem, 'key'>;
 
-/** تكلفة بند واحد (التأجير يشمل التأمين والتوصيل). */
+/** تكلفة بند واحد قبل التوصيل: التأجير يشمل التأمين والتركيب الإجباري، والشراء التركيب إن اختير. */
 export function cartItemTotal(i: CartItem): number {
   return i.kind === 'buy'
-    ? roundMoney(i.unitPrice * i.quantity)
-    : calculateRentalCost(i.pricing, i.startDate, i.endDate, i.quantity, i.deliveryFee).total;
+    ? roundMoney(i.unitPrice * i.quantity + (i.setup ? setupCost(i.setupFee, i.quantity) : 0))
+    : calculateRentalCost(i.pricing, i.startDate, i.endDate, i.quantity, 0, i.setupFee).total;
+}
+
+/** رحلة توصيل واحدة: طلب شراء الشركة (كل بنودها)، أو تأجير واحد. شركة التوصيل تُختار لكل رحلة. */
+export interface Shipment {
+  key: string;
+  kind: 'order' | 'rental';
+  companyId: string;
+  /** الشركات المسموحة لكل بنود الرحلة (التقاطع). */
+  allowedIds: string[];
+  items: CartItem[];
+}
+
+export function shipmentsOf(items: CartItem[]): Shipment[] {
+  const orders = new Map<string, CartItem[]>();
+  const out: Shipment[] = [];
+  for (const i of items) {
+    if (i.kind === 'buy') orders.set(i.companyId, [...(orders.get(i.companyId) ?? []), i]);
+    else {
+      out.push({
+        key: `rental:${i.key}`,
+        kind: 'rental',
+        companyId: i.companyId,
+        allowedIds: i.deliveryCompanyIds,
+        items: [i],
+      });
+    }
+  }
+  for (const [companyId, list] of orders) {
+    out.unshift({
+      key: `order:${companyId}`,
+      kind: 'order',
+      companyId,
+      allowedIds: commonCompanyIds(list.map((x) => x.deliveryCompanyIds)),
+      items: list,
+    });
+  }
+  return out;
 }
 
 export interface CompanyGroup {
@@ -61,15 +104,9 @@ export function groupByCompany(items: CartItem[]): CompanyGroup[] {
   return [...groups.values()];
 }
 
-/** الإجمالي: لكل شركة رسم توصيل واحد لمشترياتها + تكلفة كل تأجير كاملة. */
+/** إجمالي السلة قبل التوصيل: رسم التوصيل يتحدد باختيار شركة التوصيل عند الإرسال. */
 export function cartTotal(items: CartItem[]): number {
-  return roundMoney(
-    groupByCompany(items).reduce((sum, g) => {
-      const buy = g.buy.length ? calculateOrderCost(g.buy).total : 0;
-      const rent = g.rent.reduce((s, r) => s + cartItemTotal(r), 0);
-      return sum + buy + rent;
-    }, 0),
-  );
+  return roundMoney(items.reduce((sum, i) => sum + cartItemTotal(i), 0));
 }
 
 const STORAGE_KEY = 'cart';
@@ -119,6 +156,13 @@ export class CartService {
     });
   }
 
+  /** اختيار التركيب لبند شراء. التأجير يحمل التركيب دائماً. */
+  setSetup(key: string, setup: boolean): void {
+    this._items.update((items) =>
+      items.map((i) => (i.key === key && i.kind === 'buy' ? { ...i, setup } : i)),
+    );
+  }
+
   setQuantity(key: string, quantity: number): void {
     if (quantity <= 0) return this.remove(key);
     this._items.update((items) => items.map((i) => (i.key === key ? { ...i, quantity } : i)));
@@ -141,7 +185,9 @@ export class CartService {
   private load(): CartItem[] {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as CartItem[]) : [];
+      const items = raw ? (JSON.parse(raw) as CartItem[]) : [];
+      // سلة قديمة بلا شركات توصيل أو تركيب: تُهمل بنودها، والمنتج يُضاف من جديد.
+      return items.filter((i) => Array.isArray(i.deliveryCompanyIds));
     } catch {
       return [];
     }

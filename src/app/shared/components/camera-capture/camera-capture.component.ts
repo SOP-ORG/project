@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, input, OnDestroy, output, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -12,9 +12,16 @@ import { TranslatePipe } from '@ngx-translate/core';
   imports: [MatButtonModule, MatIconModule, TranslatePipe],
   template: `
     <div class="frame">
-      <video #video autoplay playsinline muted [hidden]="!streaming()"></video>
+      <video
+        #video
+        autoplay
+        playsinline
+        muted
+        [hidden]="!streaming()"
+        [class.mirror]="facing() === 'user'"
+      ></video>
       @if (photo(); as p) {
-        <img [src]="p" [alt]="'camera.preview' | translate" />
+        <img [src]="p" [class.mirror]="facing() === 'user'" [alt]="'camera.preview' | translate" />
       } @else if (!streaming()) {
         <div class="placeholder">
           <mat-icon>{{ error() ? 'videocam_off' : 'photo_camera' }}</mat-icon>
@@ -56,6 +63,8 @@ import { TranslatePipe } from '@ngx-translate/core';
       width: 100%;
       height: 100%;
       object-fit: cover;
+    }
+    .mirror {
       transform: scaleX(-1);
     }
     .placeholder {
@@ -76,6 +85,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 })
 export class CameraCaptureComponent implements OnDestroy {
   readonly captured = output<string>();
+  /** user: كاميرا أمامية (الوجه)، environment: خلفية (إثبات التسليم والتركيب). */
+  readonly facing = input<'user' | 'environment'>('user');
+  /** أقصى عرض للصورة الملتقطة. */
+  readonly maxWidth = input(640);
 
   private readonly video = viewChild.required<ElementRef<HTMLVideoElement>>('video');
   protected readonly streaming = signal(false);
@@ -87,7 +100,9 @@ export class CameraCaptureComponent implements OnDestroy {
     this.error.set(null);
     this.photo.set(null);
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: this.facing() },
+      });
       this.video().nativeElement.srcObject = this.stream;
       this.streaming.set(true);
     } catch (e) {
@@ -99,7 +114,7 @@ export class CameraCaptureComponent implements OnDestroy {
     const video = this.video().nativeElement;
     const canvas = document.createElement('canvas');
     // Face++ يقبل حتى 2MB؛ 640px تكفي للوجه.
-    const scale = Math.min(1, 640 / (video.videoWidth || 640));
+    const scale = Math.min(1, this.maxWidth() / (video.videoWidth || 640));
     canvas.width = (video.videoWidth || 640) * scale;
     canvas.height = (video.videoHeight || 480) * scale;
     canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height);

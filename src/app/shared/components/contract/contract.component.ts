@@ -81,7 +81,7 @@ import { SignaturePadComponent } from '../signature-pad/signature-pad.component'
       margin: 0 0 12px;
     }
     dt {
-      color: var(--mat-sys-on-surface-variant);
+      color: var(--muted);
     }
     dd {
       margin: 0;

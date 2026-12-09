@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,9 +20,11 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
   ],
   template: `
     @if (auth.currentUser(); as user) {
-      <button mat-button [matMenuTriggerFor]="menu" class="user-button">
+      <button mat-button [matMenuTriggerFor]="menu" class="user-button" [attr.aria-label]="user.fullName">
         <mat-icon>account_circle</mat-icon>
-        <span class="name">{{ user.fullName }}</span>
+        @if (!compact()) {
+          <span class="name">{{ user.fullName }}</span>
+        }
       </button>
       <mat-menu #menu="matMenu">
         <div class="menu-header">
@@ -31,8 +33,11 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
         </div>
         <mat-divider />
         @if (user.role === 'Customer') {
-          <a mat-menu-item routerLink="/me/orders">
+          <a mat-menu-item routerLink="/me">
             <mat-icon>person</mat-icon>{{ 'nav.myAccount' | translate }}
+          </a>
+          <a mat-menu-item routerLink="/me/wishlist">
+            <mat-icon>favorite</mat-icon>{{ 'me.wishlist' | translate }}
           </a>
           <a mat-menu-item routerLink="/me/rfqs">
             <mat-icon>request_quote</mat-icon>{{ 'nav.myRfqs' | translate }}
@@ -73,6 +78,7 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
   `,
 })
 export class UserMenuComponent {
+  readonly compact = input(false);
   protected readonly auth = inject(AuthService);
   protected readonly home = computed(() => homeRouteFor(this.auth.role()));
 

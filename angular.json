@@ -31,7 +31,18 @@
               }
             ],
             "styles": [
-              "src/styles/styles.scss"
+              "src/styles/styles.scss",
+              "node_modules/leaflet/dist/leaflet.css",
+              {
+                "input": "node_modules/@fullcalendar/angular/skeleton.css",
+                "bundleName": "fullcalendar",
+                "inject": false
+              },
+              {
+                "input": "node_modules/@fullcalendar/angular/themes/classic/theme.css",
+                "bundleName": "fullcalendar",
+                "inject": false
+              }
             ]
           },
           "configurations": {

@@ -5,6 +5,7 @@ import {
   daysInclusive,
   eachDate,
   hoursUntil,
+  localDayOf,
   parseLocalDate,
   timeToMinutes,
   todayLocal,
@@ -60,12 +61,24 @@ describe('date.utils (local dates, not UTC) [ملحق §4.3]', () => {
   it('counts days inclusively and lists them', () => {
     expect(daysInclusive('2026-06-01', '2026-06-01')).toBe(1);
     expect(daysInclusive('2026-06-01', '2026-06-07')).toBe(7);
-    expect(eachDate('2026-06-29', '2026-07-01')).toEqual(['2026-06-29', '2026-06-30', '2026-07-01']);
+    expect(eachDate('2026-06-29', '2026-07-01')).toEqual([
+      '2026-06-29',
+      '2026-06-30',
+      '2026-07-01',
+    ]);
   });
 
   it('handles times', () => {
     expect(timeToMinutes('09:30')).toBe(570);
     const start = combineDateTime('2026-06-10', '14:00');
     expect(hoursUntil(start, combineDateTime('2026-06-09', '14:00'))).toBe(24);
+  });
+});
+
+describe('localDayOf', () => {
+  it('keeps plain dates and converts ISO to the local day', () => {
+    expect(localDayOf('2026-12-09')).toBe('2026-12-09');
+    const iso = new Date(2026, 11, 9, 23, 30).toISOString();
+    expect(localDayOf(iso)).toBe('2026-12-09');
   });
 });

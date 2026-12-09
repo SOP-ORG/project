@@ -1,7 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -13,14 +18,24 @@ export interface ApproveDialogData {
   defaultHours?: number;
 }
 
-export type ApproveDialogResult = { mode: 'approve'; hours: number } | { mode: 'reject'; reason: string };
+export type ApproveDialogResult =
+  { mode: 'approve'; hours: number } | { mode: 'reject'; reason: string };
 
 /** نافذة الموافقة مع مدة المهلة (1–72 ساعة)، أو الرفض مع سبب إلزامي. */
 @Component({
   selector: 'app-approve-dialog',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, TranslatePipe],
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    TranslatePipe,
+  ],
   template: `
-    <h2 mat-dialog-title>{{ (data.mode === 'approve' ? 'approve.title' : 'approve.rejectTitle') | translate }}</h2>
+    <h2 mat-dialog-title>
+      {{ (data.mode === 'approve' ? 'approve.title' : 'approve.rejectTitle') | translate }}
+    </h2>
     <mat-dialog-content>
       @if (data.mode === 'approve') {
         <p class="muted">{{ 'approve.hint' | translate }}</p>

@@ -1,11 +1,15 @@
 import { inject, Injectable } from '@angular/core';
-import { map, Observable } from 'rxjs';
+import { map, Observable, throwError } from 'rxjs';
 import { Booking, Category, EventScheduleItem } from '../models';
 import { todayLocal } from '../utils/date.utils';
-import { normalizeSchedule, ScheduleRequest } from '../utils/ai-schedule.utils';
+import {
+  buildScheduleSkeleton,
+  composeSchedule,
+  ScheduleRequest,
+} from '../utils/ai-schedule.utils';
 import { normalizeSellerDraft, SellerDraft } from '../utils/ai-seller.utils';
 import { normalizeIntent, ShoppingIntent } from '../utils/ai-shopping.utils';
-import { AiService } from './ai.service';
+import { AiError, AiService } from './ai.service';
 import { normalizeSuggestion } from './booking-change.service';
 import { ChangeSuggestion } from './chat.service';
 import { LanguageService } from './language.service';
@@ -169,47 +173,41 @@ export class AiFeaturesService {
   // ===== (13) مولّد الجدول الزمني =====
   static readonly scheduleSchema = {
     type: 'object',
-    properties: {
-      items: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            start: { type: 'string' },
-            end: { type: 'string' },
-            title: { type: 'string' },
-            speaker: { type: ['string', 'null'] },
-          },
-          required: ['start', 'end', 'title', 'speaker'],
-        },
-      },
-    },
-    required: ['items'],
+    properties: { titles: { type: 'array', items: { type: 'string' } } },
+    required: ['titles'],
   };
 
   /**
-   * جدول مقترح ليوم الفعالية. لا يُحفظ تلقائياً: يعرضه المكوّن للمراجعة أولاً.
-   * المتحدثون من قائمة المستخدم فقط، والأوقات تُصحَّح في normalizeSchedule.
+   * جدول مقترح ليوم الفعالية. الهيكل (الأوقات والأعداد والمتحدثون) يبنيه الكود في
+   * buildScheduleSkeleton فيكون صحيحاً دائماً، والنموذج يكتب عناوين الجلسات فقط.
+   * لا يُحفظ تلقائياً: يعرضه المكوّن للمراجعة أولاً.
    */
   scheduleDraft(
     req: ScheduleRequest,
     event: { name: string; type: string; attendees: number },
   ): Observable<EventScheduleItem[]> {
+    const lang = this.language.lang();
+    const slots = buildScheduleSkeleton(req);
+    if (!slots.length) return throwError(() => new AiError('badResponse'));
+    const sessions = slots.filter((s) => s.kind === 'session');
     const system = [
-      'You are an event programme planner. Build a proposed one-day schedule.',
-      `The schedule must start at ${req.start} and end at ${req.end} (24-hour HH:mm), with no gaps and no overlaps.`,
-      `Include exactly ${req.sessions} main sessions and exactly ${req.breaks} breaks (coffee, lunch or prayer breaks, 10-60 minutes each, placed sensibly).`,
-      'You may add one short opening item at the start and one short closing item at the end.',
-      req.speakers.length
-        ? `Speakers (use ONLY these exact names, spread them across the sessions, never invent names): ${req.speakers.join(' | ')}`
-        : 'No speakers were given: set speaker to null for every item.',
-      'Breaks, opening and closing have speaker null.',
-      'Titles: short and generic for the event type (do not invent company names, facts or claims).',
+      'You name the sessions of an event programme.',
+      `Write exactly ${sessions.length} short session titles, in order, one per session below.`,
+      'Titles must be generic and fit the event type (a few words each). Do not invent company names, statistics, or claims.',
+      'If a session has a speaker, the title may fit that speaker, but never write the speaker name inside the title.',
       this.langInstruction(),
     ].join('\n');
-    const user = `Event: ${event.name}\nType: ${event.type}\nExpected attendees: ${event.attendees}`;
+    const user = [
+      `Event: ${event.name}`,
+      `Type: ${event.type}`,
+      `Expected attendees: ${event.attendees}`,
+      'Sessions:',
+      ...sessions.map(
+        (s) => `${s.n}. ${s.start}-${s.end}${s.speaker ? ` (speaker: ${s.speaker})` : ''}`,
+      ),
+    ].join('\n');
     return this.ai
-      .ask<{ items?: Partial<EventScheduleItem>[] }>(system, user, AiFeaturesService.scheduleSchema)
-      .pipe(map((raw) => normalizeSchedule(raw, req)));
+      .ask<{ titles?: string[] }>(system, user, AiFeaturesService.scheduleSchema)
+      .pipe(map((raw) => composeSchedule(slots, raw?.titles, lang)));
   }
 }

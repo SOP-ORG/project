@@ -1233,10 +1233,11 @@
       "close": "Close",
       "tooShort": "Not enough time: each session needs at least 15 minutes and each break 5.",
       "previewTitle": "Proposed schedule",
-      "note": "AI suggestion. Review it before saving; you can edit the items after adding them.",
+      "note": "AI suggestion. Times and counts come from your inputs; the AI only writes the titles. Edit any title before saving.",
       "add": "Add to schedule",
       "replace": "Replace current schedule",
-      "discard": "Discard"
+      "discard": "Discard",
+      "tooManyBreaks": "Breaks sit between sessions, so there can be at most one fewer break than sessions."
     }
   },
   "rfq": {

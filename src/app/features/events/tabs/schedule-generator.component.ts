@@ -10,7 +10,7 @@ import { Subscription } from 'rxjs';
 import { EventPlan, EventScheduleItem } from '../../../core/models';
 import { aiErrorKey } from '../../../core/services/ai.service';
 import { AiFeaturesService } from '../../../core/services/ai-features.service';
-import { parseSpeakers, scheduleFits } from '../../../core/utils/ai-schedule.utils';
+import { parseSpeakers, scheduleProblem } from '../../../core/utils/ai-schedule.utils';
 import { timeRangeValidator } from '../../../shared/validators';
 
 export interface ScheduleApply {
@@ -77,7 +77,7 @@ export interface ScheduleApply {
                 {{ 'ai.cancel' | translate }}
               </button>
             } @else {
-              <button mat-flat-button type="submit" [disabled]="form.invalid">
+              <button mat-flat-button type="submit" [disabled]="form.invalid || !!problem()">
                 <mat-icon>auto_awesome</mat-icon>
                 {{
                   (draft() ? 'events.aiSchedule.regenerate' : 'events.aiSchedule.generate')
@@ -91,8 +91,13 @@ export interface ScheduleApply {
           </div>
           @if (form.hasError('timeRange')) {
             <p class="error wide">{{ 'validation.timeRange' | translate }}</p>
-          } @else if (tooShort()) {
-            <p class="error wide">{{ 'events.aiSchedule.tooShort' | translate }}</p>
+          } @else if (problem(); as p) {
+            <p class="error wide">
+              {{
+                (p === 'breaks' ? 'events.aiSchedule.tooManyBreaks' : 'events.aiSchedule.tooShort')
+                  | translate
+              }}
+            </p>
           }
         </form>
 
@@ -108,7 +113,13 @@ export interface ScheduleApply {
               @for (s of items; track $index) {
                 <li>
                   <span class="chip">{{ s.start }} – {{ s.end }}</span>
-                  <span class="t">{{ s.title }}</span>
+                  <input
+                    class="title-edit"
+                    [value]="s.title"
+                    maxlength="120"
+                    [attr.aria-label]="'events.itemTitle' | translate"
+                    (input)="editTitle($index, $any($event.target).value)"
+                  />
                   @if (s.speaker) {
                     <span class="muted small">{{ s.speaker }}</span>
                   }
@@ -213,8 +224,20 @@ export interface ScheduleApply {
       border-radius: var(--radius-sm);
       background: var(--neutral-soft);
     }
-    .t {
+    .title-edit {
+      flex: 1 1 180px;
+      min-height: 36px;
+      padding: 0 var(--space-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: inherit;
+      font: inherit;
       font-weight: 500;
+    }
+    .title-edit:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
     }
   `,
 })
@@ -251,15 +274,12 @@ export class ScheduleGeneratorComponent {
 
   private readonly formTick = signal(0);
 
-  protected readonly tooShort = computed(() => {
+  /** سبب تعذّر البناء (وقت لا يكفي أو استراحات كثيرة)، بعد صحة الوقتين. */
+  protected readonly problem = computed(() => {
     void this.formTick();
     const v = this.form.getRawValue();
-    return (
-      !this.form.hasError('timeRange') &&
-      !!v.start &&
-      !!v.end &&
-      !scheduleFits({ ...v, sessions: Number(v.sessions), breaks: Number(v.breaks) })
-    );
+    if (this.form.hasError('timeRange') || !v.start || !v.end) return null;
+    return scheduleProblem({ ...v, sessions: Number(v.sessions), breaks: Number(v.breaks) });
   });
 
   constructor() {
@@ -291,7 +311,7 @@ export class ScheduleGeneratorComponent {
       breaks: Number(v.breaks),
       speakers: parseSpeakers(v.speakers),
     };
-    if (this.form.invalid || !scheduleFits(req)) {
+    if (this.form.invalid || scheduleProblem(req)) {
       this.form.markAllAsTouched();
       return;
     }
@@ -303,10 +323,6 @@ export class ScheduleGeneratorComponent {
       .subscribe({
         next: (items) => {
           this.busy.set(false);
-          if (items.length < 2) {
-            this.error.set('ai.errors.badResponse');
-            return;
-          }
           this.draft.set(items);
         },
         error: (err) => {
@@ -314,6 +330,15 @@ export class ScheduleGeneratorComponent {
           this.error.set(aiErrorKey(err));
         },
       });
+  }
+
+  /** تعديل عنوان بند في المعاينة قبل الحفظ (العنوان غير الفارغ فقط). */
+  protected editTitle(index: number, value: string): void {
+    const title = value.trim();
+    if (!title) return;
+    this.draft.update((items) =>
+      items ? items.map((s, i) => (i === index ? { ...s, title: title.slice(0, 120) } : s)) : items,
+    );
   }
 
   protected cancel(): void {

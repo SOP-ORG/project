@@ -1586,7 +1586,128 @@
       "title": "Local AI",
       "text": "A shopping assistant, budget planner, venue scanner and seller assistant, running on your machine through Ollama."
     },
-    "browse": "Browse equipment"
+    "browse": "Browse equipment",
+    "hero": {
+      "title": "Behind every successful event, details come together.",
+      "text": "Rattiva brings equipment, services, venues, and suppliers together in one platform, helping you plan your event, compare options, and keep track of the preparations.",
+      "cta": "Explore equipment",
+      "panelBadge": "Illustration",
+      "panelTitle": "Event requirements",
+      "venue": "Venue",
+      "equipment": "Equipment",
+      "catering": "Catering",
+      "visualLabel": "Illustration of event requirements: venue, equipment and catering",
+      "secondary": "See how a request works"
+    },
+    "why": {
+      "title": "Many details, one clearer experience.",
+      "text": "Organizing an event means coordinating many parties, comparing prices, and tracking dates and quantities. Rattiva connects these steps in one experience, so the details stay clear for the event owner and the supplier.",
+      "venue": "Venue",
+      "equipment": "Equipment",
+      "services": "Services",
+      "result": "One organized event",
+      "diagram": "A venue, equipment and services become one organized event"
+    },
+    "capabilities": {
+      "title": "What you can do",
+      "g1": {
+        "title": "Discover and prepare",
+        "i1": "Buy or rent equipment",
+        "i2": "Explore venues and services",
+        "i3": "Choose catering and packages"
+      },
+      "g2": {
+        "title": "Plan and manage",
+        "i1": "Organize your event requirements",
+        "i2": "Follow the budget and schedule",
+        "i3": "Track requests and team tasks"
+      },
+      "g3": {
+        "title": "Make informed choices",
+        "i1": "Get equipment suggestions",
+        "i2": "Compare suitable options",
+        "i3": "Explore suggested budget allocations",
+        "note": "AI suggestions are there to help. The decision is yours."
+      }
+    },
+    "process": {
+      "title": "How a request works",
+      "intro": "Clear steps from idea to fulfillment.",
+      "s1": {
+        "title": "Define your needs",
+        "text": "Pick equipment, a service or a venue, plus quantity and period."
+      },
+      "s2": {
+        "title": "Send your request",
+        "text": "Prices and fees are shown before you send."
+      },
+      "s3": {
+        "title": "Receive supplier approval",
+        "text": "Rentals, bookings and packages are reviewed by the supplier. Direct purchases go straight to payment."
+      },
+      "s4": {
+        "title": "Confirm with simulated payment",
+        "text": "Payment in this version is simulated. No real money is collected."
+      },
+      "s5": {
+        "title": "Track preparation and fulfillment",
+        "text": "Follow the request status, delivery and the supplier chat."
+      }
+    },
+    "audiences": {
+      "title": "Who it is for",
+      "customers": {
+        "title": "Event customers",
+        "i1": "Explore and compare options",
+        "i2": "Link requirements and requests to an event",
+        "i3": "Follow preparations from one place"
+      },
+      "company": {
+        "title": "Equipment companies",
+        "i1": "List products for sale and rent",
+        "i2": "Receive and manage requests",
+        "i3": "Organize inventory and availability"
+      },
+      "provider": {
+        "title": "Service providers",
+        "i1": "Present your services, venues and catering",
+        "i2": "Receive and manage bookings",
+        "i3": "Organize your schedule and fulfillment"
+      }
+    },
+    "clarity": {
+      "title": "Clearer decisions",
+      "c1": {
+        "title": "Prices before confirming",
+        "text": "Prices, periods and fees are shown before you confirm."
+      },
+      "c2": {
+        "title": "Availability is checked",
+        "text": "Availability is checked for the requested period and quantity."
+      },
+      "c3": {
+        "title": "Reviews tied to orders",
+        "text": "Reviews open only after an order is completed."
+      },
+      "c4": {
+        "title": "Status and chat together",
+        "text": "Request status and the supplier chat live in one place."
+      },
+      "c5": {
+        "title": "Suggestions you review",
+        "text": "You review AI suggestions before any action."
+      },
+      "note": "Account approval is not a guarantee of supplier quality."
+    },
+    "team": {
+      "title": "About this project",
+      "text": "Rattiva is a training project. Payment is simulated, and the data is for learning and demonstration."
+    },
+    "cta": {
+      "title": "Your next event starts with a clearer plan.",
+      "primary": "Explore equipment and services",
+      "secondary": "Join as a supplier"
+    }
   },
   "contact": {
     "title": "Contact us",

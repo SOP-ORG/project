@@ -4,71 +4,60 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-/** من نحن: فكرة المنصّة وما تقدّمه لكل دور. [الدليل: /about] */
+interface Group {
+  key: 'g1' | 'g2' | 'g3';
+  icon: string;
+}
+
+interface Seat {
+  x: number;
+  y: number;
+}
+interface Table {
+  x: number;
+  y: number;
+  seats: Seat[];
+  mine: boolean;
+}
+
+function makeTable(x: number, y: number, mine = false): Table {
+  const seats = Array.from({ length: 8 }, (_, k) => {
+    const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+    return { x: +(x + Math.cos(a) * 39).toFixed(1), y: +(y + Math.sin(a) * 39).toFixed(1) };
+  });
+  return { x, y, seats, mine };
+}
+
+/** من نحن (Rattiva): محتوى ثابت ثنائي اللغة بلا طلبات API. */
 @Component({
   selector: 'app-about-page',
   imports: [RouterLink, MatButtonModule, MatIconModule, TranslatePipe],
-  template: `
-    <section class="container page">
-      <h1>{{ 'about.title' | translate }}</h1>
-      <p class="lead">{{ 'about.lead' | translate }}</p>
-      <div class="grid">
-        @for (b of blocks; track b.key) {
-          <article>
-            <mat-icon>{{ b.icon }}</mat-icon>
-            <h2>{{ 'about.' + b.key + '.title' | translate }}</h2>
-            <p>{{ 'about.' + b.key + '.text' | translate }}</p>
-          </article>
-        }
-      </div>
-      <div class="cta">
-        <a mat-flat-button routerLink="/products">{{ 'about.browse' | translate }}</a>
-        <a mat-stroked-button routerLink="/register">{{ 'nav.register' | translate }}</a>
-        <a mat-button routerLink="/contact">{{ 'nav.contact' | translate }}</a>
-      </div>
-    </section>
-  `,
-  styles: `
-    .lead {
-      font-size: var(--fs-lg);
-      color: var(--muted);
-      max-width: 70ch;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-      gap: var(--space-4);
-      margin: var(--space-6) 0;
-    }
-    article {
-      padding: var(--space-5);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--surface);
-    }
-    article mat-icon {
-      color: var(--primary);
-    }
-    h2 {
-      font-size: var(--fs-lg);
-      margin: var(--space-2) 0 var(--space-1);
-    }
-    article p {
-      margin: 0;
-      color: var(--muted);
-    }
-    .cta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-3);
-    }
-  `,
+  templateUrl: './about.page.html',
+  styleUrl: './about.page.scss',
 })
 export class AboutPage {
-  protected readonly blocks = [
-    { key: 'customers', icon: 'celebration' },
-    { key: 'companies', icon: 'inventory_2' },
-    { key: 'providers', icon: 'room_service' },
-    { key: 'ai', icon: 'auto_awesome' },
+  /** مخطط قاعة توضيحي: ست طاولات، واحدة منها مميّزة بالذهبي. */
+  protected readonly tables: Table[] = [
+    makeTable(110, 168),
+    makeTable(260, 168, true),
+    makeTable(410, 168),
+    makeTable(110, 282),
+    makeTable(260, 282),
+    makeTable(410, 282),
   ];
+
+  protected scrollTo(id: string): void {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+  }
+
+  protected readonly groups: Group[] = [
+    { key: 'g1', icon: 'explore' },
+    { key: 'g2', icon: 'event_note' },
+    { key: 'g3', icon: 'auto_awesome' },
+  ];
+  protected readonly steps = ['s1', 's2', 's3', 's4', 's5'];
+  protected readonly items = ['i1', 'i2', 'i3'];
+  protected readonly clarity = ['c1', 'c2', 'c3', 'c4', 'c5'];
+  protected readonly clarityIcons = ['sell', 'event_available', 'reviews', 'forum', 'fact_check'];
 }

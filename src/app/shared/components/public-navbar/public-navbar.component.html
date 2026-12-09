@@ -1,0 +1,133 @@
+<header class="shell" [class.scrolled]="scrolled()">
+  <div class="bar">
+    <a routerLink="/" class="brand" [attr.aria-label]="'nav.brandAlt' | translate">
+      <img src="images/rattiva-logo.png" alt="" width="102" height="40" />
+    </a>
+
+    @if (!compact()) {
+      <nav class="links" [attr.aria-label]="'nav.primary' | translate">
+        @for (item of primary; track item.path) {
+          <a
+            class="link"
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="{ exact: !!item.exact }"
+          >
+            {{ item.label | translate }}
+          </a>
+        }
+        <button class="link" type="button" [matMenuTriggerFor]="servicesMenu">
+          {{ 'nav.servicesGroup' | translate }}
+          <mat-icon aria-hidden="true">expand_more</mat-icon>
+        </button>
+        <mat-menu #servicesMenu="matMenu" xPosition="after">
+          @for (item of services; track item.path) {
+            <a mat-menu-item [routerLink]="item.path">{{ item.label | translate }}</a>
+          }
+        </mat-menu>
+        @for (item of secondary; track item.path) {
+          <a
+            class="link"
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+          >
+            {{ item.label | translate }}
+          </a>
+        }
+      </nav>
+    } @else {
+      <span class="spacer"></span>
+    }
+
+    <div class="tools">
+      <a mat-icon-button routerLink="/cart" [attr.aria-label]="'nav.cart' | translate" class="tool">
+        <mat-icon
+          aria-hidden="false"
+          [matBadge]="cart.count() || null"
+          matBadgeSize="small"
+          matBadgeColor="primary"
+          [matBadgeDescription]="'nav.cartCount' | translate: { n: cart.count() }"
+          >shopping_cart</mat-icon
+        >
+      </a>
+      @if (!compact()) {
+        <app-notification-bell />
+        <app-language-switcher />
+        <app-currency-switcher />
+        <app-theme-toggle />
+        @if (auth.currentUser()) {
+          <app-user-menu />
+        } @else {
+          <a mat-stroked-button class="auth" routerLink="/login">{{ 'nav.login' | translate }}</a>
+          <a mat-flat-button class="auth" routerLink="/register">{{
+            'nav.register' | translate
+          }}</a>
+        }
+      } @else {
+        <button
+          #menuButton
+          mat-icon-button
+          type="button"
+          class="tool menu-button"
+          aria-controls="public-nav-panel"
+          [attr.aria-expanded]="open()"
+          [attr.aria-label]="(open() ? 'nav.closeMenu' : 'nav.menu') | translate"
+          (click)="toggle()"
+        >
+          <mat-icon aria-hidden="true">{{ open() ? 'close' : 'menu' }}</mat-icon>
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (compact() && open()) {
+    <div #panel class="panel" id="public-nav-panel">
+      <nav [attr.aria-label]="'nav.primary' | translate">
+        @for (item of primary; track item.path) {
+          <a
+            class="panel-link"
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="{ exact: !!item.exact }"
+            >{{ item.label | translate }}</a
+          >
+        }
+        @for (item of services; track item.path) {
+          <a
+            class="panel-link"
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            >{{ item.label | translate }}</a
+          >
+        }
+        @for (item of secondary; track item.path) {
+          <a
+            class="panel-link"
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            >{{ item.label | translate }}</a
+          >
+        }
+      </nav>
+      <div class="panel-tools">
+        <app-notification-bell />
+        <app-language-switcher />
+        <app-currency-switcher />
+        <app-theme-toggle />
+      </div>
+      <div class="panel-auth">
+        @if (auth.currentUser()) {
+          <app-user-menu />
+        } @else {
+          <a mat-stroked-button routerLink="/login">{{ 'nav.login' | translate }}</a>
+          <a mat-flat-button routerLink="/register">{{ 'nav.register' | translate }}</a>
+        }
+      </div>
+    </div>
+  }
+</header>

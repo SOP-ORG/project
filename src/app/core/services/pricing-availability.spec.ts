@@ -32,7 +32,7 @@ function product(over: Partial<Product> = {}): Product {
     dailyPrice: 2,
     weeklyPrice: 10,
     deposit: 5,
-    deliveryFee: 10,
+    deliveryCompanyIds: ['d1'],
     earlyReturnFeePercent: 20,
     totalQuantity: 10,
     soldQuantity: 0,
@@ -64,6 +64,9 @@ function rental(
     quantity,
     rentalCost: 0,
     deposit: 0,
+    deliveryCompanyId: 'd1',
+    deliveryCity: 'عمّان',
+    setupFee: 0,
     deliveryFee: 0,
     totalCost: 0,
     addressId: 'a',
@@ -80,6 +83,9 @@ function order(id: string, qty: number, over: Partial<Order> = {}): Order {
     companyId: 'c1',
     items: [{ productId: 'p1', name: 'كرسي', quantity: qty, unitPrice: 30 }],
     addressId: 'a',
+    deliveryCompanyId: 'd1',
+    deliveryCity: 'عمّان',
+    setupFee: 0,
     deliveryFee: 10,
     totalCost: 0,
     status: 'Confirmed',
@@ -91,7 +97,14 @@ function order(id: string, qty: number, over: Partial<Order> = {}): Order {
 describe('pricing [الدليل §4 + ملحق §4]', () => {
   it('matches the guide example: 10 chairs × 2 JOD × 3 days = 60', () => {
     const c = calculateRentalCost(pricingSnapshotOf(product()), '2026-06-01', '2026-06-03', 10, 10);
-    expect(c).toEqual({ days: 3, rentalCost: 60, deposit: 50, deliveryFee: 10, total: 120 });
+    expect(c).toEqual({
+      days: 3,
+      rentalCost: 60,
+      deposit: 50,
+      setupFee: 0,
+      deliveryFee: 10,
+      total: 120,
+    });
   });
 
   it('uses the weekly price for every full 7 days', () => {
@@ -104,13 +117,29 @@ describe('pricing [الدليل §4 + ملحق §4]', () => {
     expect(pricingSnapshotOf(product({ weeklyPrice: undefined })).weeklyPrice).toBe(14);
   });
 
-  it('charges one delivery fee per order: the highest [§4.3]', () => {
+  it('charges one delivery fee per shipment plus setup', () => {
     expect(
-      calculateOrderCost([
-        { unitPrice: 30, quantity: 2, deliveryFee: 10 },
-        { unitPrice: 5, quantity: 1, deliveryFee: 15 },
-      ]),
-    ).toEqual({ subtotal: 65, deliveryFee: 15, total: 80 });
+      calculateOrderCost(
+        [
+          { unitPrice: 30, quantity: 2, setupFee: 3 },
+          { unitPrice: 5, quantity: 1 },
+        ],
+        15,
+      ),
+    ).toEqual({ subtotal: 65, setupFee: 6, deliveryFee: 15, total: 86 });
+  });
+
+  it('includes mandatory setup in the rental total', () => {
+    const c = calculateRentalCost(
+      pricingSnapshotOf(product()),
+      '2026-06-01',
+      '2026-06-03',
+      10,
+      5,
+      2,
+    );
+    expect(c.setupFee).toBe(20);
+    expect(c.total).toBe(60 + 50 + 20 + 5);
   });
 
   const service = {

@@ -6,7 +6,8 @@
 // =====================================================================
 
 // ===== أنواع مشتركة =====
-export type Role = 'Customer' | 'Company' | 'ServiceProvider' | 'Admin';
+export type Role =
+  'Customer' | 'Company' | 'ServiceProvider' | 'DeliveryCompany' | 'DeliveryWorker' | 'Admin';
 export type AccountStatus = 'Pending' | 'Approved' | 'Suspended';
 
 export type RequestStatus =
@@ -53,8 +54,24 @@ export interface User {
   faceToken?: string; // من Face++
   addresses: Address[];
   wishlist: WishlistItem[];
-  business?: BusinessProfile; // للشركة والمزوّد فقط
+  business?: BusinessProfile; // للشركة والمزوّد وشركة التوصيل
+  worker?: WorkerProfile; // لعامل التوصيل فقط
   createdAt: string;
+}
+
+/** منطقة خدمة لشركة التوصيل: المدينة ورسم التوصيل إليها (JOD) لكل توصيلة. */
+export interface DeliveryZone {
+  city: string;
+  fee: number;
+}
+
+/** بيانات عامل التوصيل. حسابه تنشئه شركته، ويدخل به بالإيميل وكلمة المرور. */
+export interface WorkerProfile {
+  deliveryCompanyId: string;
+  nationalId: string;
+  vehicleType: string;
+  plateNumber?: string;
+  active: boolean;
 }
 
 export interface BusinessProfile {
@@ -67,6 +84,7 @@ export interface BusinessProfile {
   website?: string;
   coveredAreas: string[];
   gallery: string[]; // صور الأعمال السابقة
+  deliveryZones?: DeliveryZone[]; // لشركة التوصيل فقط
 }
 
 // ===== 2. categories =====
@@ -92,7 +110,10 @@ export interface Product {
   dailyPrice?: number;
   weeklyPrice?: number;
   deposit: number;
-  deliveryFee: number;
+  /** شركات التوصيل المسموحة لهذا المنتج (واحدة على الأقل). التوصيل الذاتي غير مسموح. */
+  deliveryCompanyIds: string[];
+  /** رسم تركيب الوحدة الواحدة. 0 أو غيابه = لا يحتاج تركيب. إجباري في التأجير واختياري في الشراء. */
+  setupFee?: number;
   earlyReturnFeePercent: number;
   totalQuantity: number;
   soldQuantity: number;
@@ -153,6 +174,8 @@ export interface OrderItem {
   name: string;
   quantity: number;
   unitPrice: number;
+  /** رسم تركيب الوحدة وقت الطلب إن اختار العميل التركيب لهذا البند. */
+  setupFee?: number;
 }
 
 export interface Order extends RequestLinks {
@@ -162,7 +185,10 @@ export interface Order extends RequestLinks {
   eventId?: string;
   items: OrderItem[];
   addressId: string;
-  deliveryFee: number; // أعلى رسم بين منتجات الطلب [ملحق §4.3]
+  deliveryCompanyId: string; // شركة التوصيل التي اختارها العميل
+  deliveryCity: string; // مدينة العنوان وقت الطلب (تحدد رسم الشركة)
+  deliveryFee: number; // رسم شركة التوصيل لمدينة العنوان
+  setupFee: number; // مجموع التركيب المختار (0 إن لم يُختر)
   totalCost: number;
   status: RequestStatus;
   paymentDeadline?: string;
@@ -198,7 +224,10 @@ export interface Rental extends RequestLinks {
   quantity: number;
   rentalCost: number;
   deposit: number;
+  deliveryCompanyId: string;
+  deliveryCity: string;
   deliveryFee: number;
+  setupFee: number; // التركيب إجباري ومشمول في الإجمالي إن كان للمنتج رسم تركيب
   totalCost: number;
   addressId: string;
   status: RequestStatus;
@@ -393,7 +422,14 @@ export type NotificationType =
   | 'QuoteAccepted'
   | 'QuoteRejected'
   | 'ChangeProposed'
-  | 'ChangeApplied';
+  | 'ChangeApplied'
+  // دورة التوصيل
+  | 'DeliveryRequested'
+  | 'DeliveryAccepted'
+  | 'DeliveryRejected'
+  | 'DeliveryAssigned'
+  | 'DeliveryPickedUp'
+  | 'DeliveryCancelled';
 
 export interface AppNotification {
   id: string;
@@ -404,6 +440,50 @@ export interface AppNotification {
   link: string; // مسار الصفحة داخل التطبيق
   params?: Record<string, string>; // [ملحق §12.2] قيم تُدرج في نص الترجمة
   read: boolean;
+  createdAt: string;
+}
+
+// ===== 12b. deliveries (دورة التوصيل) =====
+export type DeliveryPurpose = 'delivery' | 'pickup';
+export type DeliveryStatus =
+  | 'Requested'
+  | 'Accepted'
+  | 'Rejected'
+  | 'Assigned'
+  | 'PickedUp'
+  | 'OnTheWay'
+  | 'Delivered'
+  | 'Cancelled';
+
+/**
+ * مهمة توصيل واحدة لرحلة واحدة. الباقة (bundle) رحلة واحدة تشمل كل طلباتها.
+ * delivery: من صاحب المنتج إلى العميل. pickup: استلام الإرجاع من العميل وتسليمه لصاحب المنتج.
+ */
+export interface Delivery {
+  id: string;
+  purpose: DeliveryPurpose;
+  kind: 'order' | 'rental';
+  requestIds: string[];
+  bundleId?: string;
+  customerId: string;
+  ownerId: string; // الشركة صاحبة المنتج
+  deliveryCompanyId: string;
+  workerId?: string;
+  addressId: string;
+  city: string; // نسخة من مدينة العنوان وقت الطلب
+  fee: number;
+  setupRequired: boolean;
+  setupDone?: boolean;
+  status: DeliveryStatus;
+  rejectReason?: string;
+  /** شركات رفضت هذه المهمة، فلا تُعرض للعميل عند إعادة الاختيار. */
+  rejectedBy: string[];
+  /** آخر موعد ليختار العميل شركة بديلة بعد الرفض (ISO). */
+  reselectUntil?: string;
+  note?: string;
+  /** فرق الرسم بعد تغيير الشركة: موجب دفعه العميل، سالب رُدّ إليه. */
+  feeAdjustment?: number;
+  deliveredAt?: string;
   createdAt: string;
 }
 

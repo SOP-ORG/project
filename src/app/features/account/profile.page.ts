@@ -12,6 +12,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PHONE_PATTERN } from '../../core/utils/account.utils';
 import { ImageUploaderComponent } from '../../shared/components/image-uploader/image-uploader.component';
+import { scrollToFirstInvalid } from '../../core/utils/form-focus.utils';
 
 /**
  * الملف الشخصي: الاسم والهاتف والصورة. البريد للعرض فقط (مرتبط بـ Firebase).
@@ -119,6 +120,7 @@ export class ProfilePage implements OnInit, HasUnsavedChanges {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.toast.error('validation.fixErrors');
+      scrollToFirstInvalid();
       return;
     }
     const v = this.form.getRawValue();

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { forkJoin, map, Observable } from 'rxjs';
 import { Category, Product, ServiceItem, ServiceType, User } from '../models';
+import { hasDeliveryCompanies } from '../utils/delivery.utils';
 import {
   CategoriesApiService,
   ProductsApiService,
@@ -46,7 +47,13 @@ export class CatalogService {
       items: this.productsApi.getAll(),
       owners: this.approvedOwners(),
       categories: this.categoriesApi.getAll({ appliesTo: 'product' }),
-    }).pipe(map((c) => ({ ...c, items: c.items.filter((p) => c.owners.has(p.companyId)) })));
+    }).pipe(
+      map((c) => ({
+        ...c,
+        // منتج بلا شركات توصيل لا يُعرض: لا يمكن توصيله. المنتجات القديمة تعود بعد اختيار شركات.
+        items: c.items.filter((p) => c.owners.has(p.companyId) && hasDeliveryCompanies(p)),
+      })),
+    );
   }
 
   services(type: ServiceType): Observable<Catalog<ServiceItem>> {

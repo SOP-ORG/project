@@ -46,7 +46,14 @@
     "moderation": "Moderation",
     "companyPanel": "Company panel",
     "providerPanel": "Provider panel",
-    "adminPanel": "Admin panel"
+    "adminPanel": "Admin panel",
+    "deliveryPanel": "Delivery company panel",
+    "workerPanel": "Delivery worker panel",
+    "deliveryRequests": "Delivery requests",
+    "workers": "Workers",
+    "zones": "Service zones",
+    "myDeliveries": "My jobs",
+    "deliveryHistory": "Delivery history"
   },
   "settings": {
     "language": "Language",
@@ -68,7 +75,9 @@
     "Customer": "Customer",
     "Company": "Equipment company",
     "ServiceProvider": "Service provider",
-    "Admin": "Admin"
+    "Admin": "Admin",
+    "DeliveryCompany": "Delivery company",
+    "DeliveryWorker": "Delivery worker"
   },
   "status": {
     "Pending": "Awaiting approval",
@@ -224,7 +233,13 @@
       "NOT_APPROVED": "Your account must be approved before you can send quotes.",
       "ALREADY_CONVERTED": "This quote was already converted to a request.",
       "INVALID_RFQ": "Check the dates: the quote deadline must be today or later and not after the event.",
-      "INVALID_QUOTE": "Enter a price above zero, details, and a validity date from today."
+      "INVALID_QUOTE": "Enter a price above zero, details, and a validity date from today.",
+      "NO_DELIVERY_COMPANY": "Choose a delivery company for the order.",
+      "DELIVERY_NOT_ALLOWED": "The chosen delivery company is not available for this order or does not serve the address city.",
+      "INVALID_DELIVERY": "This step is not possible in the delivery job’s current state.",
+      "INVALID_WORKER": "The worker is invalid or has active jobs that must be reassigned first.",
+      "SETUP_REQUIRED": "Confirm the setup is done before handing over.",
+      "RESELECT_EXPIRED": "The time to pick another delivery company has passed, and the order was cancelled."
     }
   },
   "validation": {
@@ -372,7 +387,8 @@
     "days": "{{n}} days",
     "summary": "Summary",
     "items": "Items",
-    "booking": "Booking"
+    "booking": "Booking",
+    "setup": "Setup"
   },
   "cart": {
     "title": "Cart",
@@ -386,7 +402,8 @@
     "increase": "Increase quantity",
     "deliveryOnce": "One delivery fee for this company's purchases: {{fee}}",
     "splitNote": "Each company receives its own order, and each rental is sent separately.",
-    "checkout": "Continue"
+    "checkout": "Continue",
+    "deliveryAtCheckout": "You choose the delivery company and its fee at checkout."
   },
   "checkout": {
     "title": "Review your order",
@@ -596,6 +613,33 @@
       "title": "Quote update",
       "body": "Your quote for {{title}} was not selected.",
       "body_withdrawn": "{{business}} withdrew from {{title}}. You can accept another valid quote."
+    },
+    "DeliveryRequested": {
+      "title": "New delivery request",
+      "body": "You received a new delivery request {{id}}.",
+      "body_pickup": "You received a pickup request for rented equipment {{id}}."
+    },
+    "DeliveryAccepted": {
+      "title": "Delivery company accepted",
+      "body": "The delivery company accepted your order {{id}} and will assign a worker soon."
+    },
+    "DeliveryRejected": {
+      "title": "Delivery request rejected",
+      "body": "The delivery company rejected order {{id}}. Reason: {{reason}}. Pick another company within 24 hours or the order is cancelled and refunded."
+    },
+    "DeliveryAssigned": {
+      "title": "New job",
+      "body": "You were assigned delivery job {{id}}."
+    },
+    "DeliveryPickedUp": {
+      "title": "Equipment picked up",
+      "body": "The delivery worker picked up order {{id}}.",
+      "body_fromOwner": "The delivery worker picked up your order {{id}} from the owner and is on the way.",
+      "body_toOwner": "The delivery worker collected the rented equipment {{id}} from the customer and will hand it to you."
+    },
+    "DeliveryCancelled": {
+      "title": "Order cancelled",
+      "body": "Order {{id}} was cancelled because no delivery company was available in time. The full amount was refunded."
     }
   },
   "upload": {
@@ -1450,5 +1494,109 @@
     "offer": "Offer",
     "stock": "In stock",
     "customer": "Customer"
+  },
+  "delivery": {
+    "productSection": "Delivery and setup",
+    "pickCompanies": "Suitable delivery companies for this product",
+    "noCompaniesYet": "No approved delivery companies yet.",
+    "pickAtLeastOne": "Pick at least one delivery company.",
+    "needsSetup": "The product needs setup",
+    "setupHint": "Setup is done at delivery by the delivery worker. Mandatory and included in the price for rentals, optional for the customer on sales.",
+    "setupFee": "Setup fee per unit",
+    "setupRequired": "Enter a setup fee above zero.",
+    "setupOptional": "I want setup (+{{fee}} per unit)",
+    "setupOptionalShort": "I want setup service with delivery",
+    "setupIncluded": "Setup included",
+    "setupIncludedAmount": "Includes setup: {{fee}}",
+    "feeAtCheckout": "The delivery fee is set at checkout by the delivery company and your city.",
+    "chooseTitle": "Delivery company",
+    "chooseHint": "Pick a company for each shipment. Only companies serving your address city are shown.",
+    "shipmentOrder": "Purchase shipment",
+    "shipmentRental": "Rental shipment",
+    "noneForCity": "No delivery company for these products serves “{{city}}”.",
+    "pickAddressFirst": "Pick an address to see delivery options.",
+    "homeTitle": "Delivery company panel",
+    "noZonesWarning": "You have not set your service zones yet, so customers cannot see you.",
+    "setZones": "Set zones",
+    "statNew": "New requests",
+    "statActive": "In progress",
+    "statDelivered": "Delivered",
+    "statWorkers": "Active workers",
+    "zonesTitle": "Service zones",
+    "addZone": "Add city",
+    "zonesHint": "Set the cities you serve and the delivery fee for each. Customers see the fee of their city.",
+    "zoneFee": "Delivery fee",
+    "duplicateCity": "The same city cannot repeat.",
+    "workersTitle": "Delivery workers",
+    "addWorker": "Add worker",
+    "editWorker": "Edit worker",
+    "workerPasswordHint": "At least 6 characters. The worker signs in with it.",
+    "nationalId": "National ID",
+    "nationalIdInvalid": "National ID is 10 digits.",
+    "vehicle": "Vehicle",
+    "plate": "Plate number",
+    "vehicle_motorcycle": "Motorcycle",
+    "vehicle_car": "Car",
+    "vehicle_van": "Van",
+    "vehicle_truck": "Truck",
+    "workerActive": "Active",
+    "workerStopped": "Suspended",
+    "stopWorker": "Suspend",
+    "resumeWorker": "Reactivate",
+    "workerSaved": "Worker saved.",
+    "workerAdded": "Worker added.",
+    "noWorkers": "No workers yet. Add the first one.",
+    "tab_new": "New",
+    "tab_active": "In progress",
+    "tab_done": "Finished",
+    "purpose_delivery": "Delivery",
+    "purpose_pickup": "Pickup (return)",
+    "status_Requested": "Awaiting delivery company",
+    "status_Accepted": "Accepted, awaiting a worker",
+    "status_Rejected": "Rejected by the delivery company",
+    "status_Assigned": "Worker assigned",
+    "status_PickedUp": "Picked up from source",
+    "status_OnTheWay": "On the way",
+    "status_Delivered": "Delivered",
+    "status_Cancelled": "Cancelled",
+    "from": "From",
+    "to": "To",
+    "items": "Items",
+    "setupRequiredChip": "Setup required",
+    "rejectReasonLabel": "Rejection reason",
+    "noRequests": "No delivery requests.",
+    "accept": "Accept",
+    "reject": "Reject",
+    "accepted": "Request accepted.",
+    "rejected": "Request rejected.",
+    "chooseWorker": "Choose worker",
+    "assign": "Assign",
+    "reassign": "Reassign",
+    "assigned": "Worker assigned.",
+    "pickupPoint": "Pick up from",
+    "customerPoint": "Customer",
+    "noJobs": "No jobs.",
+    "act_pickup_delivery": "Picked up from owner",
+    "act_pickup_pickup": "Picked up from customer",
+    "act_route": "On the way",
+    "act_complete_delivery": "Hand over to customer",
+    "act_complete_pickup": "Hand over to owner",
+    "pickedUp": "Pickup recorded.",
+    "onTheWay": "Marked as on the way.",
+    "completed": "Handover recorded.",
+    "completeTitle": "Complete handover",
+    "complete": "Confirm handover",
+    "setupDone": "I completed the setup",
+    "signOnBehalf": "Receipt signature (customer)",
+    "reselect": "Pick another company",
+    "reselectTitle": "Choose another delivery company",
+    "reselectConfirm": "Confirm choice",
+    "reselected": "New company chosen.",
+    "reselectBy": "Deadline",
+    "diffPay": "Fee difference you will pay: {{amount}}",
+    "diffRefund": "Fee difference refunded to you: {{amount}}",
+    "requestPickup": "Request equipment pickup",
+    "pickupRequested": "Pickup requested from the delivery company.",
+    "pickupStatus": "Equipment pickup"
   }
 }

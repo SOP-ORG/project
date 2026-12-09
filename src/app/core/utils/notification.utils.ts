@@ -27,6 +27,12 @@ export const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   AccountSuspended: 'block',
   NewBusinessPending: 'store',
   EventReminder: 'event',
+  DeliveryRequested: 'local_shipping',
+  DeliveryAccepted: 'check_circle',
+  DeliveryRejected: 'block',
+  DeliveryAssigned: 'badge',
+  DeliveryPickedUp: 'inventory',
+  DeliveryCancelled: 'cancel',
 };
 
 export function notificationIcon(type: NotificationType): string {

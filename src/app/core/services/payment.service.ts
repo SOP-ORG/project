@@ -13,6 +13,7 @@ import {
 } from 'rxjs';
 import { Order, OrderItem, PaymentMethod, Rental, RequestKind } from '../models';
 import { nowIso } from '../utils/date.utils';
+import { buildDelivery } from '../utils/delivery.utils';
 import { isPaymentOverdue } from '../utils/status.utils';
 import {
   AnyRequest,
@@ -24,6 +25,7 @@ import {
 import {
   BaseApiService,
   BookingsApiService,
+  DeliveriesApiService,
   OrdersApiService,
   ProductsApiService,
   RentalsApiService,
@@ -43,6 +45,7 @@ export class PaymentService {
   private readonly ordersApi = inject(OrdersApiService);
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly bookingsApi = inject(BookingsApiService);
+  private readonly deliveriesApi = inject(DeliveriesApiService);
   private readonly productsApi = inject(ProductsApiService);
   private readonly notifications = inject(NotificationService);
 
@@ -105,12 +108,29 @@ export class PaymentService {
       }),
       delay(cash ? 0 : FAKE_PAYMENT_DELAY_MS),
       switchMap((list) => from(list).pipe(concatMap(payOne), toArray())),
+      switchMap((list) => this.requestDelivery(kind, list)),
       map((list) => list.find((r) => r.id === id) ?? list[0]),
       switchMap((paid) =>
         this.notifications
           .send(ownerIdOf(kind, paid), 'PaymentReceived', ownerLink(kind), { id: paid.id })
           .pipe(map(() => paid)),
       ),
+    );
+  }
+
+  /**
+   * بعد التأكيد تُنشأ مهمة توصيل واحدة (الباقة رحلة واحدة) وتصل لشركة التوصيل التي اختارها العميل.
+   * الحجوزات لا توصيل لها.
+   */
+  private requestDelivery(kind: RequestKind, list: AnyRequest[]): Observable<AnyRequest[]> {
+    if (kind === 'booking') return of(list);
+    return this.deliveriesApi.create(buildDelivery(kind, list as (Order | Rental)[])).pipe(
+      switchMap((d) =>
+        this.notifications.send(d.deliveryCompanyId, 'DeliveryRequested', '/delivery/requests', {
+          id: d.id,
+        }),
+      ),
+      map(() => list),
     );
   }
 

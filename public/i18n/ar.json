@@ -46,7 +46,14 @@
     "moderation": "مراقبة المحتوى",
     "companyPanel": "لوحة الشركة",
     "providerPanel": "لوحة المزوّد",
-    "adminPanel": "لوحة الأدمن"
+    "adminPanel": "لوحة الأدمن",
+    "deliveryPanel": "لوحة شركة التوصيل",
+    "workerPanel": "لوحة عامل التوصيل",
+    "deliveryRequests": "طلبات التوصيل",
+    "workers": "العمال",
+    "zones": "مناطق الخدمة",
+    "myDeliveries": "مهامي",
+    "deliveryHistory": "سجل التوصيل"
   },
   "settings": {
     "language": "اللغة",
@@ -68,7 +75,9 @@
     "Customer": "عميل",
     "Company": "شركة معدات",
     "ServiceProvider": "مزوّد خدمة",
-    "Admin": "أدمن"
+    "Admin": "أدمن",
+    "DeliveryCompany": "شركة توصيل",
+    "DeliveryWorker": "عامل توصيل"
   },
   "status": {
     "Pending": "بانتظار الموافقة",
@@ -224,7 +233,13 @@
       "NOT_APPROVED": "يجب اعتماد حسابك قبل إرسال العروض.",
       "ALREADY_CONVERTED": "حُوّل هذا العرض إلى طلب من قبل.",
       "INVALID_RFQ": "راجع التواريخ: آخر موعد للعروض من اليوم فصاعداً ولا يتجاوز تاريخ الفعالية.",
-      "INVALID_QUOTE": "أدخل سعراً أكبر من صفر، وتفاصيل، وتاريخ صلاحية من اليوم."
+      "INVALID_QUOTE": "أدخل سعراً أكبر من صفر، وتفاصيل، وتاريخ صلاحية من اليوم.",
+      "NO_DELIVERY_COMPANY": "اختر شركة توصيل للطلب.",
+      "DELIVERY_NOT_ALLOWED": "شركة التوصيل المختارة غير متاحة لهذا الطلب أو لا تخدم مدينة العنوان.",
+      "INVALID_DELIVERY": "لا يمكن تنفيذ هذه الخطوة في الحالة الحالية لمهمة التوصيل.",
+      "INVALID_WORKER": "العامل غير صالح، أو لديه مهام جارية يجب إعادة تعيينها أولاً.",
+      "SETUP_REQUIRED": "يجب تأكيد إتمام التركيب قبل التسليم.",
+      "RESELECT_EXPIRED": "انتهت مهلة اختيار شركة توصيل بديلة، وأُلغي الطلب."
     }
   },
   "validation": {
@@ -372,7 +387,8 @@
     "days": "{{n}} أيام",
     "summary": "الملخص",
     "items": "المنتجات",
-    "booking": "الحجز"
+    "booking": "الحجز",
+    "setup": "التركيب"
   },
   "cart": {
     "title": "السلة",
@@ -386,7 +402,8 @@
     "increase": "زيادة الكمية",
     "deliveryOnce": "رسم توصيل واحد لمشتريات هذه الشركة: {{fee}}",
     "splitNote": "كل شركة تستلم طلبها وحدها، وكل تأجير يُرسل منفصلاً.",
-    "checkout": "متابعة الطلب"
+    "checkout": "متابعة الطلب",
+    "deliveryAtCheckout": "تختار شركة التوصيل ورسومها عند إتمام الطلب."
   },
   "checkout": {
     "title": "مراجعة الطلب",
@@ -596,6 +613,33 @@
       "title": "تحديث على عرض السعر",
       "body": "لم يُختر عرضك على {{title}}.",
       "body_withdrawn": "اعتذر {{business}} عن {{title}}. يمكنك قبول عرض آخر صالح."
+    },
+    "DeliveryRequested": {
+      "title": "طلب توصيل جديد",
+      "body": "وصلك طلب توصيل جديد {{id}}.",
+      "body_pickup": "وصلك طلب استلام معدات مؤجرة {{id}}."
+    },
+    "DeliveryAccepted": {
+      "title": "قبلت شركة التوصيل",
+      "body": "قبلت شركة التوصيل توصيل طلبك {{id}} وستعيّن عاملاً قريباً."
+    },
+    "DeliveryRejected": {
+      "title": "رُفض طلب التوصيل",
+      "body": "رفضت شركة التوصيل توصيل الطلب {{id}}. السبب: {{reason}}. اختر شركة أخرى خلال 24 ساعة وإلا يُلغى الطلب ويُرد المبلغ."
+    },
+    "DeliveryAssigned": {
+      "title": "مهمة جديدة",
+      "body": "عُيّنت لك مهمة توصيل {{id}}."
+    },
+    "DeliveryPickedUp": {
+      "title": "استُلمت المعدات",
+      "body": "استلم عامل التوصيل الطلب {{id}}.",
+      "body_fromOwner": "استلم عامل التوصيل طلبك {{id}} من المالك وهو في طريقه إليك.",
+      "body_toOwner": "استلم عامل التوصيل المعدات المؤجرة {{id}} من العميل وسيسلمها لك."
+    },
+    "DeliveryCancelled": {
+      "title": "أُلغي الطلب",
+      "body": "أُلغي الطلب {{id}} لأنه لم تتوفر شركة توصيل في المهلة. رُدّ المبلغ المدفوع كاملاً."
     }
   },
   "upload": {
@@ -1450,5 +1494,109 @@
     "offer": "العرض",
     "stock": "المتوفر",
     "customer": "العميل"
+  },
+  "delivery": {
+    "productSection": "التوصيل والتركيب",
+    "pickCompanies": "شركات التوصيل المناسبة لهذا المنتج",
+    "noCompaniesYet": "لا توجد شركات توصيل معتمدة بعد.",
+    "pickAtLeastOne": "اختر شركة توصيل واحدة على الأقل.",
+    "needsSetup": "يحتاج المنتج تركيباً",
+    "setupHint": "يُنفَّذ التركيب عند التسليم بواسطة عامل التوصيل. في التأجير إجباري ومشمول في السعر، وفي البيع اختياري للعميل.",
+    "setupFee": "رسم التركيب لكل وحدة",
+    "setupRequired": "أدخل رسم تركيب أكبر من صفر.",
+    "setupOptional": "أريد التركيب (+{{fee}} لكل وحدة)",
+    "setupOptionalShort": "أريد خدمة التركيب مع التسليم",
+    "setupIncluded": "التركيب مشمول",
+    "setupIncludedAmount": "يشمل التركيب: {{fee}}",
+    "feeAtCheckout": "رسم التوصيل يُحدد عند إتمام الطلب حسب شركة التوصيل ومدينتك.",
+    "chooseTitle": "شركة التوصيل",
+    "chooseHint": "اختر شركة لكل شحنة. تظهر الشركات التي تخدم مدينة عنوانك فقط.",
+    "shipmentOrder": "شحنة شراء",
+    "shipmentRental": "شحنة تأجير",
+    "noneForCity": "لا توجد شركة توصيل متاحة لهذه المنتجات تخدم مدينة «{{city}}».",
+    "pickAddressFirst": "اختر عنواناً ليظهر خيارات التوصيل.",
+    "homeTitle": "لوحة شركة التوصيل",
+    "noZonesWarning": "لم تحدد مناطق خدمتك بعد، فلن يراك العملاء.",
+    "setZones": "تحديد المناطق",
+    "statNew": "طلبات جديدة",
+    "statActive": "قيد التنفيذ",
+    "statDelivered": "تم تسليمها",
+    "statWorkers": "العمال النشطون",
+    "zonesTitle": "مناطق الخدمة",
+    "addZone": "إضافة مدينة",
+    "zonesHint": "حدد المدن التي تخدمها ورسم التوصيل لكل مدينة. يظهر رسم المدينة للعميل عند اختيارك.",
+    "zoneFee": "رسم التوصيل",
+    "duplicateCity": "لا يمكن تكرار المدينة نفسها.",
+    "workersTitle": "عمال التوصيل",
+    "addWorker": "إضافة عامل",
+    "editWorker": "تعديل العامل",
+    "workerPasswordHint": "6 أحرف على الأقل. يدخل بها العامل.",
+    "nationalId": "الرقم الوطني",
+    "nationalIdInvalid": "الرقم الوطني 10 أرقام.",
+    "vehicle": "المركبة",
+    "plate": "رقم اللوحة",
+    "vehicle_motorcycle": "دراجة نارية",
+    "vehicle_car": "سيارة",
+    "vehicle_van": "فان",
+    "vehicle_truck": "شاحنة",
+    "workerActive": "نشط",
+    "workerStopped": "موقوف",
+    "stopWorker": "إيقاف",
+    "resumeWorker": "تفعيل",
+    "workerSaved": "تم حفظ العامل.",
+    "workerAdded": "تمت إضافة العامل.",
+    "noWorkers": "لا يوجد عمال بعد. أضف أول عامل.",
+    "tab_new": "جديدة",
+    "tab_active": "قيد التنفيذ",
+    "tab_done": "المنتهية",
+    "purpose_delivery": "توصيل",
+    "purpose_pickup": "استلام (إرجاع)",
+    "status_Requested": "بانتظار قبول شركة التوصيل",
+    "status_Accepted": "مقبول، بانتظار تعيين عامل",
+    "status_Rejected": "رفضته شركة التوصيل",
+    "status_Assigned": "عُيّن عامل",
+    "status_PickedUp": "استُلم من المصدر",
+    "status_OnTheWay": "في الطريق",
+    "status_Delivered": "تم التسليم",
+    "status_Cancelled": "ملغى",
+    "from": "من",
+    "to": "إلى",
+    "items": "البنود",
+    "setupRequiredChip": "يتطلب تركيباً",
+    "rejectReasonLabel": "سبب الرفض",
+    "noRequests": "لا توجد طلبات توصيل.",
+    "accept": "قبول",
+    "reject": "رفض",
+    "accepted": "تم قبول الطلب.",
+    "rejected": "تم رفض الطلب.",
+    "chooseWorker": "اختر العامل",
+    "assign": "تعيين",
+    "reassign": "إعادة تعيين",
+    "assigned": "تم تعيين العامل.",
+    "pickupPoint": "الاستلام من",
+    "customerPoint": "العميل",
+    "noJobs": "لا توجد مهام.",
+    "act_pickup_delivery": "استلمت من المالك",
+    "act_pickup_pickup": "استلمت من العميل",
+    "act_route": "في الطريق",
+    "act_complete_delivery": "تسليم للعميل",
+    "act_complete_pickup": "تسليم للمالك",
+    "pickedUp": "تم تسجيل الاستلام.",
+    "onTheWay": "تم تسجيل أنك في الطريق.",
+    "completed": "تم تسجيل التسليم.",
+    "completeTitle": "إتمام التسليم",
+    "complete": "تأكيد التسليم",
+    "setupDone": "أنجزت التركيب",
+    "signOnBehalf": "توقيع الاستلام (العميل)",
+    "reselect": "اختيار شركة بديلة",
+    "reselectTitle": "اختر شركة توصيل أخرى",
+    "reselectConfirm": "تأكيد الاختيار",
+    "reselected": "تم اختيار الشركة الجديدة.",
+    "reselectBy": "آخر موعد",
+    "diffPay": "فرق الرسم الذي ستدفعه: {{amount}}",
+    "diffRefund": "فرق الرسم الذي سيُرد لك: {{amount}}",
+    "requestPickup": "طلب استلام المعدات",
+    "pickupRequested": "تم طلب الاستلام من شركة التوصيل.",
+    "pickupStatus": "استلام المعدات"
   }
 }

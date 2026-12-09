@@ -23,6 +23,7 @@ import {
   ServiceItem,
 } from '../models';
 import { nowIso } from '../utils/date.utils';
+import { commonCompanyIds, setupCost } from '../utils/delivery.utils';
 import { allocateProportionally, roundMoney, sumMoney } from '../utils/money.utils';
 import { AnyRequest, FlowError, ownerLink } from '../utils/request.utils';
 import {
@@ -60,7 +61,21 @@ export interface PackageRequestInput {
   guests?: number;
   location?: string;
   notes?: string;
+  /** شركة التوصيل المختارة ورسمها لمدينة العنوان (لباقات الشركات). */
+  deliveryCompanyId?: string;
+  deliveryCity?: string;
+  deliveryFee?: number;
+  /** التركيب في باقة البيع اختياري. في التأجير إجباري ويُحتسب دائماً. */
+  setup?: boolean;
 }
+
+/** ما يضاف إلى سعر البنود: رسم التوصيل (مرة للكتلة) واختيار التركيب. */
+export interface BundleExtras {
+  deliveryFee: number;
+  setup: boolean;
+}
+
+const NO_EXTRAS: BundleExtras = { deliveryFee: 0, setup: false };
 
 export interface PackageQuote {
   /** التكلفة العادية لكل بند قبل نسبة الباقة. */
@@ -69,6 +84,8 @@ export interface PackageQuote {
   shares: number[];
   deposit: number;
   deliveryFee: number;
+  /** رسم التركيب لكل بند (صفر إن لم يُطلب أو لا يحتاج). */
+  setup: number[];
   total: number;
   /** ما يوفّره العميل مقارنة بطلب البنود منفردة. */
   saving: number;
@@ -94,21 +111,34 @@ export function companyItemsValue(
   );
 }
 
-/** رسم التوصيل في الكتلة: واحد = الأعلى بين البنود، على أول طلب. [ملحق §4.3] */
-export function bundleDeliveryFees(fees: number[]): number[] {
-  const max = roundMoney(Math.max(0, ...fees));
-  return fees.map((_, i) => (i === 0 ? max : 0));
+/** رسم التوصيل في الكتلة: رسم شركة التوصيل المختارة مرة واحدة، على أول طلب. [ملحق §4.3] */
+export function splitDeliveryFee(fee: number, count: number): number[] {
+  return Array.from({ length: count }, (_, i) => (i === 0 ? roundMoney(fee) : 0));
+}
+
+/** رسم تركيب كل بند: إجباري في التأجير، واختياري في البيع. */
+function setupFees(
+  items: Package['items'],
+  products: Product[],
+  rent: boolean,
+  chosen: boolean,
+): number[] {
+  return items.map((i) =>
+    rent || chosen ? setupCost(productOf(products, i.itemId).setupFee, i.quantity) : 0,
+  );
 }
 
 /** سعر باقة الشركة بيعاً. */
-export function quoteSalePackage(pkg: Package, products: Product[]): PackageQuote {
+export function quoteSalePackage(
+  pkg: Package,
+  products: Product[],
+  extras: BundleExtras = NO_EXTRAS,
+): PackageQuote {
   const normal = pkg.items.map((i) =>
     roundMoney((productOf(products, i.itemId).salePrice ?? 0) * i.quantity),
   );
   const shares = allocateProportionally(roundMoney(pkg.price), normal);
-  const deliveryFee =
-    bundleDeliveryFees(pkg.items.map((i) => productOf(products, i.itemId).deliveryFee))[0] ?? 0;
-  return finish(normal, shares, 0, deliveryFee);
+  return finish(normal, shares, 0, extras, setupFees(pkg.items, products, false, extras.setup));
 }
 
 /**
@@ -120,6 +150,7 @@ export function quoteRentPackage(
   products: Product[],
   start: string,
   end: string,
+  extras: BundleExtras = NO_EXTRAS,
 ): PackageQuote {
   const costs = pkg.items.map((i) =>
     calculateRentalCost(pricingSnapshotOf(productOf(products, i.itemId)), start, end, i.quantity),
@@ -128,9 +159,7 @@ export function quoteRentPackage(
   const ratio = ratioOf(pkg.price, companyItemsValue(pkg, products));
   const shares = allocateProportionally(roundMoney(sumMoney(normal) * ratio), normal);
   const deposit = sumMoney(costs.map((c) => c.deposit));
-  const deliveryFee =
-    bundleDeliveryFees(pkg.items.map((i) => productOf(products, i.itemId).deliveryFee))[0] ?? 0;
-  return finish(normal, shares, deposit, deliveryFee);
+  return finish(normal, shares, deposit, extras, setupFees(pkg.items, products, true, true));
 }
 
 /** سعر باقة المزوّد: price هو الإجمالي، يوزَّع بنسبة التكاليف العادية للخدمات. [ملحق §9] */
@@ -143,7 +172,13 @@ export function quoteServicePackage(
     (i) => calculateBookingCost(serviceOf(services, i.itemId), choice).total,
   );
   const shares = allocateProportionally(roundMoney(pkg.price), normal);
-  return finish(normal, shares, 0, 0);
+  return finish(
+    normal,
+    shares,
+    0,
+    NO_EXTRAS,
+    normal.map(() => 0),
+  );
 }
 
 /**
@@ -154,13 +189,18 @@ export function quoteExactSale(
   price: number,
   items: Package['items'],
   products: Product[],
+  extras: BundleExtras = NO_EXTRAS,
 ): PackageQuote {
   const normal = items.map((i) =>
     roundMoney((productOf(products, i.itemId).salePrice ?? 0) * i.quantity),
   );
-  const deliveryFee =
-    bundleDeliveryFees(items.map((i) => productOf(products, i.itemId).deliveryFee))[0] ?? 0;
-  return finish(normal, allocateProportionally(roundMoney(price), normal), 0, deliveryFee);
+  return finish(
+    normal,
+    allocateProportionally(roundMoney(price), normal),
+    0,
+    extras,
+    setupFees(items, products, false, extras.setup),
+  );
 }
 
 export function quoteExactRent(
@@ -169,18 +209,18 @@ export function quoteExactRent(
   products: Product[],
   start: string,
   end: string,
+  extras: BundleExtras = NO_EXTRAS,
 ): PackageQuote {
   const costs = items.map((i) =>
     calculateRentalCost(pricingSnapshotOf(productOf(products, i.itemId)), start, end, i.quantity),
   );
   const normal = costs.map((c) => c.rentalCost);
-  const deliveryFee =
-    bundleDeliveryFees(items.map((i) => productOf(products, i.itemId).deliveryFee))[0] ?? 0;
   return finish(
     normal,
     allocateProportionally(roundMoney(price), normal),
     sumMoney(costs.map((c) => c.deposit)),
-    deliveryFee,
+    extras,
+    setupFees(items, products, true, true),
   );
 }
 
@@ -216,6 +256,11 @@ export function newBundleId(random: () => number = Math.random): string {
   return `B-${Date.now().toString(36)}${Math.floor(random() * 1e6).toString(36)}`.toUpperCase();
 }
 
+/** ما يضيفه العميل فوق سعر البنود: رسم الشركة المختارة واختيار التركيب. */
+function extrasOf(input: PackageRequestInput): BundleExtras {
+  return { deliveryFee: input.deliveryFee ?? 0, setup: !!input.setup };
+}
+
 function ratioOf(price: number, normalSum: number): number {
   return normalSum > 0 ? price / normalSum : 1;
 }
@@ -224,15 +269,18 @@ function finish(
   normal: number[],
   shares: number[],
   deposit: number,
-  deliveryFee: number,
+  extras: BundleExtras,
+  setup: number[],
 ): PackageQuote {
   const sharesSum = sumMoney(shares);
+  const deliveryFee = roundMoney(extras.deliveryFee);
   return {
     normal,
     shares,
     deposit,
     deliveryFee,
-    total: sumMoney([sharesSum, deposit, deliveryFee]),
+    setup,
+    total: sumMoney([sharesSum, deposit, deliveryFee, sumMoney(setup)]),
     saving: Math.max(0, roundMoney(sumMoney(normal) - sharesSum)),
   };
 }
@@ -413,6 +461,16 @@ export class PackageService {
 
     const drafts$: Observable<Observable<AnyRequest>[]> = this.itemsOf(pkg).pipe(
       switchMap(({ products, services }) => {
+        // طلبات الشركات تحتاج شركة توصيل مسموحة لكل منتجات الباقة. المنتج بلا شركات لا يُباع.
+        if (kind !== 'booking') {
+          const allowed = commonCompanyIds(products.map((p) => p.deliveryCompanyIds ?? []));
+          if (!input.deliveryCompanyId || !input.deliveryCity) {
+            return throwError(() => new FlowError('NO_DELIVERY_COMPANY'));
+          }
+          if (!allowed.includes(input.deliveryCompanyId)) {
+            return throwError(() => new FlowError('DELIVERY_NOT_ALLOWED'));
+          }
+        }
         if (kind === 'order')
           return this.saleDrafts(pkg, products, customerId, input, opts, createdAt);
         if (kind === 'rental')
@@ -444,9 +502,10 @@ export class PackageService {
     createdAt: string,
   ): Observable<Observable<AnyRequest>[]> {
     if (!input.addressId) return throwError(() => new FlowError('INVALID_PACKAGE'));
+    const extras = extrasOf(input);
     const quote = opts.exact
-      ? quoteExactSale(pkg.price, pkg.items, products)
-      : quoteSalePackage(pkg, products);
+      ? quoteExactSale(pkg.price, pkg.items, products, extras)
+      : quoteSalePackage(pkg, products, extras);
     return this.ordersApi.getAll({ companyId: pkg.ownerId }).pipe(
       map((orders) => {
         const ok = pkg.items.every((i) => {
@@ -463,9 +522,13 @@ export class PackageService {
             name: i.name,
             quantity: i.quantity,
             unitPrice: roundMoney(quote.shares[k] / i.quantity),
+            ...(quote.setup[k] > 0 ? { setupFee: productOf(products, i.itemId).setupFee } : {}),
           })),
           addressId: input.addressId!,
+          deliveryCompanyId: input.deliveryCompanyId!,
+          deliveryCity: input.deliveryCity!,
           deliveryFee: quote.deliveryFee,
+          setupFee: sumMoney(quote.setup),
           totalCost: quote.total,
           status: 'Pending',
           createdAt,
@@ -487,12 +550,11 @@ export class PackageService {
     if (!startDate || !endDate || !addressId || endDate < startDate) {
       return throwError(() => new FlowError('INVALID_DATE'));
     }
+    const extras = extrasOf(input);
     const quote = opts.exact
-      ? quoteExactRent(pkg.price, pkg.items, products, startDate, endDate)
-      : quoteRentPackage(pkg, products, startDate, endDate);
-    const fees = bundleDeliveryFees(
-      pkg.items.map((i) => productOf(products, i.itemId).deliveryFee),
-    );
+      ? quoteExactRent(pkg.price, pkg.items, products, startDate, endDate, extras)
+      : quoteRentPackage(pkg, products, startDate, endDate, extras);
+    const fees = splitDeliveryFee(quote.deliveryFee, pkg.items.length);
     return forkJoin({
       orders: this.ordersApi.getAll({ companyId: pkg.ownerId }),
       rentals: this.rentalsApi.getAll({ companyId: pkg.ownerId }),
@@ -515,8 +577,11 @@ export class PackageService {
             quantity: i.quantity,
             rentalCost: quote.shares[k],
             deposit,
+            deliveryCompanyId: input.deliveryCompanyId!,
+            deliveryCity: input.deliveryCity!,
             deliveryFee: fees[k],
-            totalCost: sumMoney([quote.shares[k], deposit, fees[k]]),
+            setupFee: quote.setup[k],
+            totalCost: sumMoney([quote.shares[k], deposit, fees[k], quote.setup[k]]),
             addressId,
             status: 'Pending',
             pricing,

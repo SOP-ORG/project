@@ -23,7 +23,7 @@ import { CameraCaptureComponent } from '../../../shared/components/camera-captur
 import { jordanPhoneValidator } from '../../../shared/validators';
 import { authErrorKey } from '../auth-errors';
 
-type RegisterRole = Exclude<Role, 'Admin'>;
+type RegisterRole = Exclude<Role, 'Admin' | 'DeliveryWorker'>;
 
 function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   const { password, confirm } = group.value as { password: string; confirm: string };
@@ -55,7 +55,12 @@ export class RegisterPage {
   private readonly face = inject(FaceAuthService);
   private readonly router = inject(Router);
 
-  protected readonly roles: RegisterRole[] = ['Customer', 'Company', 'ServiceProvider'];
+  protected readonly roles: RegisterRole[] = [
+    'Customer',
+    'Company',
+    'ServiceProvider',
+    'DeliveryCompany',
+  ];
 
   protected readonly account = this.fb.group(
     {

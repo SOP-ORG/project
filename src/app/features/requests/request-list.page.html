@@ -101,6 +101,26 @@
               }
             </p>
           }
+          @if (deliveryOf(row.r); as d) {
+            <p class="muted">
+              <mat-icon inline>local_shipping</mat-icon>
+              {{ 'delivery.status_' + d.status | translate }}
+              @if (d.status === 'Rejected') {
+                — {{ d.rejectReason }}
+                @if (!isOwner() && d.reselectUntil) {
+                  · {{ 'delivery.reselectBy' | translate }}
+                  {{ d.reselectUntil | localDate: 'dateTime' }}
+                }
+              }
+            </p>
+          }
+          @if (deliveryOf(row.r, 'pickup'); as pu) {
+            <p class="muted">
+              <mat-icon inline>keyboard_return</mat-icon>
+              {{ 'delivery.pickupStatus' | translate }}:
+              {{ 'delivery.status_' + pu.status | translate }}
+            </p>
+          }
           @if (isCashPending(row.r)) {
             <p class="muted">{{ 'requests.cashOnDelivery' | translate }}</p>
           }
@@ -129,11 +149,18 @@
                 {{ 'requests.reject' | translate }}
               </button>
             }
-            @if (canDeliver(row.r)) {
-              <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="deliver(row)">
-                {{
-                  (isCashPending(row.r) ? 'requests.deliverCash' : 'requests.deliver') | translate
-                }}
+            @if (canReselect(row.r)) {
+              <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="reselect(row)">
+                {{ 'delivery.reselect' | translate }}
+              </button>
+            }
+            @if (canRequestPickup(row.r)) {
+              <button
+                mat-stroked-button
+                [disabled]="busyId() === row.r.id"
+                (click)="requestPickup(row)"
+              >
+                {{ 'delivery.requestPickup' | translate }}
               </button>
             }
             @if (canReview(row.r)) {

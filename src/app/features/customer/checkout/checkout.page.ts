@@ -4,17 +4,21 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { MatRadioModule } from '@angular/material/radio';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Address } from '../../../core/models';
+import { Address, User } from '../../../core/models';
 import { UsersApiService } from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
-import { CartService } from '../../../core/services/cart.service';
-import { RequestFlowService } from '../../../core/services/request-flow.service';
+import { CartService, shipmentsOf } from '../../../core/services/cart.service';
+import { DeliveryService } from '../../../core/services/delivery.service';
+import { DeliveryChoices, RequestFlowService } from '../../../core/services/request-flow.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { addDays, todayLocal } from '../../../core/utils/date.utils';
+import { DeliveryOffer } from '../../../core/utils/delivery.utils';
 import { flowErrorKey } from '../../../core/utils/request.utils';
+import { DeliveryPickerComponent } from '../../../shared/components/delivery-picker/delivery-picker.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
@@ -27,6 +31,8 @@ export interface SubmittedState {
  * مراجعة الطلب وإرساله (بدون دفع). [الدليل: 11 + 12 + 31]
  * الدفع يأتي بعد موافقة الشركة من صفحة «طلباتي».
  */
+import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
+
 @Component({
   selector: 'app-checkout-page',
   imports: [
@@ -36,11 +42,13 @@ export interface SubmittedState {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
     MatRadioModule,
     MatIconModule,
     TranslatePipe,
     MoneyPipe,
     EmptyStateComponent,
+    DeliveryPickerComponent,
   ],
   template: `
     <section class="container page">
@@ -72,7 +80,11 @@ export interface SubmittedState {
                 </mat-form-field>
                 <mat-form-field appearance="outline">
                   <mat-label>{{ 'auth.city' | translate }}</mat-label>
-                  <input matInput formControlName="city" />
+                  <mat-select formControlName="city">
+                    @for (c of cities; track c) {
+                      <mat-option [value]="c">{{ c }}</mat-option>
+                    }
+                  </mat-select>
                 </mat-form-field>
                 <mat-form-field appearance="outline" class="wide">
                   <mat-label>{{ 'checkout.street' | translate }}</mat-label>
@@ -99,6 +111,28 @@ export interface SubmittedState {
             }
           </div>
 
+          <div class="panel">
+            <h2>{{ 'delivery.chooseTitle' | translate }}</h2>
+            <p class="muted">{{ 'delivery.chooseHint' | translate }}</p>
+            @for (sh of shipments(); track sh.key) {
+              <div class="shipment">
+                <h3>
+                  {{
+                    (sh.kind === 'order' ? 'delivery.shipmentOrder' : 'delivery.shipmentRental')
+                      | translate
+                  }}
+                </h3>
+                <p class="muted">{{ namesOf(sh.items) }}</p>
+                <app-delivery-picker
+                  [companies]="companies()"
+                  [allowedIds]="sh.allowedIds"
+                  [city]="city()"
+                  (chosen)="choose(sh.key, $event)"
+                />
+              </div>
+            }
+          </div>
+
           <aside class="panel">
             <h2>{{ 'cost.summary' | translate }}</h2>
             <p>
@@ -106,7 +140,11 @@ export interface SubmittedState {
                 'checkout.willCreate' | translate: { orders: orderCount(), rentals: rentalCount() }
               }}
             </p>
-            <p class="amount">{{ 'cost.total' | translate }}: {{ cart.total() | money }}</p>
+            <p>{{ 'cost.items' | translate }}: {{ cart.total() | money }}</p>
+            <p>{{ 'cost.delivery' | translate }}: {{ deliveryTotal() | money }}</p>
+            <p class="amount">
+              {{ 'cost.total' | translate }}: {{ cart.total() + deliveryTotal() | money }}
+            </p>
             <p class="muted note">{{ 'checkout.noPaymentNow' | translate }}</p>
             @if (staleRentals().length) {
               <p class="error" role="alert">
@@ -116,7 +154,7 @@ export interface SubmittedState {
             <button
               mat-flat-button
               class="full"
-              [disabled]="!addressId() || sending() || staleRentals().length > 0"
+              [disabled]="!addressId() || sending() || staleRentals().length > 0 || !allChosen()"
               (click)="submit()"
             >
               <mat-icon>send</mat-icon>{{ 'checkout.send' | translate }}
@@ -129,10 +167,12 @@ export interface SubmittedState {
   styleUrl: '../customer.scss',
 })
 export class CheckoutPage {
+  protected readonly cities = JORDAN_CITIES;
   protected readonly cart = inject(CartService);
   private readonly auth = inject(AuthService);
   private readonly usersApi = inject(UsersApiService);
   private readonly flow = inject(RequestFlowService);
+  private readonly delivery = inject(DeliveryService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
@@ -140,6 +180,20 @@ export class CheckoutPage {
     () => this.auth.currentUser()?.addresses ?? [],
   );
   protected readonly addressId = signal(this.addresses()[0]?.id ?? '');
+  /** مدينة العنوان المختار: تحدد شركات التوصيل التي تخدمه ورسومها. */
+  protected readonly city = computed(
+    () => this.addresses().find((a) => a.id === this.addressId())?.city ?? '',
+  );
+  protected readonly companies = signal<User[]>([]);
+  protected readonly shipments = computed(() => shipmentsOf(this.cart.items()));
+  /** اختيار كل رحلة: المفتاح = Shipment.key. */
+  private readonly offers = signal<Record<string, DeliveryOffer | null>>({});
+  protected readonly deliveryTotal = computed(() =>
+    this.shipments().reduce((sum, sh) => sum + (this.offers()[sh.key]?.fee ?? 0), 0),
+  );
+  protected readonly allChosen = computed(
+    () => this.shipments().length > 0 && this.shipments().every((sh) => !!this.offers()[sh.key]),
+  );
   protected readonly showAddressForm = signal(false);
   protected readonly savingAddress = signal(false);
   protected readonly sending = signal(false);
@@ -169,6 +223,18 @@ export class CheckoutPage {
     details: [''],
   });
 
+  constructor() {
+    this.delivery.companies().subscribe((list) => this.companies.set(list));
+  }
+
+  protected choose(key: string, offer: DeliveryOffer | null): void {
+    this.offers.update((o) => ({ ...o, [key]: offer }));
+  }
+
+  protected namesOf(items: { name: string }[]): string {
+    return items.map((i) => i.name).join('، ');
+  }
+
   protected saveAddress(): void {
     const user = this.auth.currentUser();
     if (!user || this.addressForm.invalid) return;
@@ -195,10 +261,16 @@ export class CheckoutPage {
 
   protected submit(): void {
     const user = this.auth.currentUser();
-    if (!user || !this.addressId() || this.staleRentals().length) return;
+    const address = this.addresses().find((a) => a.id === this.addressId());
+    if (!user || !address || this.staleRentals().length || !this.allChosen()) return;
     this.sending.set(true);
     const groups = this.cart.groups();
-    this.flow.submitCart(user.id, this.addressId(), groups).subscribe({
+    const choices: DeliveryChoices = {};
+    for (const sh of this.shipments()) {
+      const o = this.offers()[sh.key];
+      if (o) choices[sh.key] = { companyId: o.company.id, fee: o.fee };
+    }
+    this.flow.submitCart(user.id, address, groups, choices).subscribe({
       next: (res) => {
         // ما أُرسل يُحذف من السلة دائماً، حتى لا يتكرر عند إعادة المحاولة.
         this.cart.removeMany(res.submittedKeys);

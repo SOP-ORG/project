@@ -84,9 +84,12 @@
                         <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
                       }
                     </mat-form-field>
-                    <p class="muted">
-                      {{ 'cost.delivery' | translate }}: {{ p.deliveryFee | money }}
-                    </p>
+                    @if (setupFee() > 0) {
+                      <mat-checkbox [checked]="buySetup()" (change)="buySetup.set($event.checked)">
+                        {{ 'delivery.setupOptional' | translate: { fee: (setupFee() | money) } }}
+                      </mat-checkbox>
+                    }
+                    <p class="muted">{{ 'delivery.feeAtCheckout' | translate }}</p>
                     <button
                       mat-flat-button
                       type="submit"
@@ -155,6 +158,12 @@
                     </mat-form-field>
                     @if (rentCost(); as c) {
                       <app-cost-breakdown [rows]="rentRows()" [total]="c.total" />
+                      <p class="muted">
+                        {{ 'delivery.feeAtCheckout' | translate }}
+                        @if (setupFee() > 0) {
+                          · {{ 'delivery.setupIncluded' | translate }}
+                        }
+                      </p>
                     }
                     <button
                       mat-flat-button

@@ -2,7 +2,7 @@
 export interface AppEnvironment {
   production: boolean;
 
-  /** روابط الموارد الـ 14 على MockAPI (موردان لكل عضو). لا تُكتب الروابط داخل الـ Services. */
+  /** روابط الموارد الـ 15 على MockAPI (موردان لكل عضو). لا تُكتب الروابط داخل الـ Services. */
   api: {
     users: string;
     categories: string;
@@ -18,6 +18,7 @@ export interface AppEnvironment {
     notifications: string;
     packages: string;
     rfqs: string;
+    deliveries: string;
   };
 
   /** إعدادات مشروع Firebase للواجهة (ليست سرية). */

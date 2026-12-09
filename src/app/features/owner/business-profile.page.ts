@@ -14,6 +14,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PHONE_PATTERN } from '../../core/utils/account.utils';
 import { ImageUploaderComponent } from '../../shared/components/image-uploader/image-uploader.component';
+import { scrollToFirstInvalid } from '../../core/utils/form-focus.utils';
 
 const text = (max: number, required = true) =>
   new FormControl('', {
@@ -238,6 +239,7 @@ export class BusinessProfilePage implements OnInit, HasUnsavedChanges {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.toast.error('validation.fixErrors');
+      scrollToFirstInvalid();
       return;
     }
     const v = this.form.getRawValue();

@@ -142,6 +142,8 @@ export class ManageUsersPage implements OnInit {
     'Customer',
     'Company',
     'ServiceProvider',
+    'DeliveryCompany',
+    'DeliveryWorker',
     'Admin',
   ];
   protected readonly page = PAGE;

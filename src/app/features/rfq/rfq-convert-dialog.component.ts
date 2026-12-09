@@ -10,6 +10,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
@@ -27,6 +28,9 @@ import { Address, PackageItem, Product, Quote, Rfq, ServiceItem, User } from '..
 import { UsersApiService } from '../../core/services/api';
 import { ListingService } from '../../core/services/listing.service';
 import { RfqConversion } from '../../core/services/rfq.service';
+import { DeliveryService } from '../../core/services/delivery.service';
+import { commonCompanyIds, DeliveryOffer } from '../../core/utils/delivery.utils';
+import { DeliveryPickerComponent } from '../../shared/components/delivery-picker/delivery-picker.component';
 import { todayLocal } from '../../core/utils/date.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { timeRangeValidator } from '../../shared/validators';
@@ -55,6 +59,8 @@ function rentRange(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-rfq-convert-dialog',
   imports: [
+    MatCheckboxModule,
+    DeliveryPickerComponent,
     ReactiveFormsModule,
     MatDialogModule,
     MatButtonModule,
@@ -152,6 +158,18 @@ function rentRange(group: AbstractControl): ValidationErrors | null {
           @if (!addresses().length) {
             <p class="warn">{{ 'rfq.noAddress' | translate }}</p>
           }
+          <h3>{{ 'delivery.chooseTitle' | translate }}</h3>
+          <app-delivery-picker
+            [companies]="companies()"
+            [allowedIds]="allowedIds()"
+            [city]="city()"
+            (chosen)="offer.set($event)"
+          />
+          @if (offerType() === 'sale' && hasSetupItems()) {
+            <mat-checkbox [checked]="setup()" (change)="setup.set($event.checked)">
+              {{ 'delivery.setupOptionalShort' | translate }}
+            </mat-checkbox>
+          }
         } @else {
           <div class="pair">
             <mat-form-field appearance="outline">
@@ -240,12 +258,16 @@ export class RfqConvertDialogComponent implements OnInit {
   private readonly ref = inject(MatDialogRef<RfqConvertDialogComponent, RfqConversion>);
   private readonly listings = inject(ListingService);
   private readonly usersApi = inject(UsersApiService);
+  private readonly delivery = inject(DeliveryService);
 
   protected readonly today = todayLocal();
   protected readonly isCompany = this.data.user.role === 'Company';
   protected readonly products = signal<Product[]>([]);
   protected readonly services = signal<ServiceItem[]>([]);
   protected readonly addresses = signal<Address[]>([]);
+  protected readonly companies = signal<User[]>([]);
+  protected readonly offer = signal<DeliveryOffer | null>(null);
+  protected readonly setup = signal(false);
 
   private readonly eventDate = this.data.rfq.eventDate >= this.today ? this.data.rfq.eventDate : '';
 
@@ -287,6 +309,20 @@ export class RfqConvertDialogComponent implements OnInit {
     },
   );
 
+  /** رحلة واحدة للطلب: الشركات المسموحة لكل المنتجات المختارة معاً. */
+  protected readonly allowedIds = computed(() => {
+    const picked = new Set(this.formValue().items.map((i) => i.itemId));
+    const chosen = this.products().filter((p) => picked.has(p.id));
+    return chosen.length ? commonCompanyIds(chosen.map((p) => p.deliveryCompanyIds ?? [])) : [];
+  });
+  protected readonly hasSetupItems = computed(() => {
+    const picked = new Set(this.formValue().items.map((i) => i.itemId));
+    return this.products().some((p) => picked.has(p.id) && (p.setupFee ?? 0) > 0);
+  });
+  protected readonly city = computed(
+    () => this.addresses().find((a) => a.id === this.formValue().addressId)?.city ?? '',
+  );
+
   /** عناصر المورّد المناسبة لنوع العرض. */
   protected readonly options = computed(() => {
     if (!this.isCompany) return this.services().map((s) => ({ id: s.id, name: s.name }));
@@ -305,7 +341,7 @@ export class RfqConvertDialogComponent implements OnInit {
     )
       return false;
     if (this.isCompany) {
-      if (!v.addressId) return false;
+      if (!v.addressId || !this.offer()) return false;
       return v.offerType === 'sale' || (!!v.startDate && !!v.endDate);
     }
     return !!v.date && !!v.startTime && !!v.endTime && Number(v.guests) >= 1;
@@ -315,6 +351,7 @@ export class RfqConvertDialogComponent implements OnInit {
     const { user, rfq } = this.data;
     if (this.isCompany) {
       this.listings.myProducts(user.id).subscribe((list) => this.products.set(list));
+      this.delivery.companies().subscribe((list) => this.companies.set(list));
       this.usersApi
         .getById(rfq.customerId, { context: silentContext() })
         .pipe(catchError(() => of(null)))
@@ -368,6 +405,10 @@ export class RfqConvertDialogComponent implements OnInit {
           items,
           input: {
             addressId: v.addressId,
+            deliveryCompanyId: this.offer()!.company.id,
+            deliveryCity: this.city(),
+            deliveryFee: this.offer()!.fee,
+            setup: this.setup(),
             ...(v.offerType === 'rent' ? { startDate: v.startDate, endDate: v.endDate } : {}),
           },
           deadlineHours: Number(v.hours),

@@ -1,10 +1,11 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CartItem, cartItemTotal, CartService } from '../../../core/services/cart.service';
-import { calculateOrderCost, calculateRentalCost } from '../../../core/services/pricing.service';
+import { calculateRentalCost } from '../../../core/services/pricing.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
 import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
@@ -16,6 +17,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
   imports: [
     RouterLink,
     MatButtonModule,
+    MatCheckboxModule,
     MatIconModule,
     TranslatePipe,
     MoneyPipe,
@@ -56,10 +58,28 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
                           }})
                         </p>
                         <p class="muted">{{ 'cart.rentIncludes' | translate }}</p>
+                        @if (i.setupFee > 0) {
+                          <p class="muted">
+                            {{
+                              'delivery.setupIncludedAmount'
+                                | translate: { fee: (i.setupFee * i.quantity | money) }
+                            }}
+                          </p>
+                        }
                       } @else {
                         <p class="muted">
                           {{ 'offer.sale' | translate }} · {{ i.unitPrice | money }}
                         </p>
+                        @if (i.setupFee > 0) {
+                          <mat-checkbox
+                            [checked]="i.setup"
+                            (change)="cart.setSetup(i.key, $event.checked)"
+                          >
+                            {{
+                              'delivery.setupOptional' | translate: { fee: (i.setupFee | money) }
+                            }}
+                          </mat-checkbox>
+                        }
                       }
                     </div>
                     <div class="line-end">
@@ -87,11 +107,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
                     </div>
                   </article>
                 }
-                @if (g.buy.length) {
-                  <p class="muted note">
-                    {{ 'cart.deliveryOnce' | translate: { fee: (deliveryOf(g.buy) | money) } }}
-                  </p>
-                }
+                <p class="muted note">{{ 'cart.deliveryAtCheckout' | translate }}</p>
               </div>
             }
           </div>
@@ -119,9 +135,5 @@ export class CartPage {
 
   protected days(i: CartItem): number {
     return i.kind === 'rent' ? calculateRentalCost(i.pricing, i.startDate, i.endDate, 1).days : 0;
-  }
-
-  protected deliveryOf(items: CartItem[]): number {
-    return calculateOrderCost(items.filter((i) => i.kind === 'buy')).deliveryFee;
   }
 }

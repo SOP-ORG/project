@@ -113,7 +113,11 @@
               </mat-form-field>
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'auth.city' | translate }}</mat-label>
-                <input matInput formControlName="city" />
+                <mat-select formControlName="city">
+                  @for (c of cities; track c) {
+                    <mat-option [value]="c">{{ c }}</mat-option>
+                  }
+                </mat-select>
               </mat-form-field>
               <mat-form-field appearance="outline" class="full">
                 <mat-label>{{ 'checkout.street' | translate }}</mat-label>
@@ -131,7 +135,27 @@
           }
         }
 
-        <button mat-flat-button class="send" type="submit" [disabled]="sending() || !quote()">
+        @if (kind() !== 'booking') {
+          <h2>{{ 'delivery.chooseTitle' | translate }}</h2>
+          <app-delivery-picker
+            [companies]="companies()"
+            [allowedIds]="allowedIds()"
+            [city]="city()"
+            (chosen)="choose($event)"
+          />
+          @if (kind() === 'order' && hasSetupItems()) {
+            <mat-checkbox [checked]="setup()" (change)="setup.set($event.checked)">
+              {{ 'delivery.setupOptionalShort' | translate }}
+            </mat-checkbox>
+          }
+        }
+
+        <button
+          mat-flat-button
+          class="send"
+          type="submit"
+          [disabled]="sending() || !quote() || (kind() !== 'booking' && !offer())"
+        >
           <mat-icon>send</mat-icon>{{ 'packages.send' | translate }}
         </button>
         <p class="muted small">{{ 'packages.flowHint' | translate }}</p>
@@ -160,6 +184,11 @@
             @if (q.deposit) {
               <li>
                 <span>{{ 'cost.deposit' | translate }}</span><span>{{ q.deposit | money }}</span>
+              </li>
+            }
+            @if (q.setup.some(sumPositive)) {
+              <li>
+                <span>{{ 'cost.setup' | translate }}</span><span>{{ setupTotal() | money }}</span>
               </li>
             }
             @if (q.deliveryFee) {

@@ -344,7 +344,9 @@ export class AiAssistantWidget {
       name: p.name,
       image: p.images[0],
       quantity: 1,
-      deliveryFee: p.deliveryFee,
+      deliveryCompanyIds: p.deliveryCompanyIds,
+      setupFee: p.setupFee ?? 0,
+      setup: false,
       unitPrice: p.salePrice,
     });
     this.toast.success('ai.assistant.added', { name: p.name });

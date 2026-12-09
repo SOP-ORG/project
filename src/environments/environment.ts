@@ -25,6 +25,7 @@ export const environment: AppEnvironment = {
     notifications: `${MOCKAPI}/notifications`,
     packages: `${MOCKAPI}/packages`,
     rfqs: `${MOCKAPI}/rfqs`,
+    deliveries: `${MOCKAPI}/deliveries`,
   },
   firebase: {
     // يجب ألا يكون فارغاً، وإلا يرفض Firebase التهيئة.

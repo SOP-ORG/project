@@ -1,6 +1,6 @@
 import { Booking, Order, Rental } from '../models';
 import { canTransition } from '../utils/request.utils';
-import { cartTotal, groupByCompany, CartItem } from './cart.service';
+import { cartTotal, shipmentsOf, groupByCompany, CartItem } from './cart.service';
 import { bestMatch, stripDataUrl } from './face-auth.service';
 import { computePaymentDeadline, lazyTransitionFor } from './request-flow.service';
 
@@ -93,7 +93,9 @@ describe('cart [الدليل §7]', () => {
       name: 'a',
       quantity: 2,
       unitPrice: 30,
-      deliveryFee: 10,
+      deliveryCompanyIds: ['d1'],
+      setupFee: 0,
+      setup: false,
     },
     {
       key: 'b',
@@ -103,7 +105,9 @@ describe('cart [الدليل §7]', () => {
       name: 'b',
       quantity: 1,
       unitPrice: 5,
-      deliveryFee: 15,
+      deliveryCompanyIds: ['d1'],
+      setupFee: 0,
+      setup: false,
     },
     {
       key: 'c',
@@ -112,7 +116,8 @@ describe('cart [الدليل §7]', () => {
       companyId: 'c2',
       name: 'c',
       quantity: 10,
-      deliveryFee: 10,
+      deliveryCompanyIds: ['d1'],
+      setupFee: 0,
       startDate: '2026-06-01',
       endDate: '2026-06-03',
       pricing,
@@ -127,9 +132,16 @@ describe('cart [الدليل §7]', () => {
     ]);
   });
 
-  it('totals one delivery fee per company order plus full rental costs', () => {
-    // شراء: 65 + توصيل 15 = 80. تأجير: 60 + تأمين 50 + توصيل 10 = 120.
-    expect(cartTotal(items)).toBe(200);
+  it('totals items and rentals before delivery (delivery is chosen at checkout)', () => {
+    // شراء: 65. تأجير: 60 + تأمين 50.
+    expect(cartTotal(items)).toBe(175);
+  });
+
+  it('splits the cart into shipments: one per company order, one per rental', () => {
+    const s = shipmentsOf(items);
+    expect(s.map((x) => x.key)).toEqual(['order:c1', 'rental:c']);
+    expect(s[0].items.length).toBe(2);
+    expect(s[0].allowedIds).toEqual(['d1']);
   });
 });
 

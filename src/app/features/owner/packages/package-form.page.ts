@@ -34,6 +34,7 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { ImageUploaderComponent } from '../../../shared/components/image-uploader/image-uploader.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { positivePriceValidator } from '../../../shared/validators';
+import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
 
 type OwnerRole = Package['ownerRole'];
 type ItemGroup = FormGroup<{ itemId: FormControl<string>; quantity: FormControl<number> }>;
@@ -266,6 +267,7 @@ export class PackageFormPage implements OnInit, HasUnsavedChanges {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.toast.error('validation.fixErrors');
+      scrollToFirstInvalid();
       return;
     }
     const input = this.toInput();

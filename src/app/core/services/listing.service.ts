@@ -92,6 +92,9 @@ export class ListingService {
   }
 
   createProduct(companyId: string, input: ProductInput): Observable<Product> {
+    if (!input.deliveryCompanyIds?.length) {
+      return throwError(() => new FlowError('NO_DELIVERY_COMPANY'));
+    }
     return this.productsApi.create({
       ...input,
       companyId,
@@ -105,6 +108,9 @@ export class ListingService {
 
   /** التعديل يحافظ على حقول النظام، ولا يقبل كمية أقل من المباع. */
   updateProduct(id: string, companyId: string, input: ProductInput): Observable<Product> {
+    if (!input.deliveryCompanyIds?.length) {
+      return throwError(() => new FlowError('NO_DELIVERY_COMPANY'));
+    }
     return this.productsApi.patch(id, input, (current) => {
       if (current.companyId !== companyId) throw new FlowError('NOT_ALLOWED');
       if (input.totalQuantity < current.soldQuantity) throw new FlowError('QUANTITY_BELOW_SOLD');

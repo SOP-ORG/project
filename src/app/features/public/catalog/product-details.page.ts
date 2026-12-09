@@ -14,6 +14,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -65,6 +66,7 @@ import { WishlistButtonComponent } from '../../../shared/components/wishlist-but
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
     MatIconModule,
@@ -108,6 +110,10 @@ export class ProductDetailsPage implements OnInit {
   protected readonly canOrder = computed(
     () => !this.auth.isLoggedIn() || this.auth.role() === 'Customer',
   );
+  /** رسم تركيب الوحدة (0 = المنتج لا يحتاج تركيب). */
+  protected readonly setupFee = computed(() => this.product()?.setupFee ?? 0);
+  /** التركيب اختياري في الشراء: اختيار العميل. */
+  protected readonly buySetup = signal(false);
 
   // ===== الشراء =====
   protected readonly saleAvailable = computed(() => {
@@ -173,12 +179,14 @@ export class ProductDetailsPage implements OnInit {
     ) {
       return null;
     }
+    // رسم التوصيل يتحدد باختيار شركة التوصيل عند الإرسال، والتركيب إجباري في التأجير.
     return calculateRentalCost(
       pricingSnapshotOf(p),
       v.startDate,
       v.endDate,
       v.quantity,
-      p.deliveryFee,
+      0,
+      p.setupFee ?? 0,
     );
   });
 
@@ -188,7 +196,7 @@ export class ProductDetailsPage implements OnInit {
     return [
       { label: 'cost.rental', amount: c.rentalCost, params: { days: c.days } },
       { label: 'cost.deposit', amount: c.deposit },
-      { label: 'cost.delivery', amount: c.deliveryFee },
+      ...(c.setupFee > 0 ? [{ label: 'cost.setup', amount: c.setupFee }] : []),
     ];
   });
 
@@ -238,7 +246,9 @@ export class ProductDetailsPage implements OnInit {
       image: p.images[0],
       quantity,
       unitPrice: p.salePrice!,
-      deliveryFee: p.deliveryFee,
+      deliveryCompanyIds: p.deliveryCompanyIds,
+      setupFee: p.setupFee ?? 0,
+      setup: this.buySetup() && (p.setupFee ?? 0) > 0,
     });
     this.toast.success('cart.added');
   }
@@ -265,7 +275,8 @@ export class ProductDetailsPage implements OnInit {
       quantity: v.quantity,
       startDate: v.startDate,
       endDate: v.endDate,
-      deliveryFee: p.deliveryFee,
+      deliveryCompanyIds: p.deliveryCompanyIds,
+      setupFee: p.setupFee ?? 0,
       pricing: pricingSnapshotOf(p),
     });
     this.toast.success('cart.added');

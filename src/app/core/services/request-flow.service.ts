@@ -13,6 +13,7 @@ import {
   toArray,
 } from 'rxjs';
 import {
+  Address,
   Booking,
   ConditionCheck,
   Order,
@@ -22,6 +23,7 @@ import {
   RequestStatus,
 } from '../models';
 import { hoursUntil, nowIso, todayLocal } from '../utils/date.utils';
+import { commonCompanyIds } from '../utils/delivery.utils';
 import { roundMoney } from '../utils/money.utils';
 import { isPaymentOverdue } from '../utils/status.utils';
 import {
@@ -99,6 +101,13 @@ export function lazyTransitionFor(
   return null;
 }
 
+/** شركة التوصيل التي اختارها العميل لرحلة، ورسمها لمدينة العنوان. المفتاح: Shipment.key. */
+export interface DeliveryChoice {
+  companyId: string;
+  fee: number;
+}
+export type DeliveryChoices = Record<string, DeliveryChoice>;
+
 export interface SubmitResult {
   orders: Order[];
   rentals: Rental[];
@@ -146,16 +155,47 @@ export class RequestFlowService {
    */
   submitCart(
     customerId: string,
-    addressId: string,
+    address: Address,
     groups: CompanyGroup[],
+    choices: DeliveryChoices,
   ): Observable<SubmitResult> {
     const createdAt = nowIso();
+    const addressId = address.id;
+    // كل رحلة لها شركة توصيل مسموحة لكل منتجاتها، وإلا لا يُنشأ شيء. [دورة التوصيل]
+    const pick = (key: string, allowedLists: string[][]): DeliveryChoice => {
+      const c = choices[key];
+      if (!c) throw new FlowError('NO_DELIVERY_COMPANY');
+      if (!commonCompanyIds(allowedLists).includes(c.companyId)) {
+        throw new FlowError('DELIVERY_NOT_ALLOWED');
+      }
+      return c;
+    };
+    try {
+      groups.forEach((g) => {
+        if (g.buy.length)
+          pick(
+            `order:${g.companyId}`,
+            g.buy.map((i) => i.deliveryCompanyIds),
+          );
+        g.rent.forEach((i) => pick(`rental:${i.key}`, [i.deliveryCompanyIds]));
+      });
+    } catch (e) {
+      return throwError(() => e);
+    }
     type Created = { keys: string[]; order?: Order; rental?: Rental } | null;
 
     const orders$ = groups
       .filter((g) => g.buy.length)
       .map((g): Observable<Created> => {
-        const cost = calculateOrderCost(g.buy);
+        const choice = choices[`order:${g.companyId}`];
+        const cost = calculateOrderCost(
+          g.buy.map((i) => ({
+            unitPrice: i.unitPrice,
+            quantity: i.quantity,
+            setupFee: i.setup ? i.setupFee : 0,
+          })),
+          choice.fee,
+        );
         return this.ordersApi
           .create({
             customerId,
@@ -165,9 +205,13 @@ export class RequestFlowService {
               name: i.name,
               quantity: i.quantity,
               unitPrice: i.unitPrice,
+              ...(i.setup && i.setupFee > 0 ? { setupFee: i.setupFee } : {}),
             })),
             addressId,
+            deliveryCompanyId: choice.companyId,
+            deliveryCity: address.city,
             deliveryFee: cost.deliveryFee,
+            setupFee: cost.setupFee,
             totalCost: cost.total,
             status: 'Pending',
             createdAt,
@@ -177,12 +221,14 @@ export class RequestFlowService {
     const rentals$ = groups
       .flatMap((g) => g.rent)
       .map((i): Observable<Created> => {
+        const choice = choices[`rental:${i.key}`];
         const cost = calculateRentalCost(
           i.pricing,
           i.startDate,
           i.endDate,
           i.quantity,
-          i.deliveryFee,
+          choice.fee,
+          i.setupFee,
         );
         return this.rentalsApi
           .create({
@@ -194,7 +240,10 @@ export class RequestFlowService {
             quantity: i.quantity,
             rentalCost: cost.rentalCost,
             deposit: cost.deposit,
+            deliveryCompanyId: choice.companyId,
+            deliveryCity: address.city,
             deliveryFee: cost.deliveryFee,
+            setupFee: cost.setupFee,
             totalCost: cost.total,
             addressId,
             status: 'Pending',

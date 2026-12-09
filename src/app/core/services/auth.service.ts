@@ -33,6 +33,10 @@ export function homeRouteFor(role: Role | null | undefined): string {
       return '/company';
     case 'ServiceProvider':
       return '/provider';
+    case 'DeliveryCompany':
+      return '/delivery';
+    case 'DeliveryWorker':
+      return '/worker';
     case 'Admin':
       return '/admin';
     default:
@@ -45,7 +49,7 @@ export interface RegisterInput {
   email: string;
   phone: string;
   password: string;
-  role: Exclude<Role, 'Admin'>;
+  role: Exclude<Role, 'Admin' | 'DeliveryWorker'>;
   business?: BusinessProfile;
   /** من FaceAuthService.enroll (اختياري: يمكن التسجيل بدون وجه والدخول بالإيميل). */
   faceToken?: string;

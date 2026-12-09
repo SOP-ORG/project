@@ -2,14 +2,19 @@ import { Component, computed, inject, input, OnInit, signal } from '@angular/cor
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
+import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
-import { Address, Package, Product, RequestKind, ServiceItem } from '../../../core/models';
+import { Address, Package, Product, RequestKind, ServiceItem, User } from '../../../core/models';
+import { DeliveryService } from '../../../core/services/delivery.service';
+import { commonCompanyIds, DeliveryOffer, JORDAN_CITIES } from '../../../core/utils/delivery.utils';
+import { DeliveryPickerComponent } from '../../../shared/components/delivery-picker/delivery-picker.component';
 import { UsersApiService } from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
 import {
@@ -30,6 +35,7 @@ import {
   futureDateValidator,
   timeRangeValidator,
 } from '../../../shared/validators';
+import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
 
 /**
  * نموذج طلب الباقة المباشر (لا يمر بالسلة). المدخلات حسب نوع الباقة:
@@ -41,23 +47,28 @@ import {
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatRadioModule,
+    MatSelectModule,
     TranslatePipe,
     MoneyPipe,
     EmptyStateComponent,
+    DeliveryPickerComponent,
   ],
   templateUrl: './package-request.page.html',
   styleUrl: './package-request.page.scss',
 })
 export class PackageRequestPage implements OnInit {
+  protected readonly cities = JORDAN_CITIES;
   private readonly packages = inject(PackageService);
   private readonly auth = inject(AuthService);
   private readonly usersApi = inject(UsersApiService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly delivery = inject(DeliveryService);
 
   readonly id = input.required<string>();
 
@@ -108,6 +119,22 @@ export class PackageRequestPage implements OnInit {
     street: new FormControl('', { nonNullable: true, validators: Validators.required }),
   });
 
+  protected readonly companies = signal<User[]>([]);
+  protected readonly offer = signal<DeliveryOffer | null>(null);
+  /** التركيب اختياري في الباقات الشرائية (إجباري في التأجير). */
+  protected readonly setup = signal(false);
+  protected readonly hasSetupItems = computed(() =>
+    this.products().some((x) => (x.setupFee ?? 0) > 0),
+  );
+  /** الشركات المسموحة لكل منتجات الباقة معاً: رحلة واحدة. */
+  protected readonly allowedIds = computed(() =>
+    commonCompanyIds(this.products().map((x) => x.deliveryCompanyIds ?? [])),
+  );
+  private readonly addressIdValue = signal('');
+  protected readonly city = computed(
+    () => this.addresses().find((a) => a.id === this.addressIdValue())?.city ?? '',
+  );
+
   private readonly value = toSignal(this.form.valueChanges, {
     initialValue: this.form.getRawValue(),
   });
@@ -118,10 +145,11 @@ export class PackageRequestPage implements OnInit {
     const v = this.value();
     if (!p) return null;
     try {
-      if (this.kind() === 'order') return quoteSalePackage(p, this.products());
+      const extras = { deliveryFee: this.offer()?.fee ?? 0, setup: this.setup() };
+      if (this.kind() === 'order') return quoteSalePackage(p, this.products(), extras);
       if (this.kind() === 'rental') {
         if (!v.startDate || !v.endDate || v.endDate < v.startDate) return null;
-        return quoteRentPackage(p, this.products(), v.startDate, v.endDate);
+        return quoteRentPackage(p, this.products(), v.startDate, v.endDate, extras);
       }
       if (!v.startTime || !v.endTime) return null;
       return quoteServicePackage(p, this.services(), {
@@ -135,6 +163,9 @@ export class PackageRequestPage implements OnInit {
   });
 
   ngOnInit(): void {
+    this.delivery.companies().subscribe((list) => this.companies.set(list));
+    this.addressIdValue.set(this.form.controls.addressId.value);
+    this.form.controls.addressId.valueChanges.subscribe((id) => this.addressIdValue.set(id));
     this.packages
       .getById(this.id())
       .pipe(switchMap((p) => (this.pkg.set(p), this.packages.itemsOf(p))))
@@ -203,13 +234,27 @@ export class PackageRequestPage implements OnInit {
     });
   }
 
+  protected readonly sumPositive = (n: number): boolean => n > 0;
+  protected setupTotal(): number {
+    return this.quote()?.setup.reduce((a, b) => a + b, 0) ?? 0;
+  }
+
+  protected choose(offer: DeliveryOffer | null): void {
+    this.offer.set(offer);
+  }
+
   protected submit(): void {
     const user = this.auth.currentUser();
     const p = this.pkg();
     if (!user || !p) return;
+    if (packageKind(p) !== 'booking' && !this.offer()) {
+      this.toast.error('errors.flow.NO_DELIVERY_COMPANY');
+      return;
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.toast.error('validation.fixErrors');
+      scrollToFirstInvalid();
       return;
     }
     const v = this.form.getRawValue();
@@ -217,7 +262,15 @@ export class PackageRequestPage implements OnInit {
     this.sending.set(true);
     this.packages
       .request(p, user.id, {
-        ...(kind !== 'booking' ? { addressId: v.addressId } : {}),
+        ...(kind !== 'booking'
+          ? {
+              addressId: v.addressId,
+              deliveryCompanyId: this.offer()!.company.id,
+              deliveryCity: this.city(),
+              deliveryFee: this.offer()!.fee,
+              setup: this.setup(),
+            }
+          : {}),
         ...(kind === 'rental' ? { startDate: v.startDate, endDate: v.endDate } : {}),
         ...(kind === 'booking'
           ? {

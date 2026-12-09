@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { filter, switchMap } from 'rxjs';
@@ -18,6 +19,8 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
 const required = () => [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)];
 
 /** عناوين التوصيل: إضافة وتعديل وحذف. [الدليل: /me/addresses] */
+import { JORDAN_CITIES } from '../../core/utils/delivery.utils';
+
 @Component({
   selector: 'app-addresses-page',
   imports: [
@@ -27,6 +30,7 @@ const required = () => [Validators.required, Validators.pattern(/\S/), Validator
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatSelectModule,
     TranslatePipe,
     EmptyStateComponent,
   ],
@@ -53,7 +57,11 @@ const required = () => [Validators.required, Validators.pattern(/\S/), Validator
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'me.city' | translate }}</mat-label>
-              <input matInput formControlName="city" />
+              <mat-select formControlName="city">
+                @for (c of cities; track c) {
+                  <mat-option [value]="c">{{ c }}</mat-option>
+                }
+              </mat-select>
             </mat-form-field>
           </div>
           <mat-form-field appearance="outline">
@@ -109,6 +117,7 @@ const required = () => [Validators.required, Validators.pattern(/\S/), Validator
   styleUrl: './account.scss',
 })
 export class AddressesPage {
+  protected readonly cities = JORDAN_CITIES;
   protected readonly auth = inject(AuthService);
   private readonly account = inject(AccountService);
   private readonly toast = inject(ToastService);

@@ -1,0 +1,79 @@
+<section class="container market-page">
+  <header class="market-header">
+    <span class="heading-icon" aria-hidden="true"
+      ><svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9" /></svg
+    ></span>
+    <div>
+      <h1>{{ 'packages.title' | translate }}</h1>
+      <p>{{ 'packages.subtitle' | translate }}</p>
+    </div>
+  </header>
+  <div class="filter-panel">
+    <mat-button-toggle-group
+      [value]="kind()"
+      (change)="kind.set($event.value)"
+      [hideSingleSelectionIndicator]="true"
+      [attr.aria-label]="'catalog.category' | translate"
+      ><mat-button-toggle value="all">{{ 'common.all' | translate }}</mat-button-toggle
+      ><mat-button-toggle value="Company">{{ 'packages.equipment' | translate }}</mat-button-toggle
+      ><mat-button-toggle value="ServiceProvider">{{
+        'packages.services' | translate
+      }}</mat-button-toggle></mat-button-toggle-group
+    >
+    <div class="select-control wide">
+      <div class="control-copy">
+        <span class="control-label">{{ 'packages.eventType' | translate }}</span><mat-select
+          [value]="eventType()"
+          (selectionChange)="eventType.set($event.value)"
+          [aria-label]="'packages.eventType' | translate"
+          ><mat-option value="">{{ 'common.all' | translate }}</mat-option>
+          @for (t of eventTypes; track t) {
+            <mat-option [value]="t">{{ 'eventType.' + t | translate }}</mat-option>
+          }
+        </mat-select>
+      </div>
+    </div>
+    @if (data()) {
+      <p class="result-count" aria-live="polite">
+        {{ 'catalog.resultCount' | translate: { n: visible().length } }}
+      </p>
+    }
+  </div>
+  @if (data(); as d) {
+    <div class="market-grid">
+      @for (p of visible(); track p.id) {
+        <app-market-card
+          [link]="['/packages', p.id]"
+          [title]="p.name"
+          [subtitle]="ownerName(d.owners, p.ownerId)"
+          [image]="p.images[0]"
+          [prices]="pricesOf(p)"
+          [description]="p.description"
+          [facts]="
+            p.attendees
+              ? [
+                  'marketDesign.bundleItems' | translate: { n: p.items.length },
+                  'marketDesign.upToGuests' | translate: { n: p.attendees },
+                ]
+              : ['marketDesign.bundleItems' | translate: { n: p.items.length }]
+          "
+          [badge]="'eventType.' + p.eventType"
+        />
+      } @empty {
+        <div class="empty-results"><app-empty-state icon="redeem" message="packages.none" /></div>
+      }
+    </div>
+  } @else {
+    <div
+      class="market-grid"
+      role="status"
+      [attr.aria-label]="'common.loading' | translate"
+      aria-busy="true"
+    >
+      @for (n of [1, 2, 3, 4]; track n) {
+        <div class="loading-card" aria-hidden="true"></div>
+      }
+    </div>
+  }
+</section>

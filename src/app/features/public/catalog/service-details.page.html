@@ -1,0 +1,146 @@
+<section class="container detail-page">
+  @if (notFound()) {
+    <app-empty-state icon="storefront" message="catalog.notFound">
+      <a mat-stroked-button [routerLink]="base()">{{ 'common.back' | translate }}</a>
+    </app-empty-state>
+  } @else if (service(); as s) {
+    <a class="back" [routerLink]="base()"
+      ><app-detail-icon name="back" />{{ 'nav.' + base().slice(1) | translate }}</a
+    >
+    <header class="detail-heading">
+      <div class="title-row">
+        <h1>{{ s.name }}</h1>
+        <app-wishlist-button itemType="service" [itemId]="s.id" />
+      </div>
+      <div class="owner-line">
+        <a class="owner-link" [routerLink]="['/businesses', s.providerId]"
+          ><app-detail-icon name="building" />{{ ownerName() }}</a
+        ><span class="badge">{{ 'nav.' + base().slice(1) | translate }}</span>
+      </div>
+    </header>
+    <div class="details">
+      <div class="gallery">
+        <div class="media-stage">
+          <img
+            class="main"
+            appImageFallback
+            [src]="s.images[imageIndex()] || 'images/placeholder.svg'"
+            [alt]="s.name"
+          />
+          <div class="photo-fallback">
+            <app-detail-icon name="camera" /><span>{{ 'marketDesign.noImage' | translate }}</span>
+          </div>
+        </div>
+        @if (s.images.length > 1) {
+          <div class="thumbs">
+            @for (img of s.images; track $index) {
+              <button
+                type="button"
+                [class.active]="$index === imageIndex()"
+                [attr.aria-pressed]="$index === imageIndex()"
+                (click)="imageIndex.set($index)"
+                [attr.aria-label]="'catalog.image' | translate: { n: $index + 1 }"
+              >
+                <img appImageFallback [src]="img" alt="" />
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <aside class="info order-card">
+        <h2>{{ 'detailDesign.bookingDetails' | translate }}</h2>
+        <p class="order-intro">{{ 'detailDesign.bookingHint' | translate }}</p>
+        <div class="panel">
+          <p class="price-line">
+            {{ s.basePrice | money }} <small>{{ unitKey() | translate }}</small>
+          </p>
+          <dl class="specs">
+            <dt>{{ 'catalog.workingHours' | translate }}</dt>
+            <dd dir="ltr">{{ s.openTime }} – {{ s.closeTime }}</dd>
+            <dt>{{ 'catalog.workingDays' | translate }}</dt>
+            <dd>{{ workingDaysText() }}</dd>
+            @if (s.maxGuests) {
+              <dt>{{ 'catalog.maxGuests' | translate }}</dt>
+              <dd>{{ s.maxGuests }}</dd>
+            }
+            @if (s.minOrder) {
+              <dt>{{ 'catalog.minOrder' | translate }}</dt>
+              <dd>{{ s.minOrder }}</dd>
+            }
+            @if (s.coveredAreas.length) {
+              <dt>{{ 'catalog.coveredAreas' | translate }}</dt>
+              <dd>{{ s.coveredAreas.join('، ') }}</dd>
+            }
+          </dl>
+          @if (canOrder()) {
+            <a mat-flat-button class="book" [routerLink]="[base(), s.id, 'book']">
+              <app-detail-icon name="calendar" />{{ 'booking.bookNow' | translate }}
+            </a>
+          } @else {
+            <p class="muted">{{ 'catalog.browseOnly' | translate }}</p>
+          }
+        </div>
+      </aside>
+      <div class="detail-body" id="offer-details">
+        <div class="section">
+          <h2>{{ 'catalog.description' | translate }}</h2>
+          <p class="description">{{ s.description }}</p>
+        </div>
+        @if (s.amenities?.length) {
+          <div class="section">
+            <h2>{{ 'catalog.amenities' | translate }}</h2>
+            <ul class="chips">
+              @for (a of s.amenities; track a) {
+                <li>{{ a }}</li>
+              }
+            </ul>
+          </div>
+        }
+        @if (s.menu?.length) {
+          <div class="section">
+            <h2>{{ 'catalog.menu' | translate }}</h2>
+            @for (m of s.menu; track m.name) {
+              <article class="option-row">
+                <div class="option-head">
+                  <h3>{{ m.name }}</h3>
+                  <strong
+                    >{{ m.pricePerPerson | money }} {{ 'price.perPerson' | translate }}</strong
+                  >
+                </div>
+                <p>{{ m.items.join('، ') }}</p>
+              </article>
+            }
+          </div>
+        }
+        @if (s.tiers.length) {
+          <div class="section">
+            <h2>{{ 'catalog.tiers' | translate }}</h2>
+            @for (t of s.tiers; track t.name) {
+              <article class="option-row">
+                <div class="option-head">
+                  <h3>{{ t.name }}</h3>
+                  <strong>{{ t.price | money }}</strong>
+                </div>
+                <p>{{ t.features.join('، ') }}</p>
+              </article>
+            }
+          </div>
+        }
+        @if (s.bookingTerms) {
+          <div class="section">
+            <h2>{{ 'catalog.bookingTerms' | translate }}</h2>
+            <p class="description">{{ s.bookingTerms }}</p>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="feedback">
+      <app-reviews-section targetType="service" [targetId]="s.id" />
+      <app-comments-section targetType="service" [targetId]="s.id" />
+    </div>
+  } @else {
+    <div class="loading" role="status" aria-busy="true">{{ 'common.loading' | translate }}</div>
+  }
+</section>

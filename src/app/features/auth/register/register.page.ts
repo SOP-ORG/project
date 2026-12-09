@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -13,14 +13,15 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatStepperModule } from '@angular/material/stepper';
+import { MatStepperIntl, MatStepperModule } from '@angular/material/stepper';
 import { Router, RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { translate, TranslatePipe } from '@ngx-translate/core';
 import { Role } from '../../../core/models';
 import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
 import { FaceAuthService } from '../../../core/services/face-auth.service';
 import { CameraCaptureComponent } from '../../../shared/components/camera-capture/camera-capture.component';
 import { jordanPhoneValidator } from '../../../shared/validators';
+import { AuthShellComponent } from '../auth-shell.component';
 import { authErrorKey } from '../auth-errors';
 
 type RegisterRole = Exclude<Role, 'Admin' | 'DeliveryWorker'>;
@@ -34,6 +35,7 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-register-page',
   imports: [
+    AuthShellComponent,
     ReactiveFormsModule,
     RouterLink,
     MatStepperModule,
@@ -46,8 +48,22 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
     TranslatePipe,
     CameraCaptureComponent,
   ],
+  providers: [
+    {
+      provide: MatStepperIntl,
+      useFactory: () => {
+        const labels = new MatStepperIntl();
+        const optional = translate('authDesign.optional');
+        effect(() => {
+          labels.optionalLabel = String(optional());
+          labels.changes.next();
+        });
+        return labels;
+      },
+    },
+  ],
   templateUrl: './register.page.html',
-  styleUrl: '../auth.scss',
+  styleUrls: ['../auth.scss', '../auth-camera.scss', './register.page.scss'],
 })
 export class RegisterPage {
   private readonly fb = inject(FormBuilder).nonNullable;

@@ -103,7 +103,7 @@ import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
               }
             </li>
           } @empty {
-            <p class="muted">{{ 'comments.none' | translate }}</p>
+            <p class="muted empty-feedback">{{ 'comments.none' | translate }}</p>
           }
         </ul>
       }
@@ -183,6 +183,58 @@ import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
     }
     .small {
       font-size: 12px;
+    }
+    :host-context(.detail-page) {
+      display: block;
+      min-width: 0;
+    }
+    :host-context(.detail-page) h2 {
+      margin: 0 0 20px;
+      font-size: 22px;
+      font-weight: 600;
+    }
+    :host-context(.detail-page) .new {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      padding-block-end: 20px;
+    }
+    :host-context(.detail-page) .new > button {
+      justify-self: end;
+      min-width: 100px;
+      min-height: 44px;
+    }
+    :host-context(.detail-page) .grow {
+      width: 100%;
+      min-width: 0;
+    }
+    :host-context(.detail-page) .comment {
+      padding-block: 16px;
+      border-block-end: 1px solid var(--border);
+    }
+    :host-context(.detail-page) .head {
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    :host-context(.detail-page) .comment p {
+      margin-block: 10px;
+      line-height: 1.8;
+    }
+    :host-context(.detail-page) .small {
+      font-size: 13px;
+    }
+    :host-context(.detail-page) .replies {
+      padding-inline-start: 16px;
+    }
+    :host-context(.detail-page) .reply {
+      padding-inline-start: 0;
+    }
+    :host-context(.detail-page) .empty-feedback {
+      margin: 0;
+      padding: 20px;
+      background: var(--primary-soft);
+      border-radius: 12px;
+      font-size: 15px;
     }
   `,
 })

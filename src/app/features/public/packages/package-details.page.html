@@ -1,0 +1,100 @@
+<section class="container detail-page">
+  @if (notFound()) {
+    <app-empty-state icon="redeem" message="packages.notFound">
+      <a mat-stroked-button routerLink="/packages">{{ 'packages.back' | translate }}</a>
+    </app-empty-state>
+  } @else if (pkg(); as p) {
+    <a class="back" routerLink="/packages"
+      ><app-detail-icon name="back" />{{ 'packages.back' | translate }}</a
+    >
+    <header class="detail-heading">
+      <div class="title-row">
+        <h1>{{ p.name }}</h1>
+        <app-wishlist-button itemType="package" [itemId]="p.id" />
+      </div>
+      <div class="owner-line">
+        @if (owner(); as o) {
+          <a class="owner-link" [routerLink]="['/businesses', o.id]"
+            ><app-detail-icon name="building" />{{ o.business?.name ?? o.fullName }}</a
+          >
+        }
+        <span class="badge">{{ 'eventType.' + p.eventType | translate }}</span>
+      </div>
+    </header>
+    <div class="details">
+      <div class="gallery">
+        <div class="media-stage">
+          <img
+            class="main"
+            appImageFallback
+            [src]="p.images[0] || 'images/placeholder.svg'"
+            [alt]="p.name"
+          />
+          <div class="photo-fallback">
+            <app-detail-icon name="camera" /><span>{{ 'marketDesign.noImage' | translate }}</span>
+          </div>
+        </div>
+      </div>
+      <aside class="info order-card">
+        <h2>{{ 'detailDesign.packageDetails' | translate }}</h2>
+        <p class="price">
+          {{ p.price | money }}
+          @if (p.offerType === 'rent') {
+            <span class="muted">{{ 'price.perDay' | translate }}</span>
+          }
+        </p>
+        @if (saving() > 0) {
+          <p class="save">
+            {{ 'packages.saveVsSeparate' | translate: { amount: (saving() | money) } }}
+          </p>
+        }
+        <dl class="specs">
+          <dt>{{ 'booking.guests' | translate }}</dt>
+          <dd>{{ p.attendees }}</dd>
+          <dt>{{ 'packages.items' | translate }}</dt>
+          <dd>{{ p.items.length }}</dd>
+          @if (p.offerType) {
+            <dt>{{ 'catalog.offerType' | translate }}</dt>
+            <dd>{{ 'offer.' + p.offerType | translate }}</dd>
+          }
+        </dl>
+        @if (!p.active) {
+          <p class="helper">{{ 'packages.inactive' | translate }}</p>
+        } @else if (canOrder()) {
+          <a mat-flat-button class="book" [routerLink]="['/packages', p.id, 'request']"
+            ><app-detail-icon name="box" />{{ 'packages.request' | translate }}</a
+          >
+        } @else {
+          <p class="helper">{{ 'catalog.browseOnly' | translate }}</p>
+        }
+      </aside>
+      <div class="detail-body" id="offer-details">
+        <section class="section">
+          <h2>{{ 'catalog.description' | translate }}</h2>
+          <p class="description">{{ p.description }}</p>
+        </section>
+        <section class="section">
+          <h2>{{ 'detailDesign.included' | translate }}</h2>
+          <ul class="items">
+            @for (i of p.items; track i.itemId) {
+              <li>
+                <a
+                  [routerLink]="[
+                    i.itemType === 'product' ? '/products' : linkOf(i.itemId),
+                    i.itemId,
+                  ]"
+                  >{{ i.name }}</a
+                >
+                @if (i.quantity > 1) {
+                  <span class="muted">× {{ i.quantity }}</span>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      </div>
+    </div>
+  } @else {
+    <div class="loading" role="status" aria-busy="true">{{ 'common.loading' | translate }}</div>
+  }
+</section>

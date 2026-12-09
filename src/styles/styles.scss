@@ -108,3 +108,10 @@ a {
   inset-inline: 0;
   z-index: 1000;
 }
+
+/* عنوان مع زر المفضلة بجانبه (صفحات التفاصيل) */
+.with-heart {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

@@ -9,6 +9,14 @@
       <a mat-button routerLink="/company/products">{{ 'common.cancel' | translate }}</a>
     </header>
 
+    <app-seller-assistant
+      [name]="nameValue()"
+      [categories]="categories()"
+      [categoryId]="categoryValue()"
+      [productId]="id()"
+      (apply)="applyDraft($event)"
+    />
+
     <fieldset>
       <legend>{{ 'listing.basics' | translate }}</legend>
       <mat-form-field appearance="outline">

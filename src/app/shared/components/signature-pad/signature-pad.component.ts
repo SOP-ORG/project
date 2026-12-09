@@ -35,7 +35,7 @@ import SignaturePad from 'signature_pad';
     canvas {
       width: 100%;
       height: 160px;
-      border: 1px dashed var(--mat-sys-outline);
+      border: 1px dashed var(--border);
       border-radius: 8px;
       background: #fff;
       touch-action: none;

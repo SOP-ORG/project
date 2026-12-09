@@ -40,6 +40,19 @@ const FAILED: RequestStatus[] = ['Rejected', 'Expired', 'Cancelled'];
             <mat-icon>edit</mat-icon>{{ 'events.editBudget' | translate }}
           </button>
         }
+        @if (ctx.event(); as e) {
+          <a
+            mat-stroked-button
+            routerLink="/ai/budget"
+            [queryParams]="{
+              budget: b.remaining > 0 ? b.remaining : b.budget,
+              guests: e.attendees,
+              type: e.type,
+            }"
+          >
+            <mat-icon>auto_awesome</mat-icon>{{ 'ai.budget.fromEvent' | translate }}
+          </a>
+        }
       </div>
 
       @if (editing()) {

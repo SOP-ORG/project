@@ -13,7 +13,9 @@ import { formatRemaining } from '../../pipes/countdown.pipe';
     <div class="countdown" [class.over]="remaining() <= 0">
       <mat-icon>timer</mat-icon>
       @if (remaining() > 0) {
-        <span>{{ 'pay.timeLeft' | translate }} <b dir="ltr">{{ text() }}</b></span>
+        <span
+          >{{ 'pay.timeLeft' | translate }} <b dir="ltr">{{ text() }}</b></span
+        >
       } @else {
         <span>{{ 'pay.deadlinePassed' | translate }}</span>
       }

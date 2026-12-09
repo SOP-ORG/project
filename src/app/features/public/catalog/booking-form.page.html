@@ -7,7 +7,8 @@
     <header class="page-head">
       <h1>{{ 'booking.title' | translate: { name: s.name } }}</h1>
       <p class="muted">
-        {{ 'catalog.workingHours' | translate }}: <span dir="ltr">{{ s.openTime }} – {{ s.closeTime }}</span>
+        {{ 'catalog.workingHours' | translate }}:
+        <span dir="ltr">{{ s.openTime }} – {{ s.closeTime }}</span>
       </p>
     </header>
 
@@ -18,16 +19,22 @@
             <mat-label>{{ 'booking.date' | translate }}</mat-label>
             <input matInput type="date" [min]="today" formControlName="date" />
             @if (form.controls.date.invalid) {
-              <mat-error>{{ 'validation.futureDate' | translate: form.controls.date.getError('futureDate') }}</mat-error>
+              <mat-error>{{
+                'validation.futureDate' | translate: form.controls.date.getError('futureDate')
+              }}</mat-error>
             }
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>{{ 'booking.guests' | translate }}</mat-label>
             <input matInput type="number" min="1" formControlName="guests" />
             @if (form.controls.guests.hasError('minGuests')) {
-              <mat-error>{{ 'validation.minGuests' | translate: form.controls.guests.getError('minGuests') }}</mat-error>
+              <mat-error>{{
+                'validation.minGuests' | translate: form.controls.guests.getError('minGuests')
+              }}</mat-error>
             } @else if (form.controls.guests.hasError('maxGuests')) {
-              <mat-error>{{ 'validation.maxGuests' | translate: form.controls.guests.getError('maxGuests') }}</mat-error>
+              <mat-error>{{
+                'validation.maxGuests' | translate: form.controls.guests.getError('maxGuests')
+              }}</mat-error>
             } @else if (form.controls.guests.invalid) {
               <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
             }
@@ -47,7 +54,9 @@
         @if (form.hasError('timeRange')) {
           <p class="error">{{ 'validation.timeRange' | translate }}</p>
         } @else if (form.hasError('outsideWorkingHours')) {
-          <p class="error">{{ 'validation.outsideWorkingHours' | translate: form.getError('outsideWorkingHours') }}</p>
+          <p class="error">
+            {{ 'validation.outsideWorkingHours' | translate: form.getError('outsideWorkingHours') }}
+          </p>
         } @else if (slotProblem(); as problem) {
           <p class="error">{{ problem | translate }}</p>
         } @else {
@@ -71,7 +80,9 @@
             <mat-select formControlName="menuName">
               <mat-option value="">{{ 'booking.defaultMenu' | translate }}</mat-option>
               @for (m of s.menu; track m.name) {
-                <mat-option [value]="m.name">{{ m.name }} — {{ m.pricePerPerson | money }}</mat-option>
+                <mat-option [value]="m.name"
+                  >{{ m.name }} — {{ m.pricePerPerson | money }}</mat-option
+                >
               }
             </mat-select>
           </mat-form-field>
@@ -88,7 +99,11 @@
           <textarea matInput rows="3" formControlName="notes"></textarea>
         </mat-form-field>
 
-        <button mat-flat-button type="submit" [disabled]="saving() || form.invalid || !!slotProblem()">
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="saving() || form.invalid || !!slotProblem()"
+        >
           <mat-icon>send</mat-icon>{{ 'booking.send' | translate }}
         </button>
         <p class="muted small">{{ 'booking.noPaymentYet' | translate }}</p>

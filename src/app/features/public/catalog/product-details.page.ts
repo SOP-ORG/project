@@ -55,9 +55,11 @@ interface ProductData {
  * التوفّر المعروض «حالي» (Pending لا يحجز)؛ الفحص الحاسم عند موافقة الشركة. [ملحق §1]
  * التقييمات والتعليقات: المرحلة 3.
  */
+import { WishlistButtonComponent } from '../../../shared/components/wishlist-button/wishlist-button.component';
 @Component({
   selector: 'app-product-details-page',
   imports: [
+    WishlistButtonComponent,
     ReviewsSectionComponent,
     CommentsSectionComponent,
     ReactiveFormsModule,

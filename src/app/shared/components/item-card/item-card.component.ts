@@ -20,7 +20,12 @@ export interface ItemCardPrice {
   imports: [RouterLink, MatIconModule, TranslatePipe, MoneyPipe, ImageFallbackDirective],
   template: `
     <a class="card" [routerLink]="link()">
-      <img appImageFallback [src]="image() || 'images/placeholder.svg'" [alt]="title()" loading="lazy" />
+      <img
+        appImageFallback
+        [src]="image() || 'images/placeholder.svg'"
+        [alt]="title()"
+        loading="lazy"
+      />
       <div class="body">
         <h3>{{ title() }}</h3>
         @if (subtitle()) {
@@ -38,7 +43,9 @@ export interface ItemCardPrice {
         </div>
         <div class="foot">
           @if (ratingCount() > 0) {
-            <span class="rating"><mat-icon>star</mat-icon>{{ rating().toFixed(1) }} ({{ ratingCount() }})</span>
+            <span class="rating"
+              ><mat-icon>star</mat-icon>{{ rating().toFixed(1) }} ({{ ratingCount() }})</span
+            >
           }
           @if (badge()) {
             <span class="badge">{{ badge()! | translate }}</span>
@@ -58,7 +65,9 @@ export interface ItemCardPrice {
       background: var(--bg);
       color: var(--text);
       text-decoration: none;
-      transition: border-color 0.15s ease, transform 0.15s ease;
+      transition:
+        border-color 0.15s ease,
+        transform 0.15s ease;
     }
     .card:hover,
     .card:focus-visible {

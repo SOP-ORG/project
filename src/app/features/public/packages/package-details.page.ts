@@ -15,9 +15,11 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { SERVICE_BASE } from '../catalog/service-list.page';
 
 /** تفاصيل الباقة وبنودها، وزر الطلب للعميل. [الدليل: PackageDetailsPage + ملحق §9] */
+import { WishlistButtonComponent } from '../../../shared/components/wishlist-button/wishlist-button.component';
 @Component({
   selector: 'app-package-details-page',
   imports: [
+    WishlistButtonComponent,
     RouterLink,
     MatButtonModule,
     MatIconModule,
@@ -47,7 +49,9 @@ import { SERVICE_BASE } from '../catalog/service-list.page';
           </div>
           <div class="info">
             <span class="badge">{{ 'eventType.' + p.eventType | translate }}</span>
-            <h1>{{ p.name }}</h1>
+            <h1 class="with-heart">
+              {{ p.name }}<app-wishlist-button itemType="package" [itemId]="p.id" />
+            </h1>
             @if (owner(); as o) {
               <p class="muted">{{ o.business?.name ?? o.fullName }}</p>
             }

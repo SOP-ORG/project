@@ -1,21 +1,56 @@
 import { Routes } from '@angular/router';
 import { soon } from '../../shared/routing/coming-soon.route';
 
+const adminList = () => import('./lists/admin-list.page').then((m) => m.AdminListPage);
+
 /** لوحة الأدمن (/admin). الرقم = العضو المسؤول حسب الدليل. */
 export const ADMIN_ROUTES: Routes = [
-  soon('', 7, { pathMatch: 'full' }),
-  soon('users', 2),
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./home/admin-home.page').then((m) => m.AdminHomePage),
+  },
+  {
+    path: 'users',
+    loadComponent: () => import('./users/manage-users.page').then((m) => m.ManageUsersPage),
+  },
   {
     path: 'businesses',
     loadComponent: () =>
       import('./businesses/manage-businesses.page').then((m) => m.ManageBusinessesPage),
   },
-  soon('categories', 3),
-  soon('products', 3),
-  soon('services', 3),
-  soon('orders', 4),
-  soon('bookings', 4),
-  soon('moderation', 7),
-  soon('reports', 7),
+  {
+    path: 'categories',
+    loadComponent: () =>
+      import('./categories/manage-categories.page').then((m) => m.ManageCategoriesPage),
+  },
+  {
+    path: 'products',
+    data: { kind: 'products' },
+    loadComponent: adminList,
+  },
+  {
+    path: 'services',
+    data: { kind: 'services' },
+    loadComponent: adminList,
+  },
+  {
+    path: 'orders',
+    data: { kind: 'orders' },
+    loadComponent: adminList,
+  },
+  {
+    path: 'bookings',
+    data: { kind: 'bookings' },
+    loadComponent: adminList,
+  },
+  {
+    path: 'moderation',
+    loadComponent: () => import('./moderation/moderation.page').then((m) => m.ModerationPage),
+  },
+  {
+    path: 'reports',
+    loadComponent: () => import('./reports/admin-reports.page').then((m) => m.AdminReportsPage),
+  },
   soon('**', 1),
 ];

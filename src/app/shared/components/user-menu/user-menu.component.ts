@@ -31,8 +31,11 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
         </div>
         <mat-divider />
         @if (user.role === 'Customer') {
-          <a mat-menu-item routerLink="/me/orders">
+          <a mat-menu-item routerLink="/me">
             <mat-icon>person</mat-icon>{{ 'nav.myAccount' | translate }}
+          </a>
+          <a mat-menu-item routerLink="/me/wishlist">
+            <mat-icon>favorite</mat-icon>{{ 'me.wishlist' | translate }}
           </a>
           <a mat-menu-item routerLink="/me/rfqs">
             <mat-icon>request_quote</mat-icon>{{ 'nav.myRfqs' | translate }}

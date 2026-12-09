@@ -22,11 +22,13 @@ import { CategoriesApiService, ProductsApiService } from '../../../core/services
 import { AuthService } from '../../../core/services/auth.service';
 import { ListingService, ProductInput } from '../../../core/services/listing.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { SellerDraft } from '../../../core/utils/ai-seller.utils';
 import { flowErrorKey } from '../../../core/utils/request.utils';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ImageUploaderComponent } from '../../../shared/components/image-uploader/image-uploader.component';
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 import { positivePriceValidator, weeklyPriceValidator } from '../../../shared/validators';
+import { SellerAssistantComponent } from './seller-assistant.component';
 
 type OfferType = Product['offerType'];
 
@@ -48,7 +50,7 @@ const money = () =>
 
 /**
  * إضافة أو تعديل منتج. Validation على كل حقل. [الدليل: ProductFormPage + §9]
- * المساعدات الذكية (مساعد البائع، فاحص الحالة...) تُضاف في مرحلة الذكاء الاصطناعي.
+ * مساعد البائع (الميزة 5) أعلى النموذج: يقترح الوصف والكلمات والتصنيف والمواصفات ونطاق السعر.
  */
 @Component({
   selector: 'app-product-form-page',
@@ -64,6 +66,7 @@ const money = () =>
     CategoryNamePipe,
     ImageUploaderComponent,
     EmptyStateComponent,
+    SellerAssistantComponent,
   ],
   templateUrl: './product-form.page.html',
   styleUrl: '../../owner/listing-form.scss',
@@ -140,6 +143,39 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   protected readonly sells = computed(() => this.offer() !== 'rent');
   protected readonly rents = computed(() => this.offer() !== 'sale');
   protected readonly editing = computed(() => !!this.id());
+
+  // ===== مساعد البائع =====
+  protected readonly nameValue = toSignal(this.form.controls.name.valueChanges, {
+    initialValue: '',
+  });
+  protected readonly categoryValue = toSignal(this.form.controls.categoryId.valueChanges, {
+    initialValue: '',
+  });
+
+  /** يطبّق مسودة الذكاء الاصطناعي: الوصف والكلمات دائماً، والتصنيف والمواصفات إن وُجدت. */
+  protected applyDraft(d: SellerDraft): void {
+    const c = this.form.controls;
+    if (d.description) c.description.setValue(d.description);
+    if (d.keywords.length) c.keywords.setValue(d.keywords.join('، '));
+    if (d.categoryId) c.categoryId.setValue(d.categoryId);
+    if (d.specifications.length) {
+      // نُبقي المواصفات المكتوبة، ونستبدل الصفوف الفارغة فقط.
+      const filled = this.specs.controls.filter(
+        (g) => g.value.key?.trim() || g.value.value?.trim(),
+      );
+      this.specs.clear();
+      filled.forEach((g) => this.specs.push(g));
+      const have = new Set(filled.map((g) => g.value.key?.trim().toLowerCase()));
+      d.specifications
+        .filter((s) => !have.has(s.key.toLowerCase()))
+        .forEach((s) => {
+          this.addSpec();
+          this.specs.at(this.specs.length - 1).setValue(s);
+        });
+    }
+    this.form.markAsDirty();
+    this.toast.success('ai.seller.applied');
+  }
 
   ngOnInit(): void {
     this.categoriesApi

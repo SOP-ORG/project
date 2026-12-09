@@ -10,7 +10,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Product } from '../../../core/models';
 import { Catalog, CatalogService, matchesText } from '../../../core/services/catalog.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
-import { ItemCardComponent, ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
+import {
+  ItemCardComponent,
+  ItemCardPrice,
+} from '../../../shared/components/item-card/item-card.component';
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 
 type OfferFilter = 'all' | 'sale' | 'rent';
@@ -49,7 +52,11 @@ function displayPrice(p: Product): number {
       <div class="filters">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
           <mat-icon matPrefix>search</mat-icon>
-          <input matInput [placeholder]="'catalog.searchPlaceholder' | translate" [(ngModel)]="text" />
+          <input
+            matInput
+            [placeholder]="'catalog.searchPlaceholder' | translate"
+            [(ngModel)]="text"
+          />
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'catalog.category' | translate }}</mat-label>
@@ -68,7 +75,10 @@ function displayPrice(p: Product): number {
             }
           </mat-select>
         </mat-form-field>
-        <mat-button-toggle-group [(ngModel)]="offer" [attr.aria-label]="'catalog.offerType' | translate">
+        <mat-button-toggle-group
+          [(ngModel)]="offer"
+          [attr.aria-label]="'catalog.offerType' | translate"
+        >
           <mat-button-toggle value="all">{{ 'common.all' | translate }}</mat-button-toggle>
           <mat-button-toggle value="sale">{{ 'offer.sale' | translate }}</mat-button-toggle>
           <mat-button-toggle value="rent">{{ 'offer.rent' | translate }}</mat-button-toggle>
@@ -76,7 +86,9 @@ function displayPrice(p: Product): number {
       </div>
 
       @if (catalog()) {
-        <p class="muted result-count">{{ 'catalog.resultCount' | translate: { n: filtered().length } }}</p>
+        <p class="muted result-count">
+          {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
+        </p>
         <div class="grid">
           @for (p of visible(); track p.id) {
             <app-item-card
@@ -95,7 +107,9 @@ function displayPrice(p: Product): number {
         </div>
         @if (visible().length < filtered().length) {
           <div class="more">
-            <button mat-stroked-button (click)="limit.set(limit() + pageSize)">{{ 'common.loadMore' | translate }}</button>
+            <button mat-stroked-button (click)="limit.set(limit() + pageSize)">
+              {{ 'common.loadMore' | translate }}
+            </button>
           </div>
         }
       }
@@ -151,7 +165,8 @@ export class ProductListPage {
   protected pricesOf(p: Product): ItemCardPrice[] {
     const prices: ItemCardPrice[] = [];
     if (p.offerType !== 'rent' && p.salePrice) prices.push({ amount: p.salePrice });
-    if (p.offerType !== 'sale' && p.dailyPrice) prices.push({ amount: p.dailyPrice, unit: 'price.perDay' });
+    if (p.offerType !== 'sale' && p.dailyPrice)
+      prices.push({ amount: p.dailyPrice, unit: 'price.perDay' });
     return prices;
   }
 }

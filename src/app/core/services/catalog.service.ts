@@ -1,7 +1,12 @@
 import { inject, Injectable } from '@angular/core';
 import { forkJoin, map, Observable } from 'rxjs';
 import { Category, Product, ServiceItem, ServiceType, User } from '../models';
-import { CategoriesApiService, ProductsApiService, ServicesApiService, UsersApiService } from './api';
+import {
+  CategoriesApiService,
+  ProductsApiService,
+  ServicesApiService,
+  UsersApiService,
+} from './api';
 
 export interface Catalog<T> {
   items: T[];
@@ -22,9 +27,18 @@ export class CatalogService {
 
   /** الشركات والمزوّدون المعتمدون، مفهرسون بالمعرّف. */
   approvedOwners(): Observable<Map<string, User>> {
-    return this.usersApi.getAll({ status: 'Approved' }).pipe(
-      map((users) => new Map(users.filter((u) => u.role === 'Company' || u.role === 'ServiceProvider').map((u) => [u.id, u]))),
-    );
+    return this.usersApi
+      .getAll({ status: 'Approved' })
+      .pipe(
+        map(
+          (users) =>
+            new Map(
+              users
+                .filter((u) => u.role === 'Company' || u.role === 'ServiceProvider')
+                .map((u) => [u.id, u]),
+            ),
+        ),
+      );
   }
 
   products(): Observable<Catalog<Product>> {

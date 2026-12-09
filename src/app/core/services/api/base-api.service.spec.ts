@@ -22,7 +22,9 @@ describe('BaseApiService [ملحق §13]', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     api = TestBed.inject(ItemsApi);
     http = TestBed.inject(HttpTestingController);
   });
@@ -48,10 +50,12 @@ describe('BaseApiService [ملحق §13]', () => {
 
   it('getAll re-filters exactly', async () => {
     const result = firstValueFrom(api.getAll({ productId: '1' }));
-    http.expectOne((r) => r.url === 'https://api.test/items').flush([
-      { id: '1', productId: '1', name: 'a', qty: 1 },
-      { id: '2', productId: '10', name: 'b', qty: 1 },
-    ]);
+    http
+      .expectOne((r) => r.url === 'https://api.test/items')
+      .flush([
+        { id: '1', productId: '1', name: 'a', qty: 1 },
+        { id: '2', productId: '10', name: 'b', qty: 1 },
+      ]);
     expect((await result).map((i) => i.id)).toEqual(['1']);
   });
 

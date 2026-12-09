@@ -158,7 +158,7 @@ import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
     .replies {
       margin-block-start: 8px;
       padding-inline-start: 24px;
-      border-inline-start: 2px solid var(--mat-sys-outline-variant);
+      border-inline-start: 2px solid var(--border);
     }
     .reply {
       margin: 8px 0 0;

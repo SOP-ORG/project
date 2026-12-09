@@ -5,7 +5,10 @@
     <!-- 1. بيانات الحساب -->
     <mat-step [stepControl]="account" [label]="'auth.stepAccount' | translate">
       <form [formGroup]="account" class="tab">
-        <mat-button-toggle-group formControlName="role" [attr.aria-label]="'auth.accountType' | translate">
+        <mat-button-toggle-group
+          formControlName="role"
+          [attr.aria-label]="'auth.accountType' | translate"
+        >
           @for (r of roles; track r) {
             <mat-button-toggle [value]="r">{{ 'role.' + r | translate }}</mat-button-toggle>
           }
@@ -39,7 +42,12 @@
         <div class="two">
           <mat-form-field appearance="outline">
             <mat-label>{{ 'auth.password' | translate }}</mat-label>
-            <input matInput type="password" formControlName="password" autocomplete="new-password" />
+            <input
+              matInput
+              type="password"
+              formControlName="password"
+              autocomplete="new-password"
+            />
             @if (account.controls.password.invalid) {
               <mat-error>{{ 'validation.minLength' | translate: { n: 6 } }}</mat-error>
             }
@@ -97,8 +105,15 @@
             <input matInput type="url" dir="ltr" formControlName="website" />
           </mat-form-field>
           <div class="step-actions">
-            <button mat-button matStepperPrevious type="button">{{ 'common.back' | translate }}</button>
-            <button mat-flat-button matStepperNext type="button" (click)="business.markAllAsTouched()">
+            <button mat-button matStepperPrevious type="button">
+              {{ 'common.back' | translate }}
+            </button>
+            <button
+              mat-flat-button
+              matStepperNext
+              type="button"
+              (click)="business.markAllAsTouched()"
+            >
               {{ 'common.next' | translate }}
             </button>
           </div>
@@ -119,7 +134,9 @@
           <div class="status"><mat-spinner diameter="24" /> {{ 'auth.checking' | translate }}</div>
         }
         <div class="step-actions">
-          <button mat-button matStepperPrevious type="button">{{ 'common.back' | translate }}</button>
+          <button mat-button matStepperPrevious type="button">
+            {{ 'common.back' | translate }}
+          </button>
           <button mat-flat-button matStepperNext type="button" [disabled]="faceBusy()">
             {{ (faceToken() ? 'common.next' : 'auth.skipFace') | translate }}
           </button>
@@ -135,7 +152,9 @@
           <p class="muted">{{ 'auth.businessPendingNote' | translate }}</p>
         }
         <div class="step-actions">
-          <button mat-button matStepperPrevious type="button">{{ 'common.back' | translate }}</button>
+          <button mat-button matStepperPrevious type="button">
+            {{ 'common.back' | translate }}
+          </button>
           <button mat-flat-button type="button" [disabled]="saving()" (click)="submit()">
             {{ 'auth.createAccount' | translate }}
           </button>

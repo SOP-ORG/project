@@ -28,7 +28,9 @@ describe('payment deadline [ملحق §6.2]', () => {
   });
 
   it('refuses when less than one hour remains', () => {
-    expect(() => computePaymentDeadline(new Date('2026-06-01T10:30:00Z'), 24, now)).toThrow('NOT_ENOUGH_TIME');
+    expect(() => computePaymentDeadline(new Date('2026-06-01T10:30:00Z'), 24, now)).toThrow(
+      'NOT_ENOUGH_TIME',
+    );
   });
 
   it('orders have no start moment', () => {
@@ -40,8 +42,14 @@ describe('lazy transitions [ملحق §2]', () => {
   const now = new Date(2026, 5, 10, 12, 0);
 
   it('expires an overdue AwaitingPayment', () => {
-    const o = { status: 'AwaitingPayment', paymentDeadline: new Date(2026, 5, 10, 11).toISOString() } as Order;
-    expect(lazyTransitionFor('order', o, now)).toEqual({ status: 'Expired', cancelReason: 'paymentTimeout' });
+    const o = {
+      status: 'AwaitingPayment',
+      paymentDeadline: new Date(2026, 5, 10, 11).toISOString(),
+    } as Order;
+    expect(lazyTransitionFor('order', o, now)).toEqual({
+      status: 'Expired',
+      cancelReason: 'paymentTimeout',
+    });
   });
 
   it('expires a Pending order after 72 hours without a reply', () => {
@@ -57,7 +65,12 @@ describe('lazy transitions [ملحق §2]', () => {
   });
 
   it('auto-completes a booking 3 days after it ended, unless a change is unpaid', () => {
-    const b = { status: 'Confirmed', date: '2026-06-06', endTime: '20:00', changes: [] } as unknown as Booking;
+    const b = {
+      status: 'Confirmed',
+      date: '2026-06-06',
+      endTime: '20:00',
+      changes: [],
+    } as unknown as Booking;
     expect(lazyTransitionFor('booking', b, now)?.status).toBe('Completed');
     const unpaid = { ...b, changes: [{ paid: false }] } as unknown as Booking;
     expect(lazyTransitionFor('booking', unpaid, now)).toBeNull();
@@ -72,8 +85,26 @@ describe('lazy transitions [ملحق §2]', () => {
 describe('cart [الدليل §7]', () => {
   const pricing = { dailyPrice: 2, weeklyPrice: 10, deposit: 5, earlyReturnFeePercent: 20 };
   const items: CartItem[] = [
-    { key: 'a', kind: 'buy', productId: 'p1', companyId: 'c1', name: 'a', quantity: 2, unitPrice: 30, deliveryFee: 10 },
-    { key: 'b', kind: 'buy', productId: 'p2', companyId: 'c1', name: 'b', quantity: 1, unitPrice: 5, deliveryFee: 15 },
+    {
+      key: 'a',
+      kind: 'buy',
+      productId: 'p1',
+      companyId: 'c1',
+      name: 'a',
+      quantity: 2,
+      unitPrice: 30,
+      deliveryFee: 10,
+    },
+    {
+      key: 'b',
+      kind: 'buy',
+      productId: 'p2',
+      companyId: 'c1',
+      name: 'b',
+      quantity: 1,
+      unitPrice: 5,
+      deliveryFee: 15,
+    },
     {
       key: 'c',
       kind: 'rent',

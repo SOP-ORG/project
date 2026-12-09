@@ -68,7 +68,10 @@ export class FaceAuthService {
         return res.faces![0].face_token;
       }),
       switchMap((token) =>
-        this.post<AddFaceResponse>('faceset/addface', { outer_id: this.cfg.outerId, face_tokens: token }).pipe(
+        this.post<AddFaceResponse>('faceset/addface', {
+          outer_id: this.cfg.outerId,
+          face_tokens: token,
+        }).pipe(
           map((res) => {
             // Face++ يرجع 200 حتى لو لم يُضف الوجه، ويضع السبب في failure_detail.
             if (!res.face_added) {

@@ -9,7 +9,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ServiceItem, ServiceType } from '../../../core/models';
 import { Catalog, CatalogService, matchesText } from '../../../core/services/catalog.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
-import { ItemCardComponent, ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
+import {
+  ItemCardComponent,
+  ItemCardPrice,
+} from '../../../shared/components/item-card/item-card.component';
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 
 const PAGE_SIZE = 12;
@@ -51,7 +54,11 @@ export function priceUnitKey(s: ServiceItem): string {
       <div class="filters">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
           <mat-icon matPrefix>search</mat-icon>
-          <input matInput [placeholder]="'catalog.searchPlaceholder' | translate" [(ngModel)]="text" />
+          <input
+            matInput
+            [placeholder]="'catalog.searchPlaceholder' | translate"
+            [(ngModel)]="text"
+          />
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'catalog.category' | translate }}</mat-label>
@@ -71,7 +78,9 @@ export function priceUnitKey(s: ServiceItem): string {
       </div>
 
       @if (catalog()) {
-        <p class="muted result-count">{{ 'catalog.resultCount' | translate: { n: filtered().length } }}</p>
+        <p class="muted result-count">
+          {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
+        </p>
         <div class="grid">
           @for (s of visible(); track s.id) {
             <app-item-card
@@ -89,7 +98,9 @@ export function priceUnitKey(s: ServiceItem): string {
         </div>
         @if (visible().length < filtered().length) {
           <div class="more">
-            <button mat-stroked-button (click)="limit.set(limit() + pageSize)">{{ 'common.loadMore' | translate }}</button>
+            <button mat-stroked-button (click)="limit.set(limit() + pageSize)">
+              {{ 'common.loadMore' | translate }}
+            </button>
           </div>
         }
       }

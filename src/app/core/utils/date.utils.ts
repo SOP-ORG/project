@@ -8,6 +8,14 @@ export function toLocalDateString(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/**
+ * اليوم المحلي 'YYYY-MM-DD' لقيمة مخزّنة: إن كانت تاريخاً بلا وقت تُعاد كما هي،
+ * وإن كانت ISO كاملة تُحوَّل إلى يوم الجهاز (لا يوم UTC).
+ */
+export function localDayOf(value: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : toLocalDateString(new Date(value));
+}
+
 /** تاريخ اليوم 'YYYY-MM-DD' بتوقيت الجهاز. */
 export function todayLocal(now: Date = new Date()): string {
   return toLocalDateString(now);

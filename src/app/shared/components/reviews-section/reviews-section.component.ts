@@ -93,7 +93,7 @@ import { StarRatingComponent } from '../star-rating/star-rating.component';
     .bar {
       height: 8px;
       border-radius: 4px;
-      background: var(--mat-sys-surface-container-high);
+      background: var(--neutral-soft);
       overflow: hidden;
     }
     .bar span {
@@ -110,7 +110,7 @@ import { StarRatingComponent } from '../star-rating/star-rating.component';
     }
     .list li {
       padding-block-end: 12px;
-      border-block-end: 1px solid var(--mat-sys-outline-variant);
+      border-block-end: 1px solid var(--border);
     }
     .who {
       display: flex;

@@ -104,7 +104,45 @@
     "all": "All",
     "remove": "Remove",
     "loadMore": "Load more",
-    "empty": "Nothing here yet."
+    "search": "Search",
+    "empty": "Nothing here yet.",
+    "edit": "Edit"
+  },
+  "reports": {
+    "from": "From",
+    "to": "To",
+    "excel": "Excel",
+    "pdf": "PDF",
+    "revenue": "Revenue",
+    "revenueMonthly": "Monthly revenue",
+    "requestsByStatus": "Requests by status",
+    "topItems": "Most requested",
+    "topBusinesses": "Top businesses",
+    "qualityScore": "Quality score",
+    "totalRequests": "Total requests",
+    "pendingAction": "Awaiting your action",
+    "completed": "Completed",
+    "rating": "Rating",
+    "users": "Users",
+    "pendingBusinesses": "Businesses pending approval",
+    "noData": "Not enough data to show the report yet.",
+    "colItem": "Item",
+    "colCount": "Count",
+    "colStatus": "Status",
+    "colTotal": "Amount",
+    "colMonth": "Month",
+    "colBusiness": "Business",
+    "ratingHint": "Average rating {{avg}} from {{n}} reviews",
+    "bucket": {
+      "pending": "Pending",
+      "active": "Active",
+      "completed": "Completed",
+      "rejected": "Rejected",
+      "expired": "Expired",
+      "cancelled": "Cancelled"
+    },
+    "colKind": "Type",
+    "colDate": "Date"
   },
   "account": {
     "pendingTitle": "Your account is under review",
@@ -118,7 +156,8 @@
     "title": "Everything your event needs, in one place",
     "subtitle": "Buy or rent equipment, book venues, services and catering, then link them to your event and its budget.",
     "browseProducts": "Browse equipment",
-    "browseServices": "Browse services"
+    "browseServices": "Browse services",
+    "dashboardTitle": "Overview"
   },
   "notFound": {
     "title": "Page not found",
@@ -261,7 +300,8 @@
     "approved": "Account approved.",
     "suspended": "Account suspended, and its unpaid requests were cancelled.",
     "suspendTitle": "Suspend this account?",
-    "suspendMessage": "Its listings disappear from browsing and its unpaid requests are cancelled. Confirmed requests stay for you to follow up."
+    "suspendMessage": "Its listings disappear from browsing and its unpaid requests are cancelled. Confirmed requests stay for you to follow up.",
+    "review": "Review"
   },
   "catalog": {
     "productsTitle": "Equipment",
@@ -650,7 +690,19 @@
     "title": "Notifications",
     "unread": "{{n}} unread",
     "markAll": "Mark all as read",
-    "none": "No notifications."
+    "none": "No notifications.",
+    "noneUnread": "No unread notifications.",
+    "viewAll": "View all notifications",
+    "filter": "Filter notifications",
+    "all": "All",
+    "unreadOnly": "Unread",
+    "new": "New",
+    "showMore": "Show more",
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "earlier": "Earlier"
+    }
   },
   "chat": {
     "inbox": "Messages",
@@ -1095,5 +1147,308 @@
     "date": "Date",
     "guests": "Guests",
     "location": "Location (optional)"
+  },
+  "ai": {
+    "hub": {
+      "title": "AI tools",
+      "subtitle": "Tools that help you plan your event and pick what you need. Every suggestion uses real products and prices from the platform.",
+      "note": "The tools run on a local model (Ollama), so they may take a few seconds."
+    },
+    "tools": {
+      "designer": {
+        "title": "Event designer",
+        "desc": "Describe your event and get a layout and a needs list."
+      },
+      "roomScanner": {
+        "title": "Room scanner",
+        "desc": "Upload a photo of the venue to get suggested equipment spots."
+      },
+      "budget": {
+        "title": "Budget planner",
+        "desc": "Split your budget across items, with cheaper alternatives."
+      },
+      "visualSearch": {
+        "title": "Visual search",
+        "desc": "Upload a product photo to find similar products."
+      },
+      "rentOrBuy": {
+        "title": "Rent or buy?",
+        "desc": "Compare buying and renting for how long you need it."
+      },
+      "contract": {
+        "title": "Contract & quote analyzer",
+        "desc": "Extract terms and hidden costs from any contract or quote."
+      },
+      "analyzer": {
+        "title": "Event analyzer",
+        "desc": "Feasibility, risks and sustainability for your event."
+      }
+    },
+    "errors": {
+      "unavailable": "The AI service is unavailable. Make sure Ollama is running on this machine.",
+      "badResponse": "The model did not return a usable answer. Please try again.",
+      "failed": "The request could not be completed. Please try again."
+    },
+    "thinking": "Thinking...",
+    "cancel": "Cancel",
+    "retry": "Try again",
+    "assistant": {
+      "title": "Shopping assistant",
+      "welcome": "Hi! Tell me what your event needs, e.g. \"100 gold chairs to rent under 5 JOD a day\".",
+      "placeholder": "Type what you are looking for...",
+      "send": "Send",
+      "noMatch": "I couldn't find matching products. Try another description or a higher budget.",
+      "cancelled": "Request cancelled.",
+      "addToCart": "Add to cart",
+      "added": "\"{{name}}\" was added to the cart."
+    },
+    "chat": {
+      "analyze": "Analyze my message",
+      "analyzeHint": "AI reads your message and fills in the change request for you to review before sending.",
+      "filled": "AI filled in the change request from your message. Review it, then send.",
+      "noIntent": "No clear change request was found in the message. You can pick one manually."
+    },
+    "seller": {
+      "title": "Seller assistant",
+      "intro": "Enter the product name and short notes (color, material, size...), and I'll suggest a description, keywords, category, specifications and a price range.",
+      "notesPlaceholder": "e.g. gold metal chair, white fabric, for weddings, 45×45 cm",
+      "suggest": "Suggest",
+      "needName": "Enter the product name first.",
+      "apply": "Apply to the form",
+      "applied": "Suggestions applied. Review them before saving.",
+      "priceTitle": "Price range on the platform (from {{n}} products in the same category)",
+      "sale": "Sale",
+      "daily": "Daily rental",
+      "median": "median",
+      "noPrice": "Not enough similar products to suggest a price."
+    },
+    "room": {
+      "intro": "Upload a photo of the empty venue, and I'll suggest where the equipment goes, with real products from the platform for each piece.",
+      "upload": "Upload a venue photo",
+      "change": "Change photo",
+      "eventType": "Event type",
+      "analyze": "Analyze photo",
+      "analyzing": "Analyzing the photo... this may take a minute.",
+      "photoAlt": "Venue photo with suggested placements",
+      "nothing": "I couldn't suggest placements for this photo. Try a clearer photo of the space.",
+      "noProducts": "No matching products on the platform right now.",
+      "notImage": "The file is not a valid image."
+    },
+    "budget": {
+      "intro": "Enter your budget and number of guests, and I'll split it across the main items with the cheapest real products that fit each share.",
+      "total": "Budget (JOD)",
+      "notes": "Notes (optional)",
+      "plan": "Plan the budget",
+      "cheapest": "Cheapest possible",
+      "missing": "{{n}} item(s) with no product within their share",
+      "split": "Budget split",
+      "rent": "Rent",
+      "buy": "Buy",
+      "noFit": "No product on the platform fits this share. Try a higher budget or a smaller quantity.",
+      "disclaimer": "Prices are estimates: one-day rental, without delivery fees or deposits.",
+      "empty": "I couldn't suggest any items. Try another description.",
+      "fromEvent": "Plan with AI"
+    },
+    "designer": {
+      "intro": "Describe your event freely and we'll suggest a theme, colors, layout and a list of needs with real products from the platform.",
+      "describe": "Describe the event",
+      "placeholder": "e.g. an evening graduation party in a garden, simple and elegant",
+      "go": "Design",
+      "theme": "Theme and colors",
+      "layout": "Layout and tips",
+      "needs": "Suggested needs",
+      "toBudget": "Plan the budget"
+    },
+    "visual": {
+      "intro": "Upload a photo of an item you like and we'll find similar products on the platform. The photo is not saved.",
+      "upload": "Choose a photo",
+      "seen": "What we see in the photo",
+      "results": "Similar products ({{n}})"
+    },
+    "rentOrBuy": {
+      "intro": "Compare the cost of buying with renting based on how often you use it. Numbers are computed exactly from the product's prices.",
+      "product": "Product",
+      "quantity": "Quantity",
+      "usesPerYear": "Uses per year",
+      "daysPerUse": "Days per use",
+      "years": "Years",
+      "buy": "Buy",
+      "rent": "Rent",
+      "notForSale": "Not for sale.",
+      "notForRent": "Not for rent.",
+      "depositNote": "The deposit is not counted because it is refunded.",
+      "verdict": {
+        "buy": "Buying is cheaper for you.",
+        "rent": "Renting is cheaper for you.",
+        "equal": "The cost is about the same."
+      },
+      "breakEven": "Buying pays off after {{n}} uses.",
+      "explain": "Explain",
+      "open": "Product page"
+    },
+    "contract": {
+      "intro": "Paste the text of a contract or quote, and we'll extract the items, hidden costs and risks, and check the total. The text is not saved.",
+      "placeholder": "Paste the text here…",
+      "go": "Analyze",
+      "summary": "Summary",
+      "lines": "Items and amounts",
+      "sum": "Sum of items",
+      "stated": "Stated total",
+      "noTotal": "No total is stated in the text.",
+      "totalOk": "The items add up to the stated total.",
+      "totalMismatch": "Note: the stated total differs from the sum of items by {{diff}}.",
+      "hiddenCosts": "Costs that may be added",
+      "risks": "Terms to watch",
+      "missing": "What the contract is missing",
+      "cancellation": "Cancellation and refund",
+      "disclaimer": "Automated analysis to help you, not legal advice."
+    },
+    "analyzer": {
+      "intro": "Pick an event and we'll rate its readiness and risks and suggest next steps and sustainability ideas.",
+      "noEvents": "You have no events yet.",
+      "toEvents": "My events",
+      "event": "Event",
+      "go": "Analyze",
+      "facts": "The numbers",
+      "daysLeft": "Days left: {{n}}",
+      "perGuest": "Budget per guest",
+      "tasks": "Tasks: {{done}} of {{total}}",
+      "requirements": "Requirements covered: {{done}} of {{total}}",
+      "feasibility": "Readiness",
+      "level": {
+        "good": "Good",
+        "risky": "Some risks",
+        "critical": "Critical"
+      },
+      "risks": "Risks",
+      "suggestions": "Suggested steps",
+      "sustainability": "Sustainability",
+      "openEvent": "Open event"
+    }
+  },
+  "biz": {
+    "coveredAreas": "Areas served",
+    "gallery": "Portfolio",
+    "products": "Equipment",
+    "services": "Services",
+    "noItems": "Nothing is listed right now.",
+    "notFound": "We couldn't find this account, or it isn't available right now."
+  },
+  "search": {
+    "title": "Search results for \"{{q}}\"",
+    "empty": "Type what you're looking for in the search bar at the top of the page.",
+    "count": "{{n}} results",
+    "more": "See all with filters"
+  },
+  "about": {
+    "title": "About us",
+    "lead": "Smart Events Platform brings everything your event needs into one place: equipment to buy or rent, services, venues and catering from approved companies and providers, plus AI planning tools.",
+    "customers": {
+      "title": "For customers",
+      "text": "Plan your event, compare offers, request quotes, and track the budget and tasks in one place."
+    },
+    "companies": {
+      "title": "For equipment companies",
+      "text": "List equipment for sale and rent, and manage inventory, orders, rentals and reports."
+    },
+    "providers": {
+      "title": "For service providers",
+      "text": "Receive bookings, manage availability and changes, and talk to customers directly."
+    },
+    "ai": {
+      "title": "Local AI",
+      "text": "A shopping assistant, budget planner, venue scanner and seller assistant, running on your machine through Ollama."
+    },
+    "browse": "Browse equipment"
+  },
+  "contact": {
+    "title": "Contact us",
+    "lead": "Have a question or a suggestion? Write to us and we'll get back to you.",
+    "name": "Name",
+    "subject": "Subject",
+    "message": "Message",
+    "send": "Send by email",
+    "hint": "Your email app will open with a ready message to {{email}}."
+  },
+  "me": {
+    "hello": "Hello {{name}}",
+    "profile": "Profile",
+    "addresses": "Addresses",
+    "wishlist": "Wishlist",
+    "orders": "Orders",
+    "rentals": "Rentals",
+    "bookings": "Bookings",
+    "messages": "Messages",
+    "notifications": "Notifications",
+    "fullName": "Full name",
+    "phone": "Phone number",
+    "phoneInvalid": "Enter a valid phone number.",
+    "avatar": "Profile photo",
+    "saved": "Changes saved.",
+    "city": "City",
+    "noAddresses": "No saved addresses yet.",
+    "deleteAddress": "Delete address",
+    "deleteAddressMsg": "Delete the address \"{{label}}\"?",
+    "noWishlist": "You haven't added anything to your wishlist yet.",
+    "wishlistAdd": "Add to wishlist",
+    "wishlistRemove": "Remove from wishlist",
+    "wishlistAdded": "Added to your wishlist.",
+    "wishlistRemoved": "Removed from your wishlist."
+  },
+  "bizProfile": {
+    "title": "Business profile",
+    "viewPublic": "View public page",
+    "business": "Business details",
+    "name": "Business name",
+    "location": "Full address",
+    "website": "Website (optional)",
+    "websiteInvalid": "Enter a valid link.",
+    "description": "About the business",
+    "images": "Images",
+    "logo": "Logo",
+    "cover": "Cover image",
+    "contact": "Contact person"
+  },
+  "calendar": {
+    "title": "Availability calendar",
+    "confirmed": "Booked",
+    "tentative": "Awaiting your reply",
+    "hint": "Click any event to open the requests page. Rejected, expired and completed requests are not shown."
+  },
+  "moderation": {
+    "reviews": "Reviews",
+    "comments": "Comments",
+    "reply": "reply",
+    "deleteTitle": "Delete this content?",
+    "deleteReviewMsg": "The review will be deleted permanently and the average rating recalculated.",
+    "deleteCommentMsg": "The comment and all its replies will be deleted permanently.",
+    "deleted": "Deleted.",
+    "target": {
+      "product": "Product",
+      "service": "Service",
+      "package": "Package",
+      "business": "Business"
+    }
+  },
+  "categoriesAdmin": {
+    "kind": {
+      "product": "Products",
+      "service": "Services",
+      "venue": "Venues",
+      "catering": "Catering"
+    },
+    "nameAr": "Arabic name",
+    "nameEn": "English name",
+    "appliesTo": "Applies to",
+    "icon": "Icon (Material)",
+    "add": "Add category",
+    "used": "Used by {{n}} items",
+    "deleteTitle": "Delete this category?",
+    "deleteMsg": "The category \"{{name}}\" will be deleted permanently."
+  },
+  "adminLists": {
+    "offer": "Offer",
+    "stock": "In stock",
+    "customer": "Customer"
   }
 }

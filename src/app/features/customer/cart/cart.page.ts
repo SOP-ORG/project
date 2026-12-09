@@ -13,7 +13,16 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 /** السلة (شراء + تأجير) مجمّعة حسب الشركة. [الدليل: صفحة 30] */
 @Component({
   selector: 'app-cart-page',
-  imports: [RouterLink, MatButtonModule, MatIconModule, TranslatePipe, MoneyPipe, LocalDatePipe, ImageFallbackDirective, EmptyStateComponent],
+  imports: [
+    RouterLink,
+    MatButtonModule,
+    MatIconModule,
+    TranslatePipe,
+    MoneyPipe,
+    LocalDatePipe,
+    ImageFallbackDirective,
+    EmptyStateComponent,
+  ],
   template: `
     <section class="container page">
       <h1>{{ 'cart.title' | translate }}</h1>
@@ -32,31 +41,49 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
                 </h2>
                 @for (i of [...g.buy, ...g.rent]; track i.key) {
                   <article class="line">
-                    <img appImageFallback [src]="i.image || 'images/placeholder.svg'" [alt]="i.name" />
+                    <img
+                      appImageFallback
+                      [src]="i.image || 'images/placeholder.svg'"
+                      [alt]="i.name"
+                    />
                     <div>
                       <h3>{{ i.name }}</h3>
                       @if (i.kind === 'rent') {
                         <p class="muted">
-                          {{ 'offer.rent' | translate }} · {{ i.startDate | localDate }} ← {{ i.endDate | localDate }}
-                          ({{ 'cost.days' | translate: { n: days(i) } }})
+                          {{ 'offer.rent' | translate }} · {{ i.startDate | localDate }} ←
+                          {{ i.endDate | localDate }} ({{
+                            'cost.days' | translate: { n: days(i) }
+                          }})
                         </p>
                         <p class="muted">{{ 'cart.rentIncludes' | translate }}</p>
                       } @else {
-                        <p class="muted">{{ 'offer.sale' | translate }} · {{ i.unitPrice | money }}</p>
+                        <p class="muted">
+                          {{ 'offer.sale' | translate }} · {{ i.unitPrice | money }}
+                        </p>
                       }
                     </div>
                     <div class="line-end">
                       <span class="qty">
-                        <button mat-icon-button (click)="cart.setQuantity(i.key, i.quantity - 1)" [attr.aria-label]="'cart.decrease' | translate">
+                        <button
+                          mat-icon-button
+                          (click)="cart.setQuantity(i.key, i.quantity - 1)"
+                          [attr.aria-label]="'cart.decrease' | translate"
+                        >
                           <mat-icon>remove</mat-icon>
                         </button>
                         <span>{{ i.quantity }}</span>
-                        <button mat-icon-button (click)="cart.setQuantity(i.key, i.quantity + 1)" [attr.aria-label]="'cart.increase' | translate">
+                        <button
+                          mat-icon-button
+                          (click)="cart.setQuantity(i.key, i.quantity + 1)"
+                          [attr.aria-label]="'cart.increase' | translate"
+                        >
                           <mat-icon>add</mat-icon>
                         </button>
                       </span>
                       <span class="amount">{{ total(i) | money }}</span>
-                      <button mat-button class="error" (click)="cart.remove(i.key)">{{ 'common.remove' | translate }}</button>
+                      <button mat-button class="error" (click)="cart.remove(i.key)">
+                        {{ 'common.remove' | translate }}
+                      </button>
                     </div>
                   </article>
                 }
@@ -73,7 +100,9 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
             <h2>{{ 'cost.summary' | translate }}</h2>
             <p class="amount">{{ 'cost.total' | translate }}: {{ cart.total() | money }}</p>
             <p class="muted note">{{ 'cart.splitNote' | translate }}</p>
-            <a mat-flat-button class="full" routerLink="/checkout">{{ 'cart.checkout' | translate }}</a>
+            <a mat-flat-button class="full" routerLink="/checkout">{{
+              'cart.checkout' | translate
+            }}</a>
           </aside>
         </div>
       }

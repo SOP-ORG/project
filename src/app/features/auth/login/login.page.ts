@@ -52,12 +52,19 @@ import { authErrorKey } from '../auth-errors';
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'auth.password' | translate }}</mat-label>
-              <input matInput type="password" formControlName="password" autocomplete="current-password" />
+              <input
+                matInput
+                type="password"
+                formControlName="password"
+                autocomplete="current-password"
+              />
               @if (form.controls.password.invalid && form.controls.password.touched) {
                 <mat-error>{{ 'validation.required' | translate }}</mat-error>
               }
             </mat-form-field>
-            <button mat-flat-button type="submit" [disabled]="busy()">{{ 'nav.login' | translate }}</button>
+            <button mat-flat-button type="submit" [disabled]="busy()">
+              {{ 'nav.login' | translate }}
+            </button>
           </form>
         </mat-tab>
       </mat-tab-group>

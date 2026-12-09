@@ -82,7 +82,7 @@ interface Draft {
   styles: `
     .target {
       padding-block: 12px;
-      border-block-end: 1px solid var(--mat-sys-outline-variant);
+      border-block-end: 1px solid var(--border);
       display: grid;
       gap: 8px;
       justify-items: start;

@@ -130,7 +130,7 @@ scripts/seed.mjs   البيانات التجريبية
 4. **التواريخ**: `todayLocal()`، `addDays()`، `daysInclusive()`... من `date.utils.ts`. ممنوع `toISOString().slice(0,10)` (يعطي يوم UTC).
 5. **المال**: `roundMoney()` و `sumMoney()` و `allocateProportionally()` (فرق التقريب على آخر حصة) عند الحساب، و `| money` عند العرض.
 6. **النصوص**: كل نص مرئي مفتاح ترجمة في **الملفين معاً**. انتبه لأسماء المعاملات: `validation.minLength` يأخذ `{n}`، و `validation.futureDate` يأخذ `{min}`.
-7. **الألوان**: متغيرات `_themes.scss` فقط (`--bg`, `--surface`, `--text`, `--muted`, `--border`, `--primary`, `--success`, `--danger`, `--info`, `--warning` ونسخها `-soft`, `--radius`). لا ألوان مباشرة ولا `--mat-sys-*`. الاتجاه بخصائص منطقية (`margin-inline-start`, `text-align: start`).
+7. **الألوان**: متغيرات `_themes.scss` فقط (`--bg`, `--surface`, `--text`, `--muted`, `--border`, `--primary`, `--success`, `--danger`, `--info`, `--warning` ونسخها `-soft` (ومنها `--primary-soft`), `--radius`). لا ألوان مباشرة ولا `--mat-sys-*`. الاتجاه بخصائص منطقية (`margin-inline-start`, `text-align: start`).
 8. **الطلبات الصامتة** (Polling، قراءات الخلفية، صفحات تعرض "غير موجود" بنفسها): مرّر `{ context: silentContext() }` حتى لا يظهر Toast الخطأ العام.
 9. **الصفحات غير المبنية** تظهر بـ `soon('path', رقم)`. عند بنائها استبدل السطر بالمسار الحقيقي.
 10. **نماذج الإدخال الطويلة** تطبّق `HasUnsavedChanges` ويُضاف `canDeactivate: [unsavedChangesGuard]` على مسارها.

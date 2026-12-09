@@ -15,9 +15,11 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { priceUnitKey, SERVICE_BASE } from './service-list.page';
 
 /** تفاصيل الخدمة أو القاعة أو التموين. [الدليل: 17، 21، 24] التقييمات: المرحلة 3. */
+import { WishlistButtonComponent } from '../../../shared/components/wishlist-button/wishlist-button.component';
 @Component({
   selector: 'app-service-details-page',
   imports: [
+    WishlistButtonComponent,
     RouterLink,
     MatButtonModule,
     MatIconModule,
@@ -97,7 +99,9 @@ import { priceUnitKey, SERVICE_BASE } from './service-list.page';
           </div>
 
           <div class="info">
-            <h1>{{ s.name }}</h1>
+            <h1 class="with-heart">
+              {{ s.name }}<app-wishlist-button itemType="service" [itemId]="s.id" />
+            </h1>
             <p>
               <a class="owner-link" [routerLink]="['/businesses', s.providerId]">{{
                 ownerName()

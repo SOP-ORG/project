@@ -123,7 +123,7 @@ const PAGE = 20;
   styles: `
     .search {
       width: 100%;
-      margin-bottom: 12px;
+      margin-bottom: var(--space-3);
     }
     .more {
       justify-self: center;

@@ -30,18 +30,18 @@ import { TranslatePipe } from '@ngx-translate/core';
   `,
   styles: `
     .lead {
-      font-size: 1.1rem;
+      font-size: var(--fs-lg);
       color: var(--muted);
       max-width: 70ch;
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 16px;
-      margin: 24px 0;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+      gap: var(--space-4);
+      margin: var(--space-6) 0;
     }
     article {
-      padding: 18px;
+      padding: var(--space-5);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--surface);
@@ -50,8 +50,8 @@ import { TranslatePipe } from '@ngx-translate/core';
       color: var(--primary);
     }
     h2 {
-      font-size: 1.1rem;
-      margin: 8px 0 4px;
+      font-size: var(--fs-lg);
+      margin: var(--space-2) 0 var(--space-1);
     }
     article p {
       margin: 0;
@@ -60,7 +60,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     .cta {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: var(--space-3);
     }
   `,
 })

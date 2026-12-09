@@ -39,7 +39,7 @@ import { MoneyPipe } from '../../pipes/money.pipe';
     .muted {
       margin: 0.25rem 0 0;
       color: var(--muted);
-      font-size: 0.875rem;
+      font-size: var(--fs-sm);
     }
   `,
 })

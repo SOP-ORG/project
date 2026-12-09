@@ -1,0 +1,219 @@
+// الفوتر: سطح زجاجي ممتد بحافة علوية متدرجة، وشريط دعوة بارز، ثم أعمدة الروابط.
+.footer {
+  position: relative;
+  margin-block-start: var(--space-16);
+  padding-block: var(--space-10) var(--space-5);
+  background: var(--surface);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  border-block-start: 1px solid var(--border);
+  box-shadow: var(--highlight);
+  font-size: var(--fs-sm);
+}
+
+// خط برتقالي رفيع يتلاشى نحو الطرفين
+.footer::before {
+  content: '';
+  position: absolute;
+  inset: -1px 10% auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+}
+
+// ===== شريط الدعوة =====
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+  margin-block: calc(-1 * var(--space-16)) var(--space-10);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(
+      120% 140% at 100% 0%,
+      color-mix(in srgb, var(--accent) 16%, transparent),
+      transparent 60%
+    ),
+    var(--surface-strong);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow: var(--highlight), var(--shadow-lg);
+}
+.cta-icon,
+.logo {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--accent-grad);
+  color: var(--on-accent);
+  box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.cta-icon {
+  width: 52px;
+  height: 52px;
+}
+.cta-text {
+  flex: 1 1 280px;
+}
+.cta h2 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-lg);
+}
+.cta p {
+  margin: 0;
+  color: var(--muted);
+}
+.cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+// ===== الأعمدة =====
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  gap: var(--space-8) var(--space-6);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  text-decoration: none;
+}
+.logo {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+}
+.about p {
+  max-width: 34ch;
+  margin: var(--space-3) 0 var(--space-4);
+  color: var(--muted);
+}
+.trust {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.trust li,
+.mail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.trust mat-icon {
+  color: var(--success);
+}
+mat-icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+.cta-icon mat-icon {
+  width: 26px;
+  height: 26px;
+  font-size: 26px;
+}
+
+h3 {
+  margin: 0 0 var(--space-3);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+nav a {
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+nav a:hover {
+  color: var(--accent-strong);
+}
+.mail {
+  margin-block-start: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+// ===== الشريط السفلي =====
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-start: var(--space-8);
+  padding-block-start: var(--space-4);
+  // مساحة لزر المساعد العائم أسفل الطرف حتى لا يغطي زر «إلى الأعلى»
+  padding-inline-end: 76px;
+  border-block-start: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.bottom p {
+  margin: 0;
+}
+.top {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 32px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-strong);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.top:hover {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+// الأجهزة اللوحية: الهوية بعرض السطر، والروابط في ثلاثة أعمدة
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .about {
+    grid-column: 1 / -1;
+  }
+}
+
+// الهواتف: عمودان، وشريط الدعوة بأزرار بعرض كامل
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6) var(--space-4);
+  }
+  nav:last-child {
+    grid-column: 1 / -1;
+  }
+  .cta {
+    padding: var(--space-4);
+  }
+  .cta-actions,
+  .cta-actions a {
+    flex: 1 1 100%;
+  }
+  .bottom {
+    justify-content: center;
+    text-align: center;
+  }
+}

@@ -23,17 +23,25 @@ import { MatIconModule } from '@angular/material/icon';
     .stat {
       display: flex;
       align-items: center;
-      gap: 14px;
-      padding: 18px;
+      gap: var(--space-4);
+      padding: var(--card-pad);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--surface);
+      backdrop-filter: var(--glass);
+      -webkit-backdrop-filter: var(--glass);
+      box-shadow: var(--highlight), var(--shadow);
     }
+    /* أيقونة داخل مربع ملوّن شفاف بلون البطاقة (لمسة حيوية) */
     .icon {
-      width: 40px;
-      height: 40px;
-      font-size: 34px;
+      width: 44px;
+      height: 44px;
+      padding: 10px;
+      box-sizing: border-box;
+      font-size: 24px;
       flex-shrink: 0;
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, currentColor 14%, transparent);
     }
     .body {
       display: grid;
@@ -41,17 +49,18 @@ import { MatIconModule } from '@angular/material/icon';
       min-width: 0;
     }
     .value {
-      font-size: 1.6rem;
+      /* الرقم يتناسب مع عرض البطاقة (container query) */
+      font-size: clamp(1.25rem, 0.7rem + 6cqi, 1.875rem);
       font-weight: 700;
       line-height: 1.1;
     }
     .label {
       color: var(--muted);
-      font-size: 0.9rem;
+      font-size: var(--fs-md);
     }
     .hint {
       color: var(--muted);
-      font-size: 0.78rem;
+      font-size: var(--fs-xs);
     }
   `,
 })

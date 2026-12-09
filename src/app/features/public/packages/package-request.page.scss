@@ -1,37 +1,37 @@
 .page {
   max-width: 1040px;
-  padding-block: 32px 64px;
+  padding-block: var(--space-8) var(--space-16);
 }
 
 .back {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-block-end: 12px;
+  gap: var(--space-1);
+  margin-block-end: var(--space-3);
 }
 
 h1 {
-  margin: 0 0 24px;
-  font-size: 1.6rem;
+  margin: 0 0 var(--space-6);
+  font-size: var(--fs-3xl);
 }
 
 h2 {
-  margin: 16px 0 8px;
-  font-size: 1.05rem;
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--fs-lg);
 }
 
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 32px;
+  gap: var(--space-8);
   align-items: start;
 }
 
 .grid,
 .address-form {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 4px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: var(--space-1) var(--space-4);
 }
 
 .full {
@@ -42,28 +42,28 @@ h2 {
 .addresses {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-block-end: 8px;
+  gap: var(--space-1);
+  margin-block-end: var(--space-2);
 }
 
 .error {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: var(--danger);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .small {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .send {
-  margin-block: 24px 8px;
+  margin-block: var(--space-6) var(--space-2);
 }
 
 .summary {
   position: sticky;
   top: 88px;
-  padding: 20px;
+  padding: var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
@@ -83,24 +83,24 @@ h2 {
 .total {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding-block: 6px;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
 }
 
 .summary s {
-  margin-inline-end: 6px;
-  font-size: 0.85rem;
+  margin-inline-end: var(--space-2);
+  font-size: var(--fs-sm);
 }
 
 .total {
-  margin: 8px 0 0;
-  padding-block-start: 12px;
+  margin: var(--space-2) 0 0;
+  padding-block-start: var(--space-3);
   border-block-start: 1px solid var(--border);
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
 }
 
 .save {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--success, var(--primary));
   font-weight: 600;
 }

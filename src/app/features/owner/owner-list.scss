@@ -5,13 +5,13 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-block-end: 20px;
+  gap: var(--space-3);
+  margin-block-end: var(--space-5);
 }
 
 h2 {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: var(--fs-xl);
 }
 
 .count {
@@ -19,24 +19,27 @@ h2 {
   place-items: center;
   min-width: 20px;
   height: 20px;
-  margin-inline-start: 6px;
-  padding-inline: 6px;
+  margin-inline-start: var(--space-2);
+  padding-inline: var(--space-2);
   border-radius: 999px;
   background: var(--primary);
   color: var(--on-primary);
-  font-size: 0.75rem;
+  font-size: var(--fs-2xs);
 }
 
 .card {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
-  margin-block-end: 12px;
+  gap: var(--space-4);
+  padding: var(--card-pad);
+  margin-block-end: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--surface);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow: var(--highlight), var(--shadow);
 }
 
 .info {
@@ -45,12 +48,12 @@ h2 {
 }
 
 h3 {
-  margin: 0 0 4px;
-  font-size: 1.05rem;
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-lg);
 }
 
 .info p {
-  margin: 4px 0;
+  margin: var(--space-1) 0;
 }
 
 .desc {
@@ -58,7 +61,7 @@ h3 {
 }
 
 .small {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .side {
@@ -66,14 +69,14 @@ h3 {
   flex-direction: column;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .danger {
@@ -82,7 +85,7 @@ h3 {
 
 .amount {
   font-weight: 700;
-  font-size: 1.05rem;
+  font-size: var(--fs-lg);
 }
 
 @media (max-width: 600px) {
@@ -97,18 +100,18 @@ h3 {
 // عند استخدام القائمة نفسها في صفحات العميل (داخل PublicLayout).
 .page {
   max-width: 1040px;
-  padding-block: 32px 64px;
+  padding-block: var(--space-8) var(--space-16);
 }
 
 h1 {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: var(--fs-3xl);
 }
 
 // شارة «جزء من باقة» في قوائم الطلبات. [ملحق §9]
 .bundle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--primary);
 }

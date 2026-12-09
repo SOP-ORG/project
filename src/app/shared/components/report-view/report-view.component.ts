@@ -72,14 +72,14 @@ import type { ChartType } from 'chart.js';
   styles: `
     .report {
       display: grid;
-      gap: 20px;
+      gap: var(--space-5);
     }
     .bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: var(--space-3);
     }
     h2 {
       margin: 0;
@@ -88,7 +88,7 @@ import type { ChartType } from 'chart.js';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .date {
       width: 150px;

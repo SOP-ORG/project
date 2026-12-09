@@ -102,7 +102,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .card {
       align-items: center;
@@ -120,8 +120,8 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
       min-width: 0;
     }
     h3 {
-      margin: 0 0 4px;
-      font-size: 1rem;
+      margin: 0 0 var(--space-1);
+      font-size: var(--fs-base);
     }
     h3 a {
       color: inherit;
@@ -130,13 +130,13 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
       margin: 0;
     }
     .small {
-      font-size: 0.8rem;
+      font-size: var(--fs-xs);
     }
     .actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 4px;
+      gap: var(--space-1);
     }
     @media (max-width: 640px) {
       .card {

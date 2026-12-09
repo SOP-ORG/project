@@ -23,24 +23,27 @@ import { TranslatePipe } from '@ngx-translate/core';
     .hero {
       padding-block: 80px;
       background: var(--surface);
+      backdrop-filter: var(--glass);
+      -webkit-backdrop-filter: var(--glass);
+      box-shadow: var(--highlight), var(--shadow);
       border-block-end: 1px solid var(--border);
     }
     h1 {
       max-width: 720px;
-      margin: 0 0 16px;
+      margin: 0 0 var(--space-4);
       font-size: clamp(1.8rem, 4vw, 2.6rem);
       line-height: 1.25;
     }
     p {
       max-width: 640px;
-      font-size: 1.1rem;
+      font-size: var(--fs-lg);
       line-height: 1.7;
     }
     .actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
-      margin-block-start: 24px;
+      gap: var(--space-3);
+      margin-block-start: var(--space-6);
     }
   `,
 })

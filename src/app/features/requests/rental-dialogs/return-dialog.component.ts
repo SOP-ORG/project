@@ -115,13 +115,13 @@ import { RentalDialogData } from './delivery-dialog.component';
       width: 100%;
     }
     h3 {
-      margin: 16px 0 8px;
-      font-size: 15px;
+      margin: var(--space-4) 0 var(--space-2);
+      font-size: var(--fs-md);
     }
     .grades {
       display: grid;
-      gap: 4px;
-      margin-block-end: 8px;
+      gap: var(--space-1);
+      margin-block-end: var(--space-2);
     }
   `,
 })

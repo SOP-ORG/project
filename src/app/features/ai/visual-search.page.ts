@@ -7,7 +7,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Product } from '../../core/models';
 import { aiErrorKey, stripDataUrl } from '../../core/services/ai.service';
-import { AiFeaturesService } from '../../core/services/ai-features.service';
+import { AiToolsService } from '../../core/services/ai-tools.service';
 import { Catalog, CatalogService } from '../../core/services/catalog.service';
 import { rankProducts, ShoppingIntent } from '../../core/utils/ai-shopping.utils';
 import {
@@ -105,13 +105,13 @@ import { loadAndDownscale } from './image-load';
     }
     .items {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+      gap: var(--space-4);
     }
   `,
 })
 export class VisualSearchPage {
-  private readonly ai = inject(AiFeaturesService);
+  private readonly ai = inject(AiToolsService);
   private readonly catalogService = inject(CatalogService);
 
   protected readonly image = signal<string | null>(null);

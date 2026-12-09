@@ -180,7 +180,25 @@
   "footer": {
     "rights": "Training project. All rights reserved.",
     "explore": "Explore",
-    "company": "Platform"
+    "company": "Platform",
+    "plan": "Plan your event",
+    "requestQuote": "Request a quote",
+    "search": "Search the platform",
+    "backToTop": "Back to top",
+    "trust": {
+      "verified": "Approved companies and providers",
+      "secure": "Secure payment via PayPal",
+      "tracking": "Live delivery tracking"
+    },
+    "join": {
+      "title": "Own an equipment or event services business?",
+      "text": "Join as a partner to list your products and services and receive orders and bookings in one place."
+    },
+    "planCta": {
+      "title": "Ready for your next event?",
+      "text": "Create an event, set your needs and budget, and request quotes from providers.",
+      "start": "Create an event"
+    }
   },
   "errors": {
     "network": "Couldn't reach the server. Check your connection and try again.",
@@ -361,7 +379,8 @@
     "maxGuests": "Max capacity",
     "minOrder": "Minimum guests",
     "coveredAreas": "Areas served",
-    "bookingTerms": "Booking terms"
+    "bookingTerms": "Booking terms",
+    "clearFilters": "Clear filters"
   },
   "offer": {
     "sale": "Buy",
@@ -827,7 +846,12 @@
     "comment": "Your opinion (optional)",
     "submit": "Submit review",
     "thanks": "Thanks, review saved.",
-    "rate": "Review"
+    "rate": "Review",
+    "all": "All",
+    "verified": "Completed order",
+    "outOf": "out of 5",
+    "filterBy": "Show {{n}}-star reviews",
+    "noneForFilter": "No reviews with this star rating."
   },
   "comments": {
     "title": "Comments",
@@ -838,7 +862,8 @@
     "none": "No comments yet. Be the first.",
     "loginToComment": "Log in to comment",
     "unavailable": "Comments are unavailable right now.",
-    "failed": "Could not save the comment."
+    "failed": "Could not save the comment.",
+    "beFirst": "Share your question or opinion with others."
   },
   "listing": {
     "productsTitle": "My products",
@@ -1117,7 +1142,10 @@
     "myRating": "My rating",
     "myReviews": "My reviews",
     "noReviews": "You have not reviewed any linked request yet.",
-    "noComment": "No comment."
+    "noComment": "No comment.",
+    "budgetPlan": "Suggested budget split",
+    "budgetPlanHint": "Suggested by the AI budget planner. You can re-plan and save a new split at any time.",
+    "budgetPlanCleared": "Split deleted."
   },
   "rfq": {
     "myTitle": "Price requests",
@@ -1297,7 +1325,10 @@
       "photoAlt": "Venue photo with suggested placements",
       "nothing": "I couldn't suggest placements for this photo. Try a clearer photo of the space.",
       "noProducts": "No matching products on the platform right now.",
-      "notImage": "The file is not a valid image."
+      "notImage": "The file is not a valid image.",
+      "compare": "Before and after",
+      "before": "Before",
+      "after": "After"
     },
     "budget": {
       "intro": "Enter your budget and number of guests, and I'll split it across the main items with the cheapest real products that fit each share.",
@@ -1312,7 +1343,12 @@
       "noFit": "No product on the platform fits this share. Try a higher budget or a smaller quantity.",
       "disclaimer": "Prices are estimates: one-day rental, without delivery fees or deposits.",
       "empty": "I couldn't suggest any items. Try another description.",
-      "fromEvent": "Plan with AI"
+      "fromEvent": "Plan with AI",
+      "saveTitle": "Save the split to your event",
+      "saveHint": "It appears in the event's Budget tab and replaces any previous split.",
+      "save": "Save to event",
+      "saved": "Budget split saved to the event.",
+      "openEvent": "View in event"
     },
     "designer": {
       "intro": "Describe your event freely and we'll suggest a theme, colors, layout and a list of needs with real products from the platform.",
@@ -1322,7 +1358,24 @@
       "theme": "Theme and colors",
       "layout": "Layout and tips",
       "needs": "Suggested needs",
-      "toBudget": "Plan the budget"
+      "toBudget": "Plan the budget",
+      "photo": "Venue photo (optional)",
+      "floorPlan": "Floor plan",
+      "floorHint": "Enter the room size in meters, and we'll draw the suggested zones and place round tables (8 seats) with safe aisles.",
+      "width": "Width (m)",
+      "length": "Length (m)",
+      "enterDims": "Enter width and length (4 to 200 meters) to draw the plan.",
+      "entrance": "Entrance",
+      "fits": "The plan fits {{tables}} tables ({{seats}} seats) for {{guests}} guests.",
+      "tooSmall": "The space fits only {{tables}} tables ({{seats}} seats) for {{guests}} guests. Enlarge the seating zone or choose a bigger venue.",
+      "eventDate": "Event date",
+      "dateHint": "Needed to add rental products to the cart (for the event day).",
+      "addToCart": "Add to cart",
+      "inCart": "In cart",
+      "toCart": "Go to cart",
+      "needDate": "Set the event date (tomorrow or later) to add a rental product.",
+      "notAvailable": "This product is not available to buy or rent right now.",
+      "addedPartial": "Added only {{n}} of {{want}} (currently available)."
     },
     "visual": {
       "intro": "Upload a photo of an item you like and we'll find similar products on the platform. The photo is not saved.",
@@ -1366,7 +1419,10 @@
       "risks": "Terms to watch",
       "missing": "What the contract is missing",
       "cancellation": "Cancellation and refund",
-      "disclaimer": "Automated analysis to help you, not legal advice."
+      "disclaimer": "Automated analysis to help you, not legal advice.",
+      "quotePrice": "Total price: {{amount}} JOD",
+      "quoteMissing": "Could not load the quote. Paste its text manually.",
+      "markedText": "Text with highlights"
     },
     "analyzer": {
       "intro": "Pick an event and we'll rate its readiness and risks and suggest next steps and sustainability ideas.",
@@ -1388,7 +1444,20 @@
       "risks": "Risks",
       "suggestions": "Suggested steps",
       "sustainability": "Sustainability",
-      "openEvent": "Open event"
+      "openEvent": "Open event",
+      "missing": "Missing resources",
+      "findProvider": "Find a provider",
+      "openRequirements": "Manage requirements",
+      "toTask": "Add as task",
+      "allToTasks": "Add all as tasks",
+      "taskAdded": "Added",
+      "tasksSaved": "Tasks added to the event.",
+      "greenProducts": "Products that support these ideas"
+    },
+    "entry": {
+      "rentOrBuy": "Buy or rent? Compare costs",
+      "analyzeQuote": "Analyze quote",
+      "analyzeEvent": "Analyze event"
     }
   },
   "biz": {

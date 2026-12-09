@@ -72,14 +72,14 @@ import { TranslatePipe } from '@ngx-translate/core';
       place-content: center;
       justify-items: center;
       height: 100%;
-      padding: 16px;
+      padding: var(--space-4);
       color: var(--muted);
       text-align: center;
     }
     .actions {
       display: flex;
       justify-content: center;
-      margin-block-start: 12px;
+      margin-block-start: var(--space-3);
     }
   `,
 })

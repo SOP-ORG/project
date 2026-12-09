@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -78,9 +78,33 @@ export function priceUnitKey(s: ServiceItem): string {
       </div>
 
       @if (catalog()) {
-        <p class="muted result-count">
-          {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
-        </p>
+        <div class="results-bar">
+          <p class="result-count">
+            {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
+          </p>
+          @if (hasFilters()) {
+            <div class="active-filters">
+              @if (text().trim()) {
+                <button type="button" class="filter-chip" (click)="text.set('')">
+                  <mat-icon>search</mat-icon>{{ text().trim() }}<mat-icon>close</mat-icon>
+                </button>
+              }
+              @if (selectedCategory(); as c) {
+                <button type="button" class="filter-chip" (click)="categoryId.set('')">
+                  {{ c | categoryName }}<mat-icon>close</mat-icon>
+                </button>
+              }
+              @if (guests()) {
+                <button type="button" class="filter-chip" (click)="guests.set(null)">
+                  {{ 'catalog.guests' | translate }}: {{ guests() }}<mat-icon>close</mat-icon>
+                </button>
+              }
+              <button mat-button type="button" class="clear" (click)="clearFilters()">
+                <mat-icon>filter_alt_off</mat-icon>{{ 'catalog.clearFilters' | translate }}
+              </button>
+            </div>
+          }
+        </div>
         <div class="grid">
           @for (s of visible(); track s.id) {
             <app-item-card
@@ -116,7 +140,9 @@ export class ServiceListPage implements OnInit {
 
   protected readonly catalog = signal<Catalog<ServiceItem> | null>(null);
   protected readonly text = signal('');
-  protected readonly categoryId = signal('');
+  /** ?category= من روابط «ابحث عن مزوّد» (الاحتياجات ومحلل الفعالية). */
+  readonly category = input<string>('');
+  protected readonly categoryId = linkedSignal(() => this.category() ?? '');
   protected readonly guests = signal<number | null>(null);
   protected readonly limit = signal(PAGE_SIZE);
   protected readonly pageSize = PAGE_SIZE;
@@ -138,6 +164,20 @@ export class ServiceListPage implements OnInit {
   });
 
   protected readonly visible = computed(() => this.filtered().slice(0, this.limit()));
+
+  protected readonly selectedCategory = computed(
+    () => this.catalog()?.categories.find((c) => c.id === this.categoryId()) ?? null,
+  );
+  protected readonly hasFilters = computed(
+    () => !!this.text().trim() || !!this.categoryId() || !!this.guests(),
+  );
+
+  protected clearFilters(): void {
+    this.text.set('');
+    this.categoryId.set('');
+    this.guests.set(null);
+    this.limit.set(PAGE_SIZE);
+  }
 
   ngOnInit(): void {
     this.catalogService.services(this.type()).subscribe((c) => this.catalog.set(c));

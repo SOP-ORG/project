@@ -218,38 +218,38 @@ function rentRange(group: AbstractControl): ValidationErrors | null {
   styles: `
     form {
       display: grid;
-      gap: 8px;
+      gap: var(--space-2);
       min-width: min(520px, 80vw);
     }
     h3 {
-      margin: 8px 0 0;
-      font-size: 1rem;
+      margin: var(--space-2) 0 0;
+      font-size: var(--fs-base);
     }
     .full {
       width: 100%;
     }
     .rows {
       display: grid;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .row {
       display: grid;
       grid-template-columns: 1fr 110px auto;
-      gap: 8px;
+      gap: var(--space-2);
       align-items: center;
     }
     .pair {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+      gap: var(--space-2);
     }
     .warn {
       margin: 0;
       color: var(--danger);
-      font-size: 0.875rem;
+      font-size: var(--fs-sm);
     }
     .small {
-      font-size: 0.875rem;
+      font-size: var(--fs-sm);
     }
   `,
 })

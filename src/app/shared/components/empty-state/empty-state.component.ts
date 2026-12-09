@@ -15,8 +15,8 @@ import { TranslatePipe } from '@ngx-translate/core';
     :host {
       display: grid;
       justify-items: center;
-      gap: 8px;
-      padding: 48px 16px;
+      gap: var(--space-2);
+      padding: var(--space-12) var(--space-4);
       color: var(--muted);
       text-align: center;
     }

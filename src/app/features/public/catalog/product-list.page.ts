@@ -76,6 +76,8 @@ function displayPrice(p: Product): number {
           </mat-select>
         </mat-form-field>
         <mat-button-toggle-group
+          class="segmented"
+          hideSingleSelectionIndicator
           [(ngModel)]="offer"
           [attr.aria-label]="'catalog.offerType' | translate"
         >
@@ -86,9 +88,33 @@ function displayPrice(p: Product): number {
       </div>
 
       @if (catalog()) {
-        <p class="muted result-count">
-          {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
-        </p>
+        <div class="results-bar">
+          <p class="result-count">
+            {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
+          </p>
+          @if (hasFilters()) {
+            <div class="active-filters">
+              @if (text().trim()) {
+                <button type="button" class="filter-chip" (click)="text.set('')">
+                  <mat-icon>search</mat-icon>{{ text().trim() }}<mat-icon>close</mat-icon>
+                </button>
+              }
+              @if (selectedCategory(); as c) {
+                <button type="button" class="filter-chip" (click)="categoryId.set('')">
+                  {{ c | categoryName }}<mat-icon>close</mat-icon>
+                </button>
+              }
+              @if (offer() !== 'all') {
+                <button type="button" class="filter-chip" (click)="offer.set('all')">
+                  {{ 'offer.' + offer() | translate }}<mat-icon>close</mat-icon>
+                </button>
+              }
+              <button mat-button type="button" class="clear" (click)="clearFilters()">
+                <mat-icon>filter_alt_off</mat-icon>{{ 'catalog.clearFilters' | translate }}
+              </button>
+            </div>
+          }
+        </div>
         <div class="grid">
           @for (p of visible(); track p.id) {
             <app-item-card
@@ -123,7 +149,9 @@ export class ProductListPage {
 
   protected readonly catalog = signal<Catalog<Product> | null>(null);
   protected readonly text = linkedSignal(() => this.q() ?? '');
-  protected readonly categoryId = signal('');
+  /** ?category= من روابط «ابحث عن مزوّد» (الاحتياجات ومحلل الفعالية). */
+  readonly category = input<string>('');
+  protected readonly categoryId = linkedSignal(() => this.category() ?? '');
   protected readonly offer = signal<OfferFilter>('all');
   protected readonly sort = signal<Sort>('newest');
   protected readonly limit = signal(PAGE_SIZE);
@@ -150,6 +178,21 @@ export class ProductListPage {
   });
 
   protected readonly visible = computed(() => this.filtered().slice(0, this.limit()));
+
+  protected readonly selectedCategory = computed(
+    () => this.catalog()?.categories.find((c) => c.id === this.categoryId()) ?? null,
+  );
+  /** فلاتر مفعّلة تظهر كشرائح قابلة للإزالة (الترتيب ليس فلتراً). */
+  protected readonly hasFilters = computed(
+    () => !!this.text().trim() || !!this.categoryId() || this.offer() !== 'all',
+  );
+
+  protected clearFilters(): void {
+    this.text.set('');
+    this.categoryId.set('');
+    this.offer.set('all');
+    this.limit.set(PAGE_SIZE);
+  }
 
   constructor() {
     inject(CatalogService)

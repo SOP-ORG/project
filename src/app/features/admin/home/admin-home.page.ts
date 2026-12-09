@@ -82,13 +82,13 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
   styles: `
     :host {
       display: grid;
-      gap: 20px;
+      gap: var(--space-5);
     }
     .head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: var(--space-3);
       flex-wrap: wrap;
     }
     h2 {
@@ -97,14 +97,14 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     .link {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: var(--space-1);
       color: var(--primary);
       text-decoration: none;
     }
     .stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+      gap: var(--space-3);
     }
     .stat-link {
       color: inherit;
@@ -112,8 +112,8 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     }
     .charts {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      gap: var(--space-3);
     }
   `,
 })

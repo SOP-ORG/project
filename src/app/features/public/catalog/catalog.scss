@@ -1,52 +1,106 @@
 // تنسيق مشترك لقوائم المنتجات والخدمات وصفحات التفاصيل.
 
 .page {
-  padding-block: 32px 64px;
+  padding-block: var(--space-8) var(--space-16);
 }
 
 .page-head h1 {
-  margin: 0 0 4px;
-  font-size: 1.7rem;
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-3xl);
 }
 
+// ===== الفلاتر (المظهر في styles.scss، والتخطيط هنا) =====
 .filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  margin-block: 20px 8px;
+  gap: var(--space-3);
+  margin-block-start: var(--space-6);
 }
 
 .filters .search {
-  flex: 1 1 260px;
+  flex: 1 1 320px;
 }
 
-.filters mat-form-field {
-  min-width: 180px;
+.filters mat-form-field:not(.search) {
+  flex: 0 1 200px;
+  min-width: 150px;
 }
 
-.result-count {
-  margin-block: 0 16px;
+.filters mat-button-toggle-group {
+  flex: 0 0 auto;
 }
 
+// الشاشات المتوسطة: البحث بعرض السطر، وتحته القوائم والمفتاح في صف واحد
+@media (max-width: 1100px) {
+  .filters .search {
+    flex-basis: 100%;
+  }
+  .filters mat-form-field:not(.search) {
+    flex: 1 1 160px;
+  }
+}
+
+// على الشاشات العريضة: يثبت الشريط تحت الشريط العلوي أثناء التمرير
+@media (min-width: 960px) {
+  .filters {
+    position: sticky;
+    inset-block-start: calc(var(--header-height) + var(--space-3));
+    z-index: 4;
+  }
+}
+
+// الهواتف: شبكة؛ البحث والمفتاح بعرض السطر والقوائم في عمودين
+@media (max-width: 600px) {
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .filters .search,
+  .filters mat-button-toggle-group {
+    grid-column: 1 / -1;
+  }
+  .filters mat-button-toggle-group {
+    display: flex;
+  }
+  .filters mat-button-toggle {
+    flex: 1;
+  }
+}
+
+@media (max-width: 380px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// ===== الشبكة: بطاقات متساوية الارتفاع، 2 على الهاتف، وحتى 4 على الشاشات الواسعة =====
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: var(--space-5);
+}
+
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
 }
 
 .more {
   display: flex;
   justify-content: center;
-  margin-block-start: 24px;
+  margin-block-start: var(--space-6);
 }
 
 // ===== التفاصيل =====
 
 .details {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr);
-  gap: 32px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(min(100%, 320px), 1fr);
+  gap: var(--space-8);
   align-items: start;
 }
 
@@ -60,15 +114,15 @@
 
 .thumbs {
   display: flex;
-  gap: 8px;
-  margin-block-start: 8px;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
   overflow-x: auto;
 }
 
 .thumbs button {
   padding: 0;
   border: 2px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: none;
   cursor: pointer;
 }
@@ -86,8 +140,8 @@
 }
 
 .info h1 {
-  margin: 0 0 6px;
-  font-size: 1.6rem;
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-3xl);
   line-height: 1.3;
 }
 
@@ -103,7 +157,7 @@
 .specs {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 6px 16px;
+  gap: var(--space-2) var(--space-4);
   margin: 0;
 }
 
@@ -116,30 +170,33 @@
 }
 
 .panel {
-  padding: 20px;
+  padding: var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow: var(--highlight), var(--shadow);
 }
 
 .panel h2 {
-  margin: 0 0 12px;
-  font-size: 1.1rem;
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lg);
 }
 
 .panel form {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .panel .two {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0 12px;
+  gap: 0 var(--space-3);
 }
 
 .available {
-  margin: 4px 0 12px;
+  margin: var(--space-1) 0 var(--space-3);
   color: var(--success);
 }
 
@@ -148,40 +205,40 @@
 }
 
 .price-line {
-  margin: 0 0 8px;
-  font-size: 1.3rem;
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-xl);
   font-weight: 700;
   color: var(--primary);
 }
 
 .price-line small {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   font-weight: 400;
   color: var(--muted);
 }
 
 .section {
-  margin-block-start: 28px;
+  margin-block-start: var(--space-7);
 }
 
 .section h2 {
-  font-size: 1.15rem;
+  font-size: var(--fs-lg);
 }
 
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
   padding: 0;
   list-style: none;
 }
 
 .chips li {
-  padding: 4px 10px;
+  padding: var(--space-1) var(--space-3);
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 
 @media (max-width: 900px) {
@@ -197,20 +254,32 @@
 }
 
 .error {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   color: var(--danger);
 }
 
 .small {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 // التقييمات والتعليقات أسفل صفحة التفاصيل
+// التقييمات والتعليقات: لوحتان متجاورتان على الشاشات الواسعة، ومكدّستان على الأضيق
 .feedback {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 32px;
-  margin-block-start: 40px;
-  padding-block-start: 24px;
-  border-block-start: 1px solid var(--border);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: start;
+  gap: var(--space-6);
+  margin-block-start: var(--space-10);
+}
+
+@media (max-width: 960px) {
+  .feedback {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+// مدخل أداة «شراء أم تأجير؟» في صفحة المنتج
+.ai-entry {
+  margin-block-end: var(--space-4);
 }

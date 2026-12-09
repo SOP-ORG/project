@@ -61,6 +61,16 @@
           · {{ 'condition.' + p.condition | translate }}
         </p>
 
+        @if (canOrder() && canBuy() && canRent()) {
+          <a
+            mat-stroked-button
+            class="ai-entry"
+            routerLink="/ai/rent-or-buy"
+            [queryParams]="{ item: p.id }"
+          >
+            <mat-icon>balance</mat-icon>{{ 'ai.entry.rentOrBuy' | translate }}
+          </a>
+        }
         @if (!canOrder()) {
           <p class="muted">{{ 'catalog.browseOnly' | translate }}</p>
         } @else {

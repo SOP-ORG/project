@@ -117,9 +117,9 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
   styles: `
     .assist {
       display: grid;
-      gap: 8px;
-      padding: 12px 16px;
-      margin-block-end: 16px;
+      gap: var(--space-2);
+      padding: var(--space-3) var(--space-4);
+      margin-block-end: var(--space-4);
       border: 1px dashed var(--primary);
       border-radius: var(--radius);
       background: var(--primary-soft);
@@ -127,7 +127,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     header {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--space-2);
       color: var(--primary);
     }
     p {
@@ -135,14 +135,14 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     }
     .muted {
       color: var(--muted);
-      font-size: 0.9rem;
+      font-size: var(--fs-md);
     }
     textarea {
       width: 100%;
       box-sizing: border-box;
-      padding: 8px 10px;
+      padding: var(--space-2) var(--space-3);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       background: var(--surface);
       color: var(--text);
       font: inherit;
@@ -151,7 +151,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     .actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
       flex-wrap: wrap;
     }
     .error {
@@ -160,15 +160,15 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     .draft,
     .hint {
       display: grid;
-      gap: 6px;
-      padding: 10px 12px;
-      border-radius: 8px;
+      gap: var(--space-2);
+      padding: var(--space-3);
+      border-radius: var(--radius-sm);
       background: var(--surface);
       justify-items: start;
     }
     ul {
       margin: 0;
-      padding-inline-start: 18px;
+      padding-inline-start: var(--space-5);
     }
   `,
 })

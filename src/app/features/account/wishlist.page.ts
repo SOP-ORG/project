@@ -73,9 +73,9 @@ interface WishCard {
   styles: `
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 16px;
-      margin-top: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+      gap: var(--space-4);
+      margin-top: var(--space-4);
     }
     .cell {
       position: relative;

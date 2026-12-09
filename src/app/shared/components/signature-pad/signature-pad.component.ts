@@ -36,7 +36,7 @@ import SignaturePad from 'signature_pad';
       width: 100%;
       height: 160px;
       border: 1px dashed var(--border);
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       background: #fff;
       touch-action: none;
     }

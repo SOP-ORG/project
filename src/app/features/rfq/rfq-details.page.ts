@@ -106,6 +106,9 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
                 @if (q.linkedType && q.linkedId) {
                   <a mat-button [routerLink]="linkOf(q)">{{ 'rfq.viewRequest' | translate }}</a>
                 }
+                <a mat-button routerLink="/ai/contract" [queryParams]="{ rfq: r.id, quote: q.id }"
+                  ><mat-icon>fact_check</mat-icon>{{ 'ai.entry.analyzeQuote' | translate }}</a
+                >
               </div>
               @if (q.status === 'Accepted' && !q.linkedId) {
                 <p class="muted small">{{ 'rfq.waitingConversion' | translate }}</p>

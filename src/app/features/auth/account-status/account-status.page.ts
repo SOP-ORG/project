@@ -50,8 +50,8 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
     .actions {
       display: flex;
       justify-content: center;
-      gap: 12px;
-      margin-block-start: 24px;
+      gap: var(--space-3);
+      margin-block-start: var(--space-6);
     }
   `,
 })

@@ -93,7 +93,7 @@ function loadSdk(clientId: string): Promise<PayPalSdk> {
   styles: `
     :host {
       display: block;
-      margin-block-start: 16px;
+      margin-block-start: var(--space-4);
     }
     .note {
       color: var(--mat-sys-on-surface-variant);

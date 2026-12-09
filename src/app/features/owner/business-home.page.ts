@@ -116,13 +116,13 @@ const BUCKETS: StatusBucket[] = [
   styles: `
     :host {
       display: grid;
-      gap: 20px;
+      gap: var(--space-5);
     }
     .head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: var(--space-3);
       flex-wrap: wrap;
     }
     h2 {
@@ -131,14 +131,14 @@ const BUCKETS: StatusBucket[] = [
     .link {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: var(--space-1);
       color: var(--primary);
       text-decoration: none;
     }
     .stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+      gap: var(--space-3);
     }
     .stat-link {
       color: inherit;
@@ -146,29 +146,29 @@ const BUCKETS: StatusBucket[] = [
     }
     .charts {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      gap: var(--space-3);
     }
     .card {
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--surface);
-      padding: 16px;
+      padding: var(--space-4);
     }
     .card h3 {
-      margin: 0 0 8px;
-      font-size: 1rem;
+      margin: 0 0 var(--space-2);
+      font-size: var(--fs-base);
     }
     ol {
       margin: 0;
-      padding-inline-start: 20px;
+      padding-inline-start: var(--space-5);
       display: grid;
-      gap: 6px;
+      gap: var(--space-2);
     }
     li {
       display: flex;
       justify-content: space-between;
-      gap: 12px;
+      gap: var(--space-3);
     }
     .count {
       font-weight: 700;

@@ -35,11 +35,11 @@ export interface ChartSeries {
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--surface);
-      padding: 16px;
+      padding: var(--space-4);
     }
     h3 {
-      margin: 0 0 12px;
-      font-size: 1rem;
+      margin: 0 0 var(--space-3);
+      font-size: var(--fs-base);
     }
     .canvas-wrap {
       position: relative;

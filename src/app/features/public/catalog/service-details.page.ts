@@ -157,7 +157,7 @@ import { WishlistButtonComponent } from '../../../shared/components/wishlist-but
   styles: `
     .book {
       width: 100%;
-      margin-block-start: 16px;
+      margin-block-start: var(--space-4);
     }
   `,
 })

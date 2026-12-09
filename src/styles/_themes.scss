@@ -1,55 +1,137 @@
 // كل الألوان متغيرات CSS هنا فقط. لا يُكتب لون مباشر في أي مكوّن.
 // الرسوم البيانية تقرأ ألوانها من نفس المتغيرات.
+//
+// هوية رتيفا (دليل التوجه البصري): حياد دافئ، وبرتقالي بقدر.
+//   حبر داكن #171716 · سطح عاجي #FDFDFA · رمادي دافئ #E5E4E1
+//   فاصل محايد #CECDC7 · برتقالي #ED6535 · خوخي فاتح #FCE8DE
+// الإجراء الرئيسي بتعبئة داكنة، والبرتقالي يوجّه الانتباه للعنصر النشط فقط.
+//
+// أسلوب مستوحى من macOS: أسطح زجاجية مصنفرة (--surface شفاف + --glass)،
+// خلفية ملوّنة ناعمة تظهر خلف الزجاج (--wallpaper)، وزوايا مستديرة قليلاً.
 
 :root {
-  --bg: #f2f5f5;
-  --surface: #ffffff;
-  --text: #1d2a2c;
-  --muted: #566b6e;
-  --border: #d8e3e1;
-  --primary: #164b50;
-  --on-primary: #ffffff;
-  --success: #1f9d55;
-  --warning: #d98a00;
-  --danger: #d64545;
-  --info: #2f6fd6;
+  --bg: #e5e4e1; // رمادي دافئ: قاعدة الواجهة
+  --bg-glow: #fce8de; // توهّج خوخي في الحافة السفلية
+  // خلفية ملوّنة ناعمة: برتقالي وكهرماني ووردي ولمسة بنفسجية فوق الرمادي الدافئ
+  --wallpaper:
+    radial-gradient(56rem 36rem at 100% -10%, rgb(237 101 53 / 0.26), transparent 62%),
+    radial-gradient(44rem 32rem at -10% 25%, rgb(255 166 77 / 0.2), transparent 62%),
+    radial-gradient(48rem 36rem at 70% 110%, rgb(244 92 140 / 0.16), transparent 64%),
+    radial-gradient(40rem 30rem at -5% 105%, rgb(120 102 230 / 0.12), transparent 60%),
+    linear-gradient(180deg, #edece9 0%, #e5e4e1 60%, #f3e6df 100%);
+
+  --surface: rgb(253 253 250 / 0.68); // زجاج عاجي
+  --surface-strong: rgb(253 253 250 / 0.88); // زجاج القوائم والنوافذ المنبثقة
+  --surface-solid: #fdfdfa; // سطح عاجي معتم
+  --surface-subtle: rgb(23 23 22 / 0.035); // صف داخل بطاقة زجاجية
+  --glass: saturate(180%) blur(22px);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.75); // لمعة الحافة العليا
+  --shadow-sm: 0 1px 2px rgb(23 23 22 / 0.06);
+  --shadow: 0 1px 2px rgb(23 23 22 / 0.05), 0 10px 28px -14px rgb(23 23 22 / 0.22);
+  --shadow-lg: 0 2px 6px rgb(23 23 22 / 0.06), 0 28px 60px -20px rgb(23 23 22 / 0.35);
+
+  --text: #171716; // حبر داكن
+  --muted: #5c5b56;
+  --border: rgb(23 23 22 / 0.11); // خط رفيع شفاف
+  --primary: #171716; // الإجراء الرئيسي: تعبئة داكنة
+  --on-primary: #fdfdfa;
+  --success: #2f7d4f;
+  --warning: #a86400;
+  --danger: #c8372d;
+  --info: #3a5f9e;
 
   // خلفيات الشارات (نسخ فاتحة من ألوان الحالة)
-  --success-soft: #e3f5ea;
-  --warning-soft: #fdf1dc;
-  --danger-soft: #fbe5e5;
-  --info-soft: #e3ecfb;
-  --primary-soft: #e7f0ee;
-  --neutral-soft: #eef5f3;
+  --success-soft: #e4f1e8;
+  --warning-soft: #f8ecd6;
+  --danger-soft: #f9e1de;
+  --info-soft: #e3e9f4;
+  --primary-soft: #fce8de; // خوخي فاتح: خلفية العنصر النشط
+  --neutral-soft: rgb(23 23 22 / 0.055);
 
-  --radius: 14px;
+  // زوايا مستديرة قليلاً: البطاقات 12، العناصر 8
+  --radius: 12px;
   --radius-sm: 8px;
-  --radius-lg: 24px;
-  --accent: #c49b57;
-  --field-border: #7b9092;
-  --header-height: 64px;
-  --sidebar-width: 260px;
+  --radius-lg: 16px;
+  --accent: #ed6535; // برتقالي: نقاط الاهتمام
+  --accent-strong: #b3471f; // برتقالي داكن لنص على الخوخي (تباين كافٍ)
+  --accent-grad: linear-gradient(180deg, #ee6d3a 0%, #c9481b 100%); // العنصر النشط
+  --on-accent: #ffffff;
+  --focus-ring: 0 0 0 3px rgb(237 101 53 / 0.35);
+  --field-border: #8e8c85;
+  --header-height: 60px;
+  --sidebar-width: 256px;
+
+  // ===== مقياس المسافات: شبكة 4px، والقيم الكبيرة تتكيّف مع عرض الشاشة =====
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: clamp(20px, 1rem + 0.5vw, 24px);
+  --space-7: clamp(24px, 1.2rem + 0.6vw, 28px);
+  --space-8: clamp(24px, 1rem + 1.2vw, 32px);
+  --space-10: clamp(28px, 1rem + 2vw, 40px);
+  --space-12: clamp(32px, 1rem + 3vw, 48px);
+  --space-16: clamp(40px, 1.5rem + 4vw, 64px);
+
+  // ===== مقياس الخطوط (Cairo): الصغير ثابت، والعناوين تتكيّف مع عرض الشاشة =====
+  --fs-2xs: 0.75rem; // 12
+  --fs-xs: 0.8125rem; // 13
+  --fs-sm: 0.875rem; // 14
+  --fs-md: 0.9375rem; // 15
+  --fs-base: 1rem; // 16
+  --fs-lg: clamp(1.0625rem, 1rem + 0.2vw, 1.125rem); // 17–18
+  --fs-xl: clamp(1.125rem, 1rem + 0.45vw, 1.3125rem); // 18–21
+  --fs-2xl: clamp(1.25rem, 1.05rem + 0.8vw, 1.5rem); // 20–24
+  --fs-3xl: clamp(1.4rem, 1.1rem + 1.2vw, 1.875rem); // 22–30
+  --fs-display: clamp(1.75rem, 1.15rem + 2.6vw, 2.75rem); // 28–44
+  --lh-body: 1.7; // العربية بخط Cairo تحتاج تباعد أسطر أوسع
+  --lh-tight: 1.35;
+
+  // ===== الحاويات: عرض المحتوى بالنسبة للصفحة =====
+  --page-max: 1200px;
+  --page-narrow: 760px;
+  --gutter: clamp(16px, 3.2vw, 32px); // الحشو الجانبي للصفحة
+  --card-pad: clamp(16px, 0.9rem + 0.8vw, 24px); // حشو البطاقات
 }
 
 :root.dark {
-  --bg: #101719;
-  --surface: #1c292c;
-  --text: #eef5f3;
-  --muted: #b4c7c6;
-  --border: #3b5155;
-  --primary: #a1cfcd;
-  --on-primary: #102e32;
-  --success: #45c37b;
-  --warning: #f0b23c;
-  --danger: #f07070;
-  --info: #6ea2ff;
+  --bg: #171716;
+  --bg-glow: #3b2519;
+  --wallpaper:
+    radial-gradient(56rem 36rem at 100% -10%, rgb(237 101 53 / 0.22), transparent 62%),
+    radial-gradient(44rem 32rem at -10% 25%, rgb(255 140 60 / 0.1), transparent 62%),
+    radial-gradient(48rem 36rem at 70% 110%, rgb(214 64 120 / 0.14), transparent 64%),
+    radial-gradient(40rem 30rem at -5% 105%, rgb(96 80 210 / 0.16), transparent 60%),
+    linear-gradient(180deg, #131312 0%, #171716 60%, #1d1714 100%);
 
-  --success-soft: #16301f;
+  --surface: rgb(44 44 41 / 0.58);
+  --surface-strong: rgb(36 36 34 / 0.86);
+  --surface-solid: #232321;
+  --surface-subtle: rgb(255 255 250 / 0.04);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 30px -14px rgb(0 0 0 / 0.6);
+  --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.35), 0 28px 60px -20px rgb(0 0 0 / 0.75);
+
+  --text: #fdfdfa;
+  --muted: #b4b2ab;
+  --border: rgb(255 255 250 / 0.11);
+  --primary: #fdfdfa; // في الداكن: تعبئة عاجية
+  --on-primary: #171716;
+  --success: #5fbf86;
+  --warning: #e5a948;
+  --danger: #f0796f;
+  --info: #8aaee8;
+
+  --success-soft: #1a2e22;
   --warning-soft: #33280f;
-  --danger-soft: #3a1c1c;
-  --info-soft: #172640;
-  --primary-soft: #1e3a3e;
-  --neutral-soft: #233336;
-  --accent: #c49b57;
-  --field-border: #81999c;
+  --danger-soft: #3a1d1a;
+  --info-soft: #1b2538;
+  --primary-soft: #3b2519;
+  --neutral-soft: rgb(255 255 250 / 0.07);
+  --accent: #ed6535;
+  --accent-strong: #f2956d;
+  --focus-ring: 0 0 0 3px rgb(237 101 53 / 0.45);
+  --field-border: #77756f;
 }

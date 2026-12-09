@@ -86,18 +86,18 @@ const LIMIT = 24;
     h2 {
       display: flex;
       align-items: baseline;
-      gap: 12px;
-      margin: 24px 0 12px;
+      gap: var(--space-3);
+      margin: var(--space-6) 0 var(--space-3);
     }
     .more {
-      font-size: 0.9rem;
+      font-size: var(--fs-md);
       font-weight: 400;
       color: var(--primary);
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+      gap: var(--space-4);
     }
   `,
 })

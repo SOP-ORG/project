@@ -2,28 +2,28 @@
 // فكل القواعد هنا تحت app-availability-calendar-page.
 app-availability-calendar-page {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 
   .cal-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: var(--space-3);
   }
   h2 {
     margin: 0;
   }
   .legend {
     display: flex;
-    gap: 16px;
+    gap: var(--space-4);
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: var(--fs-md);
   }
   .legend span {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
   }
   .dot {
     width: 12px;
@@ -38,7 +38,7 @@ app-availability-calendar-page {
     border: 2px dashed var(--warning);
   }
   .cal-wrap {
-    padding: 12px;
+    padding: var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
@@ -47,7 +47,7 @@ app-availability-calendar-page {
   .cal-hint {
     margin: 0;
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
 
   // ألوان الثيم بدل ألوان FullCalendar الافتراضية

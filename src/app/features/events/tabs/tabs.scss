@@ -1,12 +1,12 @@
 :host {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: baseline;
   font-weight: 500;
 }
@@ -17,12 +17,12 @@
 }
 
 .small {
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 
 h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-base);
   font-weight: 500;
 }
 
@@ -33,9 +33,9 @@ p {
 .row {
   display: grid;
   grid-template-columns: auto 1fr auto;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
@@ -58,9 +58,9 @@ p {
 }
 
 .chip {
-  padding: 2px 10px;
+  padding: 2px var(--space-3);
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: var(--fs-2xs);
   white-space: nowrap;
   background: var(--neutral-soft);
   color: var(--text);
@@ -74,7 +74,7 @@ p {
 
 .actions {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -83,7 +83,7 @@ p {
 .split {
   grid-column: 1 / -1;
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   flex-wrap: wrap;
 }
@@ -91,9 +91,9 @@ p {
 .add {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 16px;
+  padding: var(--space-4);
   border: 1px dashed var(--border);
   border-radius: var(--radius);
 
@@ -114,7 +114,7 @@ p {
 .error {
   flex-basis: 100%;
   color: var(--danger);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 
 .danger {
@@ -123,19 +123,19 @@ p {
 
 .figures {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: var(--space-3);
 
   div {
     display: grid;
-    gap: 4px;
-    padding: 12px 16px;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
     border-radius: var(--radius);
     background: var(--surface);
   }
 
   strong {
-    font-size: 1.25rem;
+    font-size: var(--fs-xl);
   }
 
   .over strong {
@@ -166,7 +166,7 @@ p {
 
   th,
   td {
-    padding: 8px 12px;
+    padding: var(--space-2) var(--space-3);
     text-align: start;
     border-bottom: 1px solid var(--border);
   }
@@ -188,7 +188,7 @@ p {
 
 section {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 @media (max-width: 600px) {
@@ -198,5 +198,73 @@ section {
 
   .actions {
     justify-content: flex-start;
+  }
+}
+
+// توزيع الميزانية المحفوظ من مخطط الميزانية (تبويب الميزانية)
+.plan {
+  margin-block: var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+.plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.plan-head h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.plan-head h3 mat-icon {
+  color: var(--accent);
+}
+// الأعمدة على القائمة كلها (subgrid) حتى تبدأ الأشرطة من نفس النقطة في كل الصفوف
+.plan ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) auto minmax(60px, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.plan li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.plan .item {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bar-mini {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--neutral-soft);
+}
+.bar-mini span {
+  display: block;
+  height: 100%;
+  background: var(--accent-grad);
+}
+@media (max-width: 560px) {
+  .plan ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan li {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--space-1) var(--space-3);
+  }
+  .plan li .bar-mini {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }

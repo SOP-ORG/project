@@ -125,7 +125,7 @@ import { scrollToFirstInvalid } from '../../core/utils/form-focus.utils';
   styles: `
     .page {
       max-width: 860px;
-      padding-block: 32px 64px;
+      padding-block: var(--space-8) var(--space-16);
     }
   `,
 })

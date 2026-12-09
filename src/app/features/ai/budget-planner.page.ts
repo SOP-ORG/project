@@ -5,15 +5,20 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable, of, Subscription, switchMap, tap } from 'rxjs';
-import { Product } from '../../core/models';
+import { EventPlan, Product } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
-import { AiFeaturesService } from '../../core/services/ai-features.service';
+import { AiToolsService } from '../../core/services/ai-tools.service';
+import { AuthService } from '../../core/services/auth.service';
+import { canDo, EventPlanningService } from '../../core/services/event-planning.service';
+import { ToastService } from '../../core/services/toast.service';
 import { Catalog, CatalogService } from '../../core/services/catalog.service';
 import { BudgetLine, planBudget } from '../../core/utils/ai-budget.utils';
 import { roundMoney, sumMoney } from '../../core/utils/money.utils';
+import { flowErrorKey } from '../../core/utils/request.utils';
 import {
   ChartCardComponent,
   ChartSeries,
@@ -35,6 +40,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    MatSelectModule,
     TranslatePipe,
     MoneyPipe,
     ChartCardComponent,
@@ -142,6 +148,32 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
             }
           </ol>
         </div>
+        @if (events().length) {
+          <div class="panel save-plan">
+            <mat-icon>event_available</mat-icon>
+            <div class="grow">
+              <strong>{{ 'ai.budget.saveTitle' | translate }}</strong>
+              <p class="muted small">{{ 'ai.budget.saveHint' | translate }}</p>
+            </div>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'ai.analyzer.event' | translate }}</mat-label>
+              <mat-select [(ngModel)]="targetEvent" name="targetEvent">
+                @for (e of events(); track e.id) {
+                  <mat-option [value]="e.id">{{ e.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            @if (savedTo(); as id) {
+              <a mat-stroked-button [routerLink]="['/events', id, 'budget']">
+                <mat-icon>check</mat-icon>{{ 'ai.budget.openEvent' | translate }}
+              </a>
+            } @else {
+              <button mat-flat-button [disabled]="!targetEvent || saving()" (click)="savePlan()">
+                <mat-icon>save</mat-icon>{{ 'ai.budget.save' | translate }}
+              </button>
+            }
+          </div>
+        }
         <p class="muted small">{{ 'ai.budget.disclaimer' | translate }}</p>
       } @else if (done()) {
         <p class="muted">{{ 'ai.budget.empty' | translate }}</p>
@@ -149,10 +181,22 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
     </section>
   `,
   styles: `
+    .save-plan {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
+    }
+    .save-plan .grow {
+      flex: 1 1 220px;
+    }
+    .save-plan p {
+      margin: 0;
+    }
     .back {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: var(--space-1);
       color: var(--primary);
       text-decoration: none;
     }
@@ -160,14 +204,14 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
       color: var(--muted);
     }
     .small {
-      font-size: 0.85rem;
+      font-size: var(--fs-sm);
     }
     .controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
-      margin: 16px 0;
+      gap: var(--space-3);
+      margin: var(--space-4) 0;
     }
     .controls .small {
       width: 120px;
@@ -179,7 +223,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
     .busy {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
       color: var(--muted);
     }
     .error {
@@ -187,24 +231,24 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
     }
     .advice {
       display: flex;
-      gap: 8px;
-      padding: 10px 12px;
-      border-radius: 8px;
+      gap: var(--space-2);
+      padding: var(--space-3);
+      border-radius: var(--radius-sm);
       background: var(--primary-soft);
     }
     .totals {
       display: flex;
       flex-wrap: wrap;
-      gap: 20px;
-      margin: 12px 0;
+      gap: var(--space-5);
+      margin: var(--space-3) 0;
     }
     .warn {
       color: var(--warning);
     }
     .layout {
       display: grid;
-      grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
-      gap: 16px;
+      grid-template-columns: minmax(min(100%, 260px), 1fr) minmax(0, 2fr);
+      gap: var(--space-4);
       align-items: start;
     }
     @media (max-width: 800px) {
@@ -214,15 +258,15 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
     }
     .lines {
       margin: 0;
-      padding-inline-start: 20px;
+      padding-inline-start: var(--space-5);
       display: grid;
-      gap: 12px;
+      gap: var(--space-3);
     }
     .line-head {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .amount {
       margin-inline-start: auto;
@@ -238,14 +282,14 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
     .lines ul {
       list-style: none;
       padding: 0;
-      margin: 4px 0 0;
+      margin: var(--space-1) 0 0;
       display: grid;
       gap: 2px;
     }
     .lines ul li {
       display: flex;
       justify-content: space-between;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .lines a {
       color: var(--primary);
@@ -254,8 +298,19 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
   `,
 })
 export class BudgetPlannerPage implements OnInit {
-  private readonly ai = inject(AiFeaturesService);
+  private readonly ai = inject(AiToolsService);
   private readonly catalogService = inject(CatalogService);
+  private readonly auth = inject(AuthService);
+  private readonly planning = inject(EventPlanningService);
+  private readonly toast = inject(ToastService);
+
+  /** ?event= من تبويب الميزانية: الفعالية المختارة للحفظ. */
+  readonly event = input<string>();
+  /** الفعاليات التي يحق للمستخدم تعديل ميزانيتها (مالك أو محرر بصلاحية manage). */
+  protected readonly events = signal<EventPlan[]>([]);
+  protected targetEvent: string | null = null;
+  protected readonly saving = signal(false);
+  protected readonly savedTo = signal<string | null>(null);
 
   /** من الرابط (?budget=&guests=&type=). */
   readonly budget = input<string>();
@@ -292,6 +347,42 @@ export class BudgetPlannerPage implements OnInit {
     if (b > 0) this.total = roundMoney(b);
     if (g > 0) this.guests = Math.round(g);
     if (this.type()) this.eventType = this.type()!;
+    const user = this.auth.currentUser();
+    if (user) {
+      this.planning.visibleTo(user).subscribe((list) => {
+        this.events.set(list.filter((x) => canDo(x.role, 'manage')).map((x) => x.event));
+        const id = this.event();
+        if (id && this.events().some((e) => e.id === id)) this.targetEvent = id;
+      });
+    }
+  }
+
+  /** يحفظ التوزيع في الفعالية (يستبدل أي توزيع سابق). */
+  protected savePlan(): void {
+    const user = this.auth.currentUser();
+    const id = this.targetEvent;
+    if (!user || !id || this.saving()) return;
+    const plan = this.lines().map((l) => ({
+      item: l.item,
+      quantity: l.quantity,
+      amount: l.amount,
+      rent: l.rent,
+      ...(l.note ? { note: l.note } : {}),
+    }));
+    this.saving.set(true);
+    this.planning
+      .mutate(id, user, 'manage', () => ({ budgetPlan: plan }))
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.savedTo.set(id);
+          this.toast.success('ai.budget.saved');
+        },
+        error: (err: unknown) => {
+          this.saving.set(false);
+          this.toast.error(flowErrorKey(err));
+        },
+      });
   }
 
   protected valid(): boolean {
@@ -313,6 +404,7 @@ export class BudgetPlannerPage implements OnInit {
               tap((res) => {
                 this.advice.set(res.advice);
                 this.lines.set(planBudget(total, res.lines, catalog.items, catalog.categories));
+                this.savedTo.set(null);
                 this.done.set(true);
               }),
             ),

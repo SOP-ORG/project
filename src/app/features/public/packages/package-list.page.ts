@@ -60,9 +60,11 @@ type KindFilter = 'all' | 'Company' | 'ServiceProvider';
       </div>
 
       @if (data(); as d) {
-        <p class="result-count muted">
-          {{ 'catalog.resultCount' | translate: { n: visible().length } }}
-        </p>
+        <div class="results-bar">
+          <p class="result-count">
+            {{ 'catalog.resultCount' | translate: { n: visible().length } }}
+          </p>
+        </div>
         <div class="grid">
           @for (p of visible(); track p.id) {
             <app-item-card

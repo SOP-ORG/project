@@ -334,6 +334,15 @@ export interface EventRequirement {
   linkedId?: string;
 }
 
+/** بند في توزيع ميزانية الفعالية (من مخطط الميزانية بالذكاء الاصطناعي). */
+export interface EventBudgetLine {
+  item: string;
+  quantity: number;
+  amount: number;
+  rent: boolean;
+  note?: string;
+}
+
 export interface EventTask {
   id: string;
   title: string;
@@ -367,6 +376,8 @@ export interface EventPlan {
   budget: number;
   description?: string;
   venueImageUrl?: string;
+  /** توزيع الميزانية المحفوظ من «مخطط الميزانية» (اختياري؛ الفعاليات القديمة بدونه). */
+  budgetPlan?: EventBudgetLine[];
   requirements: EventRequirement[];
   tasks: EventTask[];
   team: EventTeamMember[];

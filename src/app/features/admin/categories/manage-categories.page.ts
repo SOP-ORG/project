@@ -123,10 +123,10 @@ const name = () =>
   styles: `
     .form {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+      gap: var(--space-2);
       align-items: center;
-      margin-bottom: 16px;
+      margin-bottom: var(--space-4);
     }
     .icon {
       color: var(--primary);

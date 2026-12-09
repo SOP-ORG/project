@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -11,7 +11,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 import { Product } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
-import { AiFeaturesService } from '../../core/services/ai-features.service';
+import { AiToolsService } from '../../core/services/ai-tools.service';
 import { CatalogService } from '../../core/services/catalog.service';
 import { rentOrBuy, RentOrBuyResult } from '../../core/utils/ai-tools.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
@@ -160,8 +160,11 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
   styleUrl: './ai-tool.scss',
 })
 export class RentOrBuyPage implements OnInit {
-  private readonly ai = inject(AiFeaturesService);
+  private readonly ai = inject(AiToolsService);
   private readonly catalog = inject(CatalogService);
+
+  /** ?item= من صفحة المنتج: يُختار المنتج مباشرة. */
+  readonly item = input<string>();
 
   protected readonly products = signal<Product[]>([]);
   protected readonly productId = signal<string | null>(null);
@@ -191,17 +194,17 @@ export class RentOrBuyPage implements OnInit {
 
   ngOnInit(): void {
     // البيع والتأجير معاً هي ما تستحق المقارنة، ثم الباقي
-    this.catalog
-      .products()
-      .subscribe((c) =>
-        this.products.set(
-          [...c.items].sort(
-            (a, b) =>
-              Number(b.offerType === 'both') - Number(a.offerType === 'both') ||
-              a.name.localeCompare(b.name),
-          ),
+    this.catalog.products().subscribe((c) => {
+      this.products.set(
+        [...c.items].sort(
+          (a, b) =>
+            Number(b.offerType === 'both') - Number(a.offerType === 'both') ||
+            a.name.localeCompare(b.name),
         ),
       );
+      const id = this.item();
+      if (id && this.products().some((p) => p.id === id)) this.select(id);
+    });
   }
 
   protected select(id: string): void {

@@ -48,6 +48,7 @@ const FAILED: RequestStatus[] = ['Rejected', 'Expired', 'Cancelled'];
               budget: b.remaining > 0 ? b.remaining : b.budget,
               guests: e.attendees,
               type: e.type,
+              event: e.id,
             }"
           >
             <mat-icon>auto_awesome</mat-icon>{{ 'ai.budget.fromEvent' | translate }}
@@ -112,6 +113,34 @@ const FAILED: RequestStatus[] = ['Rejected', 'Expired', 'Cancelled'];
         }
       </div>
 
+      @if (ctx.event()?.budgetPlan?.length) {
+        <section class="plan">
+          <div class="plan-head">
+            <h3><mat-icon>auto_awesome</mat-icon>{{ 'events.budgetPlan' | translate }}</h3>
+            @if (ctx.can('manage')) {
+              <button mat-button class="danger" (click)="clearPlan()" [disabled]="ctx.busy()">
+                <mat-icon>delete</mat-icon>{{ 'listing.delete' | translate }}
+              </button>
+            }
+          </div>
+          <ul>
+            @for (l of ctx.event()!.budgetPlan!; track $index) {
+              <li>
+                <span class="item"
+                  >{{ l.item }} <span class="muted">× {{ l.quantity }}</span></span
+                >
+                <span class="muted small">{{
+                  (l.rent ? 'ai.budget.rent' : 'ai.budget.buy') | translate
+                }}</span>
+                <span class="bar-mini"><span [style.width.%]="share(l.amount)"></span></span>
+                <strong>{{ l.amount | money }}</strong>
+              </li>
+            }
+          </ul>
+          <p class="muted small">{{ 'events.budgetPlanHint' | translate }}</p>
+        </section>
+      }
+
       <section>
         <h3>{{ 'events.linkedRequests' | translate }}</h3>
         @if (rows().length) {
@@ -174,6 +203,16 @@ export class BudgetTab {
   protected startEdit(current: number): void {
     this.amount.setValue(current);
     this.editing.set(true);
+  }
+
+  /** نسبة البند من مجموع التوزيع المحفوظ (لشريط صغير). */
+  protected share(amount: number): number {
+    const total = (this.ctx.event()?.budgetPlan ?? []).reduce((s, l) => s + l.amount, 0);
+    return total > 0 ? Math.round((amount / total) * 100) : 0;
+  }
+
+  protected clearPlan(): void {
+    this.ctx.save('manage', () => ({ budgetPlan: [] }), 'events.budgetPlanCleared').subscribe();
   }
 
   protected saveBudget(): void {

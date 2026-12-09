@@ -80,14 +80,14 @@ import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 4px 8px 4px 16px;
+      gap: var(--space-2);
+      padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
     }
     .item {
       height: auto;
       min-height: 64px;
       align-items: flex-start;
-      padding-block: 8px;
+      padding-block: var(--space-2);
     }
     .item.unread {
       background: var(--primary-soft);
@@ -102,14 +102,14 @@ import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
       font-weight: 600;
     }
     .body {
-      font-size: 13px;
+      font-size: var(--fs-xs);
     }
     .time {
-      font-size: 12px;
+      font-size: var(--fs-2xs);
       color: var(--muted);
     }
     .empty {
-      padding: 16px;
+      padding: var(--space-4);
       margin: 0;
       color: var(--muted);
     }

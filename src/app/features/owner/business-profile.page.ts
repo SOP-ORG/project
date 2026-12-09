@@ -166,7 +166,7 @@ export function splitList(value: string): string[] {
   styles: `
     .images {
       display: grid;
-      gap: 6px;
+      gap: var(--space-2);
     }
     .muted {
       color: var(--muted);

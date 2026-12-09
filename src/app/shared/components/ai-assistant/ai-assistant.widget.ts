@@ -165,8 +165,8 @@ interface ChatLine {
     header {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 8px 8px 8px 16px;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
       border-block-end: 1px solid var(--border);
       background: var(--surface);
     }
@@ -179,22 +179,22 @@ interface ChatLine {
     .log {
       flex: 1;
       overflow-y: auto;
-      padding: 12px;
+      padding: var(--space-3);
       display: grid;
       align-content: start;
-      gap: 10px;
+      gap: var(--space-3);
     }
     .line {
       display: grid;
       justify-items: start;
-      gap: 6px;
+      gap: var(--space-2);
     }
     .line.user {
       justify-items: end;
     }
     .bubble {
       margin: 0;
-      padding: 8px 12px;
+      padding: var(--space-2) var(--space-3);
       border-radius: 14px;
       background: var(--surface);
       max-width: 90%;
@@ -210,7 +210,7 @@ interface ChatLine {
     .thinking {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .products {
       list-style: none;
@@ -218,13 +218,13 @@ interface ChatLine {
       padding: 0;
       width: 100%;
       display: grid;
-      gap: 6px;
+      gap: var(--space-2);
     }
     .products li {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px;
+      gap: var(--space-2);
+      padding: var(--space-2);
       border: 1px solid var(--border);
       border-radius: 10px;
     }
@@ -232,7 +232,7 @@ interface ChatLine {
       width: 44px;
       height: 44px;
       object-fit: cover;
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       background: var(--surface);
     }
     .info {
@@ -249,19 +249,19 @@ interface ChatLine {
       text-overflow: ellipsis;
     }
     .price {
-      font-size: 0.8rem;
+      font-size: var(--fs-xs);
       color: var(--muted);
     }
     .input {
       display: flex;
-      gap: 4px;
-      padding: 8px;
+      gap: var(--space-1);
+      padding: var(--space-2);
       border-block-start: 1px solid var(--border);
     }
     .input input {
       flex: 1;
       min-width: 0;
-      padding: 8px 12px;
+      padding: var(--space-2) var(--space-3);
       border: 1px solid var(--border);
       border-radius: 20px;
       background: var(--surface);

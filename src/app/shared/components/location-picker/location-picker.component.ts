@@ -50,12 +50,12 @@ export interface LatLng {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
-      margin-top: 8px;
+      gap: var(--space-3);
+      margin-top: var(--space-2);
     }
     .muted {
       color: var(--muted);
-      font-size: 0.875rem;
+      font-size: var(--fs-sm);
     }
   `,
 })

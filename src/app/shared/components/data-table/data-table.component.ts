@@ -117,7 +117,7 @@ export interface TableColumn<T> {
       text-align: end;
     }
     .empty {
-      padding: 24px;
+      padding: var(--space-6);
       text-align: center;
       color: var(--muted);
     }
@@ -125,8 +125,8 @@ export interface TableColumn<T> {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 12px;
-      margin-top: 12px;
+      gap: var(--space-3);
+      margin-top: var(--space-3);
     }
   `,
 })

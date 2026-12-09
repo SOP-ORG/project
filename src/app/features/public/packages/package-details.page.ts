@@ -111,40 +111,40 @@ import { WishlistButtonComponent } from '../../../shared/components/wishlist-but
     .back {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      margin-block-end: 16px;
+      gap: var(--space-1);
+      margin-block-end: var(--space-4);
     }
     .badge {
       display: inline-block;
-      padding: 2px 10px;
+      padding: 2px var(--space-3);
       border-radius: 999px;
       background: var(--primary-soft, var(--bg-soft));
-      font-size: 0.8rem;
+      font-size: var(--fs-xs);
     }
     .price {
-      margin: 12px 0 4px;
-      font-size: 1.5rem;
+      margin: var(--space-3) 0 var(--space-1);
+      font-size: var(--fs-2xl);
       font-weight: 700;
     }
     .price .muted {
-      font-size: 0.9rem;
+      font-size: var(--fs-md);
       font-weight: 400;
     }
     .save {
-      margin: 0 0 8px;
+      margin: 0 0 var(--space-2);
       color: var(--success, var(--primary));
       font-weight: 600;
     }
     .small {
-      font-size: 0.85rem;
+      font-size: var(--fs-sm);
     }
     h2 {
-      margin: 24px 0 8px;
-      font-size: 1.05rem;
+      margin: var(--space-6) 0 var(--space-2);
+      font-size: var(--fs-lg);
     }
     .items {
-      margin: 0 0 24px;
-      padding-inline-start: 20px;
+      margin: 0 0 var(--space-6);
+      padding-inline-start: var(--space-5);
       line-height: 1.9;
     }
   `,

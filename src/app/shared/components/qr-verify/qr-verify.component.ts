@@ -63,7 +63,7 @@ import { ZXingScannerModule } from '@zxing/ngx-scanner';
   styles: `
     :host {
       display: grid;
-      gap: 8px;
+      gap: var(--space-2);
     }
     zxing-scanner {
       max-width: 320px;
@@ -71,7 +71,7 @@ import { ZXingScannerModule } from '@zxing/ngx-scanner';
     .ok {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--space-2);
       color: var(--success);
       font-weight: 600;
     }

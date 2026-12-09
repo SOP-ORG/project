@@ -46,14 +46,14 @@ export const AI_TOOLS: AiTool[] = [
   styles: `
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 12px;
-      margin-top: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+      gap: var(--space-3);
+      margin-top: var(--space-4);
     }
     .tool {
       display: grid;
-      gap: 6px;
-      padding: 18px;
+      gap: var(--space-2);
+      padding: var(--space-5);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--surface);
@@ -72,9 +72,9 @@ export const AI_TOOLS: AiTool[] = [
     .note {
       display: flex;
       align-items: center;
-      gap: 6px;
-      margin-top: 20px;
-      font-size: 0.9rem;
+      gap: var(--space-2);
+      margin-top: var(--space-5);
+      font-size: var(--fs-md);
     }
   `,
 })

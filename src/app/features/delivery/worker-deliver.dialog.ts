@@ -83,11 +83,11 @@ import { SignaturePadComponent } from '../../shared/components/signature-pad/sig
     }
     .muted {
       color: var(--muted);
-      font-size: 0.875rem;
+      font-size: var(--fs-sm);
     }
     h3 {
-      margin: 16px 0 8px;
-      font-size: 15px;
+      margin: var(--space-4) 0 var(--space-2);
+      font-size: var(--fs-md);
     }
   `,
 })

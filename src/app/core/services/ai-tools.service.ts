@@ -1,0 +1,432 @@
+import { inject, Injectable } from '@angular/core';
+import { map, Observable } from 'rxjs';
+import { Category } from '../models';
+import { BudgetLineRaw, normalizeBudgetLines } from '../utils/ai-budget.utils';
+import { DesignZone, normalizeZones, ZONE_KINDS } from '../utils/ai-layout.utils';
+import { normalizeRoomPlan, RoomPlan } from '../utils/ai-room.utils';
+import { normalizeIntent, ShoppingIntent } from '../utils/ai-shopping.utils';
+import { ContractLine } from '../utils/ai-tools.utils';
+import { AiService } from './ai.service';
+import { AiFeaturesService, categoryList } from './ai-features.service';
+
+/**
+ * أدوات الذكاء الاصطناعي في صفحات /ai (ماسح القاعة، الميزانية، المصمم، البحث بالصورة،
+ * شراء أم تأجير، العقود، محلل الفعالية). منفصلة عن AiFeaturesService حتى لا تدخل الحزمة الأولى:
+ * المساعد العائم يحتاج مساعد التسوق فقط، وهذه لا تُحمَّل إلا مع صفحاتها.
+ */
+@Injectable({ providedIn: 'root' })
+export class AiToolsService {
+  private readonly ai = inject(AiService);
+  private readonly features = inject(AiFeaturesService);
+
+  // ===== (9) ماسح القاعة =====
+  static readonly roomSchema = {
+    type: 'object',
+    properties: {
+      summary: { type: 'string' },
+      placements: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            item: { type: 'string' },
+            keywords: { type: 'array', items: { type: 'string' } },
+            quantity: { type: 'number' },
+            x: { type: 'number' },
+            y: { type: 'number' },
+            reason: { type: 'string' },
+          },
+          required: ['item', 'keywords', 'quantity', 'x', 'y', 'reason'],
+        },
+      },
+    },
+    required: ['summary', 'placements'],
+  };
+
+  /**
+   * يحلّل صورة القاعة (Base64 بلا بادئة، مصغّرة) ويقترح مواضع المعدات.
+   * الإحداثيات نسبة من الصورة، والكود يرسم العلامات ويجلب منتجات حقيقية لكل قطعة.
+   */
+  roomPlan(imageBase64: string, eventType: string, guests: number | null): Observable<RoomPlan> {
+    const system = [
+      'You are an event planner looking at a photo of an empty venue.',
+      'Briefly describe the space (size, shape, light, obstacles) in summary (1-2 sentences).',
+      'Then suggest up to 8 placements of event equipment that fit THIS space.',
+      'For each: item (short name), keywords (2-4 search words in English and Arabic, e.g. "stage", "منصة"),',
+      'quantity (whole number), x and y = where it goes in the photo as fractions from 0 to 1',
+      '(x: 0 = left edge, 1 = right edge; y: 0 = top, 1 = bottom), and reason (one short sentence).',
+      'Only place items on the floor area you can see. Do not output prices.',
+      this.features.langInstruction(),
+    ].join('\n');
+    const user = `Event type: ${eventType || 'general event'}. Guests: ${guests ?? 'unknown'}.`;
+    return this.ai
+      .ask<Parameters<typeof normalizeRoomPlan>[0]>(system, user, AiToolsService.roomSchema, [
+        imageBase64,
+      ])
+      .pipe(map((raw) => normalizeRoomPlan(raw)));
+  }
+
+  // ===== (19) مخطط الميزانية =====
+  static readonly budgetSchema = {
+    type: 'object',
+    properties: {
+      advice: { type: 'string' },
+      lines: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            item: { type: 'string' },
+            keywords: { type: 'array', items: { type: 'string' } },
+            weight: { type: 'number' },
+            quantity: { type: 'number' },
+            rent: { type: 'boolean' },
+            note: { type: 'string' },
+          },
+          required: ['item', 'keywords', 'weight', 'quantity', 'rent', 'note'],
+        },
+      },
+    },
+    required: ['advice', 'lines'],
+  };
+
+  /**
+   * بنود الميزانية بأوزان نسبية فقط. الكود يحوّل الأوزان إلى مبالغ (allocateProportionally)
+   * ويجد منتجات حقيقية أرخص لكل بند. النموذج لا يكتب أي مبلغ.
+   */
+  budgetLines(
+    eventType: string,
+    guests: number,
+    notes: string,
+    categories: Category[],
+  ): Observable<{ advice: string; lines: BudgetLineRaw[] }> {
+    const system = [
+      'You plan the equipment budget of an event on a marketplace for event equipment (rent or buy).',
+      'Return 4 to 8 budget lines for the main equipment this event needs.',
+      'For each line: item (short name), keywords (2-4 search words in English and Arabic),',
+      'weight = relative importance of its cost (e.g. venue setup 5, chairs 3, decoration 2); NOT money,',
+      'quantity = how many units for the given number of guests, rent = true unless people usually buy it,',
+      'note = one short tip to save money on this line.',
+      'Prefer items from these categories (English / Arabic):',
+      categories.map((c) => `${c.nameEn} / ${c.nameAr}`).join('\n'),
+      'advice: 1-2 sentences of general advice for this budget. Never output prices or currency amounts.',
+      this.features.langInstruction(),
+    ].join('\n');
+    const user = `Event type: ${eventType || 'general event'}. Guests: ${guests}. Notes: ${notes || '(none)'}`;
+    return this.ai
+      .ask<{ advice?: unknown; lines?: unknown[] }>(system, user, AiToolsService.budgetSchema)
+      .pipe(
+        map((raw) => ({
+          advice: String(raw.advice ?? '').trim(),
+          lines: normalizeBudgetLines(raw.lines),
+        })),
+      );
+  }
+
+  // ===== (1) مصمم الفعالية =====
+  static readonly designerSchema = {
+    type: 'object',
+    properties: {
+      theme: { type: 'string' },
+      colors: { type: 'array', items: { type: 'string' } },
+      layout: { type: 'string' },
+      tips: { type: 'array', items: { type: 'string' } },
+      zones: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            kind: { type: 'string', enum: ZONE_KINDS },
+            share: { type: 'number' },
+          },
+          required: ['name', 'kind', 'share'],
+        },
+      },
+      lines: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            item: { type: 'string' },
+            keywords: { type: 'array', items: { type: 'string' } },
+            weight: { type: 'number' },
+            quantity: { type: 'number' },
+            rent: { type: 'boolean' },
+            note: { type: 'string' },
+          },
+          required: ['item', 'keywords', 'weight', 'quantity', 'rent', 'note'],
+        },
+      },
+    },
+    required: ['theme', 'colors', 'layout', 'tips', 'zones', 'lines'],
+  };
+
+  /** فكرة الفعالية وتوزيعها وقائمة احتياجاتها. المنتجات الحقيقية يختارها الكود لكل بند. */
+  eventDesign(
+    description: string,
+    guests: number,
+    categories: Category[],
+    imageBase64?: string,
+  ): Observable<EventDesign> {
+    const system = [
+      'You are an event designer for a marketplace of event equipment and services.',
+      imageBase64
+        ? 'A photo of the venue is attached: adapt the layout, zones and equipment to what you see (size, light, shape).'
+        : '',
+      'From the description, propose: theme (one line), colors (3-5 color names),',
+      'layout (2-3 sentences on how to arrange the space for the number of guests),',
+      'tips (3 short practical tips), zones = 3-6 areas of the floor plan: name, kind',
+      '(stage, dance, seating, dining, service, reception or other) and share = percent of the floor area (all shares add up to 100),',
+      'and lines = 4-8 pieces of equipment the event needs.',
+      'For each line: item, keywords (3-5 search words: the item type in English FIRST, then in Arabic, e.g. ["chair", "كرسي"]),',
+      'weight (relative importance, not money),',
+      'quantity for the number of guests, rent (true unless people usually buy it), note (one short sentence).',
+      'Prefer items from these categories (English / Arabic):',
+      categories.map((c) => `${c.nameEn} / ${c.nameAr}`).join('\n'),
+      'Never output prices.',
+      this.features.langInstruction(),
+    ].join('\n');
+    return this.ai
+      .ask<{
+        theme?: unknown;
+        colors?: unknown[];
+        layout?: unknown;
+        tips?: unknown[];
+        zones?: unknown[];
+        lines?: unknown[];
+      }>(
+        system,
+        `Guests: ${guests}. Description: ${description}`,
+        AiToolsService.designerSchema,
+        imageBase64 ? [imageBase64] : undefined,
+      )
+      .pipe(
+        map((raw) => ({
+          theme: String(raw.theme ?? '').trim(),
+          colors: (raw.colors ?? []).map(String).filter(Boolean).slice(0, 6),
+          layout: String(raw.layout ?? '').trim(),
+          tips: (raw.tips ?? []).map(String).filter(Boolean).slice(0, 5),
+          zones: normalizeZones(raw.zones),
+          lines: normalizeBudgetLines(raw.lines),
+        })),
+      );
+  }
+
+  // ===== (11) البحث بالصورة =====
+  /** يصف صورة المنتج ويستخرج كلمات بحث وتصنيفاً، ثم يرتّب الكود المنتجات الحقيقية. */
+  visualSearch(imageBase64: string, categories: Category[]): Observable<ShoppingIntent> {
+    const system = [
+      'You look at a photo of event equipment and describe it for a product search.',
+      'reply: one short sentence saying what the item is (type, color, material, style).',
+      'keywords: 4-8 search words: the item type in English FIRST, then in Arabic (e.g. "chair", "كرسي"), then color/material/style.',
+      'categoryIds: ids from this list that match the item (id: English / Arabic); [] if the photo is not event equipment:',
+      categoryList(categories),
+      'maxPrice and quantity: null. offer: "any".',
+      this.features.langInstruction(),
+    ].join('\n');
+    return this.ai
+      .ask<Partial<ShoppingIntent>>(
+        system,
+        'What is this item? Return the search criteria.',
+        AiFeaturesService.shoppingSchema,
+        [imageBase64],
+      )
+      .pipe(map((raw) => normalizeIntent(raw, categories)));
+  }
+
+  // ===== (3) شراء أم تأجير؟ =====
+  static readonly adviceSchema = {
+    type: 'object',
+    properties: { advice: { type: 'string' } },
+    required: ['advice'],
+  };
+
+  /** شرح قصير لنتيجة محسوبة سلفاً. الأرقام من الكود، والنموذج لا يغيّرها. */
+  rentOrBuyAdvice(productName: string, facts: string): Observable<string> {
+    const system = [
+      'You advise an event organizer whether to rent or buy equipment.',
+      'The numbers below were computed exactly. Do NOT change or recompute them.',
+      'Write 2-3 short sentences: which option is better and why, and one non-price factor',
+      '(storage, maintenance, transport, resale, how often styles change).',
+      this.features.langInstruction(),
+    ].join('\n');
+    return this.ai
+      .ask<{ advice?: unknown }>(
+        system,
+        `Item: ${productName}\n${facts}`,
+        AiToolsService.adviceSchema,
+      )
+      .pipe(map((raw) => String(raw.advice ?? '').trim()));
+  }
+
+  // ===== (7) محلل العقود والعروض =====
+  static readonly contractSchema = {
+    type: 'object',
+    properties: {
+      summary: { type: 'string' },
+      lines: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { description: { type: 'string' }, amount: { type: ['number', 'null'] } },
+          required: ['description', 'amount'],
+        },
+      },
+      statedTotal: { type: ['number', 'null'] },
+      hiddenCosts: { type: 'array', items: { type: 'string' } },
+      risks: { type: 'array', items: { type: 'string' } },
+      cancellation: { type: 'string' },
+      missing: { type: 'array', items: { type: 'string' } },
+      highlights: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            quote: { type: 'string' },
+            kind: { type: 'string', enum: ['cost', 'risk'] },
+          },
+          required: ['quote', 'kind'],
+        },
+      },
+    },
+    required: [
+      'highlights',
+      'summary',
+      'lines',
+      'statedTotal',
+      'hiddenCosts',
+      'risks',
+      'cancellation',
+      'missing',
+    ],
+  };
+
+  /** يستخرج البنود والمبالغ كما وردت في النص، والتكاليف المخفية والمخاطر. الكود يتحقق من المجموع. */
+  contractAnalysis(text: string): Observable<ContractAnalysis> {
+    const system = [
+      'You review a contract or price quote for event services or equipment on behalf of the customer.',
+      'Extract ONLY what is written in the text. Never invent amounts.',
+      'summary: 2 sentences. lines: each priced item with amount as a number exactly as written (null if not stated).',
+      'statedTotal: the total written in the text, or null.',
+      'hiddenCosts: fees or conditions that may add cost (delivery, overtime, damage, taxes, deposits).',
+      'risks: unclear or unfair terms for the customer. cancellation: the cancellation/refund terms, or "not stated".',
+      'missing: important things a good contract should state but this one does not (dates, times, quantities, deposit refund, liability).',
+      'highlights: for each hidden cost or risky term, copy the exact words from the text (3-15 words, verbatim, no changes) as quote, with kind "cost" or "risk".',
+      this.features.langInstruction(),
+    ].join('\n');
+    return this.ai
+      .ask<Partial<ContractAnalysis> & { lines?: unknown[] }>(
+        system,
+        text.slice(0, 8000),
+        AiToolsService.contractSchema,
+      )
+      .pipe(
+        map((raw) => ({
+          summary: String(raw.summary ?? '').trim(),
+          lines: (raw.lines ?? [])
+            .map((l) => l as { description?: unknown; amount?: unknown })
+            .filter((l) => String(l?.description ?? '').trim())
+            .slice(0, 30)
+            .map((l) => ({
+              description: String(l.description).trim(),
+              amount: typeof l.amount === 'number' && Number.isFinite(l.amount) ? l.amount : null,
+            })),
+          statedTotal:
+            typeof raw.statedTotal === 'number' && Number.isFinite(raw.statedTotal)
+              ? raw.statedTotal
+              : null,
+          hiddenCosts: (raw.hiddenCosts ?? []).map(String).filter(Boolean).slice(0, 10),
+          risks: (raw.risks ?? []).map(String).filter(Boolean).slice(0, 10),
+          cancellation: String(raw.cancellation ?? '').trim(),
+          missing: (raw.missing ?? []).map(String).filter(Boolean).slice(0, 10),
+          highlights: ((raw as { highlights?: unknown[] }).highlights ?? [])
+            .map((h) => h as { quote?: unknown; kind?: unknown })
+            .filter((h) => String(h?.quote ?? '').trim().length >= 3)
+            .slice(0, 20)
+            .map((h) => ({
+              quote: String(h.quote).trim(),
+              kind: h.kind === 'risk' ? ('risk' as const) : ('cost' as const),
+            })),
+        })),
+      );
+  }
+
+  // ===== (8) محلل الفعالية =====
+  static readonly analyzerSchema = {
+    type: 'object',
+    properties: {
+      feasibility: { type: 'string', enum: ['good', 'risky', 'critical'] },
+      summary: { type: 'string' },
+      risks: { type: 'array', items: { type: 'string' } },
+      suggestions: { type: 'array', items: { type: 'string' } },
+      sustainability: { type: 'array', items: { type: 'string' } },
+      greenKeywords: { type: 'array', items: { type: 'string' } },
+    },
+    required: ['feasibility', 'summary', 'risks', 'suggestions', 'sustainability', 'greenKeywords'],
+  };
+
+  /** الجدوى والمخاطر والاستدامة، مبنية على أرقام يحسبها الكود (eventMetrics + الميزانية). */
+  eventAnalysis(facts: string): Observable<EventAnalysis> {
+    const system = [
+      'You analyze an event plan for an organizer. The facts below were computed exactly; rely on them.',
+      'feasibility: "good", "risky" or "critical" (time left, budget per guest, unfinished tasks, unmet requirements).',
+      'summary: 2 sentences. risks: 3-5 concrete risks. suggestions: 3-5 concrete next steps.',
+      'sustainability: 2-4 ideas to reduce waste (rent instead of buy, reusable decor, local suppliers...).',
+      'greenKeywords: 3-6 short product search words (single nouns, in the event language and English) for reusable or rentable items that support these ideas.',
+      'Do not invent prices.',
+      this.features.langInstruction(),
+    ].join('\n');
+    return this.ai.ask<Partial<EventAnalysis>>(system, facts, AiToolsService.analyzerSchema).pipe(
+      map((raw) => ({
+        feasibility:
+          raw.feasibility === 'good' || raw.feasibility === 'critical' ? raw.feasibility : 'risky',
+        summary: String(raw.summary ?? '').trim(),
+        risks: (raw.risks ?? []).map(String).filter(Boolean).slice(0, 6),
+        suggestions: (raw.suggestions ?? []).map(String).filter(Boolean).slice(0, 6),
+        sustainability: (raw.sustainability ?? []).map(String).filter(Boolean).slice(0, 5),
+        greenKeywords: (raw.greenKeywords ?? [])
+          .map((k) => String(k).trim())
+          .filter((k) => k.length > 1)
+          .slice(0, 6),
+      })),
+    );
+  }
+}
+
+export interface EventDesign {
+  theme: string;
+  colors: string[];
+  layout: string;
+  tips: string[];
+  /** مناطق المخطط ونسبها (الكود يحوّلها لمخطط بالأمتار). */
+  zones: DesignZone[];
+  lines: BudgetLineRaw[];
+}
+
+export interface ContractAnalysis {
+  summary: string;
+  lines: ContractLine[];
+  statedTotal: number | null;
+  hiddenCosts: string[];
+  risks: string[];
+  cancellation: string;
+  missing: string[];
+  /** مقتطفات حرفية من النص لتمييزها (الكود يتحقق من وجودها في النص). */
+  highlights: ContractHighlight[];
+}
+
+export interface ContractHighlight {
+  quote: string;
+  kind: 'cost' | 'risk';
+}
+
+export interface EventAnalysis {
+  feasibility: 'good' | 'risky' | 'critical';
+  summary: string;
+  risks: string[];
+  suggestions: string[];
+  sustainability: string[];
+  /** كلمات بحث لمنتجات تدعم أفكار الاستدامة (الكود يطابقها مع منتجات حقيقية). */
+  greenKeywords: string[];
+}

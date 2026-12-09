@@ -29,12 +29,12 @@ import { formatRemaining } from '../../pipes/countdown.pipe';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: var(--space-3);
     }
     .countdown {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--space-2);
       color: var(--warning);
     }
     .countdown.over {

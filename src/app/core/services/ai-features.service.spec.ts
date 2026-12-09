@@ -125,4 +125,22 @@ describe('AiFeaturesService', () => {
     const { features } = setup({ topics: [] });
     expect(await firstValueFrom(features.supportTopics('hi'))).toEqual(['other']);
   });
+
+  it('availabilityRequest normalizes the model output and drops past dates', async () => {
+    const cats = [{ id: '1', nameEn: 'Chairs', nameAr: 'كراسي' }] as never[];
+    const { features, calls } = setup({
+      keywords: ['Chair', 'x1'],
+      categoryIds: ['1', '99'],
+      mode: 'rent',
+      quantity: 100,
+      start: '2020-01-01',
+      end: '2020-01-02',
+    });
+    const r = await firstValueFrom(features.availabilityRequest('100 chairs', cats, '2027-01-05'));
+    expect(r.keywords).toEqual(['chair']);
+    expect(r.categoryIds).toEqual(['1']);
+    expect(r.quantity).toBe(100);
+    expect(r.start).toBeNull();
+    expect(calls[0].system).toContain('Today is 2027-01-05');
+  });
 });

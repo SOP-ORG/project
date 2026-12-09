@@ -18,6 +18,7 @@ export const AI_TOOLS: AiTool[] = [
   { path: '/ai/rent-or-buy', key: 'rentOrBuy', icon: 'balance' },
   { path: '/ai/contract', key: 'contract', icon: 'gavel' },
   { path: '/ai/analyzer', key: 'analyzer', icon: 'insights' },
+  { path: '/ai/availability', key: 'availability', icon: 'event_available' },
 ];
 
 /** مركز أدوات الذكاء الاصطناعي. [الدليل: AiHubPage، /ai] */

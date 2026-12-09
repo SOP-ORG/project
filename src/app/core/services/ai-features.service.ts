@@ -7,6 +7,7 @@ import {
   composeSchedule,
   ScheduleRequest,
 } from '../utils/ai-schedule.utils';
+import { AvailabilityRequest, normalizeAvailabilityRequest } from '../utils/ai-availability.utils';
 import { COMPARE_FOCUSES, CompareCriteria, normalizeCriteria } from '../utils/ai-compare.utils';
 import {
   normalizeTopics,
@@ -311,5 +312,43 @@ export class AiFeaturesService {
     return this.ai
       .ask<Partial<CompareCriteria>>(system, text, AiFeaturesService.compareSchema)
       .pipe(map((raw) => normalizeCriteria(raw, current)));
+  }
+
+  // ===== (8) مساعد التوفّر =====
+  static readonly availabilitySchema = {
+    type: 'object',
+    properties: {
+      keywords: { type: 'array', items: { type: 'string' } },
+      categoryIds: { type: 'array', items: { type: 'string' } },
+      mode: { type: 'string', enum: ['buy', 'rent'] },
+      quantity: { type: 'integer' },
+      start: { type: 'string' },
+      end: { type: 'string' },
+    },
+    required: ['keywords', 'categoryIds', 'mode', 'quantity', 'start', 'end'],
+  };
+
+  /**
+   * يفهم طلب التوفّر: ماذا (كلمات وتصنيفات)، كم، شراء أم إيجار، ومن/إلى أي تاريخ.
+   * التوفّر الفعلي والتقسيم والبدائل يحسبها الكود بعد ذلك (ai-availability.utils).
+   */
+  availabilityRequest(
+    text: string,
+    categories: Category[],
+    today: string,
+  ): Observable<AvailabilityRequest> {
+    const weekday = new Date(`${today}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
+    const system = [
+      'Extract an availability request for an event equipment marketplace from a message (Arabic or English).',
+      `Today is ${today} (${weekday}). Dates must be ISO YYYY-MM-DD. Use an empty string when the user gave no date. Never use today as a default date.`,
+      'keywords: 1-3 short product words in English and Arabic, no numbers (e.g. "chair", "كرسي").',
+      'categoryIds: ids from this list that fit, else [].',
+      categoryList(categories),
+      'mode: "rent" only if the user says rent/hire (أجر، إيجار), otherwise "buy".',
+      'quantity: number of units (1 if not stated). start/end: rental dates; end equals start for one day.',
+    ].join('\n');
+    return this.ai
+      .ask<Record<string, unknown>>(system, text, AiFeaturesService.availabilitySchema)
+      .pipe(map((raw) => normalizeAvailabilityRequest(raw, categories, today)));
   }
 }

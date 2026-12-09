@@ -1,0 +1,362 @@
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
+import { forkJoin, of, Subscription } from 'rxjs';
+import { catchError } from 'rxjs/operators';
+import { Order, Product, Rental } from '../../core/models';
+import { OrdersApiService, RentalsApiService } from '../../core/services/api';
+import { AiFeaturesService } from '../../core/services/ai-features.service';
+import { aiErrorKey } from '../../core/services/ai.service';
+import { Catalog, CatalogService } from '../../core/services/catalog.service';
+import {
+  AvailabilityRequest,
+  MAX_AVAIL_QUANTITY,
+  missingFields,
+  normalizeAvailabilityRequest,
+  planAvailability,
+} from '../../core/utils/ai-availability.utils';
+import { addDays, todayLocal } from '../../core/utils/date.utils';
+import { MoneyPipe } from '../../shared/pipes/money.pipe';
+
+/**
+ * مساعد التوفّر (الميزة 8). النموذج يفهم الجملة ويملأ الحقول، والتوفّر والتقسيم بين الشركات
+ * والتاريخ البديل يحسبها الكود من الطلبات والإيجارات الحقيقية. الحقول قابلة للتعديل.
+ */
+@Component({
+  selector: 'app-availability-page',
+  imports: [
+    FormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    TranslatePipe,
+    MoneyPipe,
+  ],
+  template: `
+    <section class="container page">
+      <a class="back" routerLink="/ai"
+        ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
+      >
+      <h1>{{ 'ai.tools.availability.title' | translate }}</h1>
+      <p class="muted">{{ 'ai.availability.intro' | translate }}</p>
+
+      <form class="controls" (ngSubmit)="understand()">
+        <input
+          class="ask"
+          name="text"
+          [(ngModel)]="text"
+          [placeholder]="'ai.availability.placeholder' | translate"
+          [disabled]="busy()"
+          autocomplete="off"
+        />
+        @if (busy()) {
+          <span class="busy">
+            <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
+            <button mat-button type="button" (click)="cancel()">
+              {{ 'ai.cancel' | translate }}
+            </button>
+          </span>
+        } @else {
+          <button mat-flat-button type="submit" [disabled]="!text.trim() || !data()">
+            <mat-icon>auto_awesome</mat-icon>{{ 'ai.availability.check' | translate }}
+          </button>
+        }
+      </form>
+      @if (error()) {
+        <p class="error" role="alert">{{ error()! | translate }}</p>
+      }
+
+      @if (request(); as r) {
+        <div class="controls fields">
+          <label class="field">
+            <span>{{ 'ai.availability.what' | translate }}</span>
+            <input
+              name="kw"
+              [ngModel]="r.keywords.join(', ')"
+              (ngModelChange)="setKeywords($event)"
+            />
+          </label>
+          <label class="field">
+            <span>{{ 'ai.availability.mode' | translate }}</span>
+            <select name="mode" [ngModel]="r.mode" (ngModelChange)="patch({ mode: $event })">
+              <option value="buy">{{ 'offer.sale' | translate }}</option>
+              <option value="rent">{{ 'offer.rent' | translate }}</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>{{ 'ai.availability.quantity' | translate }}</span>
+            <input
+              type="number"
+              name="qty"
+              min="1"
+              [max]="maxQty"
+              [ngModel]="r.quantity"
+              (ngModelChange)="patch({ quantity: $event })"
+            />
+          </label>
+          @if (r.mode === 'rent') {
+            <label class="field">
+              <span>{{ 'ai.availability.start' | translate }}</span>
+              <input
+                type="date"
+                name="start"
+                [min]="today"
+                [ngModel]="r.start"
+                (ngModelChange)="patch({ start: $event })"
+              />
+            </label>
+            <label class="field">
+              <span>{{ 'ai.availability.end' | translate }}</span>
+              <input
+                type="date"
+                name="end"
+                [min]="r.start || today"
+                [ngModel]="r.end"
+                (ngModelChange)="patch({ end: $event })"
+              />
+            </label>
+          }
+        </div>
+
+        @if (missing(); as m) {
+          <p class="warn">{{ 'ai.availability.missing.' + m | translate }}</p>
+        } @else if (plan(); as p) {
+          <div class="panel verdict" aria-live="polite">
+            <h2>{{ 'ai.availability.status.' + p.status | translate }}</h2>
+            @switch (p.status) {
+              @case ('full') {
+                <p>
+                  {{
+                    'ai.availability.fullText' | translate: { n: p.singles.length, qty: r.quantity }
+                  }}
+                </p>
+              }
+              @case ('split') {
+                <p>{{ 'ai.availability.splitText' | translate: { n: p.split.length } }}</p>
+                <ul>
+                  @for (a of p.split; track a.product.id) {
+                    <li>
+                      <strong>{{ a.take }}</strong> ×
+                      <a [routerLink]="['/products', a.product.id]">{{ a.product.name }}</a>
+                      · {{ ownerName(a.product.companyId) }}
+                    </li>
+                  }
+                </ul>
+              }
+              @case ('partial') {
+                <p>
+                  {{
+                    'ai.availability.partialText'
+                      | translate: { total: p.totalAvailable, qty: r.quantity }
+                  }}
+                </p>
+                @if (p.alternativeStart) {
+                  <p class="ok">
+                    {{ 'ai.availability.altDate' | translate: { date: p.alternativeStart } }}
+                    <button mat-button type="button" (click)="shiftTo(p.alternativeStart)">
+                      {{ 'ai.availability.useDate' | translate }}
+                    </button>
+                  </p>
+                }
+                @if (r.quantity > p.totalAvailable && p.totalAvailable > 0) {
+                  <button mat-button type="button" (click)="patch({ quantity: p.totalAvailable })">
+                    {{ 'ai.availability.useMax' | translate: { n: p.totalAvailable } }}
+                  </button>
+                }
+              }
+              @case ('none') {
+                <p>{{ 'ai.availability.noneText' | translate }}</p>
+                @if (p.alternativeStart) {
+                  <p class="ok">
+                    {{ 'ai.availability.altDate' | translate: { date: p.alternativeStart } }}
+                    <button mat-button type="button" (click)="shiftTo(p.alternativeStart)">
+                      {{ 'ai.availability.useDate' | translate }}
+                    </button>
+                  </p>
+                }
+              }
+              @case ('noMatch') {
+                <p>{{ 'ai.availability.noMatchText' | translate }}</p>
+              }
+            }
+          </div>
+
+          @if (p.offers.length) {
+            <div class="panel">
+              <h3>{{ 'ai.availability.offers' | translate }}</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'ai.availability.product' | translate }}</th>
+                    <th scope="col">{{ 'ai.availability.company' | translate }}</th>
+                    <th scope="col">{{ 'ai.availability.price' | translate }}</th>
+                    <th scope="col">{{ 'ai.availability.available' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (o of p.offers; track o.product.id) {
+                    <tr>
+                      <td>
+                        <a [routerLink]="['/products', o.product.id]">{{ o.product.name }}</a>
+                      </td>
+                      <td>{{ ownerName(o.product.companyId) }}</td>
+                      <td>
+                        @if (r.mode === 'rent' && o.product.dailyPrice) {
+                          {{ o.product.dailyPrice | money }} {{ 'price.perDay' | translate }}
+                        } @else if (r.mode === 'buy' && o.product.salePrice) {
+                          {{ o.product.salePrice | money }}
+                        } @else {
+                          —
+                        }
+                      </td>
+                      <td
+                        [class.warn]="o.available < r.quantity"
+                        [class.ok]="o.available >= r.quantity"
+                      >
+                        {{ o.available }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              <p class="muted small">{{ 'ai.availability.note' | translate }}</p>
+            </div>
+          }
+        }
+      } @else if (!data()) {
+        <mat-spinner diameter="28" />
+      }
+    </section>
+  `,
+  styleUrl: './ai-tool.scss',
+  styles: `
+    .ask {
+      flex: 1;
+      min-width: 240px;
+    }
+    .ask,
+    .field input,
+    .field select {
+      padding: var(--space-2) var(--space-3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      color: inherit;
+      font: inherit;
+    }
+    .field {
+      display: grid;
+      gap: var(--space-1);
+      font-size: 0.85rem;
+    }
+    .field input[type='number'] {
+      width: 7rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      padding: var(--space-2);
+      text-align: start;
+      border-bottom: 1px solid var(--border);
+    }
+    .verdict h2 {
+      margin: 0 0 var(--space-2);
+    }
+  `,
+})
+export class AvailabilityPage implements OnInit {
+  private readonly features = inject(AiFeaturesService);
+  private readonly catalogs = inject(CatalogService);
+  private readonly rentalsApi = inject(RentalsApiService);
+  private readonly ordersApi = inject(OrdersApiService);
+
+  protected readonly today = todayLocal();
+  protected readonly maxQty = MAX_AVAIL_QUANTITY;
+  protected text = '';
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly request = signal<AvailabilityRequest | null>(null);
+  protected readonly data = signal<{
+    catalog: Catalog<Product>;
+    rentals: Rental[];
+    orders: Order[];
+  } | null>(null);
+  private running?: Subscription;
+
+  protected readonly missing = computed(() => {
+    const r = this.request();
+    return r ? missingFields(r) : null;
+  });
+  protected readonly plan = computed(() => {
+    const r = this.request();
+    const d = this.data();
+    return r && d && !missingFields(r)
+      ? planAvailability(d.catalog.items, d.rentals, d.orders, r)
+      : null;
+  });
+
+  ngOnInit(): void {
+    forkJoin({
+      catalog: this.catalogs.products(),
+      rentals: this.rentalsApi.getAll().pipe(catchError(() => of([] as Rental[]))),
+      orders: this.ordersApi.getAll().pipe(catchError(() => of([] as Order[]))),
+    }).subscribe((d) => this.data.set(d));
+  }
+
+  protected ownerName(id: string): string {
+    const owner = this.data()?.catalog.owners.get(id);
+    return owner?.business?.name ?? owner?.fullName ?? '';
+  }
+
+  protected understand(): void {
+    const d = this.data();
+    const text = this.text.trim();
+    if (!d || !text || this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.running = this.features
+      .availabilityRequest(text, d.catalog.categories, this.today)
+      .subscribe({
+        next: (r) => this.request.set(r),
+        error: (err: unknown) => {
+          this.busy.set(false);
+          this.error.set(aiErrorKey(err));
+        },
+        complete: () => this.busy.set(false),
+      });
+  }
+
+  protected cancel(): void {
+    this.running?.unsubscribe();
+    this.busy.set(false);
+  }
+
+  protected setKeywords(value: string): void {
+    this.patch({ keywords: value.split(/[,،]/) });
+  }
+
+  protected patch(change: Record<string, unknown>): void {
+    const cur = this.request();
+    const d = this.data();
+    if (!cur || !d) return;
+    this.request.set(
+      normalizeAvailabilityRequest({ ...cur, ...change }, d.catalog.categories, this.today),
+    );
+  }
+
+  /** ينقل الفترة المطلوبة إلى تاريخ بديل بنفس المدة. */
+  protected shiftTo(start: string): void {
+    const cur = this.request();
+    if (!cur?.start || !cur.end) return;
+    const days = Math.round((Date.parse(cur.end) - Date.parse(cur.start)) / 86_400_000);
+    this.patch({ start, end: addDays(start, days) });
+  }
+}

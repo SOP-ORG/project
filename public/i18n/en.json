@@ -1368,6 +1368,10 @@
       "analyzer": {
         "title": "Event analyzer",
         "desc": "Feasibility, risks and sustainability for your event."
+      },
+      "availability": {
+        "title": "Availability assistant",
+        "desc": "Check stock for your date, with splitting across companies and alternatives."
       }
     },
     "errors": {
@@ -1595,6 +1599,41 @@
         "statuses": "Pending: waiting for the owner. Awaiting payment: accepted. Confirmed: paid. Delivered: received. Returned: rental returned. Completed: finished. Rejected: declined by the owner. Expired: deadline passed. Cancelled: cancelled.",
         "other": "I can help with questions about your orders, rentals, bookings, payment, delivery and cancellation on this platform. For anything else, you can contact us."
       }
+    },
+    "availability": {
+      "intro": "Write what you need, the quantity and the date, and I will check real availability from stock, orders and rentals, and suggest splitting across companies or another date when needed.",
+      "placeholder": "e.g. I need 100 chairs to rent from 15 to 17 January",
+      "check": "Check availability",
+      "what": "What do you need?",
+      "mode": "Purpose",
+      "quantity": "Quantity",
+      "start": "From date",
+      "end": "To date",
+      "missing": {
+        "dates": "Choose a start date to check rental availability.",
+        "what": "Write what you are looking for (e.g. chairs or tables)."
+      },
+      "status": {
+        "full": "Fully available",
+        "split": "Available by splitting across companies",
+        "partial": "Only partly available",
+        "none": "Not available",
+        "noMatch": "No matching product"
+      },
+      "fullText": "{{n}} offer(s) can cover the requested quantity ({{qty}}) alone. The cheapest is first in the table below.",
+      "splitText": "No single company has enough, but the order can be fully covered by {{n}} companies using the cheapest split:",
+      "partialText": "Only {{total}} of {{qty}} is available across all offers.",
+      "noneText": "No quantity is available for this period.",
+      "noMatchText": "I could not find a product matching your description. Try another word.",
+      "altDate": "Nearest alternative start date with a single offer that covers the quantity: {{date}}.",
+      "useDate": "Use this date",
+      "useMax": "Request only what is available ({{n}})",
+      "offers": "All matching offers",
+      "product": "Product",
+      "company": "Company",
+      "price": "Price",
+      "available": "Available",
+      "note": "Availability is calculated from stock minus the orders and rentals already holding units in the chosen period, not from the AI model."
     }
   },
   "biz": {

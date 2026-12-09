@@ -157,6 +157,10 @@
     "empty": "Nothing here yet.",
     "edit": "Edit"
   },
+  "pagination": {
+    "previous": "Previous",
+    "next": "Next"
+  },
   "reports": {
     "requestCount": "Requests: {{count}}",
     "from": "From",

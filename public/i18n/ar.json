@@ -157,6 +157,10 @@
     "empty": "لا يوجد شيء هنا بعد.",
     "edit": "تعديل"
   },
+  "pagination": {
+    "previous": "السابق",
+    "next": "التالي"
+  },
   "reports": {
     "requestCount": "الطلبات: {{count}}",
     "from": "من",

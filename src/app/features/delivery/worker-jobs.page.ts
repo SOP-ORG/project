@@ -4,8 +4,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Observable } from 'rxjs';
-import { Delivery } from '../../core/models';
+import { forkJoin, Observable, of } from 'rxjs';
+import { Address, Delivery } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
 import { DeliveryDetails, DeliveryService } from '../../core/services/delivery.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -82,6 +82,19 @@ interface Row {
             </div>
           </div>
 
+          <div class="chips">
+            @if (r.d.status === 'Accepted') {
+              <span class="chip ok">{{ 'delivery.availableJob' | translate }}</span>
+            }
+            @if (r.d.requiredSize) {
+              <span class="chip">{{ 'delivery.size_' + r.d.requiredSize | translate }}</span>
+            }
+            @if (r.det?.address?.lat != null) {
+              <a class="chip" target="_blank" rel="noopener" [href]="mapLink(r.det!.address!)">{{
+                'delivery.openMap' | translate
+              }}</a>
+            }
+          </div>
           @if (r.d.setupRequired && r.d.purpose === 'delivery') {
             <p class="chips">
               <span class="chip warn">{{ 'delivery.setupRequiredChip' | translate }}</span>
@@ -90,6 +103,11 @@ interface Row {
 
           <div class="actions">
             @switch (r.d.status) {
+              @case ('Accepted') {
+                <button mat-flat-button [disabled]="busyId() === r.d.id" (click)="claim(r.d)">
+                  {{ 'delivery.claim' | translate }}
+                </button>
+              }
               @case ('Assigned') {
                 <button mat-flat-button [disabled]="busyId() === r.d.id" (click)="pickUp(r.d)">
                   {{ 'delivery.act_pickup_' + r.d.purpose | translate }}
@@ -132,12 +150,22 @@ export class WorkerJobsPage {
     this.rows().filter((r) =>
       this.history()
         ? ['Delivered', 'Cancelled'].includes(r.d.status)
-        : ['Assigned', 'PickedUp', 'OnTheWay'].includes(r.d.status),
+        : ['Accepted', 'Assigned', 'PickedUp', 'OnTheWay'].includes(r.d.status),
     ),
   );
 
   constructor() {
     this.reload();
+  }
+
+  protected claim(d: Delivery): void {
+    const me = this.auth.currentUser();
+    if (!me) return;
+    this.run(d, this.service.claim(d.id, me), 'delivery.claimed');
+  }
+
+  protected mapLink(a: Address): string {
+    return `https://www.openstreetmap.org/?mlat=${a.lat}&mlon=${a.lng}#map=17/${a.lat}/${a.lng}`;
   }
 
   protected pickUp(d: Delivery): void {
@@ -176,9 +204,13 @@ export class WorkerJobsPage {
   }
 
   private reload(): void {
-    const id = this.workerId();
-    if (!id) return;
-    this.service.forWorker(id).subscribe((list) => {
+    const me = this.auth.currentUser();
+    if (!me) return;
+    forkJoin([
+      this.service.forWorker(me.id),
+      this.history() ? of([] as Delivery[]) : this.service.available(me),
+    ]).subscribe(([mine, pool]) => {
+      const list = [...pool, ...mine];
       this.service.details(list).subscribe((map) => {
         this.rows.set(list.map((d) => ({ d, det: map.get(d.id) })));
         this.loaded.set(true);

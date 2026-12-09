@@ -1,3 +1,4 @@
+import { DELIVERY_SIZES } from '../../../core/utils/delivery.utils';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -17,7 +18,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Category, Product, User } from '../../../core/models';
+import { DeliverySize, Category, Product, User } from '../../../core/models';
 import { HasUnsavedChanges } from '../../../core/guards/unsaved-changes.guard';
 import {
   CategoriesApiService,
@@ -92,6 +93,7 @@ const money = () =>
   styleUrl: '../../owner/listing-form.scss',
 })
 export class ProductFormPage implements OnInit, HasUnsavedChanges {
+  protected readonly deliverySizes = DELIVERY_SIZES;
   private readonly auth = inject(AuthService);
   private readonly listings = inject(ListingService);
   private readonly productsApi = inject(ProductsApiService);
@@ -136,6 +138,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
         nonNullable: true,
         validators: minSelected(1),
       }),
+      deliverySize: new FormControl<DeliverySize>('medium', { nonNullable: true }),
       needsSetup: new FormControl(false, { nonNullable: true }),
       setupFee: new FormControl<number | null>(null, [Validators.max(100000)]),
       earlyReturnFeePercent: new FormControl(20, {
@@ -235,6 +238,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
           weeklyPrice: p.weeklyPrice ?? null,
           rentalTerms: p.rentalTerms ?? '',
           deliveryCompanyIds: p.deliveryCompanyIds ?? [],
+          deliverySize: p.deliverySize ?? 'medium',
           needsSetup: (p.setupFee ?? 0) > 0,
           setupFee: p.setupFee ?? null,
           keywords: p.keywords.join('، '),
@@ -329,6 +333,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
       weeklyPrice: v.offerType !== 'sale' ? num(v.weeklyPrice) : undefined,
       deposit: v.offerType !== 'sale' ? Number(v.deposit) : 0,
       deliveryCompanyIds: v.deliveryCompanyIds,
+      deliverySize: v.deliverySize,
       setupFee: v.needsSetup ? Number(v.setupFee) : 0,
       earlyReturnFeePercent: Number(v.earlyReturnFeePercent),
       totalQuantity: Number(v.totalQuantity),

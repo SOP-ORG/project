@@ -1,3 +1,7 @@
+import {
+  LatLng,
+  LocationPickerComponent,
+} from '../../../shared/components/location-picker/location-picker.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -46,6 +50,7 @@ import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
     MatRadioModule,
     MatIconModule,
     TranslatePipe,
+    LocationPickerComponent,
     MoneyPipe,
     EmptyStateComponent,
     DeliveryPickerComponent,
@@ -90,6 +95,7 @@ import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
                   <mat-label>{{ 'checkout.street' | translate }}</mat-label>
                   <input matInput formControlName="street" />
                 </mat-form-field>
+                <app-location-picker [value]="location()" (picked)="location.set($event)" />
                 <mat-form-field appearance="outline" class="wide">
                   <mat-label>{{ 'checkout.details' | translate }}</mat-label>
                   <input matInput formControlName="details" />
@@ -167,6 +173,7 @@ import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
   styleUrl: '../customer.scss',
 })
 export class CheckoutPage {
+  protected readonly location = signal<LatLng | null>(null);
   protected readonly cities = JORDAN_CITIES;
   protected readonly cart = inject(CartService);
   private readonly auth = inject(AuthService);
@@ -244,6 +251,7 @@ export class CheckoutPage {
       label: v.label.trim(),
       city: v.city.trim(),
       street: v.street.trim(),
+      ...(this.location() ?? {}),
       details: v.details.trim() || undefined,
     };
     this.savingAddress.set(true);
@@ -252,6 +260,7 @@ export class CheckoutPage {
         this.auth.setCurrentUser(updated);
         this.addressId.set(address.id);
         this.addressForm.reset();
+        this.location.set(null);
         this.showAddressForm.set(false);
         this.savingAddress.set(false);
       },

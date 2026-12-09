@@ -2,16 +2,12 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
-import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { Delivery, User } from '../../core/models';
+import { Delivery } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
 import { DeliveryDetails, DeliveryService } from '../../core/services/delivery.service';
 import { ToastService } from '../../core/services/toast.service';
-import { WorkerService } from '../../core/services/worker.service';
 import { flowErrorKey } from '../../core/utils/request.utils';
 import { openApproveDialog } from '../../shared/components/approve-dialog/approve-dialog.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -34,9 +30,6 @@ interface Row {
   imports: [
     MatButtonModule,
     MatButtonToggleModule,
-    MatFormFieldModule,
-    MatSelectModule,
-    NgTemplateOutlet,
     TranslatePipe,
     LocalDatePipe,
     MoneyPipe,
@@ -109,6 +102,9 @@ interface Row {
             @if (r.d.setupRequired) {
               <span class="chip warn">{{ 'delivery.setupRequiredChip' | translate }}</span>
             }
+            @if (r.d.status === 'Accepted') {
+              <span class="chip warn">{{ 'delivery.broadcastHint' | translate }}</span>
+            }
             @if (r.det?.worker) {
               <span class="chip ok">{{ r.det?.worker?.fullName }}</span>
             }
@@ -129,12 +125,6 @@ interface Row {
                   {{ 'delivery.reject' | translate }}
                 </button>
               }
-              @case ('Accepted') {
-                <ng-container *ngTemplateOutlet="assignTpl; context: { $implicit: r.d }" />
-              }
-              @case ('Assigned') {
-                <ng-container *ngTemplateOutlet="assignTpl; context: { $implicit: r.d }" />
-              }
             }
           </div>
         </article>
@@ -142,34 +132,12 @@ interface Row {
         <app-empty-state icon="local_shipping" message="delivery.noRequests" />
       }
     }
-
-    <ng-template #assignTpl let-d>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'delivery.chooseWorker' | translate }}</mat-label>
-        <mat-select
-          [value]="picked()[d.id] ?? d.workerId ?? null"
-          (selectionChange)="setPick(d.id, $event.value)"
-        >
-          @for (w of activeWorkers(); track w.id) {
-            <mat-option [value]="w.id">{{ w.fullName }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <button
-        mat-flat-button
-        [disabled]="busyId() === d.id || !(picked()[d.id] ?? d.workerId)"
-        (click)="assign(d)"
-      >
-        {{ (d.workerId ? 'delivery.reassign' : 'delivery.assign') | translate }}
-      </button>
-    </ng-template>
   `,
   styleUrl: './delivery.scss',
 })
 export class DeliveryRequestsPage {
   private readonly auth = inject(AuthService);
   private readonly service = inject(DeliveryService);
-  private readonly workers = inject(WorkerService);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
 
@@ -177,11 +145,8 @@ export class DeliveryRequestsPage {
   protected readonly tab = signal<Tab>('new');
   protected readonly loaded = signal(false);
   protected readonly busyId = signal<string | null>(null);
-  protected readonly picked = signal<Record<string, string>>({});
 
   private readonly rows = signal<Row[]>([]);
-  private readonly team = signal<User[]>([]);
-  protected readonly activeWorkers = computed(() => this.team().filter((w) => w.worker?.active));
 
   protected readonly counts = computed(() => ({
     new: this.rows().filter((r) => r.d.status === 'Requested').length,
@@ -199,10 +164,6 @@ export class DeliveryRequestsPage {
     this.reload();
   }
 
-  protected setPick(id: string, workerId: string): void {
-    this.picked.update((p) => ({ ...p, [id]: workerId }));
-  }
-
   protected accept(d: Delivery): void {
     this.run(d, this.service.accept(d.id, this.companyId()), 'delivery.accepted');
   }
@@ -213,12 +174,6 @@ export class DeliveryRequestsPage {
         this.run(d, this.service.reject(d.id, this.companyId(), res.reason), 'delivery.rejected');
       }
     });
-  }
-
-  protected assign(d: Delivery): void {
-    const workerId = this.picked()[d.id] ?? d.workerId;
-    if (!workerId) return;
-    this.run(d, this.service.assign(d.id, this.companyId(), workerId), 'delivery.assigned');
   }
 
   private companyId(): string {
@@ -243,7 +198,6 @@ export class DeliveryRequestsPage {
   private reload(): void {
     const id = this.companyId();
     if (!id) return;
-    this.workers.forCompany(id).subscribe((list) => this.team.set(list));
     this.service.forCompany(id).subscribe((list) => {
       this.service.details(list).subscribe((map) => {
         this.rows.set(list.map((d) => ({ d, det: map.get(d.id) })));

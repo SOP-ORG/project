@@ -1,4 +1,13 @@
-import { Delivery, DeliveryStatus, DeliveryZone, Order, Product, Rental, User } from '../models';
+import {
+  Delivery,
+  DeliverySize,
+  DeliveryStatus,
+  DeliveryZone,
+  Order,
+  Product,
+  Rental,
+  User,
+} from '../models';
 import { nowIso } from './date.utils';
 import { roundMoney } from './money.utils';
 import { FlowError } from './request.utils';
@@ -156,6 +165,7 @@ export function buildDelivery(
     fee: roundMoney(requests.reduce((s, r) => s + r.deliveryFee, 0)),
     setupRequired: requests.some((r) => r.setupFee > 0),
     status: 'Requested',
+    history: [{ status: 'Requested', at: nowIso() }],
     rejectedBy: [],
     createdAt: nowIso(),
   };
@@ -175,8 +185,71 @@ export function buildPickup(delivery: Delivery): Omit<Delivery, 'id'> {
     city: delivery.city,
     fee: 0,
     setupRequired: false,
+    requiredSize: delivery.requiredSize,
     status: 'Accepted',
+    history: [{ status: 'Accepted', at: nowIso() }],
     rejectedBy: [],
     createdAt: nowIso(),
   };
+}
+
+// ---------- المركبات وأحجام المنتجات ----------
+
+export const VEHICLE_TYPES = ['motorcycle', 'car', 'van', 'truck'] as const;
+export const DELIVERY_SIZES: readonly DeliverySize[] = ['small', 'medium', 'large', 'xlarge'];
+
+/** درجة المركبة: الأكبر تحمل ما تحمله الأصغر. */
+export function vehicleRank(vehicle: string | undefined): number {
+  const i = VEHICLE_TYPES.indexOf(vehicle as (typeof VEHICLE_TYPES)[number]);
+  return i < 0 ? 0 : i + 1;
+}
+
+/** أصغر درجة مركبة يحتاجها الحجم. */
+export function sizeRank(size: DeliverySize | undefined): number {
+  return DELIVERY_SIZES.indexOf(size ?? 'medium') + 1;
+}
+
+/** أكبر حجم بين المنتجات (الرحلة تُحمَّل كلها معاً). */
+export function maxSize(products: Pick<Product, 'deliverySize'>[]): DeliverySize {
+  return products.reduce<DeliverySize>(
+    (max, p) => (sizeRank(p.deliverySize) > sizeRank(max) ? (p.deliverySize ?? 'medium') : max),
+    'small',
+  );
+}
+
+/** هل مركبة العامل تكفي للمهمة؟ */
+export function canCarry(worker: Pick<User, 'worker'>, size: DeliverySize | undefined): boolean {
+  return vehicleRank(worker.worker?.vehicleType) >= sizeRank(size);
+}
+
+/** عامل صالح لاستلام مهمة شركته: معتمد وفعّال ومركبته تكفي. */
+export function isEligibleWorker(
+  worker: User,
+  d: Pick<Delivery, 'deliveryCompanyId' | 'requiredSize'>,
+): boolean {
+  return (
+    worker.role === 'DeliveryWorker' &&
+    worker.status === 'Approved' &&
+    !!worker.worker?.active &&
+    worker.worker.deliveryCompanyId === d.deliveryCompanyId &&
+    canCarry(worker, d.requiredSize)
+  );
+}
+
+/** خطوات التتبع للعميل بالترتيب. */
+export const TRACKING_STEPS: readonly DeliveryStatus[] = [
+  'Requested',
+  'Accepted',
+  'Assigned',
+  'PickedUp',
+  'OnTheWay',
+  'Delivered',
+];
+
+/** يضيف حالة جديدة إلى سجل المهمة. */
+export function appendHistory(
+  d: Pick<Delivery, 'history'>,
+  status: DeliveryStatus,
+): Delivery['history'] {
+  return [...(d.history ?? []), { status, at: nowIso() }];
 }

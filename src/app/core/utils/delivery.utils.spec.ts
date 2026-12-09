@@ -3,11 +3,14 @@ import {
   assertDeliveryTransition,
   buildDelivery,
   buildPickup,
+  canCarry,
   canDeliveryTransition,
   commonCompanyIds,
   deliveryOffers,
   feeDifference,
+  isEligibleWorker,
   isReselectExpired,
+  maxSize,
   normalizeCity,
   setupCost,
   zoneFee,
@@ -114,5 +117,42 @@ describe('delivery lifecycle', () => {
     });
     const pickup = buildPickup({ id: 'x', ...job } as Delivery);
     expect(pickup).toMatchObject({ purpose: 'pickup', status: 'Accepted', fee: 0 });
+  });
+});
+
+describe('vehicle matching', () => {
+  const worker = (vehicle: string, over: Partial<User['worker'] & object> = {}) =>
+    ({
+      role: 'DeliveryWorker',
+      status: 'Approved',
+      worker: { deliveryCompanyId: 'd1', vehicleType: vehicle, active: true, ...over },
+    }) as User;
+
+  it('lets bigger vehicles carry smaller jobs but not the reverse', () => {
+    expect(canCarry(worker('motorcycle'), 'small')).toBe(true);
+    expect(canCarry(worker('motorcycle'), 'medium')).toBe(false);
+    expect(canCarry(worker('car'), 'medium')).toBe(true);
+    expect(canCarry(worker('van'), 'medium')).toBe(true);
+    expect(canCarry(worker('van'), 'xlarge')).toBe(false);
+    expect(canCarry(worker('truck'), 'xlarge')).toBe(true);
+  });
+
+  it('treats a missing size as medium', () => {
+    expect(canCarry(worker('motorcycle'), undefined)).toBe(false);
+    expect(canCarry(worker('car'), undefined)).toBe(true);
+  });
+
+  it('takes the largest product size for the whole trip', () => {
+    expect(maxSize([{ deliverySize: 'small' }, { deliverySize: 'large' }, {}])).toBe('large');
+    expect(maxSize([{ deliverySize: 'small' }])).toBe('small');
+  });
+
+  it('only broadcasts to active, approved workers of the same company with a big enough vehicle', () => {
+    const job = { deliveryCompanyId: 'd1', requiredSize: 'large' as const };
+    expect(isEligibleWorker(worker('van'), job)).toBe(true);
+    expect(isEligibleWorker(worker('car'), job)).toBe(false);
+    expect(isEligibleWorker(worker('van', { active: false }), job)).toBe(false);
+    expect(isEligibleWorker(worker('van', { deliveryCompanyId: 'other' }), job)).toBe(false);
+    expect(isEligibleWorker({ ...worker('van'), status: 'Suspended' }, job)).toBe(false);
   });
 });

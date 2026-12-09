@@ -1,3 +1,7 @@
+import {
+  LatLng,
+  LocationPickerComponent,
+} from '../../../shared/components/location-picker/location-picker.component';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -54,6 +58,7 @@ import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
     MatRadioModule,
     MatSelectModule,
     TranslatePipe,
+    LocationPickerComponent,
     MoneyPipe,
     EmptyStateComponent,
     DeliveryPickerComponent,
@@ -62,6 +67,7 @@ import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
   styleUrl: './package-request.page.scss',
 })
 export class PackageRequestPage implements OnInit {
+  protected readonly location = signal<LatLng | null>(null);
   protected readonly cities = JORDAN_CITIES;
   private readonly packages = inject(PackageService);
   private readonly auth = inject(AuthService);
@@ -220,6 +226,7 @@ export class PackageRequestPage implements OnInit {
       label: v.label.trim(),
       city: v.city.trim(),
       street: v.street.trim(),
+      ...(this.location() ?? {}),
     };
     this.savingAddress.set(true);
     this.usersApi.patch(user.id, { addresses: [...(user.addresses ?? []), address] }).subscribe({
@@ -227,6 +234,7 @@ export class PackageRequestPage implements OnInit {
         this.auth.setCurrentUser(updated);
         this.form.controls.addressId.setValue(address.id);
         this.addressForm.reset();
+        this.location.set(null);
         this.showAddressForm.set(false);
         this.savingAddress.set(false);
       },

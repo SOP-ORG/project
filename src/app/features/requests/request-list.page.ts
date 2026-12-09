@@ -34,6 +34,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
 import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { openReviewDialog } from './review-dialog/review-dialog.component';
+import { DeliveryTrackerComponent } from '../../shared/components/delivery-tracker/delivery-tracker.component';
 import { openReselectDialog } from './reselect-dialog.component';
 import { openEarlyReturnDialog } from './rental-dialogs/early-return-dialog.component';
 import { openReturnDialog } from './rental-dialogs/return-dialog.component';
@@ -70,6 +71,7 @@ interface Row {
     MoneyPipe,
     LocalDatePipe,
     StatusBadgeComponent,
+    DeliveryTrackerComponent,
     PaymentCountdownComponent,
     EmptyStateComponent,
   ],
@@ -103,6 +105,21 @@ export class RequestListPage implements OnInit {
     return [...list].sort((a, b) => b.r.createdAt.localeCompare(a.r.createdAt));
   });
   protected readonly deliveries = signal<Delivery[]>([]);
+  /** الطلبات التي عكس العميل حالتها الافتراضية (مفتوح للنشطة، مغلق للمنتهية). */
+  protected readonly tracking = signal<Set<string>>(new Set());
+
+  protected trackingOpen(id: string, d: Delivery): boolean {
+    const active = d.status !== 'Delivered' && d.status !== 'Cancelled';
+    return active !== this.tracking().has(id);
+  }
+
+  protected toggleTracking(id: string): void {
+    this.tracking.update((s) => {
+      const n = new Set(s);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
+  }
   protected readonly isOwner = computed(() => this.perspective() === 'owner');
 
   ngOnInit(): void {

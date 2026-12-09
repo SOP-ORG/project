@@ -1,3 +1,7 @@
+import {
+  LatLng,
+  LocationPickerComponent,
+} from '../../shared/components/location-picker/location-picker.component';
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -32,6 +36,7 @@ import { JORDAN_CITIES } from '../../core/utils/delivery.utils';
     MatInputModule,
     MatSelectModule,
     TranslatePipe,
+    LocationPickerComponent,
     EmptyStateComponent,
   ],
   template: `
@@ -68,6 +73,7 @@ import { JORDAN_CITIES } from '../../core/utils/delivery.utils';
             <mat-label>{{ 'checkout.street' | translate }}</mat-label>
             <input matInput formControlName="street" />
           </mat-form-field>
+          <app-location-picker [value]="location()" (picked)="location.set($event)" />
           <mat-form-field appearance="outline">
             <mat-label>{{ 'checkout.details' | translate }}</mat-label>
             <input matInput formControlName="details" maxlength="200" />
@@ -117,6 +123,7 @@ import { JORDAN_CITIES } from '../../core/utils/delivery.utils';
   styleUrl: './account.scss',
 })
 export class AddressesPage {
+  protected readonly location = signal<LatLng | null>(null);
   protected readonly cities = JORDAN_CITIES;
   protected readonly auth = inject(AuthService);
   private readonly account = inject(AccountService);
@@ -135,11 +142,13 @@ export class AddressesPage {
 
   protected startNew(): void {
     this.form.reset();
+    this.location.set(null);
     this.editingId.set('new');
   }
 
   protected edit(a: Address): void {
     this.form.reset({ label: a.label, city: a.city, street: a.street, details: a.details ?? '' });
+    this.location.set(a.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng } : null);
     this.editingId.set(a.id);
   }
 
@@ -153,6 +162,7 @@ export class AddressesPage {
       label: v.label.trim(),
       city: v.city.trim(),
       street: v.street.trim(),
+      ...(this.location() ?? {}),
       details: v.details.trim() || undefined,
     };
     this.busy.set(true);

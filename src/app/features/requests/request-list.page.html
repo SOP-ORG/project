@@ -112,7 +112,16 @@
                   {{ d.reselectUntil | localDate: 'dateTime' }}
                 }
               }
+              <button mat-button type="button" (click)="toggleTracking(row.r.id)">
+                {{
+                  (trackingOpen(row.r.id, d) ? 'delivery.hideTracking' : 'delivery.track')
+                    | translate
+                }}
+              </button>
             </p>
+            @if (trackingOpen(row.r.id, d)) {
+              <app-delivery-tracker [delivery]="d" />
+            }
           }
           @if (deliveryOf(row.r, 'pickup'); as pu) {
             <p class="muted">

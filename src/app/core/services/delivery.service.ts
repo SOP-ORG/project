@@ -12,14 +12,26 @@ import {
   throwError,
   toArray,
 } from 'rxjs';
-import { Address, ConditionCheck, Delivery, DeliveryStatus, Order, Rental, User } from '../models';
+import {
+  Address,
+  ConditionCheck,
+  Delivery,
+  DeliverySize,
+  DeliveryStatus,
+  Order,
+  Rental,
+  User,
+} from '../models';
 import { nowIso } from '../utils/date.utils';
 import {
+  appendHistory,
   assertDeliveryTransition,
   buildPickup,
   commonCompanyIds,
   feeDifference,
+  isEligibleWorker,
   isReselectExpired,
+  maxSize,
   RESELECT_HOURS,
   zoneFee,
 } from '../utils/delivery.utils';
@@ -42,6 +54,9 @@ export interface DeliveryProof {
   companySignature?: string;
   conditionCheckOut?: ConditionCheck;
   setupDone: boolean;
+  /** صورة إثبات التسليم (إلزامية) والتركيب (إلزامية إن طُلب)، تُلتقط بالكاميرا مباشرة. */
+  proofPhoto: string;
+  setupPhoto?: string;
   note?: string;
 }
 
@@ -178,10 +193,22 @@ export class DeliveryService {
 
   // ---------- شركة التوصيل ----------
 
+  /**
+   * قبول الشركة: يُحدَّد الحجم المطلوب من منتجات المهمة، ثم تُبثّ لعمال الشركة الصالحين.
+   * أول عامل يقبل تُسند له (claim) وتختفي عن الباقين.
+   */
   accept(id: string, companyId: string): Observable<Delivery> {
-    return this.step(id, 'Accepted', companyId, {}, (d) => {
-      if (d.purpose !== 'delivery') throw new FlowError('INVALID_DELIVERY');
-    }).pipe(switchMap((d) => this.notifyCustomer(d, 'DeliveryAccepted')));
+    return this.api.getById(id).pipe(
+      switchMap((d) => this.sizeOf(d)),
+      switchMap((requiredSize) => {
+        const changes: Partial<Delivery> = { requiredSize };
+        return this.step(id, 'Accepted', companyId, changes, (d) => {
+          if (d.purpose !== 'delivery') throw new FlowError('INVALID_DELIVERY');
+        });
+      }),
+      switchMap((d) => this.notifyCustomer(d, 'DeliveryAccepted')),
+      switchMap((d) => this.broadcast(d)),
+    );
   }
 
   /** الرفض بسبب إلزامي. يُفتح للعميل اختيار شركة بديلة. */
@@ -205,27 +232,47 @@ export class DeliveryService {
     );
   }
 
-  /** تعيين عامل تابع للشركة وفعّال. يصلح أيضاً لإعادة التعيين قبل الاستلام. */
-  assign(id: string, companyId: string, workerId: string): Observable<Delivery> {
-    return this.usersApi.getById(workerId).pipe(
-      switchMap((w) => {
-        const ok =
-          w.role === 'DeliveryWorker' &&
-          w.status === 'Approved' &&
-          w.worker?.deliveryCompanyId === companyId &&
-          w.worker.active;
-        if (!ok) return throwError(() => new FlowError('INVALID_WORKER'));
-        return this.step(id, 'Assigned', companyId, { workerId });
-      }),
-      switchMap((d) =>
-        this.notifications
-          .send(workerId, 'DeliveryAssigned', '/worker', { id: d.id })
-          .pipe(map(() => d)),
-      ),
-    );
+  // ---------- العامل ----------
+
+  /** المهام المتاحة للعامل: مقبولة من شركته، بلا عامل، ومركبته تكفي حجمها. */
+  available(worker: User): Observable<Delivery[]> {
+    const companyId = worker.worker?.deliveryCompanyId;
+    if (!companyId || !worker.worker?.active) return of([]);
+    return this.api
+      .getAll({ deliveryCompanyId: companyId })
+      .pipe(
+        map((list) =>
+          list
+            .filter((d) => d.status === 'Accepted' && !d.workerId && isEligibleWorker(worker, d))
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+        ),
+      );
   }
 
-  // ---------- العامل ----------
+  /**
+   * أول عامل يقبل تُسند إليه المهمة. MockAPI بلا قفل، فبعد الكتابة نعيد القراءة
+   * ونتأكد أن العامل المسجَّل هو أنا، وإلا فقد سبقني غيري.
+   */
+  claim(id: string, worker: User): Observable<Delivery> {
+    const changes: Partial<Delivery> = {};
+    return this.api
+      .patch(id, changes, (cur) => {
+        if (cur.status !== 'Accepted' || cur.workerId) throw new FlowError('ALREADY_TAKEN');
+        if (!isEligibleWorker(worker, cur)) throw new FlowError('VEHICLE_TOO_SMALL');
+        Object.assign(changes, {
+          status: 'Assigned' as const,
+          workerId: worker.id,
+          history: appendHistory(cur, 'Assigned'),
+        });
+      })
+      .pipe(
+        switchMap(() => this.api.getById(id)),
+        switchMap((d) => {
+          if (d.workerId !== worker.id) return throwError(() => new FlowError('ALREADY_TAKEN'));
+          return this.notifyCustomer(d, 'DeliveryAssigned', { result: 'claimed' });
+        }),
+      );
+  }
 
   pickUp(id: string, workerId: string): Observable<Delivery> {
     return this.stepByWorker(id, 'PickedUp', workerId).pipe(
@@ -253,6 +300,10 @@ export class DeliveryService {
         if (d.setupRequired && d.purpose === 'delivery' && !proof.setupDone) {
           return throwError(() => new FlowError('SETUP_REQUIRED'));
         }
+        const needsSetupPhoto = d.setupRequired && d.purpose === 'delivery';
+        if (!proof.proofPhoto || (needsSetupPhoto && !proof.setupPhoto)) {
+          return throwError(() => new FlowError('PROOF_REQUIRED'));
+        }
         const hand$ =
           d.purpose === 'delivery'
             ? from(d.requestIds).pipe(
@@ -273,18 +324,20 @@ export class DeliveryService {
             : of([]);
         return hand$.pipe(map(() => d));
       }),
-      switchMap(() =>
-        this.api.patch(
-          id,
-          {
-            status: 'Delivered',
-            deliveredAt: nowIso(),
-            setupDone: proof.setupDone,
-            ...(proof.note?.trim() ? { note: proof.note.trim() } : {}),
-          },
-          (cur) => assertDeliveryTransition(cur.status, 'Delivered'),
-        ),
-      ),
+      switchMap(() => {
+        const body: Partial<Delivery> = {
+          status: 'Delivered',
+          deliveredAt: nowIso(),
+          setupDone: proof.setupDone,
+          proofPhoto: proof.proofPhoto,
+          ...(proof.setupPhoto ? { setupPhoto: proof.setupPhoto } : {}),
+          ...(proof.note?.trim() ? { note: proof.note.trim() } : {}),
+        };
+        return this.api.patch(id, body, (cur) => {
+          assertDeliveryTransition(cur.status, 'Delivered');
+          body.history = appendHistory(cur, 'Delivered');
+        });
+      }),
       switchMap((d) =>
         d.purpose === 'pickup'
           ? this.notifications
@@ -342,25 +395,23 @@ export class DeliveryService {
           ),
           switchMap(({ fee, requests }) => {
             const diff = feeDifference(d.fee, fee);
+            const body: Partial<Delivery> = {
+              status: 'Requested',
+              deliveryCompanyId: companyId,
+              fee,
+              workerId: undefined,
+              rejectReason: undefined,
+              reselectUntil: undefined,
+              feeAdjustment: roundMoney((d.feeAdjustment ?? 0) + diff),
+            };
             const pay$ = diff > 0 ? of(null).pipe(delay(FAKE_PAYMENT_DELAY_MS)) : of(null);
             return pay$.pipe(
               switchMap(() => this.applyNewFee(d, requests, companyId, fee, diff)),
               switchMap(() =>
-                this.api.patch(
-                  id,
-                  {
-                    status: 'Requested',
-                    deliveryCompanyId: companyId,
-                    fee,
-                    workerId: undefined,
-                    rejectReason: undefined,
-                    reselectUntil: undefined,
-                    feeAdjustment: roundMoney((d.feeAdjustment ?? 0) + diff),
-                  },
-                  (cur) => {
-                    if (cur.status !== 'Rejected') throw new FlowError('INVALID_DELIVERY');
-                  },
-                ),
+                this.api.patch(id, body, (cur) => {
+                  if (cur.status !== 'Rejected') throw new FlowError('INVALID_DELIVERY');
+                  body.history = appendHistory(cur, 'Requested');
+                }),
               ),
               switchMap((updated) =>
                 forkJoin([
@@ -413,14 +464,7 @@ export class DeliveryService {
           }),
         );
       }),
-      switchMap((p) =>
-        this.notifications
-          .send(p.deliveryCompanyId, 'DeliveryRequested', '/delivery/requests', {
-            id: p.id,
-            result: 'pickup',
-          })
-          .pipe(map(() => p)),
-      ),
+      switchMap((p) => this.broadcast(p)),
     );
   }
 
@@ -434,18 +478,59 @@ export class DeliveryService {
     changes: Partial<Delivery> = {},
     extra?: (cur: Delivery) => void,
   ): Observable<Delivery> {
-    return this.api.patch(id, { ...changes, status: to }, (cur) => {
+    const body: Partial<Delivery> = { ...changes, status: to };
+    return this.api.patch(id, body, (cur) => {
       if (cur.deliveryCompanyId !== companyId) throw new FlowError('NOT_ALLOWED');
       assertDeliveryTransition(cur.status, to);
       extra?.(cur);
+      body.history = appendHistory(cur, to);
     });
   }
 
   private stepByWorker(id: string, to: DeliveryStatus, workerId: string): Observable<Delivery> {
-    return this.api.patch(id, { status: to }, (cur) => {
+    const body: Partial<Delivery> = { status: to };
+    return this.api.patch(id, body, (cur) => {
       if (cur.workerId !== workerId) throw new FlowError('NOT_ALLOWED');
       assertDeliveryTransition(cur.status, to);
+      body.history = appendHistory(cur, to);
     });
+  }
+
+  /** أكبر حجم بين منتجات المهمة (طلبات الشراء من بنودها، والتأجير من منتجه). */
+  private sizeOf(d: Delivery): Observable<DeliverySize> {
+    if (d.requiredSize) return of(d.requiredSize);
+    return this.requestsOf(d).pipe(
+      switchMap((requests) =>
+        forkJoin(
+          requests.flatMap((r) =>
+            d.kind === 'order'
+              ? (r as Order).items.map((i) => this.productsApi.getById(i.productId))
+              : [this.productsApi.getById((r as Rental).productId)],
+          ),
+        ),
+      ),
+      map((products) => maxSize(products)),
+    );
+  }
+
+  /** إشعار كل عمال الشركة الصالحين (مركبتهم تكفي) بمهمة متاحة. */
+  private broadcast(d: Delivery): Observable<Delivery> {
+    return this.usersApi.getAll({ role: 'DeliveryWorker' }).pipe(
+      switchMap((workers) => {
+        const eligible = workers.filter((w) => isEligibleWorker(w, d));
+        return eligible.length
+          ? forkJoin(
+              eligible.map((w) =>
+                this.notifications.send(w.id, 'DeliveryAvailable', '/worker', {
+                  id: d.id,
+                  result: d.purpose,
+                }),
+              ),
+            )
+          : of([]);
+      }),
+      map(() => d),
+    );
   }
 
   private requestsOf(d: Delivery): Observable<DeliveredRequest[]> {
@@ -508,11 +593,13 @@ export class DeliveryService {
           toArray(),
         ),
       ),
-      switchMap(() =>
-        this.api.patch(d.id, { status: 'Cancelled' }, (cur) => {
+      switchMap(() => {
+        const body: Partial<Delivery> = { status: 'Cancelled' };
+        return this.api.patch(d.id, body, (cur) => {
           if (cur.status !== 'Rejected') throw new FlowError('INVALID_DELIVERY');
-        }),
-      ),
+          body.history = appendHistory(cur, 'Cancelled');
+        });
+      }),
     );
   }
 

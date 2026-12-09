@@ -33,6 +33,7 @@ export const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   DeliveryAssigned: 'badge',
   DeliveryPickedUp: 'inventory',
   DeliveryCancelled: 'cancel',
+  DeliveryAvailable: 'local_shipping',
 };
 
 export function notificationIcon(type: NotificationType): string {

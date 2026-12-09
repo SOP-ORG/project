@@ -33,6 +33,9 @@ export interface Address {
   city: string;
   street: string;
   details?: string;
+  /** موقع العنوان على الخريطة (اختياري). */
+  lat?: number;
+  lng?: number;
 }
 
 export interface WishlistItem {
@@ -114,6 +117,8 @@ export interface Product {
   deliveryCompanyIds: string[];
   /** رسم تركيب الوحدة الواحدة. 0 أو غيابه = لا يحتاج تركيب. إجباري في التأجير واختياري في الشراء. */
   setupFee?: number;
+  /** حجم المنتج للتوصيل: يحدد أصغر مركبة تصلح له. غائب = medium. */
+  deliverySize?: DeliverySize;
   earlyReturnFeePercent: number;
   totalQuantity: number;
   soldQuantity: number;
@@ -429,7 +434,8 @@ export type NotificationType =
   | 'DeliveryRejected'
   | 'DeliveryAssigned'
   | 'DeliveryPickedUp'
-  | 'DeliveryCancelled';
+  | 'DeliveryCancelled'
+  | 'DeliveryAvailable';
 
 export interface AppNotification {
   id: string;
@@ -459,6 +465,15 @@ export type DeliveryStatus =
  * مهمة توصيل واحدة لرحلة واحدة. الباقة (bundle) رحلة واحدة تشمل كل طلباتها.
  * delivery: من صاحب المنتج إلى العميل. pickup: استلام الإرجاع من العميل وتسليمه لصاحب المنتج.
  */
+/** حجم المنتج عند التوصيل: small دراجة فما فوق، medium سيارة، large فان، xlarge شاحنة. */
+export type DeliverySize = 'small' | 'medium' | 'large' | 'xlarge';
+
+/** خطوة في سجل مهمة التوصيل: تغذي التتبع. */
+export interface DeliveryEvent {
+  status: DeliveryStatus;
+  at: string;
+}
+
 export interface Delivery {
   id: string;
   purpose: DeliveryPurpose;
@@ -474,7 +489,15 @@ export interface Delivery {
   fee: number;
   setupRequired: boolean;
   setupDone?: boolean;
+  /** صورة ملتقطة مباشرة لحظة التسليم (رابط أو Data URL). */
+  proofPhoto?: string;
+  /** صورة التركيب بعد إنجازه، إن كانت المهمة تتطلب تركيباً. */
+  setupPhoto?: string;
+  /** أكبر حجم بين منتجات المهمة: يحدد العمال الذين تُبثّ لهم. */
+  requiredSize?: DeliverySize;
   status: DeliveryStatus;
+  /** سجل الحالات بأوقاتها لعرض التتبع. */
+  history?: DeliveryEvent[];
   rejectReason?: string;
   /** شركات رفضت هذه المهمة، فلا تُعرض للعميل عند إعادة الاختيار. */
   rejectedBy: string[];

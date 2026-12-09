@@ -146,6 +146,16 @@
         }
       </div>
 
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>{{ 'delivery.sizeLabel' | translate }}</mat-label>
+        <mat-select formControlName="deliverySize">
+          @for (sz of deliverySizes; track sz) {
+            <mat-option [value]="sz">{{ 'delivery.sizeOption_' + sz | translate }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>{{ 'delivery.sizeHint' | translate }}</mat-hint>
+      </mat-form-field>
+
       <div class="wide">
         <mat-checkbox formControlName="needsSetup">{{
           'delivery.needsSetup' | translate

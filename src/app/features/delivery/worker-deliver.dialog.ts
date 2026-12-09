@@ -11,8 +11,11 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Observable } from 'rxjs';
+import { forkJoin, Observable, of } from 'rxjs';
 import { Delivery } from '../../core/models';
+import { ToastService } from '../../core/services/toast.service';
+import { UploadService } from '../../core/services/upload.service';
+import { CameraCaptureComponent } from '../../shared/components/camera-capture/camera-capture.component';
 import { DeliveryProof } from '../../core/services/delivery.service';
 import { ImageUploaderComponent } from '../../shared/components/image-uploader/image-uploader.component';
 import { SignaturePadComponent } from '../../shared/components/signature-pad/signature-pad.component';
@@ -32,6 +35,7 @@ import { SignaturePadComponent } from '../../shared/components/signature-pad/sig
     MatInputModule,
     TranslatePipe,
     ImageUploaderComponent,
+    CameraCaptureComponent,
     SignaturePadComponent,
   ],
   template: `
@@ -39,7 +43,20 @@ import { SignaturePadComponent } from '../../shared/components/signature-pad/sig
     <mat-dialog-content>
       @if (needsSetup) {
         <mat-checkbox [(ngModel)]="setupDone">{{ 'delivery.setupDone' | translate }}</mat-checkbox>
+        <h3>{{ 'delivery.setupPhoto' | translate }}</h3>
+        <app-camera-capture
+          facing="environment"
+          [maxWidth]="960"
+          (captured)="setupPhoto.set($event)"
+        />
       }
+      <h3>{{ 'delivery.proofPhoto' | translate }}</h3>
+      <app-camera-capture
+        facing="environment"
+        [maxWidth]="960"
+        (captured)="proofPhoto.set($event)"
+      />
+      <p class="muted">{{ 'delivery.proofHint' | translate }}</p>
       @if (isRental) {
         <h3>{{ 'rentalFlow.conditionOut' | translate }}</h3>
         <app-image-uploader [(images)]="images" folder="rentals/check-out" />
@@ -55,7 +72,7 @@ import { SignaturePadComponent } from '../../shared/components/signature-pad/sig
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button mat-dialog-close>{{ 'common.cancel' | translate }}</button>
-      <button mat-flat-button [disabled]="!canSubmit()" (click)="submit()">
+      <button mat-flat-button [disabled]="!canSubmit() || busy()" (click)="submit()">
         {{ 'delivery.complete' | translate }}
       </button>
     </mat-dialog-actions>
@@ -63,6 +80,10 @@ import { SignaturePadComponent } from '../../shared/components/signature-pad/sig
   styles: `
     .full {
       width: 100%;
+    }
+    .muted {
+      color: var(--muted);
+      font-size: 0.875rem;
     }
     h3 {
       margin: 16px 0 8px;
@@ -78,28 +99,50 @@ export class WorkerDeliverDialogComponent {
     this.delivery.kind === 'rental' && this.delivery.purpose === 'delivery';
   protected readonly needsSetup =
     this.delivery.setupRequired && this.delivery.purpose === 'delivery';
+  private readonly uploader = inject(UploadService);
+  private readonly toast = inject(ToastService);
   protected readonly signature = signal<string | null>(null);
+  protected readonly proofPhoto = signal<string | null>(null);
+  protected readonly setupPhoto = signal<string | null>(null);
+  protected readonly busy = signal(false);
   protected setupDone = false;
   protected notes = '';
   protected images: string[] = [];
 
   protected canSubmit(): boolean {
-    if (this.needsSetup && !this.setupDone) return false;
+    if (!this.proofPhoto()) return false;
+    if (this.needsSetup && (!this.setupDone || !this.setupPhoto())) return false;
     if (this.isRental && !this.signature()) return false;
     return true;
   }
 
   protected submit(): void {
-    this.ref.close({
-      setupDone: this.setupDone,
-      note: this.notes,
-      ...(this.isRental
-        ? {
-            companySignature: this.signature()!,
-            conditionCheckOut: { notes: this.notes.trim(), images: this.images },
-          }
-        : {}),
-    } satisfies DeliveryProof);
+    this.busy.set(true);
+    // الصور تُرفع أولاً (Cloudinary إن كان مهيأً)، وإلا تُحفظ كما التُقطت.
+    forkJoin([this.store(this.proofPhoto()!), this.store(this.setupPhoto())]).subscribe({
+      next: ([proofPhoto, setupPhoto]) =>
+        this.ref.close({
+          setupDone: this.setupDone,
+          proofPhoto: proofPhoto!,
+          ...(setupPhoto ? { setupPhoto } : {}),
+          note: this.notes,
+          ...(this.isRental
+            ? {
+                companySignature: this.signature()!,
+                conditionCheckOut: { notes: this.notes.trim(), images: this.images },
+              }
+            : {}),
+        } satisfies DeliveryProof),
+      error: () => {
+        this.busy.set(false);
+        this.toast.error('upload.failed');
+      },
+    });
+  }
+
+  private store(photo: string | null): Observable<string | null> {
+    if (!photo) return of(null);
+    return this.uploader.configured ? this.uploader.upload(photo, 'deliveries/proof') : of(photo);
   }
 }
 

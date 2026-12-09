@@ -239,7 +239,10 @@
       "INVALID_DELIVERY": "This step is not possible in the delivery job’s current state.",
       "INVALID_WORKER": "The worker is invalid or has active jobs that must be reassigned first.",
       "SETUP_REQUIRED": "Confirm the setup is done before handing over.",
-      "RESELECT_EXPIRED": "The time to pick another delivery company has passed, and the order was cancelled."
+      "RESELECT_EXPIRED": "The time to pick another delivery company has passed, and the order was cancelled.",
+      "ALREADY_TAKEN": "Another worker accepted this job first.",
+      "VEHICLE_TOO_SMALL": "Your vehicle is too small for this job.",
+      "PROOF_REQUIRED": "Take the delivery proof photo (and the setup photo if required) before completing."
     }
   },
   "validation": {
@@ -629,7 +632,8 @@
     },
     "DeliveryAssigned": {
       "title": "New job",
-      "body": "You were assigned delivery job {{id}}."
+      "body": "You were assigned delivery job {{id}}.",
+      "body_claimed": "A delivery worker accepted your order {{id}} and will pick it up soon."
     },
     "DeliveryPickedUp": {
       "title": "Equipment picked up",
@@ -640,6 +644,11 @@
     "DeliveryCancelled": {
       "title": "Order cancelled",
       "body": "Order {{id}} was cancelled because no delivery company was available in time. The full amount was refunded."
+    },
+    "DeliveryAvailable": {
+      "title": "Delivery job available",
+      "body": "A new delivery job fits your vehicle. The first to accept gets it.",
+      "body_pickup": "An equipment pickup job fits your vehicle. The first to accept gets it."
     }
   },
   "upload": {
@@ -1551,8 +1560,8 @@
     "tab_done": "Finished",
     "purpose_delivery": "Delivery",
     "purpose_pickup": "Pickup (return)",
-    "status_Requested": "Awaiting delivery company",
-    "status_Accepted": "Accepted, awaiting a worker",
+    "status_Requested": "Awaiting delivery company approval",
+    "status_Accepted": "Accepted by the company, waiting for the first worker",
     "status_Rejected": "Rejected by the delivery company",
     "status_Assigned": "Worker assigned",
     "status_PickedUp": "Picked up from source",
@@ -1597,6 +1606,40 @@
     "diffRefund": "Fee difference refunded to you: {{amount}}",
     "requestPickup": "Request equipment pickup",
     "pickupRequested": "Pickup requested from the delivery company.",
-    "pickupStatus": "Equipment pickup"
+    "pickupStatus": "Equipment pickup",
+    "broadcastHint": "Sent to suitable workers, waiting for the first to accept",
+    "claim": "Accept job",
+    "claimed": "The job is now yours.",
+    "availableJob": "Available to you",
+    "openMap": "Open location on map",
+    "sizeLabel": "Product size for delivery",
+    "sizeHint": "Sets the suitable vehicle: workers with smaller vehicles do not get the job.",
+    "sizeOption_small": "Small (motorcycle or larger)",
+    "sizeOption_medium": "Medium (car or larger)",
+    "sizeOption_large": "Large (van or larger)",
+    "sizeOption_xlarge": "Extra large (truck)",
+    "size_small": "Small",
+    "size_medium": "Medium",
+    "size_large": "Large",
+    "size_xlarge": "Extra large",
+    "track": "Track order",
+    "hideTracking": "Hide tracking",
+    "trackingTitle": "Delivery tracking",
+    "track_Requested": "Paid, awaiting delivery company approval",
+    "track_Accepted": "Company approved, finding a worker",
+    "track_Assigned": "A worker accepted the order",
+    "track_PickedUp": "Worker picked up the order",
+    "track_OnTheWay": "On the way to you",
+    "track_Delivered": "Delivered",
+    "proofPhoto": "Delivery proof photo (take it now with the camera)",
+    "setupPhoto": "Setup photo after finishing it (take it now)",
+    "proofHint": "Photos are taken live with the camera and cannot be picked from the gallery.",
+    "proofPhotos": "Proof photos"
+  },
+  "map": {
+    "label": "Location picker map",
+    "myLocation": "My current location",
+    "pinned": "Location set. Drag the pin to adjust.",
+    "tapToPin": "Tap the map to set the delivery location."
   }
 }

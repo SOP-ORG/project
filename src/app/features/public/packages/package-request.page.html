@@ -123,6 +123,7 @@
                 <mat-label>{{ 'checkout.street' | translate }}</mat-label>
                 <input matInput formControlName="street" />
               </mat-form-field>
+              <app-location-picker [value]="location()" (picked)="location.set($event)" />
               <button
                 mat-stroked-button
                 type="button"

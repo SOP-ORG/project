@@ -2,12 +2,12 @@
 // الرسوم البيانية تقرأ ألوانها من نفس المتغيرات.
 
 :root {
-  --bg: #ffffff;
-  --surface: #f6f7f9;
-  --text: #1d1f23;
-  --muted: #6b7078;
-  --border: #e2e4e9;
-  --primary: #5b3cc4;
+  --bg: #f2f5f5;
+  --surface: #ffffff;
+  --text: #1d2a2c;
+  --muted: #566b6e;
+  --border: #d8e3e1;
+  --primary: #164b50;
   --on-primary: #ffffff;
   --success: #1f9d55;
   --warning: #d98a00;
@@ -19,22 +19,26 @@
   --warning-soft: #fdf1dc;
   --danger-soft: #fbe5e5;
   --info-soft: #e3ecfb;
-  --primary-soft: #ece7fb;
-  --neutral-soft: #eceef2;
+  --primary-soft: #e7f0ee;
+  --neutral-soft: #eef5f3;
 
-  --radius: 12px;
+  --radius: 14px;
+  --radius-sm: 8px;
+  --radius-lg: 24px;
+  --accent: #c49b57;
+  --field-border: #7b9092;
   --header-height: 64px;
   --sidebar-width: 260px;
 }
 
 :root.dark {
-  --bg: #121317;
-  --surface: #1c1e24;
-  --text: #eceef2;
-  --muted: #9aa0aa;
-  --border: #2c2f37;
-  --primary: #9b85ff;
-  --on-primary: #121317;
+  --bg: #101719;
+  --surface: #1c292c;
+  --text: #eef5f3;
+  --muted: #b4c7c6;
+  --border: #3b5155;
+  --primary: #a1cfcd;
+  --on-primary: #102e32;
   --success: #45c37b;
   --warning: #f0b23c;
   --danger: #f07070;
@@ -44,6 +48,8 @@
   --warning-soft: #33280f;
   --danger-soft: #3a1c1c;
   --info-soft: #172640;
-  --primary-soft: #2a2346;
-  --neutral-soft: #262931;
+  --primary-soft: #1e3a3e;
+  --neutral-soft: #233336;
+  --accent: #c49b57;
+  --field-border: #81999c;
 }

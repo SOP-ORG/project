@@ -179,7 +179,7 @@ import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
       gap: 4px;
     }
     .liked mat-icon {
-      color: #e53935;
+      color: var(--danger);
     }
     .small {
       font-size: 12px;

@@ -55,7 +55,7 @@ import { TranslatePipe } from '@ngx-translate/core';
       height: var(--star-size, 18px);
     }
     mat-icon.on {
-      color: #f5a623;
+      color: var(--accent);
     }
     .pick {
       --star-size: 32px;

@@ -99,7 +99,7 @@ import { StarRatingComponent } from '../star-rating/star-rating.component';
     .bar span {
       display: block;
       height: 100%;
-      background: #f5a623;
+      background: var(--accent);
     }
     .list {
       list-style: none;

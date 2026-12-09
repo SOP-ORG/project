@@ -26,7 +26,10 @@ interface Step {
             ><mat-icon>{{ icon(s) }}</mat-icon></span
           >
           <span class="text">
-            <b>{{ 'delivery.track_' + s.status | translate }}</b>
+            <b>{{
+              (delivery().purpose === 'pickup' ? 'delivery.trackPickup_' : 'delivery.track_') +
+                s.status | translate
+            }}</b>
             @if (s.at) {
               <small>{{ s.at | localDate: 'dateTime' }}</small>
             }
@@ -149,10 +152,9 @@ export class DeliveryTrackerComponent {
 
   protected readonly steps = computed<Step[]>(() => {
     const d = this.delivery();
-    const base = d.purpose === 'pickup' ? TRACKING_STEPS.slice(1) : TRACKING_STEPS;
+    const base = TRACKING_STEPS;
     const reached = new Map((d.history ?? []).map((h) => [h.status, h.at]));
-    if (d.purpose === 'delivery' && !reached.has('Requested'))
-      reached.set('Requested', d.createdAt);
+    if (!reached.has('Requested')) reached.set('Requested', d.createdAt);
     // الرفض يعيد المهمة للبداية: الخطوة الحالية هي آخر ما بلغته المهمة فعلاً.
     const index = d.status === 'Rejected' || d.status === 'Cancelled' ? 0 : base.indexOf(d.status);
     const current = d.status === 'Delivered' ? base.length : Math.max(index, 0);

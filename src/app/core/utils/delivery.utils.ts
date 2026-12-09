@@ -171,7 +171,7 @@ export function buildDelivery(
   };
 }
 
-/** مهمة استلام الإرجاع: من العميل إلى صاحب المنتج، بنفس شركة التوصيل وتبدأ مقبولة (الرسم مشمول). */
+/** مهمة استلام الإرجاع: من العميل إلى صاحب المنتج، بنفس شركة التوصيل (الرسم مشمول)، وتنتظر قبولها. */
 export function buildPickup(delivery: Delivery): Omit<Delivery, 'id'> {
   return {
     purpose: 'pickup',
@@ -186,8 +186,9 @@ export function buildPickup(delivery: Delivery): Omit<Delivery, 'id'> {
     fee: 0,
     setupRequired: false,
     requiredSize: delivery.requiredSize,
-    status: 'Accepted',
-    history: [{ status: 'Accepted', at: nowIso() }],
+    // الإرجاع تُرسله شركة التوصيل بقبولها، ولا يلزم أن يكون عامل التسليم نفسه.
+    status: 'Requested',
+    history: [{ status: 'Requested', at: nowIso() }],
     rejectedBy: [],
     createdAt: nowIso(),
   };

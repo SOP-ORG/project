@@ -94,7 +94,7 @@ describe('delivery lifecycle', () => {
     expect(feeDifference(8, 5)).toBe(-3);
   });
 
-  it('builds one job per bundle with the summed fee, and a free accepted pickup', () => {
+  it('builds one job per bundle with the summed fee, and a free pickup awaiting the company', () => {
     const order = (id: string, fee: number, setup: number) =>
       ({
         id,
@@ -116,7 +116,7 @@ describe('delivery lifecycle', () => {
       deliveryCompanyId: 'd1',
     });
     const pickup = buildPickup({ id: 'x', ...job } as Delivery);
-    expect(pickup).toMatchObject({ purpose: 'pickup', status: 'Accepted', fee: 0 });
+    expect(pickup).toMatchObject({ purpose: 'pickup', status: 'Requested', fee: 0 });
   });
 });
 

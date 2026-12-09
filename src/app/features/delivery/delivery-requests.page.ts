@@ -121,9 +121,11 @@ interface Row {
                 <button mat-flat-button [disabled]="busyId() === r.d.id" (click)="accept(r.d)">
                   {{ 'delivery.accept' | translate }}
                 </button>
-                <button mat-stroked-button [disabled]="busyId() === r.d.id" (click)="reject(r.d)">
-                  {{ 'delivery.reject' | translate }}
-                </button>
+                @if (r.d.purpose === 'delivery') {
+                  <button mat-stroked-button [disabled]="busyId() === r.d.id" (click)="reject(r.d)">
+                    {{ 'delivery.reject' | translate }}
+                  </button>
+                }
               }
             }
           </div>

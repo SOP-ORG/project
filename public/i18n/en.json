@@ -1634,7 +1634,13 @@
     "proofPhoto": "Delivery proof photo (take it now with the camera)",
     "setupPhoto": "Setup photo after finishing it (take it now)",
     "proofHint": "Photos are taken live with the camera and cannot be picked from the gallery.",
-    "proofPhotos": "Proof photos"
+    "proofPhotos": "Proof photos",
+    "trackPickup_Requested": "Pickup requested, awaiting the company",
+    "trackPickup_Accepted": "Sent to workers by the company, finding a worker",
+    "trackPickup_Assigned": "A worker accepted the pickup",
+    "trackPickup_PickedUp": "Worker collected the equipment from the customer",
+    "trackPickup_OnTheWay": "On the way to the owner",
+    "trackPickup_Delivered": "Equipment handed to the owner"
   },
   "map": {
     "label": "Location picker map",

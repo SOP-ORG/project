@@ -202,11 +202,12 @@ export class DeliveryService {
       switchMap((d) => this.sizeOf(d)),
       switchMap((requiredSize) => {
         const changes: Partial<Delivery> = { requiredSize };
-        return this.step(id, 'Accepted', companyId, changes, (d) => {
-          if (d.purpose !== 'delivery') throw new FlowError('INVALID_DELIVERY');
-        });
+        return this.step(id, 'Accepted', companyId, changes);
       }),
-      switchMap((d) => this.notifyCustomer(d, 'DeliveryAccepted')),
+      // قبول الاستلام (الإرجاع) لا يخص العميل: يُبثّ للعمال مباشرة.
+      switchMap((d) =>
+        d.purpose === 'delivery' ? this.notifyCustomer(d, 'DeliveryAccepted') : of(d),
+      ),
       switchMap((d) => this.broadcast(d)),
     );
   }
@@ -464,7 +465,14 @@ export class DeliveryService {
           }),
         );
       }),
-      switchMap((p) => this.broadcast(p)),
+      switchMap((p) =>
+        this.notifications
+          .send(p.deliveryCompanyId, 'DeliveryRequested', '/delivery/requests', {
+            id: p.id,
+            result: 'pickup',
+          })
+          .pipe(map(() => p)),
+      ),
     );
   }
 

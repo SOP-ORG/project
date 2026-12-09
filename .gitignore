@@ -44,4 +44,3 @@ __screenshots__/
 Thumbs.db
 
 # المفاتيح الحقيقية (لا تُرفع)
-/src/environments/environment.local.ts

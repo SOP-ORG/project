@@ -356,6 +356,71 @@ export class AiToolsService {
   }
 
   // ===== (8) محلل الفعالية =====
+  static readonly riskSchema = {
+    type: 'object',
+    properties: {
+      plans: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            steps: { type: 'array', items: { type: 'string' } },
+          },
+          required: ['id', 'steps'],
+        },
+      },
+      extra: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { risk: { type: 'string' }, plan: { type: 'string' } },
+          required: ['risk', 'plan'],
+        },
+      },
+    },
+    required: ['plans', 'extra'],
+  };
+
+  /**
+   * خطط بديلة للمخاطر التي اكتشفها الكود (risk-planner.utils). النموذج لا يغيّر المخاطر ولا شدتها؛
+   * يكتب خطوات لكل معرّف موجود فقط، ومخاطر إضافية قليلة إن رآها. [الدليل: الميزة 20]
+   */
+  riskPlans(context: string, riskLines: string[], ids: string[]): Observable<RiskPlans> {
+    const system = [
+      'You are an event risk and contingency planner. The risks below were detected from real data; do not change them.',
+      'plans: for each risk id, 2-3 short, concrete contingency steps the organizer can do now (backup supplier, confirm dates, buffer time, indoor fallback...).',
+      'extra: at most 2 additional realistic risks for this event type that are not already listed, each with a one-sentence plan.',
+      'Do not invent prices, suppliers, names or weather forecasts.',
+      this.features.langInstruction(),
+    ].join('\n');
+    const user = [
+      context,
+      '',
+      'Detected risks:',
+      ...(riskLines.length ? riskLines : ['none']),
+    ].join('\n');
+    const known = new Set(ids);
+    return this.ai.ask<Partial<RiskPlansRaw>>(system, user, AiToolsService.riskSchema).pipe(
+      map((raw) => {
+        const plans = new Map<string, string[]>();
+        for (const p of raw.plans ?? []) {
+          const id = String(p?.id ?? '').trim();
+          const steps = (p?.steps ?? [])
+            .map((x) => String(x).trim())
+            .filter(Boolean)
+            .slice(0, 4);
+          if (known.has(id) && steps.length && !plans.has(id)) plans.set(id, steps);
+        }
+        const extra = (raw.extra ?? [])
+          .map((x) => ({ risk: String(x?.risk ?? '').trim(), plan: String(x?.plan ?? '').trim() }))
+          .filter((x) => x.risk && x.plan)
+          .slice(0, 2);
+        return { plans, extra };
+      }),
+    );
+  }
+
   static readonly analyzerSchema = {
     type: 'object',
     properties: {
@@ -422,6 +487,17 @@ export interface ContractAnalysis {
 export interface ContractHighlight {
   quote: string;
   kind: 'cost' | 'risk';
+}
+
+interface RiskPlansRaw {
+  plans: { id: string; steps: string[] }[];
+  extra: { risk: string; plan: string }[];
+}
+
+export interface RiskPlans {
+  /** خطوات الخطة لكل معرّف خطر (R1 ...). */
+  plans: Map<string, string[]>;
+  extra: { risk: string; plan: string }[];
 }
 
 export interface EventAnalysis {

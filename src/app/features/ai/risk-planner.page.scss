@@ -1,0 +1,121 @@
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-2) var(--space-4);
+}
+
+.level-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.level-chip.high {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.level-chip.medium {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.level-chip.low {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.risks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+.risk {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  margin: 0;
+  border-inline-start: 4px solid var(--border);
+}
+.risk.high {
+  border-inline-start-color: var(--danger);
+}
+.risk.medium {
+  border-inline-start-color: var(--warning);
+}
+.risk.low {
+  border-inline-start-color: var(--success);
+}
+.risk-head {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+.risk h3 {
+  margin: 0;
+  font-size: var(--fs-md, 16px);
+  line-height: 1.6;
+}
+.risk h4 {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.steps,
+.backups,
+.extra {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  line-height: 1.7;
+}
+.backups {
+  padding: 0;
+  list-style: none;
+}
+.backups li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.backups a {
+  color: var(--primary);
+}
+.advice {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  line-height: 1.7;
+}
+.advice mat-icon {
+  flex: 0 0 auto;
+  color: var(--warning);
+}
+.risk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+.ok-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--success-soft);
+  color: var(--success);
+}
+.note {
+  margin-top: var(--space-3);
+}

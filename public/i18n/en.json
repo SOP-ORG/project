@@ -1509,6 +1509,10 @@
       "availability": {
         "title": "Availability assistant",
         "desc": "Check stock for your date, with splitting across companies and alternatives."
+      },
+      "risk": {
+        "title": "Risk & contingency planner",
+        "desc": "Spot what could go wrong with your event and get a backup plan and alternative suppliers."
       }
     },
     "errors": {
@@ -1862,6 +1866,50 @@
       "saved": "Added {{n}} new requirement(s).",
       "open": "View event requirements",
       "suggest": "Suggest requirements with AI"
+    },
+    "risk": {
+      "intro": "We check your event and its bookings for risks: suppliers that have not confirmed, cancelled requests, missing items, tight deliveries, budget and seasonal weather. AI then writes a backup plan for each one.",
+      "plan": "Write backup plans",
+      "replan": "Rewrite plans",
+      "checking": "Checking your event…",
+      "level": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "kind": {
+        "failed": "\"{{title}}\" ended as {{status}} and has no replacement yet",
+        "unconfirmed": "\"{{title}}\" is still {{status}}",
+        "uncovered": "No supplier yet for \"{{title}}\" (×{{n}}), {{days}} days before the event",
+        "delivery": "\"{{title}}\" is delivered on {{date}}, the event day or later",
+        "dateMismatch": "\"{{title}}\" is booked for {{date}}, not the event date",
+        "capacity": "The venue \"{{title}}\" is booked for {{guests}} guests, but you expect {{attendees}}",
+        "budget": "Planned spending is {{percent}}% of your budget",
+        "tasks": "{{n}} preparation tasks are still open with {{days}} days left",
+        "singleSupplier": "{{n}} of your {{total}} active requests depend on one supplier",
+        "weatherRain": "Outdoor event in the rainy season",
+        "weatherHeat": "Outdoor event in the summer heat"
+      },
+      "advice": {
+        "failed": "Book a replacement from the alternatives below as soon as possible.",
+        "unconfirmed": "Message the supplier to confirm or pay, and keep an alternative ready in case it falls through.",
+        "uncovered": "Find a supplier for this item now; options get fewer as the date gets closer.",
+        "delivery": "Ask the supplier to deliver a day earlier, or plan setup time before guests arrive.",
+        "dateMismatch": "Check the booking date with the provider and change it if it is a mistake.",
+        "capacity": "Ask the venue about extra capacity, reduce the guest list, or look for a bigger venue.",
+        "budget": "Review the pending requests and drop or replace the least important ones.",
+        "tasks": "Split the open tasks among your team and set a deadline for each.",
+        "singleSupplier": "Keep a second supplier in mind for the most important items.",
+        "weatherRain": "Arrange tents or an indoor fallback and tell guests about the plan.",
+        "weatherHeat": "Plan shade, fans and plenty of water, and prefer evening hours."
+      },
+      "planTitle": "Backup plan",
+      "backups": "Alternative suppliers",
+      "openRequest": "Open the request",
+      "toTasks": "Add to tasks",
+      "none": "No risks found for this event right now. Check again as the date gets closer.",
+      "extra": "Other risks to keep in mind",
+      "weatherNote": "Weather risks are based on the season and the event location, not on a forecast."
     }
   },
   "biz": {

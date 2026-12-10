@@ -18,6 +18,7 @@ export const AI_TOOLS: AiTool[] = [
   { path: '/ai/rent-or-buy', key: 'rentOrBuy', icon: 'balance' },
   { path: '/ai/contract', key: 'contract', icon: 'gavel' },
   { path: '/ai/analyzer', key: 'analyzer', icon: 'insights' },
+  { path: '/ai/risk', key: 'risk', icon: 'shield' },
   { path: '/ai/availability', key: 'availability', icon: 'event_available' },
 ];
 

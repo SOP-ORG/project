@@ -5,7 +5,7 @@
   <h1>{{ 'ai.tools.layout.title' | translate }}</h1>
   <p class="muted">{{ 'ai.layout.intro' | translate }}</p>
 
-  <div class="controls">
+  <div class="fields-grid">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'ai.room.eventType' | translate }}</mat-label>
       <mat-select [ngModel]="eventType()" (ngModelChange)="eventType.set($event)" name="type">

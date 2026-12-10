@@ -12,7 +12,11 @@ import { DesignZone, RoomLayout } from '../../core/utils/ai-layout.utils';
   template: `
     <ul class="zones">
       @for (z of zones(); track $index) {
-        <li><span class="dot" [attr.data-k]="z.kind"></span>{{ z.name }} · {{ z.share }}%</li>
+        <li>
+          <span class="dot" [attr.data-k]="z.kind"></span
+          >{{ z.name === z.kind ? ('ai.layout.zone.' + z.kind | translate) : z.name }} ·
+          {{ z.share }}%
+        </li>
       }
     </ul>
     @if (plan(); as pl) {
@@ -58,7 +62,7 @@ import { DesignZone, RoomLayout } from '../../core/utils/ai-layout.utils';
               [attr.y]="z.y + labelY(z.h, pl)"
               [attr.font-size]="labelSize(pl)"
             >
-              {{ z.name }}
+              {{ z.name === z.kind ? ('ai.layout.zone.' + z.kind | translate) : z.name }}
             </text>
           }
           <rect class="outline" x="0" y="0" [attr.width]="pl.width" [attr.height]="pl.length" />

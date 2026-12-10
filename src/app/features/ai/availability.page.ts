@@ -49,6 +49,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
         <input
           class="ask"
           name="text"
+          [attr.aria-label]="'ai.tools.availability.title' | translate"
           [(ngModel)]="text"
           [placeholder]="'ai.availability.placeholder' | translate"
           [disabled]="busy()"
@@ -72,7 +73,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
       }
 
       @if (request(); as r) {
-        <div class="controls fields">
+        <div class="fields-grid fields">
           <label class="field">
             <span>{{ 'ai.availability.what' | translate }}</span>
             <input
@@ -189,41 +190,43 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
           @if (p.offers.length) {
             <div class="panel">
               <h3>{{ 'ai.availability.offers' | translate }}</h3>
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">{{ 'ai.availability.product' | translate }}</th>
-                    <th scope="col">{{ 'ai.availability.company' | translate }}</th>
-                    <th scope="col">{{ 'ai.availability.price' | translate }}</th>
-                    <th scope="col">{{ 'ai.availability.available' | translate }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (o of p.offers; track o.product.id) {
+              <div class="table-scroll">
+                <table>
+                  <thead>
                     <tr>
-                      <td>
-                        <a [routerLink]="['/products', o.product.id]">{{ o.product.name }}</a>
-                      </td>
-                      <td>{{ ownerName(o.product.companyId) }}</td>
-                      <td>
-                        @if (r.mode === 'rent' && rentOf(o.product); as rp) {
-                          {{ rp.amount | money }} {{ rp.unit | translate }}
-                        } @else if (r.mode === 'buy' && o.product.salePrice) {
-                          {{ o.product.salePrice | money }}
-                        } @else {
-                          —
-                        }
-                      </td>
-                      <td
-                        [class.warn]="o.available < r.quantity"
-                        [class.ok]="o.available >= r.quantity"
-                      >
-                        {{ o.available }}
-                      </td>
+                      <th scope="col">{{ 'ai.availability.product' | translate }}</th>
+                      <th scope="col">{{ 'ai.availability.company' | translate }}</th>
+                      <th scope="col">{{ 'ai.availability.price' | translate }}</th>
+                      <th scope="col">{{ 'ai.availability.available' | translate }}</th>
                     </tr>
-                  }
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    @for (o of p.offers; track o.product.id) {
+                      <tr>
+                        <td>
+                          <a [routerLink]="['/products', o.product.id]">{{ o.product.name }}</a>
+                        </td>
+                        <td>{{ ownerName(o.product.companyId) }}</td>
+                        <td>
+                          @if (r.mode === 'rent' && rentOf(o.product); as rp) {
+                            {{ rp.amount | money }} {{ rp.unit | translate }}
+                          } @else if (r.mode === 'buy' && o.product.salePrice) {
+                            {{ o.product.salePrice | money }}
+                          } @else {
+                            —
+                          }
+                        </td>
+                        <td
+                          [class.warn]="o.available < r.quantity"
+                          [class.ok]="o.available >= r.quantity"
+                        >
+                          {{ o.available }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
               <p class="muted small">{{ 'ai.availability.note' | translate }}</p>
             </div>
           }
@@ -254,8 +257,17 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
       gap: var(--space-1);
       font-size: 0.85rem;
     }
-    .field input[type='number'] {
-      width: 7rem;
+    .field input,
+    .field select {
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .table-scroll {
+      overflow-x: auto;
+    }
+    .table-scroll table {
+      min-width: 520px;
     }
     table {
       width: 100%;

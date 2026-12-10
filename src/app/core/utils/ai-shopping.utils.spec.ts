@@ -154,3 +154,69 @@ describe('ai-shopping.utils', () => {
     );
   });
 });
+
+describe('rankProducts with inferred categories (designer)', () => {
+  const item = (id: string, name: string) =>
+    ({
+      id,
+      name,
+      description: '',
+      keywords: [],
+      categoryId: 'furniture',
+      offerType: 'both',
+      salePrice: 10,
+      dailyPrice: 2,
+      totalQuantity: 100,
+      soldQuantity: 0,
+    }) as unknown as Product;
+  const want = (keywords: string[]) => ({
+    reply: '',
+    keywords,
+    categoryIds: ['furniture'],
+    maxPrice: null,
+    offer: 'any' as const,
+    quantity: null,
+  });
+
+  it('keeps only text matches when some exist, ignoring hamza and taa marbuta', () => {
+    const list = [item('t', 'طاولة مستديرة'), item('c', 'كرسي تيفاني'), item('l', 'إضاءة مسرح')];
+    expect(rankProducts(list, want(['كرسي']), 3, true).map((p) => p.id)).toEqual(['c']);
+    expect(rankProducts(list, want(['اضاءه']), 3, true).map((p) => p.id)).toEqual(['l']);
+    // بلا تطابق نصي: يبقى التصنيف.
+    expect(rankProducts(list, want(['خيمة']), 3, true)).toHaveLength(3);
+  });
+});
+
+describe('rankProducts word matching', () => {
+  const item = (id: string, name: string, description = '') =>
+    ({
+      id,
+      name,
+      description,
+      keywords: [],
+      categoryId: 'x',
+      offerType: 'both',
+      salePrice: 10,
+      dailyPrice: 2,
+      totalQuantity: 10,
+      soldQuantity: 0,
+    }) as unknown as Product;
+  const want = (keywords: string[]) => ({
+    reply: '',
+    keywords,
+    categoryIds: [],
+    maxPrice: null,
+    offer: 'any' as const,
+    quantity: null,
+  });
+
+  it('matches whole words and the Arabic article, not fragments', () => {
+    const list = [
+      item('l', 'Laptop', 'A portable computer'),
+      item('t', 'Round tables'),
+      item('a', 'الطاولة الخشبية'),
+    ];
+    expect(rankProducts(list, want(['table'])).map((p) => p.id)).toEqual(['t']);
+    expect(rankProducts(list, want(['طاولة'])).map((p) => p.id)).toEqual(['a']);
+  });
+});

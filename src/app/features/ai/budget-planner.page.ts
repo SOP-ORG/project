@@ -53,7 +53,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
       <h1>{{ 'ai.tools.budget.title' | translate }}</h1>
       <p class="muted">{{ 'ai.budget.intro' | translate }}</p>
 
-      <form class="controls" (ngSubmit)="plan()">
+      <form class="fields-grid" (ngSubmit)="plan()">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'ai.budget.total' | translate }}</mat-label>
           <input matInput type="number" min="1" [(ngModel)]="total" name="total" required />
@@ -143,6 +143,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
           <app-chart-card
             [title]="'ai.budget.split' | translate"
             type="doughnut"
+            [colors]="chartColors"
             [labels]="chartLabels()"
             [series]="chartSeries()"
           />
@@ -222,6 +223,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
       }
     </section>
   `,
+  styleUrl: './ai-tool.scss',
   styles: `
     .save-plan {
       display: flex;
@@ -380,6 +382,8 @@ export class BudgetPlannerPage implements OnInit {
   protected readonly minimumTotal = computed(() =>
     sumMoney(this.lines().map((l) => l.cheapestOption?.total ?? 0)),
   );
+  // ألوان متمايزة في الوضعين؛ --primary قريب من الأبيض في الداكن فيبدو شريحة فارغة.
+  protected readonly chartColors = ['--accent', '--info', '--success', '--warning', '--danger'];
   protected readonly chartLabels = computed(() => this.lines().map((l) => l.item));
   protected readonly chartSeries = computed<ChartSeries[]>(() => [
     { label: '', data: this.lines().map((l) => l.amount) },

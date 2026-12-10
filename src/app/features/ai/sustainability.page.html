@@ -6,8 +6,14 @@
   <p class="muted">{{ 'ai.green.intro' | translate }}</p>
 
   @if (loaded() && !events().length) {
-    <p class="muted">{{ 'ai.analyzer.noEvents' | translate }}</p>
-    <a mat-stroked-button routerLink="/events">{{ 'ai.analyzer.toEvents' | translate }}</a>
+    <div class="empty-block">
+      <mat-icon aria-hidden="true">event_note</mat-icon>
+      <p>{{ 'ai.analyzer.noEvents' | translate }}</p>
+      <div class="empty-actions">
+        <a mat-flat-button routerLink="/events/new">{{ 'footer.planCta.start' | translate }}</a>
+        <a mat-button routerLink="/events">{{ 'ai.analyzer.toEvents' | translate }}</a>
+      </div>
+    </div>
   } @else {
     <div class="controls">
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">

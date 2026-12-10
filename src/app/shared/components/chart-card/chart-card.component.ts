@@ -64,6 +64,8 @@ export class ChartCardComponent {
   readonly type = input<ChartType>('bar');
   readonly labels = input<string[]>([]);
   readonly series = input<ChartSeries[]>([]);
+  /** متغيرات CSS للألوان بالترتيب. افتراضياً لوحة اللوحات (dashboards). */
+  readonly colors = input<string[] | null>(null);
 
   /** تُعاد عند تبديل الثيم لأنها تقرأ theme(). */
   protected readonly data = computed<ChartData>(() => {
@@ -161,9 +163,8 @@ export class ChartCardComponent {
   });
 
   private palette(): string[] {
-    return ['--accent', '--primary', '--info', '--success', '--warning'].map((v) =>
-      this.readVar(v),
-    );
+    const vars = this.colors() ?? ['--accent', '--primary', '--info', '--success', '--warning'];
+    return vars.map((v) => this.readVar(v));
   }
 
   private readVar(name: string): string {

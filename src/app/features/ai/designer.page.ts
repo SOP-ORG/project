@@ -59,7 +59,7 @@ interface DesignLine extends BudgetLineRaw {
       <h1>{{ 'ai.tools.designer.title' | translate }}</h1>
       <p class="muted">{{ 'ai.designer.intro' | translate }}</p>
 
-      <form class="controls" (submit)="$event.preventDefault(); design()">
+      <form class="fields-grid" (submit)="$event.preventDefault(); design()">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
           <mat-label>{{ 'ai.designer.describe' | translate }}</mat-label>
           <textarea
@@ -94,7 +94,7 @@ interface DesignLine extends BudgetLineRaw {
             name="designBudget"
         /></mat-form-field>
         <label class="upload">
-          <input type="file" accept="image/*" (change)="pick($event)" hidden />
+          <input type="file" accept="image/*" (change)="pick($event)" class="file-input" />
           <mat-icon>add_a_photo</mat-icon>
           {{ (image() ? 'ai.room.change' : 'ai.designer.photo') | translate }}
         </label>
@@ -137,7 +137,12 @@ interface DesignLine extends BudgetLineRaw {
             @if (r.colors.length) {
               <div class="chips">
                 @for (c of r.colors; track c) {
-                  <span class="chip">{{ c }}</span>
+                  <span class="chip color">
+                    @if (hexOf(c); as hex) {
+                      <span class="swatch" [style.background]="hex" aria-hidden="true"></span>
+                    }
+                    {{ colorName(c) }}
+                  </span>
                 }
               </div>
             }
@@ -159,7 +164,7 @@ interface DesignLine extends BudgetLineRaw {
         <div class="panel">
           <h2>{{ 'ai.designer.floorPlan' | translate }}</h2>
           <p class="muted small">{{ 'ai.designer.floorHint' | translate }}</p>
-          <div class="controls">
+          <div class="fields-grid compact">
             <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
               <mat-label>{{ 'ai.designer.width' | translate }}</mat-label>
               <input
@@ -233,9 +238,12 @@ interface DesignLine extends BudgetLineRaw {
             @for (l of lines(); track $index; let i = $index) {
               <li>
                 <strong>{{ l.item }}</strong> × {{ l.quantity }}
-                <span class="muted"
-                  >· {{ (l.rent ? 'ai.budget.rent' : 'ai.budget.buy') | translate }}</span
-                >
+                <!-- تأجير/شراء يخص المعدات فقط، لا الخدمات والقاعات والضيافة -->
+                @if (!l.itemType || l.itemType === 'product') {
+                  <span class="muted"
+                    >· {{ (l.rent ? 'ai.budget.rent' : 'ai.budget.buy') | translate }}</span
+                  >
+                }
                 @if (l.note) {
                   <div class="muted small">{{ l.note }}</div>
                 }
@@ -272,6 +280,11 @@ interface DesignLine extends BudgetLineRaw {
                       </li>
                     }
                   </ul>
+                } @else if (serviceLink(l); as link) {
+                  <!-- خدمات وقاعات وضيافة: نحيل لقائمتها بدل «لا منتجات مطابقة». -->
+                  <a mat-button [routerLink]="link">
+                    <mat-icon>search</mat-icon>{{ 'ai.analyzer.findProvider' | translate }}
+                  </a>
                 } @else {
                   <div class="muted small">{{ 'ai.room.noProducts' | translate }}</div>
                 }
@@ -364,6 +377,23 @@ export class DesignerPage {
   protected readonly added = signal(new Set<string>());
   protected readonly adding = signal<string | null>(null);
 
+  /** لون النموذج «الاسم #rrggbb»: الرمز للعيّنة، والاسم للنص (أو الرمز إن لم يكن اسم). */
+  protected hexOf(color: string): string | null {
+    return color.match(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/i)?.[0] ?? null;
+  }
+  protected colorName(color: string): string {
+    const name = color.replace(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/i, '').trim();
+    return name || color.trim();
+  }
+
+  /** سطر خدمة أو قاعة أو ضيافة: رابط قائمتها (المصمم يطابق المنتجات فقط). */
+  protected serviceLink(l: DesignLine): string | null {
+    const type = l.itemType;
+    return type === 'service' || type === 'venue' || type === 'catering'
+      ? { service: '/services', venue: '/venues', catering: '/catering' }[type]
+      : null;
+  }
+
   private catalog: Catalog<Product> | null = null;
   private running?: Subscription;
 
@@ -428,6 +458,7 @@ export class DesignerPage {
                         quantity: null,
                       },
                       3,
+                      true,
                     ),
                   })),
                 );

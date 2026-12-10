@@ -55,8 +55,14 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
       <p class="muted">{{ 'ai.analyzer.intro' | translate }}</p>
 
       @if (loaded() && !events().length) {
-        <p class="muted">{{ 'ai.analyzer.noEvents' | translate }}</p>
-        <a mat-stroked-button routerLink="/events">{{ 'ai.analyzer.toEvents' | translate }}</a>
+        <div class="empty-block">
+          <mat-icon aria-hidden="true">event_note</mat-icon>
+          <p>{{ 'ai.analyzer.noEvents' | translate }}</p>
+          <div class="empty-actions">
+            <a mat-flat-button routerLink="/events/new">{{ 'footer.planCta.start' | translate }}</a>
+            <a mat-button routerLink="/events">{{ 'ai.analyzer.toEvents' | translate }}</a>
+          </div>
+        </div>
       } @else {
         <div class="controls">
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
@@ -102,8 +108,8 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
               @if (budget(); as b) {
                 <li>
                   {{ 'events.remaining' | translate }}: {{ b.remaining | money }} ({{
-                    b.usedPercent
-                  }}%)
+                    'ai.analyzer.usedPercent' | translate: { n: b.usedPercent }
+                  }})
                 </li>
               }
             </ul>

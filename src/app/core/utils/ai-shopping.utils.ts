@@ -1,6 +1,6 @@
 import { Category, Product, ServiceItem } from '../models';
 import { rentDailyRate } from './rent-price.utils';
-
+import { foldText } from './text.utils';
 /** ما يستخرجه النموذج من رسالة التسوق. النموذج لا يخترع منتجات: يعطي معايير فقط. */
 export interface ShoppingIntent {
   reply: string;
@@ -19,10 +19,11 @@ export function inferCategoryIds(
   keywords: string[],
   categories: Pick<Category, 'id' | 'nameAr' | 'nameEn'>[],
 ): string[] {
+  const words = keywords.map(foldText).filter(Boolean);
   return categories
     .filter((c) => {
-      const names = [c.nameAr, c.nameEn].map((n) => (n ?? '').toLowerCase()).filter(Boolean);
-      return keywords.some((k) => names.some((n) => n.includes(k) || k.includes(n)));
+      const names = [c.nameAr, c.nameEn].map(foldText).filter(Boolean);
+      return words.some((k) => names.some((n) => n.includes(k) || k.includes(n)));
     })
     .map((c) => c.id);
 }
@@ -100,9 +101,26 @@ function offerMatches(p: Product, offer: ShoppingIntent['offer']): boolean {
 
 /** درجة تطابق النص: عدد الكلمات المفتاحية الموجودة في الاسم أو الوصف أو الكلمات المفتاحية. */
 function textScore(p: Product, keywords: string[]): number {
+  return wordMatches([p.name, p.description, ...(p.keywords ?? [])].join(' '), keywords);
+}
+
+/**
+ * كم كلمة مفتاحية موجودة في النص ككلمة كاملة لا مقطع: «table» لا تطابق «portable».
+ * الكلمة تبدأ بالمفتاح (tables)، بعد حذف «ال» وما يسبقها من حروف الجر والعطف (الطاولة، والإضاءة).
+ */
+export function wordMatches(text: string, keywords: string[]): number {
   if (!keywords.length) return 0;
-  const hay = [p.name, p.description, ...(p.keywords ?? [])].join(' ').toLowerCase();
-  return keywords.filter((k) => hay.includes(k)).length;
+  const hay = foldText(text);
+  const words = hay
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map((w) => w.replace(/^(?:و|ب|ل|ف|ك)?ال(?=\p{L}{2})/u, ''));
+  return keywords.map(foldText).filter((k) =>
+    // عبارة من أكثر من كلمة («round table»): تُطابق كما هي في النص.
+    k.includes(' ')
+      ? hay.includes(k)
+      : !!k && words.some((w) => w.startsWith(k.replace(/^ال(?=\p{L}{2})/u, ''))),
+  ).length;
 }
 
 /**
@@ -112,7 +130,12 @@ function textScore(p: Product, keywords: string[]): number {
  * - إن حُدّدت تصنيفات يُقبل ما فيها، أو ما يطابق كلمة مفتاحية واحدة على الأقل.
  * - الترتيب: تطابق التصنيف، ثم تطابق النص، ثم التقييم.
  */
-export function rankProducts(products: Product[], intent: ShoppingIntent, limit = 6): Product[] {
+export function rankProducts(
+  products: Product[],
+  intent: ShoppingIntent,
+  limit = 6,
+  preferText = false,
+): Product[] {
   const cats = new Set(intent.categoryIds);
   const scored = products
     .filter((p) => offerMatches(p, intent.offer))
@@ -127,8 +150,12 @@ export function rankProducts(products: Product[], intent: ShoppingIntent, limit 
     })
     .map((p) => ({ p, cat: cats.has(p.categoryId) ? 1 : 0, text: textScore(p, intent.keywords) }))
     .filter(({ cat, text }) => (!cats.size && !intent.keywords.length) || cat > 0 || text > 0);
-  scored.sort(
+  // preferText: التصنيف مستنتج من الكلمات (لا اختيار صريح)، فما يطابق نصاً يكفي وحده:
+  // «كراسي» لا تعرض طاولة لأنها في تصنيف الأثاث. التصنيف وحده يُستعمل إن لم يطابق شيء نصاً.
+  const textual = scored.filter((s) => s.text > 0);
+  const pool = preferText && intent.keywords.length && textual.length ? textual : scored;
+  pool.sort(
     (a, b) => b.cat - a.cat || b.text - a.text || (b.p.ratingAvg ?? 0) - (a.p.ratingAvg ?? 0),
   );
-  return scored.slice(0, limit).map((s) => s.p);
+  return pool.slice(0, limit).map((s) => s.p);
 }

@@ -10,6 +10,7 @@ import {
 } from '../models';
 import type { EventBudget, EventRequest } from '../services/event-planning.service';
 import { eventMetrics } from './ai-tools.utils';
+import { wordMatches } from './ai-shopping.utils';
 import { roundMoney } from './money.utils';
 
 /**
@@ -248,7 +249,7 @@ export interface BackupOption {
  * الأعلى تقييماً أولاً. لا بدائل لخطر بلا تصنيف.
  */
 export function backupOptions(
-  risk: Pick<EventRisk, 'categoryId' | 'ownerId'>,
+  risk: Pick<EventRisk, 'categoryId' | 'ownerId'> & Partial<Pick<EventRisk, 'params'>>,
   products: Product[],
   services: ServiceItem[],
   approved: Set<string>,
@@ -279,7 +280,12 @@ export function backupOptions(
         s.id,
       ],
     }));
-  return [...fromProducts, ...fromServices]
-    .sort((a, b) => b.ratingAvg - a.ratingAvg)
-    .slice(0, limit);
+  // التصنيف قد يجمع أشياء مختلفة (صوت وإضاءة): ما يطابق اسم العنصر نصاً أولى،
+  // والتصنيف وحده احتياطي حين لا يطابق شيء.
+  const words = String(risk.params?.['title'] ?? '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length > 1);
+  const all = [...fromProducts, ...fromServices];
+  const named = words.length ? all.filter((o) => wordMatches(o.name, words) > 0) : [];
+  return (named.length ? named : all).sort((a, b) => b.ratingAvg - a.ratingAvg).slice(0, limit);
 }

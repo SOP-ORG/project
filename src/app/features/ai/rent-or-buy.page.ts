@@ -42,7 +42,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
       <h1>{{ 'ai.tools.rentOrBuy.title' | translate }}</h1>
       <p class="muted">{{ 'ai.rentOrBuy.intro' | translate }}</p>
 
-      <div class="controls">
+      <div class="fields-grid">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
           <mat-label>{{ 'ai.rentOrBuy.product' | translate }}</mat-label>
           <mat-select [ngModel]="productId()" (ngModelChange)="select($event)">

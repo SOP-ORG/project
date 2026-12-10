@@ -106,7 +106,10 @@ interface ChatLine {
                               {{ p.salePrice | money }}
                             }
                             @if (rentOf(p); as rp) {
-                              · {{ rp.amount | money }} {{ rp.unit | translate }}
+                              @if (p.salePrice) {
+                                ·
+                              }
+                              {{ rp.amount | money }} {{ rp.unit | translate }}
                             }
                           </span>
                         </span>
@@ -140,7 +143,9 @@ interface ChatLine {
                           mat-stroked-button
                           [routerLink]="[serviceRoot(s), s.id, 'book']"
                           (click)="open.set(false)"
-                          >{{ 'ai.assistant.book' | translate }}</a
+                          [matTooltip]="'ai.assistant.book' | translate"
+                          [attr.aria-label]="'ai.assistant.book' | translate"
+                          >{{ 'ai.assistant.bookShort' | translate }}</a
                         >
                       </li>
                     }
@@ -313,9 +318,15 @@ interface ChatLine {
       color: var(--text);
       font-weight: 600;
       text-decoration: none;
-      white-space: nowrap;
+      /* سطران كحد أقصى بدل قصّ الاسم بعد كلمتين */
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
       overflow: hidden;
-      text-overflow: ellipsis;
+    }
+    .products li > a[mat-stroked-button] {
+      flex-shrink: 0;
     }
     .price {
       font-size: var(--fs-xs);
@@ -403,7 +414,8 @@ export class AiAssistantWidget {
       switchMap((catalog) =>
         this.features.shoppingIntent(message, catalog.categories).pipe(
           tap((intent) => {
-            const products = rankProducts(catalog.items, intent);
+            // ما يطابق نصاً أولى (مثل باقي الأدوات): «إضاءة» لا تعرض سماعات من نفس التصنيف.
+            const products = rankProducts(catalog.items, intent, 6, true);
             const services = rankServices(catalog.services, intent);
             this.push({
               from: 'assistant',

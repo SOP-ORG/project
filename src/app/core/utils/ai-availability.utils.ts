@@ -197,7 +197,8 @@ export function planAvailability(
     quantity: null,
   };
   // الاسم/التصنيف يحدّدان المرشّحين، وليس الكمية (الكمية هي موضوع الفحص نفسه)
-  const candidates = rankProducts(products, intent, 50);
+  // ما يطابق نصاً أولى: «كراسي» لا تعرض طاولة من نفس التصنيف.
+  const candidates = rankProducts(products, intent, 50, true);
   const empty: AvailabilityPlan = {
     status: 'noMatch',
     offers: [],

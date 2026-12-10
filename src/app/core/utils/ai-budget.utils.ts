@@ -1,5 +1,6 @@
 import { Category, Product, ServiceItem } from '../models';
 import { inferCategoryIds, rankProducts, referencePrice } from './ai-shopping.utils';
+import { foldText } from './text.utils';
 import { allocateProportionally, roundMoney } from './money.utils';
 
 /** بند من رد النموذج: وزن نسبي فقط، بلا مبالغ. */
@@ -96,9 +97,7 @@ export function planBudget(
         .filter(
           (s) =>
             ids.includes(s.categoryId) ||
-            line.keywords.some((k) =>
-              `${s.name} ${s.description}`.toLowerCase().includes(k.toLowerCase()),
-            ),
+            line.keywords.some((k) => foldText(`${s.name} ${s.description}`).includes(foldText(k))),
         )
         .map((s) => {
           const menuPrices = (s.menu ?? [])
@@ -141,6 +140,8 @@ export function planBudget(
         quantity: line.quantity,
       },
       50,
+      // التصنيف مستنتج من الكلمات: ما يطابق نصاً أولى (إضاءة لا تعرض سماعات).
+      true,
     );
     const eligible = candidates
       .map((product) => {

@@ -84,7 +84,17 @@
 }
 .products a {
   color: var(--primary);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}
+.products a:hover,
+.products a:focus-visible {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+.panel h4 {
+  margin: var(--space-3) 0 var(--space-1);
 }
 .upload {
   display: inline-flex;
@@ -214,4 +224,109 @@ mark.cost {
 mark.risk {
   background: var(--danger-soft);
   box-shadow: inset 0 -2px 0 var(--danger);
+}
+
+// ===== تخطيط الصفحة =====
+// مسافة تحت الشريط العلوي، ومسافة سفلية تبقي آخر المحتوى فوق زر المساعد العائم.
+.page {
+  padding-block: var(--space-5) calc(var(--space-8) + 48px);
+}
+.page > h1 {
+  margin-block: var(--space-2);
+}
+
+// ===== شبكة الحقول =====
+// الحقول القصيرة أعمدة متساوية، والطويلة (grow/wide) سطر كامل، والأزرار تأخذ خانة بمحاذاة البداية.
+.fields-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: var(--space-3);
+  align-items: center;
+  margin: var(--space-4) 0;
+}
+.fields-grid > mat-form-field {
+  width: 100%;
+  min-width: 0;
+  font-size: inherit;
+}
+.fields-grid > .grow,
+.fields-grid > .wide {
+  grid-column: 1 / -1;
+}
+.fields-grid > button,
+.fields-grid > .busy,
+.fields-grid > .upload,
+.fields-grid > .thumb {
+  justify-self: start;
+}
+
+// ===== رفع الملفات =====
+// الحقل مخفي بصرياً فقط (لا hidden) ليصل إليه المستخدم بلوحة المفاتيح ويقرأه قارئ الشاشة.
+.upload {
+  position: relative;
+}
+.file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.upload:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.upload.dragging {
+  background: var(--surface-subtle);
+  border-style: solid;
+}
+// منطقة إفلات كبيرة قبل اختيار الصورة.
+.upload.drop {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 200px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.upload.drop mat-icon {
+  width: 40px;
+  height: 40px;
+  font-size: 40px;
+}
+
+// حالة فارغة: لا فعاليات بعد.
+.empty-block {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin-block: var(--space-5);
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+}
+.empty-block > mat-icon {
+  width: 40px;
+  height: 40px;
+  font-size: 40px;
+  color: var(--muted);
+}
+.empty-block p {
+  margin: 0;
+  color: var(--muted);
+}
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* حقول أرقام قصيرة (أبعاد، كميات): عمودان حتى على الهاتف */
+.fields-grid.compact {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
 }

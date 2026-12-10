@@ -52,9 +52,9 @@ interface PlacementView extends RoomPlacement {
       <h1>{{ 'ai.tools.roomScanner.title' | translate }}</h1>
       <p class="muted">{{ 'ai.room.intro' | translate }}</p>
 
-      <div class="controls">
+      <div class="fields-grid">
         <label class="upload">
-          <input type="file" accept="image/*,video/*" (change)="pick($event)" hidden />
+          <input type="file" accept="image/*,video/*" (change)="pick($event)" class="file-input" />
           <mat-icon>{{ reading() ? 'hourglass_top' : 'add_a_photo' }}</mat-icon>
           {{ (image() ? 'ai.room.change' : 'ai.room.upload') | translate }}
         </label>
@@ -149,7 +149,8 @@ interface PlacementView extends RoomPlacement {
               }
             </div>
             @if (view() === 'compare' && placements().length) {
-              <label class="slider">
+              <!-- بنفس اتجاه الصورة: «قبل» يساراً و«بعد» يميناً، فيطابق نصفي الصورة -->
+              <label class="slider" dir="ltr">
                 <span class="muted small-text">{{ 'ai.room.view.before' | translate }}</span>
                 <input
                   type="range"
@@ -210,6 +211,7 @@ interface PlacementView extends RoomPlacement {
       }
     </section>
   `,
+  styleUrl: './ai-tool.scss',
   styles: `
     /* قبل/بعد/مقارنة */
     .photo-wrap {

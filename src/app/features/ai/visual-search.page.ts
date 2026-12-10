@@ -40,9 +40,22 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
       <p class="muted">{{ 'ai.visual.intro' | translate }}</p>
 
       <div class="controls">
-        <label class="upload">
-          <input type="file" accept="image/*" (change)="pick($event)" hidden />
-          <mat-icon>image_search</mat-icon>{{ 'ai.visual.upload' | translate }}
+        <label
+          class="upload"
+          [class.drop]="!image()"
+          [class.dragging]="dragging()"
+          (dragover)="$event.preventDefault(); dragging.set(true)"
+          (dragleave)="dragging.set(false)"
+          (drop)="drop($event)"
+        >
+          <input type="file" accept="image/*" (change)="pick($event)" class="file-input" />
+          <mat-icon>image_search</mat-icon>
+          @if (image()) {
+            {{ 'ai.visual.change' | translate }}
+          } @else {
+            <strong>{{ 'ai.visual.upload' | translate }}</strong>
+            <span class="muted small">{{ 'ai.visual.dropHint' | translate }}</span>
+          }
         </label>
         @if (busy()) {
           <span class="busy">
@@ -123,9 +136,24 @@ export class VisualSearchPage {
   private catalog: Catalog<Product> | null = null;
   private running?: Subscription;
 
-  protected async pick(event: Event): Promise<void> {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    if (!file) return;
+  protected readonly dragging = signal(false);
+
+  protected pick(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    // نفس الصورة مرة أخرى تُطلق change من جديد.
+    input.value = '';
+    if (file) void this.pickFile(file);
+  }
+
+  protected drop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file && !this.busy()) void this.pickFile(file);
+  }
+
+  private async pickFile(file: File): Promise<void> {
     this.error.set(null);
     this.intent.set(null);
     this.results.set([]);

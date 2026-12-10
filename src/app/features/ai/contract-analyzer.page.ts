@@ -37,6 +37,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
       <textarea
         class="big"
+        [attr.aria-label]="'ai.tools.contract.title' | translate"
         [(ngModel)]="text"
         maxlength="8000"
         [placeholder]="'ai.contract.placeholder' | translate"
@@ -52,7 +53,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
             <mat-icon>fact_check</mat-icon>{{ 'ai.contract.go' | translate }}
           </button>
         }
-        <span class="muted small">{{ text.length }} / 8000</span>
+        <span class="muted small" dir="ltr">{{ text.length }} / 8000</span>
       </div>
       @if (error()) {
         <p class="error">{{ error()! | translate }}</p>
@@ -77,7 +78,8 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
                 @if (s.kind) {
                   <mark [class]="s.kind">{{ s.text }}</mark>
                 } @else {
-                  {{ s.text }}
+                  <!-- عنصر لا نص حر: المسافات حول النص في القالب لا تُضاف إلى نص العقد -->
+                  <span>{{ s.text }}</span>
                 }
               }
             </p>

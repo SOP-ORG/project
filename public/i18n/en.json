@@ -1540,7 +1540,8 @@
       "cancelled": "Request cancelled.",
       "addToCart": "Add to cart",
       "added": "\"{{name}}\" was added to the cart.",
-      "book": "Book and check availability"
+      "book": "Book and check availability",
+      "bookShort": "Book"
     },
     "chat": {
       "analyze": "Analyze my message",
@@ -1647,13 +1648,15 @@
       "accessShortage": "Not all requested accessible spaces fit. Adjust the dimensions or layout.",
       "planningOnly": "An estimate based on entered dimensions, not venue safety or accessibility certification. Verify actual exits, obstacles and dimensions on site.",
       "preferredStyle": "Preferred style",
-      "designBudget": "Design budget in JOD (optional)"
+      "designBudget": "Design budget (JOD, optional)"
     },
     "visual": {
       "intro": "Upload a photo of an item you like and we'll find similar products on the platform. The photo is not saved.",
       "upload": "Choose a photo",
       "seen": "What we see in the photo",
-      "results": "Similar products ({{n}})"
+      "results": "Similar products ({{n}})",
+      "dropHint": "Drag and drop an image here, or click to choose. JPG or PNG.",
+      "change": "Choose another image"
     },
     "rentOrBuy": {
       "intro": "Compare the cost of buying with renting based on how often you use it. Numbers are computed exactly from the product's prices.",
@@ -1724,7 +1727,8 @@
       "allToTasks": "Add all as tasks",
       "taskAdded": "Added",
       "tasksSaved": "Tasks added to the event.",
-      "greenProducts": "Products that support these ideas"
+      "greenProducts": "Products that support these ideas",
+      "usedPercent": "{{ n }}% used"
     },
     "entry": {
       "rentOrBuy": "Buy or rent? Compare costs",
@@ -1880,7 +1884,7 @@
       "hint": "Adds needs with a matching catalogue category. Review the list above. Existing needs and linked requests are preserved; matching title/category duplicates are skipped.",
       "count": "Eligible requirements: {{n}}",
       "add": "Add new requirements",
-      "noEvents": "No editable events are available. Sign in and create an event or join one as an editor.",
+      "noEvents": "You have no event you can edit yet. Create one, or ask an event owner to add you as an editor.",
       "events": "Open my events",
       "saved": "Added {{n}} new requirement(s).",
       "open": "View event requirements",

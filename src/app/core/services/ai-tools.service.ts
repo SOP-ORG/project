@@ -159,6 +159,7 @@ export class AiToolsService {
         items: {
           type: 'object',
           properties: {
+            itemType: { type: 'string', enum: ['product', 'service', 'venue', 'catering'] },
             item: { type: 'string' },
             keywords: { type: 'array', items: { type: 'string' } },
             weight: { type: 'number' },
@@ -187,11 +188,12 @@ export class AiToolsService {
       imageBase64
         ? 'A photo of the venue is attached: adapt the layout, zones and equipment to what you see (size, light, shape).'
         : '',
-      'From the description, propose: theme (one line), colors (3-5 color names),',
+      'From the description, propose: theme (one line), colors (3-5 colors, each "name #rrggbb", e.g. "gold #c8a165"),',
       'layout (2-3 sentences on how to arrange the space for the number of guests),',
       'tips (3 short practical tips), zones = 3-6 areas of the floor plan: name, kind',
       '(stage, dance, seating, dining, service, reception or other) and share = percent of the floor area (all shares add up to 100),',
-      'and lines = 4-8 pieces of equipment the event needs.',
+      'and lines = 4-8 things the event needs: equipment, and services such as catering, photography or a venue.',
+      'itemType: "product" for equipment, or "service", "venue" or "catering".',
       'For each line: item, keywords (3-5 search words: the item type in English FIRST, then in Arabic, e.g. ["chair", "كرسي"]),',
       'weight (relative importance, not money),',
       'quantity for the number of guests, rent (true unless people usually buy it), note (one short sentence).',

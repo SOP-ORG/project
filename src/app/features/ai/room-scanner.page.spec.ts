@@ -48,7 +48,7 @@ function setup() {
 }
 
 const analyze = (el: HTMLElement) =>
-  [...el.querySelectorAll<HTMLButtonElement>('.controls button')].at(-1)!.click();
+  [...el.querySelectorAll<HTMLButtonElement>('.fields-grid button')].at(-1)!.click();
 
 describe('RoomScannerPage', () => {
   it('sends one photo and shows before, after and compare views', () => {

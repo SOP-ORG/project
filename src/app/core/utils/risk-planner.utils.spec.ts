@@ -221,6 +221,19 @@ describe('backupOptions', () => {
     expect(list[1].link).toEqual(['/venues', 's1']);
   });
 
+  it('prefers suppliers whose name matches the item when a category mixes things', () => {
+    const mixed = [
+      { id: 'l1', name: 'إضاءة مسرح LED', categoryId: 'av', companyId: 'c2', ratingAvg: 2 },
+      { id: 's1', name: 'speakers', categoryId: 'av', companyId: 'c3', ratingAvg: 5 },
+      { id: 's2', name: 'نظام صوت مع ميكروفونين', categoryId: 'av', companyId: 'c2', ratingAvg: 4 },
+    ] as Product[];
+    const risk = { categoryId: 'av', params: { title: 'الإضاءة', n: 6 } };
+    expect(backupOptions(risk, mixed, [], approved).map((o) => o.id)).toEqual(['l1']);
+    // لا تطابق بالاسم: يبقى التصنيف كله احتياطاً
+    const none = { categoryId: 'av', params: { title: 'Projector' } };
+    expect(backupOptions(none, mixed, [], approved).map((o) => o.id)).toEqual(['s1', 's2', 'l1']);
+  });
+
   it('returns nothing without a category', () => {
     expect(backupOptions({}, products, services, approved)).toEqual([]);
   });

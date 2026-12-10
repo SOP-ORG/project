@@ -33,7 +33,8 @@
 }
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  // أربع بطاقات: صف واحد على سطح المكتب، و2×2 على الهاتف (بلا بطاقة يتيمة)
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
   gap: var(--space-3);
   margin: var(--space-4) 0 var(--space-2);
   padding: 0;

@@ -134,7 +134,8 @@ export function normalizeZones(raw: unknown[] | undefined): DesignZone[] {
     }));
   const list: DesignZone[] = zones;
   if (!list.length) return DEFAULT_ZONES.map((z) => ({ ...z }));
-  if (!list.some((z) => z.kind === 'seating')) {
+  // منطقة الطعام تحمل الطاولات أيضاً (layoutRoom)، فلا نضيف جلوساً فوقها ونغيّر نسب النموذج.
+  if (!list.some((z) => z.kind === 'seating' || z.kind === 'dining')) {
     if (list.length === 6) list.pop();
     list.push({ name: 'seating', kind: 'seating', share: 50 });
   }

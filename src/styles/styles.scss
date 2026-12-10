@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use './themes';
+@use './admin-kit';
 
 // خط الموقع كاملاً: Cairo للعربية، ثم Manrope
 $font: 'Cairo', 'Manrope', sans-serif;

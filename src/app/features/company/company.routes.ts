@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import type { ProductFormPage } from './products/product-form.page';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { soon } from '../../shared/routing/coming-soon.route';
 
@@ -27,7 +28,11 @@ export const COMPANY_ROUTES: Routes = [
       import('./products/manage-products.page').then((m) => m.ManageProductsPage),
   },
   { path: 'products/new', loadComponent: productForm, canDeactivate: [unsavedChangesGuard] },
-  { path: 'products/:id/edit', loadComponent: productForm, canDeactivate: [unsavedChangesGuard] },
+  {
+    path: 'products/:id/edit',
+    loadComponent: productForm,
+    canDeactivate: [(component: ProductFormPage) => component.confirmEditorExit()],
+  },
   {
     path: 'inventory',
     loadComponent: () => import('./inventory/inventory.page').then((m) => m.InventoryPage),

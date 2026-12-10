@@ -1,6 +1,5 @@
-import { DOCUMENT } from '@angular/common';
-import { Component, computed, inject, input } from '@angular/core';
-import type { ChartConfiguration, ChartData, ChartType } from 'chart.js';
+import { Component, computed, ElementRef, inject, input } from '@angular/core';
+import type { ChartConfiguration, ChartData, ChartType, ScriptableContext } from 'chart.js';
 import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { LanguageService } from '../../../core/services/language.service';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -31,6 +30,10 @@ export interface ChartSeries {
     </section>
   `,
   styles: `
+    :host {
+      display: block;
+      min-inline-size: 0;
+    }
     .card {
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -43,6 +46,7 @@ export interface ChartSeries {
     }
     .canvas-wrap {
       position: relative;
+      min-inline-size: 0;
       height: 280px;
     }
   `,
@@ -50,9 +54,10 @@ export interface ChartSeries {
 export class ChartCardComponent {
   private readonly theme = inject(ThemeService);
   private readonly language = inject(LanguageService);
-  private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly title = input('');
+  readonly showLegend = input(true);
   readonly type = input<ChartType>('bar');
   readonly labels = input<string[]>([]);
   readonly series = input<ChartSeries[]>([]);
@@ -72,14 +77,37 @@ export class ChartCardComponent {
               data: s.data,
               backgroundColor: this.labels().map((_, j) => palette[j % palette.length]),
             }
-          : {
-              label: s.label,
-              data: s.data,
-              borderColor: color,
-              backgroundColor: color + '33',
-              fill: this.type() === 'line',
-              tension: 0.3,
-            };
+          : this.type() === 'line'
+            ? {
+                label: s.label,
+                data: s.data,
+                borderColor: color,
+                borderWidth: 3,
+                // تدرّج من لون السلسلة إلى الشفاف أسفل الخط
+                backgroundColor: (ctx: ScriptableContext<'line'>) => {
+                  const area = ctx.chart.chartArea;
+                  if (!area) return color + '33';
+                  const g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+                  g.addColorStop(0, color + '66');
+                  g.addColorStop(1, color + '00');
+                  return g;
+                },
+                fill: true,
+                tension: 0.4,
+                pointRadius: 3,
+                pointHoverRadius: 6,
+                pointBackgroundColor: this.readVar('--surface'),
+                pointBorderColor: color,
+                pointBorderWidth: 2,
+              }
+            : {
+                label: s.label,
+                data: s.data,
+                backgroundColor: color,
+                borderRadius: 10,
+                borderSkipped: false,
+                maxBarThickness: 56,
+              };
       }),
     };
   });
@@ -87,25 +115,36 @@ export class ChartCardComponent {
   protected readonly options = computed<ChartConfiguration['options']>(() => {
     this.theme.theme();
     const text = this.readVar('--text');
+    const muted = this.readVar('--muted');
     const border = this.readVar('--border');
-    const grid = { color: border };
+    const grid = { color: border, borderDash: [4, 4] };
     const rtl = this.language.dir() === 'rtl';
     return {
       responsive: true,
       maintainAspectRatio: false,
+      layout: this.showLegend() ? undefined : { padding: 8 },
       plugins: {
-        legend: { labels: { color: text }, rtl },
-        tooltip: { rtl },
+        legend: { display: this.showLegend(), labels: { color: text }, rtl },
+        tooltip: {
+          rtl,
+          backgroundColor: this.readVar('--primary'),
+          titleColor: this.readVar('--on-primary'),
+          bodyColor: this.readVar('--on-primary'),
+          cornerRadius: 10,
+          padding: 10,
+          displayColors: false,
+        },
       },
       scales:
         this.type() === 'pie' || this.type() === 'doughnut'
           ? undefined
           : {
               // في العربية يبدأ المحور الزمني من اليمين.
-              x: { ticks: { color: text }, grid, reverse: rtl },
+              x: { ticks: { color: muted }, grid: { display: false }, border: { display: false }, reverse: rtl },
               y: {
-                ticks: { color: text },
+                ticks: { color: muted },
                 grid,
+                border: { display: false },
                 beginAtZero: true,
                 position: rtl ? 'right' : 'left',
               },
@@ -114,12 +153,12 @@ export class ChartCardComponent {
   });
 
   private palette(): string[] {
-    return ['--primary', '--info', '--success', '--warning', '--danger'].map((v) =>
+    return ['--accent', '--primary', '--info', '--success', '--warning'].map((v) =>
       this.readVar(v),
     );
   }
 
   private readVar(name: string): string {
-    return getComputedStyle(this.document.documentElement).getPropertyValue(name).trim() || '#888';
+    return getComputedStyle(this.host.nativeElement).getPropertyValue(name).trim() || '#888';
   }
 }

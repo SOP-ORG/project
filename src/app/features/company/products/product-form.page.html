@@ -1,267 +1,315 @@
-@if (notFound()) {
-  <app-empty-state icon="inventory_2" message="catalog.notFound">
-    <a mat-stroked-button routerLink="/company/products">{{ 'listing.back' | translate }}</a>
-  </app-empty-state>
-} @else {
-  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <header class="head">
-      <h2>{{ (editing() ? 'listing.editProduct' : 'listing.addProduct') | translate }}</h2>
-      <a mat-button routerLink="/company/products">{{ 'common.cancel' | translate }}</a>
-    </header>
-
-    <app-image-tools
-      (conditionSuggested)="form.controls.condition.setValue($event.condition!); form.markAsDirty()"
-      (uploaded)="appendEnhancedImage($event)"
-    />
-    <app-seller-assistant
-      [name]="nameValue()"
-      [categories]="categories()"
-      [categoryId]="categoryValue()"
-      [productId]="id()"
-      (apply)="applyDraft($event)"
-    />
-
-    <fieldset>
-      <legend>{{ 'listing.basics' | translate }}</legend>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'listing.name' | translate }}</mat-label>
-        <input matInput formControlName="name" maxlength="100" />
-        @if (form.controls.name.invalid) {
-          <mat-error>{{ 'validation.required' | translate }}</mat-error>
+<ng-template #productEditor>
+  @if (notFound()) {
+    <app-empty-state icon="inventory_2" message="catalog.notFound">
+      <a mat-stroked-button routerLink="/company/products">{{ 'listing.back' | translate }}</a>
+    </app-empty-state>
+  } @else if (loading()) {
+    <div class="edit-loading" role="status">{{ 'common.loading' | translate }}</div>
+  } @else {
+    <form [class.staged-editor]="editing()" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <header class="head">
+        <h2>{{ (editing() ? 'listing.editProduct' : 'listing.addProduct') | translate }}</h2>
+        @if (editing()) {
+          <button mat-icon-button type="button" [disabled]="saving()"
+            [attr.aria-label]="'common.close' | translate" (click)="closeEditor()">
+            <mat-icon>close</mat-icon>
+          </button>
+        } @else {
+          <a mat-button routerLink="/company/products">{{ 'common.cancel' | translate }}</a>
         }
-      </mat-form-field>
+      </header>
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'listing.category' | translate }}</mat-label>
-        <mat-select formControlName="categoryId">
-          @for (c of categories(); track c.id) {
-            <mat-option [value]="c.id">{{ c | categoryName }}</mat-option>
-          }
-        </mat-select>
-        @if (form.controls.categoryId.invalid) {
-          <mat-error>{{ 'validation.required' | translate }}</mat-error>
+      <div class="editor-layout">
+        @if (editing()) {
+          <nav class="editor-stages" [attr.aria-label]="'listing.editSections' | translate">
+            @for (stage of stages; track stage.label; let index = $index) {
+              <button type="button" class="editor-stage" [class.active]="activeStage() === index"
+                [attr.aria-current]="activeStage() === index ? 'step' : null" (click)="selectStage(index)">
+                <span aria-hidden="true">{{ index + 1 }}</span>
+                {{ stage.label | translate }}
+              </button>
+            }
+          </nav>
         }
-      </mat-form-field>
 
-      <mat-form-field appearance="outline" class="wide">
-        <mat-label>{{ 'listing.description' | translate }}</mat-label>
-        <textarea matInput rows="4" formControlName="description" maxlength="2000"></textarea>
-        @if (form.controls.description.hasError('minlength')) {
-          <mat-error>{{ 'validation.minLength' | translate: { n: 10 } }}</mat-error>
-        } @else if (form.controls.description.invalid) {
-          <mat-error>{{ 'validation.required' | translate }}</mat-error>
-        }
-      </mat-form-field>
+        <div #sectionBody class="editor-body">
+          <section class="editor-section" data-stage="0" [hidden]="editing() && activeStage() !== 0">
+            <app-image-tools
+              (conditionSuggested)="form.controls.condition.setValue($event.condition!); form.markAsDirty()"
+              (uploaded)="appendEnhancedImage($event)"
+            />
+            <app-seller-assistant
+              [name]="nameValue()"
+              [categories]="categories()"
+              [categoryId]="categoryValue()"
+              [productId]="id()"
+              (apply)="applyDraft($event)"
+            />
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'listing.condition' | translate }}</mat-label>
-        <mat-select formControlName="condition">
-          @for (c of conditions; track c) {
-            <mat-option [value]="c">{{ 'condition.' + c | translate }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+            <fieldset>
+              <legend>{{ 'listing.basics' | translate }}</legend>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'listing.name' | translate }}</mat-label>
+                <input matInput formControlName="name" maxlength="100" />
+                @if (form.controls.name.invalid) {
+                  <mat-error>{{ 'validation.required' | translate }}</mat-error>
+                }
+              </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'listing.keywords' | translate }}</mat-label>
-        <input matInput formControlName="keywords" />
-        <mat-hint>{{ 'listing.keywordsHint' | translate }}</mat-hint>
-      </mat-form-field>
-    </fieldset>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'listing.category' | translate }}</mat-label>
+                <mat-select formControlName="categoryId" [panelClass]="editing() ? 'product-editor-theme' : ''">
+                  @for (c of categories(); track c.id) {
+                    <mat-option [value]="c.id">{{ c | categoryName }}</mat-option>
+                  }
+                </mat-select>
+                @if (form.controls.categoryId.invalid) {
+                  <mat-error>{{ 'validation.required' | translate }}</mat-error>
+                }
+              </mat-form-field>
 
-    <fieldset>
-      <legend>{{ 'listing.pricing' | translate }}</legend>
-      <app-pricing-advisor
-        class="wide"
-        [itemId]="id()"
-        [categoryId]="categoryValue()"
-        [salePrice]="form.controls.salePrice.value"
-        [dailyPrice]="form.controls.dailyPrice.value"
-        [weeklyPrice]="form.controls.weeklyPrice.value"
-        [stock]="form.controls.totalQuantity.value - soldQuantity()"
-        (apply)="applySuggestedPrice($event)"
-      />
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'listing.offerType' | translate }}</mat-label>
-        <mat-select formControlName="offerType">
-          @for (o of offers; track o) {
-            <mat-option [value]="o">{{ 'offer.' + o | translate }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+              <mat-form-field appearance="outline" class="wide">
+                <mat-label>{{ 'listing.description' | translate }}</mat-label>
+                <textarea matInput rows="4" formControlName="description" maxlength="2000"></textarea>
+                @if (form.controls.description.hasError('minlength')) {
+                  <mat-error>{{ 'validation.minLength' | translate: { n: 10 } }}</mat-error>
+                } @else if (form.controls.description.invalid) {
+                  <mat-error>{{ 'validation.required' | translate }}</mat-error>
+                }
+              </mat-form-field>
 
-      @if (sells()) {
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'listing.salePrice' | translate }}</mat-label>
-          <input matInput type="number" min="0" step="0.5" formControlName="salePrice" />
-          <span matTextSuffix>JOD</span>
-        </mat-form-field>
-      }
-      @if (rents()) {
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'listing.dailyPrice' | translate }}</mat-label>
-          <input matInput type="number" min="0" step="0.5" formControlName="dailyPrice" />
-          <span matTextSuffix>JOD</span>
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'listing.weeklyPrice' | translate }}</mat-label>
-          <input matInput type="number" min="0" step="0.5" formControlName="weeklyPrice" />
-          <span matTextSuffix>JOD</span>
-          <mat-hint>{{ 'listing.weeklyHint' | translate }}</mat-hint>
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'listing.deposit' | translate }}</mat-label>
-          <input matInput type="number" min="0" step="0.5" formControlName="deposit" />
-          <span matTextSuffix>JOD</span>
-          <mat-hint>{{ 'listing.perUnit' | translate }}</mat-hint>
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'listing.earlyFee' | translate }}</mat-label>
-          <input matInput type="number" min="0" max="100" formControlName="earlyReturnFeePercent" />
-          <span matTextSuffix>%</span>
-          @if (form.controls.earlyReturnFeePercent.invalid) {
-            <mat-error>{{ 'validation.percent' | translate }}</mat-error>
-          }
-        </mat-form-field>
-      }
-      @if (form.touched || form.dirty) {
-        @if (form.hasError('saleRequired')) {
-          <p class="error wide">{{ 'listing.saleRequired' | translate }}</p>
-        }
-        @if (form.hasError('dailyRequired')) {
-          <p class="error wide">{{ 'listing.dailyRequired' | translate }}</p>
-        }
-        @if (form.hasError('weeklyPrice')) {
-          <p class="error wide">
-            {{ 'validation.weeklyPrice' | translate: { max: form.getError('weeklyPrice').max } }}
-          </p>
-        }
-      }
-    </fieldset>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'listing.condition' | translate }}</mat-label>
+                <mat-select formControlName="condition" [panelClass]="editing() ? 'product-editor-theme' : ''">
+                  @for (c of conditions; track c) {
+                    <mat-option [value]="c">{{ 'condition.' + c | translate }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
 
-    <fieldset>
-      <legend>{{ 'delivery.productSection' | translate }}</legend>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'listing.keywords' | translate }}</mat-label>
+                <input matInput formControlName="keywords" />
+                <mat-hint>{{ 'listing.keywordsHint' | translate }}</mat-hint>
+              </mat-form-field>
+            </fieldset>
+          </section>
 
-      <div class="wide">
-        <p class="muted">{{ 'delivery.pickCompanies' | translate }}</p>
-        @for (c of deliveryCompanies(); track c.id) {
-          <mat-checkbox
-            [checked]="form.controls.deliveryCompanyIds.value.includes(c.id)"
-            (change)="toggleCompany(c.id, $event.checked)"
-          >
-            <b>{{ c.business?.name ?? c.fullName }}</b>
-            <span class="muted">· {{ zonesLabel(c) }}</span>
-          </mat-checkbox>
-        } @empty {
-          <p class="error">{{ 'delivery.noCompaniesYet' | translate }}</p>
-        }
-        @if (form.controls.deliveryCompanyIds.invalid && (form.touched || form.dirty)) {
-          <p class="error">{{ 'delivery.pickAtLeastOne' | translate }}</p>
-        }
+          <section class="editor-section" data-stage="1" [hidden]="editing() && activeStage() !== 1">
+            <fieldset>
+              <legend>{{ 'listing.pricing' | translate }}</legend>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'listing.offerType' | translate }}</mat-label>
+                <mat-select formControlName="offerType" [panelClass]="editing() ? 'product-editor-theme' : ''">
+                  @for (o of offers; track o) {
+                    <mat-option [value]="o">{{ 'offer.' + o | translate }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+
+              @if (sells()) {
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'listing.salePrice' | translate }}</mat-label>
+                  <input matInput type="number" min="0" step="0.5" formControlName="salePrice" />
+                  <span matTextSuffix>JOD</span>
+                </mat-form-field>
+              }
+              @if (rents()) {
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'listing.dailyPrice' | translate }}</mat-label>
+                  <input matInput type="number" min="0" step="0.5" formControlName="dailyPrice" />
+                  <span matTextSuffix>JOD</span>
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'listing.weeklyPrice' | translate }}</mat-label>
+                  <input matInput type="number" min="0" step="0.5" formControlName="weeklyPrice" />
+                  <span matTextSuffix>JOD</span>
+                  <mat-hint>{{ 'listing.weeklyHint' | translate }}</mat-hint>
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'listing.deposit' | translate }}</mat-label>
+                  <input matInput type="number" min="0" step="0.5" formControlName="deposit" />
+                  <span matTextSuffix>JOD</span>
+                  <mat-hint>{{ 'listing.perUnit' | translate }}</mat-hint>
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'listing.earlyFee' | translate }}</mat-label>
+                  <input matInput type="number" min="0" max="100" formControlName="earlyReturnFeePercent" />
+                  <span matTextSuffix>%</span>
+                  @if (form.controls.earlyReturnFeePercent.invalid) {
+                    <mat-error>{{ 'validation.percent' | translate }}</mat-error>
+                  }
+                </mat-form-field>
+              }
+              @if (form.touched || form.dirty) {
+                @if (form.hasError('saleRequired')) {
+                  <p class="error wide">{{ 'listing.saleRequired' | translate }}</p>
+                }
+                @if (form.hasError('dailyRequired')) {
+                  <p class="error wide">{{ 'listing.dailyRequired' | translate }}</p>
+                }
+                @if (form.hasError('weeklyPrice')) {
+                  <p class="error wide">
+                    {{ 'validation.weeklyPrice' | translate: { max: form.getError('weeklyPrice').max } }}
+                  </p>
+                }
+              }
+              <app-pricing-advisor
+                class="wide"
+                [itemId]="id()"
+                [categoryId]="categoryValue()"
+                [salePrice]="form.controls.salePrice.value"
+                [dailyPrice]="form.controls.dailyPrice.value"
+                [weeklyPrice]="form.controls.weeklyPrice.value"
+                [stock]="form.controls.totalQuantity.value - soldQuantity()"
+                (apply)="applySuggestedPrice($event)"
+              />
+            </fieldset>
+          </section>
+
+          <section class="editor-section" data-stage="2" [hidden]="editing() && activeStage() !== 2">
+            <fieldset>
+              <legend>{{ 'delivery.productSection' | translate }}</legend>
+
+              <div class="wide delivery-companies">
+                <p class="muted">{{ 'delivery.pickCompanies' | translate }}</p>
+                @for (c of deliveryCompanies(); track c.id) {
+                  <mat-checkbox
+                    [checked]="form.controls.deliveryCompanyIds.value.includes(c.id)"
+                    (change)="toggleCompany(c.id, $event.checked)"
+                  >
+                    <b>{{ c.business?.name ?? c.fullName }}</b>
+                    <span class="muted">· {{ zonesLabel(c) }}</span>
+                  </mat-checkbox>
+                } @empty {
+                  <p class="error">{{ 'delivery.noCompaniesYet' | translate }}</p>
+                }
+                @if (form.controls.deliveryCompanyIds.invalid && (form.touched || form.dirty)) {
+                  <p class="error">{{ 'delivery.pickAtLeastOne' | translate }}</p>
+                }
+              </div>
+
+              <mat-form-field appearance="outline" class="wide">
+                <mat-label>{{ 'delivery.sizeLabel' | translate }}</mat-label>
+                <mat-select formControlName="deliverySize" [panelClass]="editing() ? 'product-editor-theme' : ''">
+                  @for (sz of deliverySizes; track sz) {
+                    <mat-option [value]="sz">{{ 'delivery.sizeOption_' + sz | translate }}</mat-option>
+                  }
+                </mat-select>
+                <mat-hint>{{ 'delivery.sizeHint' | translate }}</mat-hint>
+              </mat-form-field>
+
+              <div class="wide">
+                <mat-checkbox formControlName="needsSetup">{{
+                  'delivery.needsSetup' | translate
+                }}</mat-checkbox>
+                <p class="muted">{{ 'delivery.setupHint' | translate }}</p>
+              </div>
+              @if (form.controls.needsSetup.value) {
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'delivery.setupFee' | translate }}</mat-label>
+                  <input matInput type="number" min="0" step="0.5" formControlName="setupFee" />
+                  <span matTextSuffix>JOD</span>
+                  <mat-hint>{{ 'listing.perUnit' | translate }}</mat-hint>
+                </mat-form-field>
+                @if (form.hasError('setupRequired') && (form.touched || form.dirty)) {
+                  <p class="error wide">{{ 'delivery.setupRequired' | translate }}</p>
+                }
+              }
+            </fieldset>
+          </section>
+
+          <section class="editor-section" data-stage="3" [hidden]="editing() && activeStage() !== 3">
+            <fieldset>
+              <legend>{{ 'listing.stockSection' | translate }}</legend>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'listing.totalQuantity' | translate }}</mat-label>
+                <input matInput type="number" min="1" step="1" formControlName="totalQuantity" />
+                @if (form.controls.totalQuantity.invalid) {
+                  <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
+                }
+              </mat-form-field>
+              @if (rents()) {
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'listing.availableFrom' | translate }}</mat-label>
+                  <input matInput type="date" formControlName="availableFrom" />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'listing.availableTo' | translate }}</mat-label>
+                  <input matInput type="date" formControlName="availableTo" />
+                </mat-form-field>
+                @if (form.hasError('availableRange')) {
+                  <p class="error wide">{{ 'validation.dateRange' | translate }}</p>
+                }
+                <mat-form-field appearance="outline" class="wide">
+                  <mat-label>{{ 'listing.rentalTerms' | translate }}</mat-label>
+                  <textarea matInput rows="3" formControlName="rentalTerms" maxlength="2000"></textarea>
+                  <mat-hint>{{ 'listing.rentalTermsHint' | translate }}</mat-hint>
+                </mat-form-field>
+              }
+            </fieldset>
+          </section>
+
+          <section class="editor-section" data-stage="4" [hidden]="editing() && activeStage() !== 4">
+            <fieldset>
+              <legend>{{ 'listing.specs' | translate }}</legend>
+              <div class="rows wide" formArrayName="specifications">
+                @for (g of specs.controls; track g; let i = $index) {
+                  <div class="row" [formGroupName]="i">
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                      <mat-label>{{ 'listing.specKey' | translate }}</mat-label>
+                      <input matInput formControlName="key" maxlength="50" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                      <mat-label>{{ 'listing.specValue' | translate }}</mat-label>
+                      <input matInput formControlName="value" maxlength="100" />
+                    </mat-form-field>
+                    <button
+                      mat-icon-button
+                      type="button"
+                      [attr.aria-label]="'common.remove' | translate"
+                      (click)="removeSpec(i)"
+                    >
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  </div>
+                }
+                <button mat-button type="button" (click)="addSpec()">
+                  <mat-icon>add</mat-icon>{{ 'listing.addSpec' | translate }}
+                </button>
+              </div>
+            </fieldset>
+          </section>
+
+          <section class="editor-section" data-stage="5" [hidden]="editing() && activeStage() !== 5">
+            <fieldset>
+              <legend>{{ 'listing.images' | translate }}</legend>
+              <app-image-uploader
+                class="wide"
+                [images]="form.controls.images.value"
+                (imagesChange)="setImages($event)"
+                [allowLinks]="true"
+                folder="products"
+              />
+            </fieldset>
+          </section>
+        </div>
       </div>
 
-      <mat-form-field appearance="outline" class="wide">
-        <mat-label>{{ 'delivery.sizeLabel' | translate }}</mat-label>
-        <mat-select formControlName="deliverySize">
-          @for (sz of deliverySizes; track sz) {
-            <mat-option [value]="sz">{{ 'delivery.sizeOption_' + sz | translate }}</mat-option>
-          }
-        </mat-select>
-        <mat-hint>{{ 'delivery.sizeHint' | translate }}</mat-hint>
-      </mat-form-field>
-
-      <div class="wide">
-        <mat-checkbox formControlName="needsSetup">{{
-          'delivery.needsSetup' | translate
-        }}</mat-checkbox>
-        <p class="muted">{{ 'delivery.setupHint' | translate }}</p>
-      </div>
-      @if (form.controls.needsSetup.value) {
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'delivery.setupFee' | translate }}</mat-label>
-          <input matInput type="number" min="0" step="0.5" formControlName="setupFee" />
-          <span matTextSuffix>JOD</span>
-          <mat-hint>{{ 'listing.perUnit' | translate }}</mat-hint>
-        </mat-form-field>
-        @if (form.hasError('setupRequired') && (form.touched || form.dirty)) {
-          <p class="error wide">{{ 'delivery.setupRequired' | translate }}</p>
+      <div class="submit">
+        @if (editing()) {
+          <button mat-button type="button" [disabled]="saving()" (click)="closeEditor()">
+            {{ 'common.cancel' | translate }}
+          </button>
         }
-      }
-    </fieldset>
-
-    <fieldset>
-      <legend>{{ 'listing.stockSection' | translate }}</legend>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'listing.totalQuantity' | translate }}</mat-label>
-        <input matInput type="number" min="1" step="1" formControlName="totalQuantity" />
-        @if (form.controls.totalQuantity.invalid) {
-          <mat-error>{{ 'validation.positiveInteger' | translate }}</mat-error>
-        }
-      </mat-form-field>
-      @if (rents()) {
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'listing.availableFrom' | translate }}</mat-label>
-          <input matInput type="date" formControlName="availableFrom" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'listing.availableTo' | translate }}</mat-label>
-          <input matInput type="date" formControlName="availableTo" />
-        </mat-form-field>
-        @if (form.hasError('availableRange')) {
-          <p class="error wide">{{ 'validation.dateRange' | translate }}</p>
-        }
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'listing.rentalTerms' | translate }}</mat-label>
-          <textarea matInput rows="3" formControlName="rentalTerms" maxlength="2000"></textarea>
-          <mat-hint>{{ 'listing.rentalTermsHint' | translate }}</mat-hint>
-        </mat-form-field>
-      }
-    </fieldset>
-
-    <fieldset>
-      <legend>{{ 'listing.specs' | translate }}</legend>
-      <div class="rows wide" formArrayName="specifications">
-        @for (g of specs.controls; track g; let i = $index) {
-          <div class="row" [formGroupName]="i">
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>{{ 'listing.specKey' | translate }}</mat-label>
-              <input matInput formControlName="key" maxlength="50" />
-            </mat-form-field>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>{{ 'listing.specValue' | translate }}</mat-label>
-              <input matInput formControlName="value" maxlength="100" />
-            </mat-form-field>
-            <button
-              mat-icon-button
-              type="button"
-              [attr.aria-label]="'common.remove' | translate"
-              (click)="removeSpec(i)"
-            >
-              <mat-icon>delete</mat-icon>
-            </button>
-          </div>
-        }
-        <button mat-button type="button" (click)="addSpec()">
-          <mat-icon>add</mat-icon>{{ 'listing.addSpec' | translate }}
+        <button mat-flat-button type="submit" [disabled]="saving()">
+          <mat-icon>save</mat-icon>{{ 'common.save' | translate }}
         </button>
       </div>
-    </fieldset>
+    </form>
+  }
+</ng-template>
 
-    <fieldset>
-      <legend>{{ 'listing.images' | translate }}</legend>
-      <app-image-uploader
-        class="wide"
-        [images]="form.controls.images.value"
-        (imagesChange)="setImages($event)"
-        [allowLinks]="true"
-        folder="products"
-      />
-    </fieldset>
-
-    <div class="submit">
-      <button mat-flat-button type="submit" [disabled]="saving()">
-        <mat-icon>save</mat-icon>{{ 'common.save' | translate }}
-      </button>
-    </div>
-  </form>
+@if (!editing()) {
+  <ng-container [ngTemplateOutlet]="productEditor" />
 }

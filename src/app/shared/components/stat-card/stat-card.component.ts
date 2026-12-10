@@ -8,7 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
   template: `
     <div class="stat">
       @if (icon()) {
-        <mat-icon class="icon" [style.color]="color()">{{ icon() }}</mat-icon>
+        <span class="tile" [style.--c]="color()"><mat-icon class="icon">{{ icon() }}</mat-icon></span>
       }
       <div class="body">
         <span class="value">{{ value() }}</span>
@@ -53,6 +53,7 @@ import { MatIconModule } from '@angular/material/icon';
       font-size: clamp(1.25rem, 0.7rem + 6cqi, 1.875rem);
       font-weight: 700;
       line-height: 1.1;
+      letter-spacing: -0.02em;
     }
     .label {
       color: var(--muted);

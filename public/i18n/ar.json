@@ -101,7 +101,8 @@
     "light": "الوضع المضيء",
     "dark": "الوضع الداكن",
     "lang_ar": "العربية",
-    "lang_en": "English"
+    "lang_en": "English",
+    "controls": "أدوات لوحة التحكم"
   },
   "currency": {
     "JOD": "دينار أردني",
@@ -190,7 +191,9 @@
       "cancelled": "ملغاة"
     },
     "colKind": "النوع",
-    "colDate": "التاريخ"
+    "colDate": "التاريخ",
+    "requestCount": "الطلبات: {{count}}",
+    "adminSubtitle": "نظرة شاملة على نشاط المنصة وإيراداتها"
   },
   "account": {
     "pendingTitle": "حسابك قيد المراجعة",
@@ -240,7 +243,8 @@
     "trustText": "كل الشركات ومزوّدي الخدمة تتم مراجعتهم والموافقة عليهم قبل ظهورهم.",
     "ctaTitle": "هل تملك شركة أو خدمة؟",
     "ctaText": "انضم كشركة أو مزوّد أو شركة توصيل وابدأ باستقبال الطلبات.",
-    "ctaButton": "سجّل الآن"
+    "ctaButton": "سجّل الآن",
+    "adminSubtitle": "ملخص سريع لنشاط المنصة"
   },
   "notFound": {
     "title": "الصفحة غير موجودة",
@@ -413,7 +417,29 @@
     "suspended": "عُلّق الحساب، وأُلغيت طلباته غير المدفوعة.",
     "suspendTitle": "تعليق الحساب؟",
     "suspendMessage": "ستختفي عناصره من التصفّح، وتُلغى طلباته التي لم تُدفع بعد. الطلبات المؤكدة تبقى لمتابعتك.",
-    "review": "مراجعة"
+    "review": "مراجعة",
+    "usersSubtitle": "إدارة مستخدمي المنصة بسهولة",
+    "statTotal": "إجمالي المستخدمين",
+    "statActive": "فعّال",
+    "statSuspended": "معلّق",
+    "statNew": "جدد هذا الشهر",
+    "filterRole": "الدور",
+    "filterStatus": "الحالة",
+    "colUser": "المستخدم",
+    "colRole": "الدور",
+    "colEmail": "البريد",
+    "colPhone": "الهاتف",
+    "colJoined": "تاريخ الانضمام",
+    "colStatus": "الحالة",
+    "colActions": "إجراءات",
+    "showing": "عرض {{from}}–{{to}} من {{total}} مستخدم",
+    "pagination": "التنقل بين الصفحات",
+    "prevPage": "الصفحة السابقة",
+    "nextPage": "الصفحة التالية",
+    "businessesSubtitle": "اعتمد الحسابات الجديدة وتابع الشركات والمزوّدين",
+    "searchBusinesses": "ابحث عن شركة أو مزوّد...",
+    "allTypes": "كل الأنواع",
+    "statBusinesses": "إجمالي الشركات والمزوّدين"
   },
   "catalog": {
     "productsTitle": "المعدات",
@@ -1030,7 +1056,10 @@
     "schedule": "أيام وساعات العمل",
     "openTime": "يبدأ",
     "closeTime": "ينتهي",
-    "noWorkingDays": "اختر يوم عمل واحداً على الأقل."
+    "noWorkingDays": "اختر يوم عمل واحداً على الأقل.",
+    "saveBeforeClosing": "هل تريد حفظ التغييرات قبل إغلاق المحرر؟",
+    "editSections": "أقسام تعديل المنتج",
+    "samplePhoto": "صورة توضيحية"
   },
   "inventory": {
     "title": "المخزون",
@@ -1952,7 +1981,10 @@
       "service": "خدمة",
       "package": "باقة",
       "business": "نشاط تجاري"
-    }
+    },
+    "subtitle": "راجع التقييمات والتعليقات واحذف المسيء منها",
+    "avgRating": "متوسط التقييم",
+    "lowRated": "تقييمات منخفضة"
   },
   "categoriesAdmin": {
     "kind": {
@@ -1968,12 +2000,26 @@
     "add": "إضافة تصنيف",
     "used": "مستخدم في {{n}} عنصر",
     "deleteTitle": "حذف التصنيف؟",
-    "deleteMsg": "سيُحذف التصنيف «{{name}}» نهائياً."
+    "deleteMsg": "سيُحذف التصنيف «{{name}}» نهائياً.",
+    "subtitle": "نظّم تصنيفات المنتجات والخدمات والقاعات والتموين",
+    "search": "ابحث في التصنيفات...",
+    "quickAdd": "إضافة تصنيف سريعة"
   },
   "adminLists": {
     "offer": "العرض",
     "stock": "المتوفر",
-    "customer": "العميل"
+    "customer": "العميل",
+    "kpiTotal": "الإجمالي",
+    "kpiInStock": "متوفر",
+    "kpiOutOfStock": "نفد",
+    "kpiAvgRating": "متوسط التقييم",
+    "kpiAvgPrice": "متوسط السعر",
+    "subtitle": {
+      "products": "كل المنتجات المعروضة على المنصة",
+      "services": "الخدمات والقاعات والتموين",
+      "orders": "طلبات الشراء والتأجير على المنصة",
+      "bookings": "حجوزات الخدمات والقاعات"
+    }
   },
   "delivery": {
     "productSection": "التوصيل والتركيب",
@@ -2204,5 +2250,35 @@
       "mostStock": "الأكثر توفراً بين العروض.",
       "lowestDeposit": "أقل تأمين مطلوب ({{deposit}})."
     }
+  },
+  "adminProducts": {
+    "search": "ابحث عن منتج أو شركة...",
+    "allCategories": "كل التصنيفات",
+    "allOffers": "كل أنواع العرض",
+    "colProduct": "المنتج",
+    "colPrice": "السعر",
+    "noRating": "بلا تقييم",
+    "openPage": "فتح صفحة المنتج",
+    "stock": {
+      "all": "كل حالات المخزون",
+      "in": "متوفر",
+      "low": "مخزون منخفض",
+      "out": "نفد"
+    }
+  },
+  "adminServices": {
+    "search": "ابحث عن خدمة أو قاعة أو مزوّد...",
+    "allTypes": "كل الأنواع",
+    "colService": "الخدمة",
+    "colProvider": "المزوّد",
+    "openPage": "فتح الصفحة العامة",
+    "model": {
+      "perHour": "/ ساعة",
+      "perBooking": "/ حجز",
+      "perPerson": "/ شخص"
+    }
+  },
+  "adminRequests": {
+    "search": "ابحث برقم الطلب أو العميل أو الشركة..."
   }
 }

@@ -306,3 +306,10 @@ a {
   align-items: center;
   gap: 4px;
 }
+
+// عارض صور المنتج بملء الشاشة (image-lightbox)
+.image-lightbox-panel .mat-mdc-dialog-surface {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}

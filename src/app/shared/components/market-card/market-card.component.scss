@@ -82,6 +82,23 @@ svg {
   inset-inline-start: 14px;
   max-width: 60%;
 }
+.stock-label {
+  position: absolute;
+  inset-block-end: 14px;
+  inset-inline-start: 14px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--danger, #c62828);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 8px color-mix(in srgb, #000 18%, transparent);
+}
+.out-of-stock .photo img {
+  filter: grayscale(0.85);
+  opacity: 0.75;
+}
 .rating {
   display: flex;
   align-items: center;

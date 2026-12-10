@@ -1,4 +1,4 @@
-import { DELIVERY_SIZES } from '../../../core/utils/delivery.utils';
+import { DELIVERY_SIZES, cityLabel } from '../../../core/utils/delivery.utils';
 import {
   afterNextRender,
   Component,
@@ -562,7 +562,10 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   }
 
   protected zonesLabel(u: User): string {
-    return (u.business?.deliveryZones ?? []).map((z) => z.city).join('، ');
+    const sep = this.language.lang() === 'ar' ? '، ' : ', ';
+    return (u.business?.deliveryZones ?? [])
+      .map((z) => this.translate.instant(cityLabel(z.city)) as string)
+      .join(sep);
   }
 
   protected setImages(list: string[]): void {

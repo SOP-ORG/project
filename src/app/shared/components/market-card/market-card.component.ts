@@ -26,4 +26,6 @@ export class MarketCardComponent {
   readonly facts = input<string[]>([]);
   readonly priceMode = input<'standard' | 'product'>('standard');
   readonly action = input('equipmentDesign.viewDetails');
+  /** No units left: shows a label on the photo and dims the card. */
+  readonly outOfStock = input(false);
 }

@@ -1,6 +1,8 @@
 import { Delivery, Order, User } from '../models';
 import {
   assertDeliveryTransition,
+  cityLabel,
+  JORDAN_CITIES,
   buildDelivery,
   buildPickup,
   canCarry,
@@ -173,5 +175,22 @@ describe('vehicle matching', () => {
     expect(isEligibleWorker(worker('van', { active: false }), job)).toBe(false);
     expect(isEligibleWorker(worker('van', { deliveryCompanyId: 'other' }), job)).toBe(false);
     expect(isEligibleWorker({ ...worker('van'), status: 'Suspended' }, job)).toBe(false);
+  });
+});
+
+describe('cityLabel', () => {
+  it('maps every stored Arabic city to a translation key', () => {
+    for (const c of JORDAN_CITIES) expect(cityLabel(c)).toMatch(/^cities\.[a-z]+$/);
+  });
+
+  it('accepts spelling variants and English keys', () => {
+    expect(cityLabel('عمان')).toBe('cities.amman');
+    expect(cityLabel('اربد')).toBe('cities.irbid');
+    expect(cityLabel(' Aqaba ')).toBe('cities.aqaba');
+  });
+
+  it('passes unknown or empty values through unchanged', () => {
+    expect(cityLabel('الرصيفة')).toBe('الرصيفة');
+    expect(cityLabel(undefined)).toBe('');
   });
 });

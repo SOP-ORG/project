@@ -41,6 +41,37 @@ export function normalizeCity(city: string | null | undefined): string {
     .toLowerCase();
 }
 
+/** مفتاح ترجمة كل مدينة (`cities.<key>`)؛ القيمة المحفوظة تبقى الاسم العربي لأن المطابقة بالاسم. */
+const CITY_KEYS: readonly string[] = [
+  'amman',
+  'zarqa',
+  'irbid',
+  'aqaba',
+  'salt',
+  'madaba',
+  'karak',
+  'jerash',
+  'ajloun',
+  'mafraq',
+  'maan',
+  'tafilah',
+];
+const CITY_KEY_BY_NAME = new Map<string, string>([
+  ...JORDAN_CITIES.map((c, i) => [normalizeCity(c), CITY_KEYS[i]] as [string, string]),
+  ...CITY_KEYS.map((k) => [k, k] as [string, string]),
+  [normalizeCity('عمان'), 'amman'],
+  [normalizeCity('اربد'), 'irbid'],
+  [normalizeCity('العاصمة'), 'amman'],
+  ['tafila', 'tafilah'],
+  ["ma'an", 'maan'],
+]);
+
+/** مفتاح الترجمة لاسم مدينة محفوظ، أو الاسم كما هو إن لم يُعرف (مثل القيم المكتوبة يدوياً). */
+export function cityLabel(city: string | null | undefined): string {
+  const key = CITY_KEY_BY_NAME.get(normalizeCity(city));
+  return key ? `cities.${key}` : (city ?? '');
+}
+
 /** رسم التوصيل إلى مدينة، أو null إن كانت الشركة لا تخدمها. */
 export function zoneFee(zones: DeliveryZone[] | undefined, city: string): number | null {
   const key = normalizeCity(city);

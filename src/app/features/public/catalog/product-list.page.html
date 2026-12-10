@@ -139,6 +139,7 @@
             [rating]="p.ratingAvg"
             [ratingCount]="p.ratingCount"
             priceMode="product"
+            [outOfStock]="outOfStock(p)"
             [facts]="[
               ('marketDesign.condition' | translate) +
                 ': ' +

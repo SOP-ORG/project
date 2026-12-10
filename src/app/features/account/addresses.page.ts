@@ -1,3 +1,4 @@
+import { CityNamePipe } from '../../shared/pipes/city-name.pipe';
 import {
   LatLng,
   LocationPickerComponent,
@@ -28,6 +29,7 @@ import { JORDAN_CITIES } from '../../core/utils/delivery.utils';
 @Component({
   selector: 'app-addresses-page',
   imports: [
+    CityNamePipe,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -64,7 +66,7 @@ import { JORDAN_CITIES } from '../../core/utils/delivery.utils';
               <mat-label>{{ 'me.city' | translate }}</mat-label>
               <mat-select formControlName="city">
                 @for (c of cities; track c) {
-                  <mat-option [value]="c">{{ c }}</mat-option>
+                  <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
                 }
               </mat-select>
             </mat-form-field>
@@ -95,7 +97,7 @@ import { JORDAN_CITIES } from '../../core/utils/delivery.utils';
             <mat-icon>home_pin</mat-icon>
             <div class="grow">
               <strong>{{ a.label }}</strong>
-              <span>{{ a.city }} — {{ a.street }}</span>
+              <span>{{ a.city | cityName | translate }} — {{ a.street }}</span>
               @if (a.details) {
                 <span class="muted">{{ a.details }}</span>
               }

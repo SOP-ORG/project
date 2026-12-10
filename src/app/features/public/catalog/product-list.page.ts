@@ -13,6 +13,8 @@ import { Catalog, CatalogService, matchesText } from '../../../core/services/cat
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
+import { liveRefresh } from '../../../core/utils/live-refresh';
+import { isOutOfStock } from '../../../core/services/availability.service';
 import { rentDailyRate, rentDisplay } from '../../../core/utils/rent-price.utils';
 
 type OfferFilter = 'all' | 'sale' | 'rent';
@@ -55,7 +57,11 @@ export class ProductListPage {
   protected readonly categoryId = linkedSignal(() => this.category() ?? '');
   protected readonly offer = signal<OfferFilter>('all');
   protected readonly sort = signal<Sort>('newest');
-  protected readonly limit = signal(PAGE_SIZE);
+  /** يعود لأول صفحة كلما تغيّر فلتر، فتظهر النتائج الجديدة من البداية. */
+  protected readonly limit = linkedSignal({
+    source: () => [this.text(), this.categoryId(), this.offer(), this.sort()],
+    computation: () => PAGE_SIZE,
+  });
   protected readonly pageSize = PAGE_SIZE;
   protected readonly sorts: Sort[] = ['newest', 'priceAsc', 'priceDesc', 'rating'];
 
@@ -80,16 +86,24 @@ export class ProductListPage {
 
   protected readonly visible = computed(() => this.filtered().slice(0, this.limit()));
 
+  private readonly catalogService = inject(CatalogService);
+
   constructor() {
-    inject(CatalogService)
-      .products()
-      .subscribe((c) => this.catalog.set(c));
+    this.load();
+    // تحديث حي: المخزون والمنتجات الجديدة تظهر دون إعادة تحميل الصفحة، والفلاتر تبقى كما هي.
+    liveRefresh(() => this.load());
+  }
+
+  private load(): void {
+    this.catalogService.products().subscribe((c) => this.catalog.set(c));
   }
 
   protected ownerName(id: string): string {
     const owner = this.catalog()?.owners.get(id);
     return owner?.business?.name ?? owner?.fullName ?? '';
   }
+
+  protected readonly outOfStock = isOutOfStock;
 
   protected pricesOf(p: Product): ItemCardPrice[] {
     const prices: ItemCardPrice[] = [];

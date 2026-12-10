@@ -1,3 +1,4 @@
+import { liveRefresh } from '../../../core/utils/live-refresh';
 import { Component, computed, inject, input, linkedSignal, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -51,7 +52,11 @@ export class ServiceListPage implements OnInit {
   readonly category = input<string>('');
   protected readonly categoryId = linkedSignal(() => this.category() ?? '');
   protected readonly guests = signal<number | null>(null);
-  protected readonly limit = signal(PAGE_SIZE);
+  /** يعود لأول صفحة كلما تغيّر فلتر. */
+  protected readonly limit = linkedSignal({
+    source: () => [this.text(), this.categoryId(), this.guests()],
+    computation: () => PAGE_SIZE,
+  });
   protected readonly pageSize = PAGE_SIZE;
   protected readonly base = computed(() => SERVICE_BASE[this.type()]);
 
@@ -72,7 +77,16 @@ export class ServiceListPage implements OnInit {
 
   protected readonly visible = computed(() => this.filtered().slice(0, this.limit()));
 
+  constructor() {
+    // تحديث حي للبيانات دون إعادة تحميل الصفحة؛ الفلاتر تبقى كما هي.
+    liveRefresh(() => this.load());
+  }
+
   ngOnInit(): void {
+    this.load();
+  }
+
+  private load(): void {
     this.catalogService.services(this.type()).subscribe((c) => this.catalog.set(c));
   }
 

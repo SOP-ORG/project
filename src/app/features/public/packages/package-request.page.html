@@ -199,7 +199,7 @@
               <mat-radio-group class="addresses" formControlName="addressId">
                 @for (a of addresses(); track a.id) {
                   <mat-radio-button [value]="a.id">
-                    <b>{{ a.label }}</b> — {{ a.city }}، {{ a.street }}
+                    <b>{{ a.label }}</b> — {{ a.city | cityName | translate }}، {{ a.street }}
                   </mat-radio-button>
                 }
               </mat-radio-group>
@@ -233,7 +233,7 @@
                       formControlName="city"
                     >
                       @for (c of cities; track c) {
-                        <mat-option [value]="c">{{ c }}</mat-option>
+                        <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
                       }
                     </mat-select>
                   </mat-form-field>

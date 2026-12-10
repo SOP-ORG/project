@@ -73,6 +73,7 @@
           [rating]="p.ratingAvg"
           [ratingCount]="p.ratingCount"
           [badge]="'offer.' + p.offerType"
+          [outOfStock]="outOfStock(p)"
         />
       }
       @for (s of services(); track s.id) {

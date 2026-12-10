@@ -1,3 +1,4 @@
+import { CityNamePipe } from '../../shared/pipes/city-name.pipe';
 import { Component, inject, signal } from '@angular/core';
 import {
   AbstractControl,
@@ -44,6 +45,7 @@ function uniqueCities(array: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-zones-page',
   imports: [
+    CityNamePipe,
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -68,7 +70,7 @@ function uniqueCities(array: AbstractControl): ValidationErrors | null {
             <mat-label>{{ 'me.city' | translate }}</mat-label>
             <mat-select formControlName="city">
               @for (c of cities; track c) {
-                <mat-option [value]="c">{{ c }}</mat-option>
+                <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
               }
             </mat-select>
             @if (g.controls.city.invalid) {

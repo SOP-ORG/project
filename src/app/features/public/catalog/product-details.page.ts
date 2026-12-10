@@ -14,12 +14,13 @@ import {
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatDialog } from '@angular/material/dialog';
 import { MatTabsModule } from '@angular/material/tabs';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -45,6 +46,7 @@ import {
   CostBreakdownComponent,
   CostRow,
 } from '../../../shared/components/cost-breakdown/cost-breakdown.component';
+import { openImageLightbox } from '../../../shared/components/image-lightbox/image-lightbox.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
@@ -87,7 +89,7 @@ import { canRent as canRentProduct, rentRates } from '../../../core/utils/rent-p
     EmptyStateComponent,
   ],
   templateUrl: './product-details.page.html',
-  styleUrls: ['../detail-page.scss', '../detail-fields.scss'],
+  styleUrls: ['../detail-page.scss', '../detail-fields.scss', './product-details.page.scss'],
 })
 export class ProductDetailsPage implements OnInit {
   /** أسعار التأجير التي حددها المالك (يومي/أسبوعي/شهري). */
@@ -108,6 +110,7 @@ export class ProductDetailsPage implements OnInit {
   private readonly cart = inject(CartService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
   protected readonly auth = inject(AuthService);
 
   readonly id = input.required<string>();
@@ -247,12 +250,31 @@ export class ProductDetailsPage implements OnInit {
       });
   }
 
+  /** No unit free right now (sold out, or every unit is reserved/rented). */
+  protected readonly outOfStock = computed(() => !!this.data() && this.saleAvailable() === 0);
+
+  protected stepImage(delta: number): void {
+    const n = this.product()?.images.length ?? 0;
+    if (n > 1) this.imageIndex.set((this.imageIndex() + delta + n) % n);
+  }
+
+  protected openViewer(): void {
+    const p = this.product();
+    if (!p?.images.length) return;
+    openImageLightbox(this.dialog, {
+      images: p.images,
+      index: this.imageIndex(),
+      alt: p.name,
+      onIndex: (i) => this.imageIndex.set(i),
+    });
+  }
+
   protected ownerName(): string {
     const o = this.data()?.owner;
     return o?.business?.name ?? o?.fullName ?? '';
   }
 
-  protected addToCartBuy(): void {
+  protected addToCartBuy(form?: FormGroupDirective): void {
     const p = this.product();
     if (!p || this.buyForm.invalid || !this.ensureCustomer()) return;
     const quantity = this.buyForm.getRawValue().quantity;
@@ -270,9 +292,13 @@ export class ProductDetailsPage implements OnInit {
       setup: this.buySetup() && (p.setupFee ?? 0) > 0,
     });
     this.toast.success('cart.added');
+    // reset يعيد القيم الأولية (الكمية 1) ويمسح حالة «أُرسل» فلا تظهر أخطاء.
+    if (form) form.resetForm();
+    else this.buyForm.reset();
+    this.buySetup.set(false);
   }
 
-  protected addToCartRent(): void {
+  protected addToCartRent(form?: FormGroupDirective): void {
     const p = this.product();
     if (!p || this.rentForm.invalid || !this.ensureCustomer()) return;
     const v = this.rentForm.getRawValue();
@@ -299,6 +325,8 @@ export class ProductDetailsPage implements OnInit {
       pricing: pricingSnapshotOf(p),
     });
     this.toast.success('cart.added');
+    if (form) form.resetForm();
+    else this.rentForm.reset();
   }
 
   /** نفس البند في السلة يُدمج، فالمجموع (الموجود + الجديد) لا يتجاوز المتاح. */

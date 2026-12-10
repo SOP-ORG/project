@@ -1,3 +1,4 @@
+import { CityNamePipe } from '../../shared/pipes/city-name.pipe';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -23,7 +24,7 @@ interface Row {
 /** مهام العامل: الحالية أو السجل. كل خطوة تغيّر حالة المهمة ويصل الإشعار للطرف المعني. */
 @Component({
   selector: 'app-worker-jobs-page',
-  imports: [MatButtonModule, TranslatePipe, LocalDatePipe, EmptyStateComponent],
+  imports: [CityNamePipe, MatButtonModule, TranslatePipe, LocalDatePipe, EmptyStateComponent],
   template: `
     <header class="head">
       <h2>{{ (history() ? 'sidebar.deliveryHistory' : 'sidebar.myDeliveries') | translate }}</h2>
@@ -53,7 +54,8 @@ interface Row {
                   {{ r.det?.owner?.business?.location }}
                   · <span dir="ltr">{{ r.det?.owner?.phone }}</span>
                 } @else {
-                  {{ r.det?.customer?.fullName }} · {{ r.d.city }} · {{ r.det?.address?.street }} ·
+                  {{ r.det?.customer?.fullName }} · {{ r.d.city | cityName | translate }} ·
+                  {{ r.det?.address?.street }} ·
                   <span dir="ltr">{{ r.det?.customer?.phone }}</span>
                 }
               </p>
@@ -65,7 +67,8 @@ interface Row {
               }}</b>
               <p class="muted small">
                 @if (r.d.purpose === 'delivery') {
-                  {{ r.det?.customer?.fullName }} · {{ r.d.city }} · {{ r.det?.address?.street }}
+                  {{ r.det?.customer?.fullName }} · {{ r.d.city | cityName | translate }} ·
+                  {{ r.det?.address?.street }}
                   @if (r.det?.address?.details) {
                     · {{ r.det?.address?.details }}
                   }

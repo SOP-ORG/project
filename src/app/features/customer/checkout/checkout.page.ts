@@ -1,3 +1,4 @@
+import { CityNamePipe } from '../../../shared/pipes/city-name.pipe';
 import {
   LatLng,
   LocationPickerComponent,
@@ -40,6 +41,7 @@ import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
 @Component({
   selector: 'app-checkout-page',
   imports: [
+    CityNamePipe,
     FormsModule,
     ReactiveFormsModule,
     RouterLink,
@@ -71,7 +73,7 @@ import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
               <mat-radio-group class="addresses" [(ngModel)]="addressId">
                 @for (a of addresses(); track a.id) {
                   <mat-radio-button [value]="a.id">
-                    <b>{{ a.label }}</b> — {{ a.city }}، {{ a.street }}
+                    <b>{{ a.label }}</b> — {{ a.city | cityName | translate }}، {{ a.street }}
                   </mat-radio-button>
                 }
               </mat-radio-group>
@@ -87,7 +89,7 @@ import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
                   <mat-label>{{ 'auth.city' | translate }}</mat-label>
                   <mat-select formControlName="city">
                     @for (c of cities; track c) {
-                      <mat-option [value]="c">{{ c }}</mat-option>
+                      <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
                     }
                   </mat-select>
                 </mat-form-field>

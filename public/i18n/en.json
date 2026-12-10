@@ -506,7 +506,16 @@
     "minOrder": "Minimum guests",
     "coveredAreas": "Areas served",
     "bookingTerms": "Booking terms",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear filters",
+    "outOfStock": "Out of stock",
+    "zoomImage": "View full image",
+    "prevImage": "Previous image",
+    "nextImage": "Next image",
+    "closeViewer": "Close",
+    "imageCounter": "{{n}} of {{total}}",
+    "originalSize": "Original size",
+    "fitToScreen": "Fit to screen",
+    "dimensions": "{{w}} × {{h}} px"
   },
   "offer": {
     "sale": "Buy",
@@ -2398,5 +2407,19 @@
     "note": "Based on their history with all businesses on the platform. The decision is yours.",
     "loading": "Checking the customer's record…",
     "failed": "Couldn't load the customer's record right now."
+  },
+  "cities": {
+    "amman": "Amman",
+    "zarqa": "Zarqa",
+    "irbid": "Irbid",
+    "aqaba": "Aqaba",
+    "salt": "Salt",
+    "madaba": "Madaba",
+    "karak": "Karak",
+    "jerash": "Jerash",
+    "ajloun": "Ajloun",
+    "mafraq": "Mafraq",
+    "maan": "Ma'an",
+    "tafilah": "Tafilah"
   }
 }

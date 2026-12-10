@@ -15,6 +15,7 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 import { priceUnitKey } from '../catalog/service-list.page';
 import { areaLabel } from '../../../core/utils/governorates';
+import { isOutOfStock } from '../../../core/services/availability.service';
 import { rentDisplay } from '../../../core/utils/rent-price.utils';
 
 /** مسار تفاصيل الخدمة حسب نوعها. */
@@ -80,6 +81,8 @@ export class BusinessDetailsPage implements OnInit {
       error: () => this.notFound.set(true),
     });
   }
+
+  protected readonly outOfStock = isOutOfStock;
 
   protected productPrices(p: Product): ItemCardPrice[] {
     const prices: ItemCardPrice[] = [];

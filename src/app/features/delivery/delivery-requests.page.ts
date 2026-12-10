@@ -1,3 +1,4 @@
+import { CityNamePipe } from '../../shared/pipes/city-name.pipe';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -29,6 +30,7 @@ interface Row {
 @Component({
   selector: 'app-delivery-requests-page',
   imports: [
+    CityNamePipe,
     MatButtonModule,
     MatButtonToggleModule,
     TranslatePipe,
@@ -84,7 +86,8 @@ interface Row {
               <b>{{ 'delivery.to' | translate }}</b>
               <p class="muted small">
                 @if (r.d.purpose === 'delivery') {
-                  {{ r.det?.customer?.fullName }} · {{ r.d.city }} · {{ r.det?.address?.street }}
+                  {{ r.det?.customer?.fullName }} · {{ r.d.city | cityName | translate }} ·
+                  {{ r.det?.address?.street }}
                 } @else {
                   {{ r.det?.owner?.business?.name ?? r.det?.owner?.fullName }}
                 }

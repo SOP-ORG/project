@@ -506,7 +506,16 @@
     "minOrder": "الحد الأدنى للضيوف",
     "coveredAreas": "المناطق المخدومة",
     "bookingTerms": "شروط الحجز",
-    "clearFilters": "مسح الفلاتر"
+    "clearFilters": "مسح الفلاتر",
+    "outOfStock": "نفدت الكمية",
+    "zoomImage": "عرض الصورة كاملة",
+    "prevImage": "الصورة السابقة",
+    "nextImage": "الصورة التالية",
+    "closeViewer": "إغلاق",
+    "imageCounter": "{{n}} من {{total}}",
+    "originalSize": "الحجم الأصلي",
+    "fitToScreen": "ملاءمة الشاشة",
+    "dimensions": "{{w}} × {{h}} px"
   },
   "offer": {
     "sale": "شراء",
@@ -2398,5 +2407,19 @@
     "note": "من سجله لدى كل أصحاب الخدمات على المنصة. القرار لك.",
     "loading": "جارٍ فحص سجل العميل…",
     "failed": "تعذّر تحميل سجل العميل الآن."
+  },
+  "cities": {
+    "amman": "عمّان",
+    "zarqa": "الزرقاء",
+    "irbid": "إربد",
+    "aqaba": "العقبة",
+    "salt": "السلط",
+    "madaba": "مادبا",
+    "karak": "الكرك",
+    "jerash": "جرش",
+    "ajloun": "عجلون",
+    "mafraq": "المفرق",
+    "maan": "معان",
+    "tafilah": "الطفيلة"
   }
 }

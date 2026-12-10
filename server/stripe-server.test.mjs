@@ -9,15 +9,15 @@ test('local HTTP server is inert without keys and rejects foreign origins/hosts'
   await new Promise((resolve) => probe.listen(0, '127.0.0.1', resolve));
   const port = probe.address().port;
   await new Promise((resolve) => probe.close(resolve));
-  const child = spawn(process.execPath, ['server/paypal-server.mjs'], {
+  const child = spawn(process.execPath, ['server/stripe-server.mjs'], {
     cwd: new URL('../', import.meta.url),
     env: {
       ...process.env,
-      PAYPAL_PORT: String(port),
-      PAYPAL_CLIENT_ID: '',
-      PAYPAL_CLIENT_SECRET: '',
-      PAYPAL_MODE: 'sandbox',
-      PAYPAL_APP_ORIGIN: 'http://localhost:4200',
+      STRIPE_PORT: String(port),
+      STRIPE_LOAD_ENV: '0',
+      STRIPE_SECRET_KEY: '',
+      STRIPE_WEBHOOK_SECRET: '',
+      STRIPE_APP_ORIGIN: 'http://localhost:4200',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -34,14 +34,14 @@ test('local HTTP server is inert without keys and rejects foreign origins/hosts'
         reject(new Error(`server exited ${code}`));
       });
     });
-    const url = `http://127.0.0.1:${port}/api/paypal`;
+    const url = `http://127.0.0.1:${port}/api/stripe`;
     const config = await (await fetch(`${url}/config`)).json();
     assert.equal(config.configured, false);
-    assert.equal(config.clientId, '');
+    assert.deepEqual(config, { configured: false });
     assert.equal(Object.hasOwn(config, 'secret'), false);
     assert.equal(
       (
-        await fetch(`${url}/orders`, {
+        await fetch(`${url}/sessions`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: '{}',

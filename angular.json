@@ -82,6 +82,28 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "stripe-test": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.stripe-test.local.ts"
+                }
+              ]
+            },
+            "stripe-primary": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.stripe-primary.local.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -94,6 +116,12 @@
             },
             "development": {
               "buildTarget": "smart-events:build:development"
+            },
+            "stripe-test": {
+              "buildTarget": "smart-events:build:stripe-test"
+            },
+            "stripe-primary": {
+              "buildTarget": "smart-events:build:stripe-primary"
             }
           },
           "defaultConfiguration": "development",

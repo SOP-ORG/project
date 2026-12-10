@@ -1,4 +1,5 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,7 +13,9 @@ import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PHONE_PATTERN } from '../../core/utils/account.utils';
 import { ImageUploaderComponent } from '../../shared/components/image-uploader/image-uploader.component';
+import { CameraCaptureComponent } from '../../shared/components/camera-capture/camera-capture.component';
 import { scrollToFirstInvalid } from '../../core/utils/form-focus.utils';
+import { authErrorKey } from '../auth/auth-errors';
 
 /**
  * الملف الشخصي: الاسم والهاتف والصورة. البريد للعرض فقط (مرتبط بـ Firebase).
@@ -29,6 +32,7 @@ import { scrollToFirstInvalid } from '../../core/utils/form-focus.utils';
     MatInputModule,
     TranslatePipe,
     ImageUploaderComponent,
+    CameraCaptureComponent,
   ],
   template: `
     <section class="container page narrow">
@@ -78,6 +82,36 @@ import { scrollToFirstInvalid } from '../../core/utils/form-focus.utils';
           </button>
         </div>
       </form>
+
+      <section class="panel" aria-labelledby="profile-face-title">
+        <h2 id="profile-face-title">{{ 'authDesign.faceMethod' | translate }}</h2>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="faceBusy()"
+          (click)="showFaceForm.set(!showFaceForm()); facePassword.reset()"
+        >
+          {{ (showFaceForm() ? 'common.cancel' : 'auth.manageFace') | translate }}
+        </button>
+        @if (showFaceForm()) {
+          <p class="muted">{{ 'auth.confirmFacePassword' | translate }}</p>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'auth.password' | translate }}</mat-label>
+            <input
+              matInput
+              type="password"
+              autocomplete="current-password"
+              [formControl]="facePassword"
+            />
+          </mat-form-field>
+          @if (facePassword.valid && !faceBusy()) {
+            <app-camera-capture (captured)="saveFace($event)" />
+          }
+        }
+        @if (faceBusy()) {
+          <p role="status">{{ 'auth.checking' | translate }}</p>
+        }
+      </section>
     </section>
   `,
   styleUrl: './account.scss',
@@ -86,8 +120,15 @@ export class ProfilePage implements OnInit, HasUnsavedChanges {
   protected readonly auth = inject(AuthService);
   private readonly account = inject(AccountService);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly saving = signal(false);
+  protected readonly faceBusy = signal(false);
+  protected readonly showFaceForm = signal(false);
+  protected readonly facePassword = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required],
+  });
   protected readonly form = new FormGroup({
     fullName: new FormControl('', {
       nonNullable: true,
@@ -112,6 +153,27 @@ export class ProfilePage implements OnInit, HasUnsavedChanges {
   protected setAvatar(list: string[]): void {
     this.form.controls.avatarUrl.setValue(list[0] ?? '');
     this.form.markAsDirty();
+  }
+
+  protected saveFace(image: string): void {
+    if (this.faceBusy() || this.facePassword.invalid) return;
+    const password = this.facePassword.value;
+    this.facePassword.reset();
+    this.faceBusy.set(true);
+    this.auth
+      .enrollCurrentFace(image, password)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.faceBusy.set(false);
+          this.showFaceForm.set(false);
+          this.toast.success('auth.faceSaved');
+        },
+        error: (error: unknown) => {
+          this.faceBusy.set(false);
+          this.toast.error(authErrorKey(error));
+        },
+      });
   }
 
   protected save(): void {

@@ -60,10 +60,28 @@
         >
         <div class="tab face-panel">
           <p class="muted">{{ 'auth.faceHint' | translate }}</p>
-          <div class="camera-panel" [attr.aria-busy]="busy()">
-            <span class="camera-state">{{ 'authDesign.cameraActive' | translate }}</span>
-            <app-camera-capture (captured)="feedbackTab.set(1); loginWithFace($event)" />
+          <div class="field">
+            <label for="face-email">{{ 'auth.email' | translate }}</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input
+                id="face-email"
+                matInput
+                type="email"
+                dir="ltr"
+                autocomplete="email"
+                [formControl]="faceEmail"
+              />
+              @if (faceEmail.touched && faceEmail.invalid) {
+                <mat-error>{{ 'validation.email' | translate }}</mat-error>
+              }
+            </mat-form-field>
           </div>
+          @if (faceEmail.valid) {
+            <div class="camera-panel" [attr.aria-busy]="busy()">
+              <span class="camera-state">{{ 'authDesign.cameraActive' | translate }}</span>
+              <app-camera-capture (captured)="feedbackTab.set(1); loginWithFace($event)" />
+            </div>
+          }
         </div>
       </mat-tab>
     </mat-tab-group>

@@ -1,5 +1,5 @@
 import { Component, inject, input, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -46,6 +46,10 @@ export class LoginPage {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly feedbackTab = signal(0);
+  protected readonly faceEmail = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.email],
+  });
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -53,7 +57,8 @@ export class LoginPage {
   });
 
   protected loginWithFace(image: string): void {
-    this.run(this.auth.signInWithFace(image));
+    if (this.busy() || this.faceEmail.invalid) return;
+    this.run(this.auth.signInWithFace(this.faceEmail.value.trim(), image));
   }
 
   protected loginWithEmail(): void {

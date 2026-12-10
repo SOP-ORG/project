@@ -1,4 +1,4 @@
-import { Booking, Order, Rental, Review } from '../models';
+import { Booking, Order, Product, Rental, Review, ServiceItem } from '../models';
 import { BusinessStats, businessStats, KindedRequest, qualityScore } from './stats.utils';
 
 /**
@@ -125,4 +125,29 @@ export function supplierScores(
 export function compareByScore(a: SupplierScore | undefined, b: SupplierScore | undefined): number {
   const rank = (s?: SupplierScore) => (!s || s.level === 'new' ? -1 : s.score);
   return rank(b) - rank(a) || (b?.ratingCount ?? 0) - (a?.ratingCount ?? 0);
+}
+
+/** عدد ما يعرضه كل مورّد: منتجات الشركة، وخدمات المزوّد. */
+export interface ItemCount {
+  products: number;
+  services: number;
+}
+
+export interface SupplierDirectory {
+  scores: Map<string, SupplierScore>;
+  itemCounts: Map<string, ItemCount>;
+}
+
+export function itemCounts(
+  products: Pick<Product, 'companyId'>[],
+  services: Pick<ServiceItem, 'providerId'>[],
+): Map<string, ItemCount> {
+  const out = new Map<string, ItemCount>();
+  const get = (id: string) => {
+    if (!out.has(id)) out.set(id, { products: 0, services: 0 });
+    return out.get(id)!;
+  };
+  for (const p of products) get(p.companyId).products++;
+  for (const s of services) get(s.providerId).services++;
+  return out;
 }

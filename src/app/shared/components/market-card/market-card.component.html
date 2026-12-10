@@ -13,6 +13,9 @@
     @if (badge()) {
       <span class="badge">{{ badge()! | translate }}</span>
     }
+    @if (logo()) {
+      <img class="logo" appImageFallback [src]="logo()" alt="" loading="lazy" />
+    }
     @if (outOfStock()) {
       <span class="stock-label">{{ 'catalog.outOfStock' | translate }}</span>
     }

@@ -64,10 +64,14 @@
         <app-market-card
           [link]="['/businesses', b.id]"
           [title]="b.business?.name ?? ''"
-          [subtitle]="b.business?.city ?? ''"
+          [subtitle]="b.business?.city | cityName | translate"
           [image]="b.business?.coverUrl || b.business?.logoUrl"
+          [logo]="b.business?.coverUrl ? b.business?.logoUrl : undefined"
           [description]="b.business?.description"
           [tags]="['role.' + b.role | translate]"
+          [facts]="facts(b)"
+          [rating]="scores()?.get(b.id)?.ratingAvg ?? 0"
+          [ratingCount]="scores()?.get(b.id)?.ratingCount ?? 0"
           badge="marketDesign.approved"
           action="marketDesign.viewProfile"
         >

@@ -27,29 +27,64 @@
           </div>
         </div>
       </div>
-      <div class="meta">
-        @if (u.business?.city) {
-          <span
-            ><app-detail-icon name="pin" />{{ u.business!.city
-            }}{{ u.business!.location ? ' — ' + u.business!.location : '' }}</span
-          >
-        }
-        @if (u.business?.website) {
-          <a [href]="u.business!.website" target="_blank" rel="noopener"
-            ><app-detail-icon name="globe" />{{ u.business!.website }}</a
-          >
-        }
-      </div>
       @if (u.business?.description) {
         <p class="about">{{ u.business!.description }}</p>
       }
     </div>
 
-    @if (score(); as sc) {
-      <div class="score-block">
+    <!-- التواصل والدرجة -->
+    <div class="info-grid">
+      <section class="contact-card" aria-labelledby="biz-contact">
+        <h2 id="biz-contact">{{ 'biz.contact' | translate }}</h2>
+        <ul>
+          @if (u.phone) {
+            <li>
+              <span class="ic"><app-detail-icon name="phone" /></span>
+              <span
+                ><small>{{ 'biz.phone' | translate }}</small
+                ><a dir="ltr" [href]="tel(u.phone)">{{ u.phone }}</a></span
+              >
+            </li>
+          }
+          @if (u.email) {
+            <li>
+              <span class="ic"><app-detail-icon name="mail" /></span>
+              <span
+                ><small>{{ 'biz.email' | translate }}</small
+                ><a dir="ltr" [href]="'mailto:' + u.email">{{ u.email }}</a></span
+              >
+            </li>
+          }
+          @if (u.business?.city) {
+            <li>
+              <span class="ic"><app-detail-icon name="pin" /></span>
+              <span
+                ><small>{{ 'biz.location' | translate }}</small
+                ><b
+                  >{{ u.business!.city | cityName | translate
+                  }}{{ u.business!.location ? ' — ' + u.business!.location : '' }}</b
+                ></span
+              >
+            </li>
+          }
+          @if (u.business?.website) {
+            <li>
+              <span class="ic"><app-detail-icon name="globe" /></span>
+              <span
+                ><small>{{ 'biz.website' | translate }}</small
+                ><a dir="ltr" [href]="u.business!.website" target="_blank" rel="noopener">{{
+                  u.business!.website
+                }}</a></span
+              >
+            </li>
+          }
+        </ul>
+        <p class="muted small">{{ 'biz.contactHint' | translate }}</p>
+      </section>
+      @if (score(); as sc) {
         <app-supplier-score mode="full" [score]="sc" />
-      </div>
-    }
+      }
+    </div>
 
     @if (u.business?.coveredAreas?.length) {
       <h2>{{ 'biz.coveredAreas' | translate }}</h2>
@@ -69,37 +104,134 @@
       </div>
     }
 
-    <h2>{{ (u.role === 'Company' ? 'biz.products' : 'biz.services') | translate }}</h2>
-    <div class="items">
-      @for (p of products(); track p.id) {
-        <app-market-card
-          [link]="['/products', p.id]"
-          [title]="p.name"
-          [description]="p.description"
-          priceMode="product"
-          [image]="p.images[0]"
-          [prices]="productPrices(p)"
-          [rating]="p.ratingAvg"
-          [ratingCount]="p.ratingCount"
-          [badge]="'offer.' + p.offerType"
-          [outOfStock]="outOfStock(p)"
-        />
+    @if (u.role === 'Company') {
+      <h2>
+        {{ 'biz.forSale' | translate }} <span class="count">{{ forSale().length }}</span>
+      </h2>
+      <div class="items">
+        @for (p of forSale(); track p.id) {
+          <app-market-card
+            [link]="['/products', p.id]"
+            [title]="p.name"
+            [description]="p.description"
+            priceMode="product"
+            [image]="p.images[0]"
+            [prices]="productPrices(p)"
+            [rating]="p.ratingAvg"
+            [ratingCount]="p.ratingCount"
+            [badge]="'offer.' + p.offerType"
+            [outOfStock]="outOfStock(p)"
+          />
+        } @empty {
+          @if (itemsLoaded()) {
+            <app-empty-state icon="sell" message="biz.noSale" />
+          }
+        }
+      </div>
+
+      <h2>
+        {{ 'biz.forRent' | translate }} <span class="count">{{ forRent().length }}</span>
+      </h2>
+      <div class="items">
+        @for (p of forRent(); track p.id) {
+          <app-market-card
+            [link]="['/products', p.id]"
+            [title]="p.name"
+            [description]="p.description"
+            priceMode="product"
+            [image]="p.images[0]"
+            [prices]="productPrices(p)"
+            [rating]="p.ratingAvg"
+            [ratingCount]="p.ratingCount"
+            [badge]="'offer.' + p.offerType"
+            [outOfStock]="outOfStock(p)"
+          />
+        } @empty {
+          @if (itemsLoaded()) {
+            <app-empty-state icon="event_repeat" message="biz.noRent" />
+          }
+        }
+      </div>
+    } @else {
+      <h2>
+        {{ 'biz.services' | translate }} <span class="count">{{ services().length }}</span>
+      </h2>
+      <div class="items">
+        @for (s of services(); track s.id) {
+          <app-market-card
+            [link]="serviceLink(s)"
+            [title]="s.name"
+            [description]="s.description"
+            [image]="s.images[0]"
+            [prices]="servicePrices(s)"
+            [rating]="s.ratingAvg"
+            [ratingCount]="s.ratingCount"
+          />
+        } @empty {
+          @if (itemsLoaded()) {
+            <app-empty-state icon="inventory_2" message="biz.noItems" />
+          }
+        }
+      </div>
+    }
+
+    @if (packages().length) {
+      <h2>
+        {{ 'biz.packages' | translate }} <span class="count">{{ packages().length }}</span>
+      </h2>
+      <div class="items">
+        @for (k of packages(); track k.id) {
+          <app-market-card
+            [link]="['/packages', k.id]"
+            [title]="k.name"
+            [description]="k.description"
+            [image]="k.images[0]"
+            [prices]="packagePrices(k)"
+            [facts]="['home.guests' | translate: { n: k.attendees }]"
+            badge="home.package"
+          />
+        }
+      </div>
+    }
+
+    <!-- آراء العملاء -->
+    @if (reviews(); as list) {
+      <h2>
+        {{ 'biz.reviews' | translate }} <span class="count">{{ list.length }}</span>
+      </h2>
+      @if (list.length) {
+        <ul class="reviews">
+          @for (r of list.slice(0, reviewsShown()); track r.id) {
+            <li class="review">
+              <div class="review-head">
+                <app-star-rating [value]="r.rating" [readonly]="true" />
+                <span class="muted small">{{ r.createdAt | localDate }}</span>
+              </div>
+              @if (r.comment) {
+                <p>{{ r.comment }}</p>
+              }
+              <div class="review-foot">
+                @if (r.targetType === 'business') {
+                  <span class="target">{{ 'biz.aboutBusiness' | translate }}</span>
+                } @else if (reviewLink(r); as link) {
+                  <a class="target" [routerLink]="link">{{
+                    itemNames().get(r.targetType + ':' + r.targetId)
+                  }}</a>
+                }
+                <span class="muted small">{{ 'reviews.verified' | translate }}</span>
+              </div>
+            </li>
+          }
+        </ul>
+        @if (list.length > reviewsShown()) {
+          <button type="button" class="more" (click)="showMoreReviews()">
+            {{ 'biz.moreReviews' | translate: { n: list.length - reviewsShown() } }}
+          </button>
+        }
+      } @else {
+        <p class="muted">{{ 'reviews.none' | translate }}</p>
       }
-      @for (s of services(); track s.id) {
-        <app-market-card
-          [link]="serviceLink(s)"
-          [title]="s.name"
-          [description]="s.description"
-          [image]="s.images[0]"
-          [prices]="servicePrices(s)"
-          [rating]="s.ratingAvg"
-          [ratingCount]="s.ratingCount"
-        />
-      }
-      @if (!products().length && !services().length) {
-        <app-empty-state icon="inventory_2" message="biz.noItems" />
-      }
-    </div>
+    }
   </section>
 } @else if (notFound()) {
   <app-empty-state icon="storefront" message="biz.notFound">

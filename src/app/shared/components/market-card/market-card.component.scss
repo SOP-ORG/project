@@ -82,6 +82,19 @@ svg {
   inset-inline-start: 14px;
   max-width: 60%;
 }
+.photo img.logo {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: 12px;
+  inset-inline-start: 14px;
+  width: 52px;
+  height: 52px;
+  border: 3px solid var(--surface);
+  border-radius: 14px;
+  background: var(--surface);
+  object-fit: cover;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 14%, transparent);
+}
 .stock-label {
   position: absolute;
   inset-block-end: 14px;

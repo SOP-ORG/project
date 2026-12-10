@@ -17,6 +17,8 @@ export class MarketCardComponent {
   readonly title = input.required<string>();
   readonly subtitle = input<string>();
   readonly image = input<string>();
+  /** شعار صغير فوق الصورة (للشركات). */
+  readonly logo = input<string>();
   readonly description = input<string>();
   readonly prices = input<ItemCardPrice[]>([]);
   readonly tags = input<string[]>([]);

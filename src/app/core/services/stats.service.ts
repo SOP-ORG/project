@@ -11,7 +11,9 @@ import {
   TopItem,
 } from '../utils/stats.utils';
 import {
+  itemCounts,
   isSupplierReview,
+  SupplierDirectory,
   requestOwner,
   SupplierScore,
   supplierScore,
@@ -93,6 +95,11 @@ export class StatsService {
 
   /** درجات كل المورّدين المذكورين (لقائمة الشركات). قراءة فقط؛ أي مورد يفشل يُعامل كفارغ. */
   supplierScores(ownerIds: string[]): Observable<Map<string, SupplierScore>> {
+    return this.supplierDirectory(ownerIds).pipe(map((d) => d.scores));
+  }
+
+  /** درجات المورّدين وعدد عناصر كل منهم (لقائمة الشركات). */
+  supplierDirectory(ownerIds: string[]): Observable<SupplierDirectory> {
     const all = <T>(src: Observable<T[]>) => src.pipe(catchError(() => of([] as T[])));
     return forkJoin({
       orders: all(this.ordersApi.getAll(undefined, SILENT)),
@@ -112,7 +119,10 @@ export class StatsService {
           ...products.map((p) => [p.id, p.companyId] as [string, string]),
           ...services.map((x) => [x.id, x.providerId] as [string, string]),
         ]);
-        return supplierScores(ownerIds, requests, reviews, itemOwner);
+        return {
+          scores: supplierScores(ownerIds, requests, reviews, itemOwner),
+          itemCounts: itemCounts(products, services),
+        };
       }),
     );
   }

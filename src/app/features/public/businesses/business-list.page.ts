@@ -10,7 +10,8 @@ import { CatalogService, matchesText } from '../../../core/services/catalog.serv
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { SupplierScoreComponent } from '../../../shared/components/supplier-score/supplier-score.component';
 import { StatsService } from '../../../core/services/stats.service';
-import { compareByScore, SupplierScore } from '../../../core/utils/supplier-score.utils';
+import { compareByScore, ItemCount, SupplierScore } from '../../../core/utils/supplier-score.utils';
+import { CityNamePipe } from '../../../shared/pipes/city-name.pipe';
 
 type RoleFilter = 'all' | 'Company' | 'ServiceProvider';
 type SortBy = 'score' | 'name';
@@ -26,6 +27,7 @@ type SortBy = 'score' | 'name';
     MarketCardComponent,
     EmptyStateComponent,
     SupplierScoreComponent,
+    CityNamePipe,
   ],
   templateUrl: './business-list.page.html',
   styleUrl: '../market-list.scss',
@@ -40,6 +42,7 @@ export class BusinessListPage implements OnInit {
   protected readonly sortBy = signal<SortBy>('score');
   /** null = لم تُحمَّل بعد (أو فشلت)، فالقائمة تبقى أبجدية. */
   protected readonly scores = signal<Map<string, SupplierScore> | null>(null);
+  private readonly counts = signal<Map<string, ItemCount>>(new Map());
   private readonly all = signal<User[]>([]);
   protected readonly loaded = signal(false);
   protected readonly failed = signal(false);
@@ -76,12 +79,24 @@ export class BusinessListPage implements OnInit {
         );
         this.loaded.set(true);
         // الدرجات بعد القائمة: لا تؤخر ظهور الشركات.
-        this.stats.supplierScores(this.all().map((u) => u.id)).subscribe({
-          next: (m) => this.scores.set(m),
+        this.stats.supplierDirectory(this.all().map((u) => u.id)).subscribe({
+          next: (d) => {
+            this.scores.set(d.scores);
+            this.counts.set(d.itemCounts);
+          },
           error: () => this.scores.set(null),
         });
       },
       error: () => this.failed.set(true),
     });
+  }
+
+  /** «12 منتجاً» أو «3 خدمات» حسب نوع الحساب. فارغ قبل وصول البيانات. */
+  protected facts(u: User): string[] {
+    const c = this.counts().get(u.id);
+    if (!this.scores()) return [];
+    const n = u.role === 'Company' ? (c?.products ?? 0) : (c?.services ?? 0);
+    const key = u.role === 'Company' ? 'biz.productCount' : 'biz.serviceCount';
+    return [this.i18n.instant(key, { n })];
   }
 }

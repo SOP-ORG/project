@@ -4,6 +4,7 @@ import { businessStats, KindedRequest } from './stats.utils';
 import {
   compareByScore,
   isSupplierReview,
+  itemCounts,
   supplierScore,
   supplierScores,
 } from './supplier-score.utils';
@@ -116,5 +117,15 @@ describe('supplier score [الميزة 29]', () => {
     expect(isSupplierReview(review('service', '8', 4), '8', 'product', items)).toBe(false);
     expect(isSupplierReview(review('business', '7', 4), '8', 'product', items)).toBe(false);
     expect(isSupplierReview(review('service', '7', 4), '8', 'product', items)).toBe(false);
+  });
+
+  it('counts products per company and services per provider', () => {
+    const counts = itemCounts(
+      [{ companyId: 'c1' }, { companyId: 'c1' }, { companyId: 'c2' }],
+      [{ providerId: 'p1' }],
+    );
+    expect(counts.get('c1')).toEqual({ products: 2, services: 0 });
+    expect(counts.get('p1')).toEqual({ products: 0, services: 1 });
+    expect(counts.get('none')).toBeUndefined();
   });
 });

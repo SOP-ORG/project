@@ -44,6 +44,14 @@ export interface QrLabelData {
     </mat-dialog-actions>
   `,
   styles: `
+    mat-dialog-actions {
+      --mat-button-filled-container-color: var(--accent-ink);
+      --mat-button-filled-label-text-color: white;
+      --mat-button-text-label-text-color: var(--accent-ink);
+      --mat-button-outlined-label-text-color: var(--accent-ink);
+      --mat-button-outlined-outline-color: var(--accent-ink);
+    }
+
     .label {
       display: grid;
       justify-items: center;
@@ -105,5 +113,5 @@ export class QrLabelDialogComponent {
 }
 
 export function openQrLabel(dialog: MatDialog, data: QrLabelData): void {
-  dialog.open(QrLabelDialogComponent, { data, width: '360px' });
+  dialog.open(QrLabelDialogComponent, { data, width: '400px', maxWidth: '96vw', panelClass: 'product-editor-theme' });
 }

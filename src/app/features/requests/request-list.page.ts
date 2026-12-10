@@ -38,6 +38,8 @@ import { openEarlyReturnDialog } from './rental-dialogs/early-return-dialog.comp
 import { openReturnDialog } from './rental-dialogs/return-dialog.component';
 
 import { Delivery } from '../../core/models';
+import { companyPreviewRentals } from '../company/company-preview-rentals';
+import { productDisplayName } from '../company/products/sample-product-display';
 import { DeliveryService } from '../../core/services/delivery.service';
 
 export type Perspective = 'customer' | 'owner';
@@ -92,6 +94,9 @@ export class RequestListPage implements OnInit {
   readonly kind = input<RequestKind>('order');
   readonly perspective = input<Perspective>('customer');
 
+  protected readonly isCompanyOwner = computed(() => this.isOwner() && this.auth.currentUser()?.role === 'Company');
+  protected readonly previewRentals = companyPreviewRentals();
+  protected readonly showPreview = signal(true);
   protected readonly rows = signal<Row[]>([]);
   protected readonly loaded = signal(false);
   protected readonly busyId = signal<string | null>(null);
@@ -408,7 +413,10 @@ export class RequestListPage implements OnInit {
       return of(
         list.map((r) => ({
           r,
-          title: (r as Order).items.map((i) => `${i.name} × ${i.quantity}`).join('، '),
+          title: (r as Order).items.map((item) => {
+            const name = this.isCompanyOwner() ? productDisplayName(item.name) : item.name;
+            return `${name} × ${item.quantity}`;
+          }).join(this.isCompanyOwner() ? ', ' : '، '),
           defaultHours: 24,
         })),
       );
@@ -443,7 +451,7 @@ export class RequestListPage implements OnInit {
           const f = byId.get(
             kind === 'rental' ? (r as Rental).productId : (r as Booking).serviceId,
           );
-          return { r, title: f?.name ?? '—', defaultHours: f?.hours ?? 24, qrCode: f?.qr };
+          return { r, title: (this.isCompanyOwner() && f ? productDisplayName(f.name) : f?.name) ?? '—', defaultHours: f?.hours ?? 24, qrCode: f?.qr };
         });
       }),
     );

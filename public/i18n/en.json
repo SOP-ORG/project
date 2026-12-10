@@ -982,6 +982,21 @@
     "failed": "Could not save the comment.",
     "beFirst": "Share your question or opinion with others."
   },
+  "companyPreview": {
+    "packages": "Sample packages",
+    "packageNote": "Examples for preview only. They are not published.",
+    "rentals": "Sample rentals",
+    "readOnly": "Illustrative records only. These do not affect stock or bookings.",
+    "calendar": "Sample rentals are shaded orange. Live events open the rental list.",
+    "show": "Show samples",
+    "hide": "Hide samples",
+    "stage_Requested": "Requested",
+    "stage_Accepted": "Accepted",
+    "stage_Assigned": "Assigned",
+    "stage_PickedUp": "Collected",
+    "stage_OnTheWay": "In transit",
+    "stage_Delivered": "Delivered"
+  },
   "listing": {
     "productsTitle": "My products",
     "servicesTitle": "My services",
@@ -1287,6 +1302,7 @@
     }
   },
   "rfq": {
+    "quoteCount": "Quotes received",
     "myTitle": "Price requests",
     "new": "New price request",
     "intro": "Describe what you need, and suppliers send you competing quotes.",
@@ -1978,6 +1994,17 @@
     "contact": "Contact person"
   },
   "calendar": {
+    "fewerRentals": "Fewer rentals",
+    "moreRentals": "More rentals",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "today": "Today",
+    "sample": "Sample rental",
+    "emptyDay": "No rentals on this day.",
+    "pickDay": "Select a day",
+    "pickDayHint": "Choose a date to view its rentals.",
+    "monthView": "Month overview",
+    "moreViews": "Week and list views",
     "title": "Availability calendar",
     "confirmed": "Booked",
     "tentative": "Awaiting your reply",

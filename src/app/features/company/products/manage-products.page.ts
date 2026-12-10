@@ -305,6 +305,7 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
     }
     .actions .qr-action {
       margin-inline-start: auto;
+      color: var(--accent-ink);
     }
     @container (max-width: 590px) {
       .catalog,
@@ -353,7 +354,7 @@ export class ManageProductsPage implements OnInit {
   }
 
   protected qr(p: Product): void {
-    openQrLabel(this.dialog, { code: p.qrCode, name: p.name });
+    openQrLabel(this.dialog, { code: p.qrCode, name: productDisplayName(p.name) });
   }
 
   protected remove(p: Product): void {

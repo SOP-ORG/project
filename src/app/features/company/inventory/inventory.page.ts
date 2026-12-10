@@ -9,6 +9,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AuthService } from '../../../core/services/auth.service';
 import { InventoryRow, ListingService } from '../../../core/services/listing.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { productDisplayName } from '../products/sample-product-display';
 import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog.component';
 
 /**
@@ -59,9 +60,10 @@ import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog
               @for (r of visible(); track r.product.id) {
                 <tr [class.low]="r.low">
                   <th scope="row">
-                    <a [routerLink]="['/company/products', r.product.id, 'edit']">{{
-                      r.product.name
-                    }}</a>
+                    <a [routerLink]="['/company/products', r.product.id, 'edit']"
+                      [queryParams]="{ returnTo: 'inventory' }">
+                      <bdi>{{ productDisplayName(r.product.name) }}</bdi>
+                    </a>
                     <span class="muted small">{{
                       'offer.' + r.product.offerType | translate
                     }}</span>
@@ -81,7 +83,7 @@ import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog
                   </td>
                   <td>
                     <button
-                      mat-icon-button
+                      mat-icon-button class="qr-action"
                       [matTooltip]="'listing.qr' | translate"
                       [attr.aria-label]="'listing.qr' | translate"
                       (click)="qr(r)"
@@ -100,7 +102,7 @@ import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog
           [message]="lowOnly() ? 'inventory.noLow' : 'listing.noProducts'"
         >
           @if (!lowOnly()) {
-            <a mat-flat-button routerLink="/company/products/new">{{
+            <a mat-flat-button routerLink="/company/products/new" [queryParams]="{ returnTo: 'inventory' }">{{
               'listing.addProduct' | translate
             }}</a>
           }
@@ -139,6 +141,11 @@ import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog
     tbody th a {
       display: block;
       color: inherit;
+      text-decoration: none;
+    }
+    tbody th a:is(:hover, :focus-visible),
+    .qr-action {
+      color: var(--accent-ink);
     }
     tbody tr:last-child > * {
       border-block-end: 0;
@@ -160,6 +167,7 @@ export class InventoryPage implements OnInit {
   private readonly listings = inject(ListingService);
   private readonly dialog = inject(MatDialog);
 
+  protected readonly productDisplayName = productDisplayName;
   protected readonly rows = signal<InventoryRow[]>([]);
   protected readonly loaded = signal(false);
   protected readonly lowOnly = signal(false);
@@ -182,6 +190,6 @@ export class InventoryPage implements OnInit {
   }
 
   protected qr(r: InventoryRow): void {
-    openQrLabel(this.dialog, { code: r.product.qrCode, name: r.product.name });
+    openQrLabel(this.dialog, { code: r.product.qrCode, name: productDisplayName(r.product.name) });
   }
 }

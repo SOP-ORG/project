@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Delivery, DeliveryStatus } from '../../../core/models';
 import { TRACKING_STEPS } from '../../../core/utils/delivery.utils';
@@ -17,20 +18,22 @@ interface Step {
  */
 @Component({
   selector: 'app-delivery-tracker',
-  imports: [MatIconModule, TranslatePipe, LocalDatePipe],
+  imports: [MatIconModule, MatTooltipModule, TranslatePipe, LocalDatePipe],
   template: `
-    <ol class="steps" [attr.aria-label]="'delivery.trackingTitle' | translate">
+    <ol class="steps" [class.compact]="compact()" [attr.aria-label]="'delivery.trackingTitle' | translate">
       @for (s of steps(); track s.status) {
-        <li [class]="s.state">
+        @let description = ((delivery().purpose === 'pickup' ? 'delivery.trackPickup_' : 'delivery.track_') + s.status) | translate;
+        <li [class]="s.state"
+          [attr.tabindex]="compact() ? 0 : null"
+          [attr.aria-current]="s.state === 'current' ? 'step' : null"
+          [matTooltipDisabled]="!compact()"
+          [matTooltip]="description + (s.at ? ' · ' + (s.at | localDate: 'dateTime') : '')">
           <span class="dot"
             ><mat-icon>{{ icon(s) }}</mat-icon></span
           >
           <span class="text">
-            <b>{{
-              (delivery().purpose === 'pickup' ? 'delivery.trackPickup_' : 'delivery.track_') +
-                s.status | translate
-            }}</b>
-            @if (s.at) {
+            <b>{{ compact() ? (('companyPreview.stage_' + s.status) | translate) : description }}</b>
+            @if (s.at && !compact()) {
               <small>{{ s.at | localDate: 'dateTime' }}</small>
             }
           </span>
@@ -122,6 +125,41 @@ interface Step {
     small {
       color: var(--muted);
     }
+    .steps.compact {
+      grid-template-columns: repeat(6, minmax(68px, 1fr));
+      overflow-x: auto;
+      padding: 8px 0 6px;
+    }
+    .compact li {
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      min-inline-size: 0;
+      padding: 0 3px 5px;
+      text-align: center;
+      font-size: 0.72rem;
+    }
+    .compact li:not(:last-child)::before {
+      inset-inline-start: calc(50% + 12px);
+      top: 11px;
+      bottom: auto;
+      width: calc(100% - 24px);
+      height: 2px;
+    }
+    .compact li.done:not(:last-child)::before {
+      background: var(--accent-ink);
+    }
+    .compact li.done .dot,
+    .compact li.current .dot {
+      border-color: var(--accent-ink);
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+    }
+    .compact li:focus-visible {
+      outline: 1px solid var(--accent-ink);
+      outline-offset: -1px;
+      border-radius: var(--radius-sm);
+    }
     .proof {
       display: grid;
       gap: var(--space-2);
@@ -146,6 +184,7 @@ interface Step {
 })
 export class DeliveryTrackerComponent {
   readonly delivery = input.required<Delivery>();
+  readonly compact = input(false);
 
   protected readonly steps = computed<Step[]>(() => {
     const d = this.delivery();

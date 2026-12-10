@@ -283,7 +283,7 @@
   .content :is(.card, .table-wrap, .cal-wrap, fieldset, .mat-mdc-card),
   .content app-stat-card .stat,
   .content app-inbox-page .threads > li > a {
-    background: var(--glass-frost);
+    background: var(--panel-glass, var(--glass-frost));
     backdrop-filter: var(--glass-blur);
     border-color: var(--glass-edge);
   }

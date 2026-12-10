@@ -1,39 +1,33 @@
 <ng-template #productEditor>
   @if (notFound()) {
     <app-empty-state icon="inventory_2" message="catalog.notFound">
-      <a mat-stroked-button routerLink="/company/products">{{ 'listing.back' | translate }}</a>
+      <a mat-stroked-button [routerLink]="returnPath()">{{ 'listing.back' | translate }}</a>
     </app-empty-state>
   } @else if (loading()) {
     <div class="edit-loading" role="status">{{ 'common.loading' | translate }}</div>
   } @else {
-    <form [class.staged-editor]="editing()" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <form class="staged-editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <header class="head">
         <h2>{{ (editing() ? 'listing.editProduct' : 'listing.addProduct') | translate }}</h2>
-        @if (editing()) {
-          <button mat-icon-button type="button" [disabled]="saving()"
-            [attr.aria-label]="'common.close' | translate" (click)="closeEditor()">
-            <mat-icon>close</mat-icon>
-          </button>
-        } @else {
-          <a mat-button routerLink="/company/products">{{ 'common.cancel' | translate }}</a>
-        }
+        <button mat-icon-button type="button" [disabled]="saving()"
+          [attr.aria-label]="'common.close' | translate" (click)="closeEditor()">
+          <mat-icon>close</mat-icon>
+        </button>
       </header>
 
       <div class="editor-layout">
-        @if (editing()) {
-          <nav class="editor-stages" [attr.aria-label]="'listing.editSections' | translate">
-            @for (stage of stages; track stage.label; let index = $index) {
-              <button type="button" class="editor-stage" [class.active]="activeStage() === index"
-                [attr.aria-current]="activeStage() === index ? 'step' : null" (click)="selectStage(index)">
-                <span aria-hidden="true">{{ index + 1 }}</span>
-                {{ stage.label | translate }}
-              </button>
-            }
-          </nav>
-        }
+        <nav class="editor-stages" [attr.aria-label]="'listing.editSections' | translate">
+          @for (stage of stages; track stage.label; let index = $index) {
+            <button type="button" class="editor-stage" [class.active]="activeStage() === index"
+              [attr.aria-current]="activeStage() === index ? 'step' : null" (click)="selectStage(index)">
+              <span aria-hidden="true">{{ index + 1 }}</span>
+              {{ stage.label | translate }}
+            </button>
+          }
+        </nav>
 
         <div #sectionBody class="editor-body">
-          <section class="editor-section" data-stage="0" [hidden]="editing() && activeStage() !== 0">
+          <section class="editor-section" data-stage="0" [hidden]="activeStage() !== 0">
             <app-image-tools
               (conditionSuggested)="form.controls.condition.setValue($event.condition!); form.markAsDirty()"
               (uploaded)="appendEnhancedImage($event)"
@@ -58,7 +52,7 @@
 
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'listing.category' | translate }}</mat-label>
-                <mat-select formControlName="categoryId" [panelClass]="editing() ? 'product-editor-theme' : ''">
+                <mat-select formControlName="categoryId" panelClass="product-editor-theme">
                   @for (c of categories(); track c.id) {
                     <mat-option [value]="c.id">{{ c | categoryName }}</mat-option>
                   }
@@ -80,7 +74,7 @@
 
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'listing.condition' | translate }}</mat-label>
-                <mat-select formControlName="condition" [panelClass]="editing() ? 'product-editor-theme' : ''">
+                <mat-select formControlName="condition" panelClass="product-editor-theme">
                   @for (c of conditions; track c) {
                     <mat-option [value]="c">{{ 'condition.' + c | translate }}</mat-option>
                   }
@@ -95,12 +89,12 @@
             </fieldset>
           </section>
 
-          <section class="editor-section" data-stage="1" [hidden]="editing() && activeStage() !== 1">
+          <section class="editor-section" data-stage="1" [hidden]="activeStage() !== 1">
             <fieldset>
               <legend>{{ 'listing.pricing' | translate }}</legend>
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'listing.offerType' | translate }}</mat-label>
-                <mat-select formControlName="offerType" [panelClass]="editing() ? 'product-editor-theme' : ''">
+                <mat-select formControlName="offerType" panelClass="product-editor-theme">
                   @for (o of offers; track o) {
                     <mat-option [value]="o">{{ 'offer.' + o | translate }}</mat-option>
                   }
@@ -167,7 +161,7 @@
             </fieldset>
           </section>
 
-          <section class="editor-section" data-stage="2" [hidden]="editing() && activeStage() !== 2">
+          <section class="editor-section" data-stage="2" [hidden]="activeStage() !== 2">
             <fieldset>
               <legend>{{ 'delivery.productSection' | translate }}</legend>
 
@@ -191,7 +185,7 @@
 
               <mat-form-field appearance="outline" class="wide">
                 <mat-label>{{ 'delivery.sizeLabel' | translate }}</mat-label>
-                <mat-select formControlName="deliverySize" [panelClass]="editing() ? 'product-editor-theme' : ''">
+                <mat-select formControlName="deliverySize" panelClass="product-editor-theme">
                   @for (sz of deliverySizes; track sz) {
                     <mat-option [value]="sz">{{ 'delivery.sizeOption_' + sz | translate }}</mat-option>
                   }
@@ -219,7 +213,7 @@
             </fieldset>
           </section>
 
-          <section class="editor-section" data-stage="3" [hidden]="editing() && activeStage() !== 3">
+          <section class="editor-section" data-stage="3" [hidden]="activeStage() !== 3">
             <fieldset>
               <legend>{{ 'listing.stockSection' | translate }}</legend>
               <mat-form-field appearance="outline">
@@ -250,7 +244,7 @@
             </fieldset>
           </section>
 
-          <section class="editor-section" data-stage="4" [hidden]="editing() && activeStage() !== 4">
+          <section class="editor-section" data-stage="4" [hidden]="activeStage() !== 4">
             <fieldset>
               <legend>{{ 'listing.specs' | translate }}</legend>
               <div class="rows wide" formArrayName="specifications">
@@ -281,7 +275,7 @@
             </fieldset>
           </section>
 
-          <section class="editor-section" data-stage="5" [hidden]="editing() && activeStage() !== 5">
+          <section class="editor-section" data-stage="5" [hidden]="activeStage() !== 5">
             <fieldset>
               <legend>{{ 'listing.images' | translate }}</legend>
               <app-image-uploader
@@ -297,11 +291,9 @@
       </div>
 
       <div class="submit">
-        @if (editing()) {
-          <button mat-button type="button" [disabled]="saving()" (click)="closeEditor()">
-            {{ 'common.cancel' | translate }}
-          </button>
-        }
+        <button mat-button type="button" [disabled]="saving()" (click)="closeEditor()">
+          {{ 'common.cancel' | translate }}
+        </button>
         <button mat-flat-button type="submit" [disabled]="saving()">
           <mat-icon>save</mat-icon>{{ 'common.save' | translate }}
         </button>
@@ -309,7 +301,3 @@
     </form>
   }
 </ng-template>
-
-@if (!editing()) {
-  <ng-container [ngTemplateOutlet]="productEditor" />
-}

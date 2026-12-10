@@ -2040,7 +2040,8 @@
     "wishlistAdd": "Add to wishlist",
     "wishlistRemove": "Remove from wishlist",
     "wishlistAdded": "Added to your wishlist.",
-    "wishlistRemoved": "Removed from your wishlist."
+    "wishlistRemoved": "Removed from your wishlist.",
+    "reviews": "My reviews"
   },
   "bizProfile": {
     "title": "Business profile",
@@ -2451,5 +2452,24 @@
     "mafraq": "Mafraq",
     "maan": "Ma'an",
     "tafilah": "Tafilah"
+  },
+  "myReviews": {
+    "title": "My reviews",
+    "subtitle": "Reviews you left on products, services, packages and companies.",
+    "total": "reviews",
+    "avgGiven": "average you gave",
+    "filter": "Filter by type",
+    "type_all": "All",
+    "type_product": "Products",
+    "type_service": "Services",
+    "type_business": "Companies",
+    "type_package": "Packages",
+    "unavailable": "No longer on the platform",
+    "noComment": "No written comment.",
+    "none": "You have not reviewed anything yet. You can review items after a request is completed.",
+    "updated": "Review updated.",
+    "deleted": "Review deleted.",
+    "deleteTitle": "Delete review",
+    "deleteMsg": "Delete your review of \"{{name}}\"? This cannot be undone."
   }
 }

@@ -89,6 +89,44 @@ export class ReviewService {
     return this.api.getAll({ customerId, sourceId });
   }
 
+  /** كل تقييمات العميل، الأحدث أولاً. [الدليل: /me/reviews] */
+  mine(customerId: string): Observable<Review[]> {
+    return this.api
+      .getAll({ customerId })
+      .pipe(map((list) => [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))));
+  }
+
+  /** تعديل تقييم العميل نفسه (النجوم والتعليق)، ثم إعادة حساب متوسط العنصر. */
+  update(id: string, customerId: string, rating: number, comment: string): Observable<Review> {
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return throwError(() => new FlowError('INVALID_RATING'));
+    }
+    return this.api
+      .patch(id, { rating, comment: comment.trim() }, (current) => {
+        if (current.customerId !== customerId) throw new FlowError('NOT_ALLOWED');
+      })
+      .pipe(switchMap((review) => this.afterChange(review)));
+  }
+
+  /** حذف تقييم العميل نفسه، ثم إعادة حساب متوسط العنصر. */
+  remove(id: string, customerId: string): Observable<Review> {
+    return this.api.getById(id).pipe(
+      switchMap((current) => {
+        if (current.customerId !== customerId) throw new FlowError('NOT_ALLOWED');
+        return this.api.delete(id).pipe(map(() => current));
+      }),
+      switchMap((review) => this.afterChange(review)),
+    );
+  }
+
+  /** التغيير حُفظ حتى لو فشل تحديث المتوسط؛ يُصحَّح مع التغيير التالي. */
+  private afterChange(review: Review): Observable<Review> {
+    return this.recompute(review.targetType, review.targetId).pipe(
+      catchError(() => of(null)),
+      map(() => review),
+    );
+  }
+
   create(
     customerId: string,
     kind: RequestKind,

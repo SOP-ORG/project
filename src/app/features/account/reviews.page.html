@@ -1,0 +1,142 @@
+<section class="container page my-reviews">
+  <header class="head">
+    <div>
+      <h1>{{ 'myReviews.title' | translate }}</h1>
+      <p class="muted">{{ 'myReviews.subtitle' | translate }}</p>
+    </div>
+    @if (loaded() && reviews().length) {
+      <div class="summary" aria-live="polite">
+        <strong>{{ counts().all }}</strong>
+        <span>{{ 'myReviews.total' | translate }}</span>
+        <span class="divider" aria-hidden="true"></span>
+        <app-star-rating [value]="averageGiven()" [readonly]="true" />
+        <span dir="ltr">{{ averageGiven() }}</span>
+        <span>{{ 'myReviews.avgGiven' | translate }}</span>
+      </div>
+    }
+  </header>
+
+  @if (loaded()) {
+    @if (reviews().length) {
+      <mat-button-toggle-group
+        class="types"
+        hideSingleSelectionIndicator
+        [(ngModel)]="typeFilter"
+        [attr.aria-label]="'myReviews.filter' | translate"
+      >
+        @for (t of types; track t) {
+          @if (t === 'all' || counts()[t] > 0) {
+            <mat-button-toggle [value]="t">
+              {{ 'myReviews.type_' + t | translate }}
+              <span class="count">{{ counts()[t] }}</span>
+            </mat-button-toggle>
+          }
+        }
+      </mat-button-toggle-group>
+
+      <ul class="list">
+        @for (r of visible(); track r.id) {
+          <li class="card" [class.busy]="busyId() === r.id">
+            <div class="thumb">
+              @if (target(r)?.image; as img) {
+                <img appImageFallback [src]="img" alt="" />
+              } @else {
+                <mat-icon aria-hidden="true">{{
+                  r.targetType === 'business'
+                    ? 'storefront'
+                    : r.targetType === 'package'
+                      ? 'inventory'
+                      : r.targetType === 'service'
+                        ? 'room_service'
+                        : 'inventory_2'
+                }}</mat-icon>
+              }
+            </div>
+
+            <div class="body">
+              <div class="title-row">
+                @if (target(r); as t) {
+                  <a class="name" [routerLink]="t.link">{{ t.name }}</a>
+                } @else {
+                  <span class="name gone">{{ 'myReviews.unavailable' | translate }}</span>
+                }
+                <span class="chip">{{ 'myReviews.type_' + r.targetType | translate }}</span>
+              </div>
+
+              @if (editingId() === r.id) {
+                <form class="edit" (ngSubmit)="save(r)">
+                  <span class="label">{{ 'reviews.yourRating' | translate }}</span>
+                  <app-star-rating
+                    [value]="draftRating()"
+                    (valueChange)="draftRating.set($event)"
+                  />
+                  <label class="label" for="comment-{{ r.id }}">{{
+                    'reviews.comment' | translate
+                  }}</label>
+                  <textarea
+                    id="comment-{{ r.id }}"
+                    rows="3"
+                    [maxlength]="commentMax"
+                    [ngModel]="draftComment()"
+                    (ngModelChange)="draftComment.set($event)"
+                    name="comment"
+                  ></textarea>
+                  <span class="hint" dir="ltr">{{ draftComment().length }} / {{ commentMax }}</span>
+                  <div class="actions">
+                    <button mat-button type="button" (click)="cancelEdit()">
+                      {{ 'common.cancel' | translate }}
+                    </button>
+                    <button
+                      mat-flat-button
+                      type="submit"
+                      [disabled]="draftRating() < 1 || busyId() === r.id"
+                    >
+                      {{ 'common.save' | translate }}
+                    </button>
+                  </div>
+                </form>
+              } @else {
+                <div class="meta">
+                  <app-star-rating [value]="r.rating" [readonly]="true" />
+                  <span class="date">{{ r.createdAt | localDate }}</span>
+                </div>
+                @if (r.comment) {
+                  <p class="comment">{{ r.comment }}</p>
+                } @else {
+                  <p class="comment muted">{{ 'myReviews.noComment' | translate }}</p>
+                }
+                <div class="actions">
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    (click)="startEdit(r)"
+                    [disabled]="busyId() === r.id"
+                  >
+                    <mat-icon>edit</mat-icon>{{ 'common.edit' | translate }}
+                  </button>
+                  <button
+                    mat-button
+                    type="button"
+                    class="danger"
+                    (click)="remove(r)"
+                    [disabled]="busyId() === r.id"
+                  >
+                    <mat-icon>delete</mat-icon>{{ 'common.remove' | translate }}
+                  </button>
+                </div>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    } @else {
+      <app-empty-state icon="rate_review" message="myReviews.none">
+        <a mat-stroked-button routerLink="/me/orders">{{ 'me.orders' | translate }}</a>
+      </app-empty-state>
+    }
+  } @else if (failed()) {
+    <app-empty-state icon="cloud_off" message="errors.generic" />
+  } @else {
+    <div class="loading" role="status" aria-busy="true">{{ 'common.loading' | translate }}</div>
+  }
+</section>

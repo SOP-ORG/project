@@ -39,6 +39,9 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
           <a mat-menu-item routerLink="/me/wishlist">
             <mat-icon>favorite</mat-icon>{{ 'me.wishlist' | translate }}
           </a>
+          <a mat-menu-item routerLink="/me/reviews">
+            <mat-icon>rate_review</mat-icon>{{ 'me.reviews' | translate }}
+          </a>
           <a mat-menu-item routerLink="/me/rfqs">
             <mat-icon>request_quote</mat-icon>{{ 'nav.myRfqs' | translate }}
           </a>

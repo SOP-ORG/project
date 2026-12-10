@@ -141,6 +141,11 @@ export const PUBLIC_ROUTES: Routes = [
     loadComponent: () => import('../account/wishlist.page').then((m) => m.WishlistPage),
   },
   {
+    path: 'me/reviews',
+    ...customer,
+    loadComponent: () => import('../account/reviews.page').then((m) => m.MyReviewsPage),
+  },
+  {
     path: 'me/orders',
     ...customer,
     data: { ...customer.data, kind: 'order' },

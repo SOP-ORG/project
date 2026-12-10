@@ -15,6 +15,7 @@ export const ACCOUNT_TILES: Tile[] = [
   { link: '/me/profile', icon: 'person', key: 'me.profile' },
   { link: '/me/addresses', icon: 'home_pin', key: 'me.addresses' },
   { link: '/me/wishlist', icon: 'favorite', key: 'me.wishlist' },
+  { link: '/me/reviews', icon: 'rate_review', key: 'me.reviews' },
   { link: '/me/orders', icon: 'shopping_bag', key: 'me.orders' },
   { link: '/me/rentals', icon: 'event_repeat', key: 'me.rentals' },
   { link: '/me/bookings', icon: 'event_available', key: 'me.bookings' },

@@ -44,6 +44,7 @@ import {
   RentalsApiService,
   UsersApiService,
 } from './api';
+import { ApiOptions } from './api/base-api.service';
 import { NotificationService } from './notification.service';
 import { FAKE_PAYMENT_DELAY_MS, PaymentService } from './payment.service';
 import { RequestFlowService } from './request-flow.service';
@@ -97,29 +98,36 @@ export class DeliveryService {
   // ---------- القوائم (مع إلغاء كسول لمهلة القبول) ----------
 
   /** المهام التي وصلت الشركة: المعروضة عليها (لم يقبلها أحد) وما قبلته هي. */
-  forCompany(companyId: string): Observable<Delivery[]> {
-    return this.load({}, (d) =>
-      d.deliveryCompanyId ? d.deliveryCompanyId === companyId : d.candidateIds?.includes(companyId),
+  // options: silentContext() للتحديث الدوري في الخلفية، فلا يظهر خطأ شبكة عابر كل مرة.
+  forCompany(companyId: string, options: ApiOptions = {}): Observable<Delivery[]> {
+    return this.load(
+      {},
+      (d) =>
+        d.deliveryCompanyId
+          ? d.deliveryCompanyId === companyId
+          : d.candidateIds?.includes(companyId),
+      options,
     );
   }
 
-  forWorker(workerId: string): Observable<Delivery[]> {
-    return this.load({ workerId });
+  forWorker(workerId: string, options: ApiOptions = {}): Observable<Delivery[]> {
+    return this.load({ workerId }, undefined, options);
   }
 
-  forCustomer(customerId: string): Observable<Delivery[]> {
-    return this.load({ customerId });
+  forCustomer(customerId: string, options: ApiOptions = {}): Observable<Delivery[]> {
+    return this.load({ customerId }, undefined, options);
   }
 
-  forOwner(ownerId: string): Observable<Delivery[]> {
-    return this.load({ ownerId });
+  forOwner(ownerId: string, options: ApiOptions = {}): Observable<Delivery[]> {
+    return this.load({ ownerId }, undefined, options);
   }
 
   private load(
     query: Record<string, string>,
     keep: (d: Delivery) => boolean = () => true,
+    options: ApiOptions = {},
   ): Observable<Delivery[]> {
-    return this.api.getAll(query).pipe(
+    return this.api.getAll(query, options).pipe(
       map((list) => list.filter(keep)),
       map((list) => [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))),
       switchMap((list) => this.cancelExpired(list)),
@@ -259,11 +267,11 @@ export class DeliveryService {
   // ---------- العامل ----------
 
   /** المهام المتاحة للعامل: مقبولة من شركته، بلا عامل، ومركبته تكفي حجمها. */
-  available(worker: User): Observable<Delivery[]> {
+  available(worker: User, options: ApiOptions = {}): Observable<Delivery[]> {
     const companyId = worker.worker?.deliveryCompanyId;
     if (!companyId || !worker.worker?.active) return of([]);
     return this.api
-      .getAll({ deliveryCompanyId: companyId })
+      .getAll({ deliveryCompanyId: companyId }, options)
       .pipe(
         map((list) =>
           list
@@ -328,9 +336,12 @@ export class DeliveryService {
         if (!proof.proofPhoto || (needsSetupPhoto && !proof.setupPhoto)) {
           return throwError(() => new FlowError('PROOF_REQUIRED'));
         }
+        // طلب سُلِّم في محاولة سابقة انقطعت قبل إغلاق المهمة: لا نعيد تسليمه، ونكمل الإغلاق.
         const hand$ =
           d.purpose === 'delivery'
-            ? from(d.requestIds).pipe(
+            ? this.requestsOf(d).pipe(
+                map((reqs) => reqs.filter((r) => r.status !== 'Delivered').map((r) => r.id)),
+                switchMap((ids) => from(ids)),
                 concatMap((rid) =>
                   this.flow.markDelivered(
                     d.kind,

@@ -13,7 +13,8 @@ import { flowErrorKey } from '../../core/utils/request.utils';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
 import { openWorkerDeliverDialog } from './worker-deliver.dialog';
-
+import { liveRefresh } from '../../core/utils/live-refresh';
+import { silentContext } from '../../core/http/http-context';
 interface Row {
   d: Delivery;
   det: DeliveryDetails | undefined;
@@ -156,6 +157,10 @@ export class WorkerJobsPage {
 
   constructor() {
     this.reload();
+    // مهام جديدة وتغييرات من الشركة تظهر دون تحديث الصفحة.
+    liveRefresh(() => {
+      if (!this.busyId()) this.reload(true);
+    });
   }
 
   protected claim(d: Delivery): void {
@@ -199,16 +204,19 @@ export class WorkerJobsPage {
       error: (err: unknown) => {
         this.busyId.set(null);
         this.toast.error(flowErrorKey(err));
+        // قد تكون العملية تمّت جزئياً على الخادم: نعرض الحالة الحقيقية دون تحديث الصفحة.
+        this.reload();
       },
     });
   }
 
-  private reload(): void {
+  private reload(silent = false): void {
     const me = this.auth.currentUser();
     if (!me) return;
+    const opts = silent ? { context: silentContext() } : {};
     forkJoin([
-      this.service.forWorker(me.id),
-      this.history() ? of([] as Delivery[]) : this.service.available(me),
+      this.service.forWorker(me.id, opts),
+      this.history() ? of([] as Delivery[]) : this.service.available(me, opts),
     ]).subscribe(([mine, pool]) => {
       const list = [...pool, ...mine];
       this.service.details(list).subscribe((map) => {

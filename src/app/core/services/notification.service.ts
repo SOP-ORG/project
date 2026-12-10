@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
-import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { silentContext } from '../http/http-context';
 import { AppNotification, NotificationType } from '../models';
 import { nowIso } from '../utils/date.utils';
 import { NotificationsApiService, UsersApiService } from './api';
@@ -20,7 +21,7 @@ export class NotificationService {
     link: string,
     params?: Record<string, string>,
   ): Observable<AppNotification> {
-    return this.api.create({
+    const draft: Omit<AppNotification, 'id'> = {
       userId,
       type,
       title: `notifications.${type}.title`,
@@ -32,7 +33,14 @@ export class NotificationService {
       params,
       read: false,
       createdAt: nowIso(),
-    });
+    };
+    // الإشعار جانبي: فشله (مثل امتلاء مورد MockAPI) لا يُفشل العملية التي تمّت فعلاً.
+    return this.api.create(draft, { context: silentContext() }).pipe(
+      catchError((err) => {
+        console.warn('Notification not saved:', type, err?.status ?? err);
+        return of({ ...draft, id: '' } as AppNotification);
+      }),
+    );
   }
 
   /** إشعار لكل حسابات الأدمن. [ملحق §3.2] */

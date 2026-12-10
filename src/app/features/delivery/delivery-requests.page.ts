@@ -13,7 +13,8 @@ import { openApproveDialog } from '../../shared/components/approve-dialog/approv
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
-
+import { liveRefresh } from '../../core/utils/live-refresh';
+import { silentContext } from '../../core/http/http-context';
 type Tab = 'new' | 'active' | 'done';
 
 interface Row {
@@ -154,6 +155,10 @@ export class DeliveryRequestsPage {
 
   constructor() {
     this.reload();
+    // طلبات توصيل جديدة وتقدّم العمال يظهران دون تحديث الصفحة.
+    liveRefresh(() => {
+      if (!this.busyId()) this.reload(true);
+    });
   }
 
   protected accept(d: Delivery): void {
@@ -175,14 +180,17 @@ export class DeliveryRequestsPage {
       error: (err: unknown) => {
         this.busyId.set(null);
         this.toast.error(flowErrorKey(err));
+        // قد تكون العملية تمّت جزئياً على الخادم: نعرض الحالة الحقيقية دون تحديث الصفحة.
+        this.reload();
       },
     });
   }
 
-  private reload(): void {
+  private reload(silent = false): void {
     const id = this.companyId();
     if (!id) return;
-    this.service.forCompany(id).subscribe((list) => {
+    const opts = silent ? { context: silentContext() } : {};
+    this.service.forCompany(id, opts).subscribe((list) => {
       this.service.details(list).subscribe((map) => {
         this.rows.set(list.map((d) => ({ d, det: map.get(d.id) })));
         this.loaded.set(true);

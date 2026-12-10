@@ -17,7 +17,12 @@
         <h3>{{ 'companyPreview.rentals' | translate }}</h3>
         <p class="muted">{{ 'companyPreview.readOnly' | translate }}</p>
       </div>
-      <button mat-button type="button" (click)="showPreview.set(!showPreview())" [attr.aria-expanded]="showPreview()">
+      <button
+        mat-button
+        type="button"
+        (click)="showPreview.set(!showPreview())"
+        [attr.aria-expanded]="showPreview()"
+      >
         {{ (showPreview() ? 'companyPreview.hide' : 'companyPreview.show') | translate }}
       </button>
     </section>
@@ -26,8 +31,10 @@
         <article class="card">
           <div class="info">
             <h3>{{ sample.title }}</h3>
-            <p class="muted">{{ sample.start | localDate }} – {{ sample.end | localDate }} ·
-              {{ 'catalog.quantity' | translate }}: {{ sample.quantity }}</p>
+            <p class="muted">
+              {{ sample.start | localDate }} – {{ sample.end | localDate }} ·
+              {{ 'catalog.quantity' | translate }}: {{ sample.quantity }}
+            </p>
           </div>
           <div class="side">
             <app-status-badge [status]="sample.status" />
@@ -140,7 +147,10 @@
               </button>
             </p>
             @if (trackingOpen(row.r.id, d)) {
-              <app-delivery-tracker [delivery]="d" [compact]="isCompanyOwner()" />
+              <app-delivery-tracker
+                [delivery]="trackedDelivery(row.r, d)"
+                [compact]="isCompanyOwner()"
+              />
             }
           }
           @if (deliveryOf(row.r, 'pickup'); as pu) {

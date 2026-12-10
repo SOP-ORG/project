@@ -8,6 +8,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, forkJoin, map, Observable, of, switchMap, tap } from 'rxjs';
 import { Booking, Order, Rental, RequestKind, RequestStatus } from '../../core/models';
 import { silentContext } from '../../core/http/http-context';
+import { liveRefresh } from '../../core/utils/live-refresh';
 import { bundleStatus } from '../../core/services/package.service';
 import {
   BaseApiService,
@@ -126,6 +127,39 @@ export class RequestListPage implements OnInit {
   }
   protected readonly isOwner = computed(() => this.perspective() === 'owner');
 
+  constructor() {
+    // الطرف الآخر يغيّر الحالة (دفع العميل، تسليم العامل)، فنحدّثها دون تحديث الصفحة.
+    liveRefresh(() => this.refresh());
+  }
+
+  /** تحديث صامت للحالات. طلب جديد أو محذوف يعيد التحميل الكامل. */
+  private refresh(): void {
+    const user = this.auth.currentUser();
+    if (!user || !this.loaded() || this.busyId()) return;
+    const kind = this.kind();
+    const opts = { context: silentContext() };
+    const field = this.isOwner() ? (kind === 'booking' ? 'providerId' : 'companyId') : 'customerId';
+    const deliveries$: Observable<Delivery[] | null> =
+      kind === 'booking'
+        ? of(null)
+        : this.isOwner()
+          ? this.deliveryService.forOwner(user.id, opts)
+          : this.deliveryService.forCustomer(user.id, opts);
+    forkJoin([deliveries$, this.api(kind).getAll({ [field]: user.id }, opts)])
+      .pipe(catchError(() => of(null)))
+      .subscribe((res) => {
+        if (!res || this.busyId()) return;
+        const [deliveries, list] = res;
+        if (deliveries) this.deliveries.set(deliveries);
+        const known = new Set(this.rows().map((x) => x.r.id));
+        if (list.length !== known.size || list.some((r) => !known.has(r.id))) {
+          this.ngOnInit();
+          return;
+        }
+        this.replace(list);
+      });
+  }
+
   ngOnInit(): void {
     const user = this.auth.currentUser();
     if (!user) return;
@@ -201,6 +235,19 @@ export class RequestListPage implements OnInit {
   }
 
   /** رحلة التوصيل الأحدث لهذا الطلب (توصيل أو استلام)، وللاستلام لمعرفة هل طُلب. */
+  /**
+   * الطلب نفسه سُلِّم (بتوقيع الطرفين) لكن مهمة التوصيل لم تُغلق بعد (محاولة انقطعت):
+   * نعرض المرحلة الأخيرة «تم التسليم» كما يراها العميل في الطلب.
+   */
+  protected trackedDelivery(r: AnyRequest, d: Delivery): Delivery {
+    const handed = ['Delivered', 'EarlyReturnRequested', 'Returned', 'Completed'].includes(
+      r.status,
+    );
+    if (!handed || d.purpose !== 'delivery' || d.status === 'Delivered' || d.status === 'Cancelled')
+      return d;
+    return { ...d, status: 'Delivered' };
+  }
+
   protected deliveryOf(
     r: AnyRequest,
     purpose: 'delivery' | 'pickup' = 'delivery',

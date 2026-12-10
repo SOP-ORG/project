@@ -23,6 +23,7 @@ import { inferCategoryIds, rankProducts } from '../../core/utils/ai-shopping.uti
 import { addDays, todayLocal } from '../../core/utils/date.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { RequirementsDraftComponent } from '../../shared/components/requirements-draft/requirements-draft.component';
+import { FloorPlanComponent } from './floor-plan.component';
 import { loadAndDownscale } from './image-load';
 import { canRent, rentDisplay } from '../../core/utils/rent-price.utils';
 
@@ -48,6 +49,7 @@ interface DesignLine extends BudgetLineRaw {
     TranslatePipe,
     MoneyPipe,
     RequirementsDraftComponent,
+    FloorPlanComponent,
   ],
   template: `
     <section class="container page">
@@ -209,102 +211,7 @@ interface DesignLine extends BudgetLineRaw {
               />
             </mat-form-field>
           </div>
-          <ul class="zones">
-            @for (z of r.zones; track $index) {
-              <li><span class="dot" [attr.data-k]="z.kind"></span>{{ z.name }} · {{ z.share }}%</li>
-            }
-          </ul>
-          @if (plan(); as pl) {
-            <figure class="floor">
-              <svg
-                [attr.viewBox]="'-0.5 -0.5 ' + (pl.width + 1) + ' ' + (pl.length + 2)"
-                role="img"
-                [attr.aria-label]="'ai.designer.floorPlan' | translate"
-              >
-                @for (z of pl.zones; track $index) {
-                  <rect
-                    class="zone"
-                    [attr.data-k]="z.kind"
-                    [attr.x]="z.x"
-                    [attr.y]="z.y"
-                    [attr.width]="z.w"
-                    [attr.height]="z.h"
-                  />
-                }
-                @for (t of pl.tables; track $index) {
-                  <circle class="table" [attr.cx]="t.x" [attr.cy]="t.y" [attr.r]="t.r" />
-                }
-                <rect
-                  class="aisle"
-                  [attr.x]="pl.aisle.x"
-                  [attr.y]="pl.aisle.y"
-                  [attr.width]="pl.aisle.w"
-                  [attr.height]="pl.aisle.h"
-                />
-                @for (a of pl.accessible; track $index) {
-                  <rect
-                    class="accessible-space"
-                    [attr.x]="a.x"
-                    [attr.y]="a.y"
-                    [attr.width]="a.w"
-                    [attr.height]="a.h"
-                  />
-                }
-                @for (z of pl.zones; track $index) {
-                  <text
-                    class="label"
-                    [attr.x]="z.x + z.w / 2"
-                    [attr.y]="z.y + labelY(z.h, pl)"
-                    [attr.font-size]="labelSize(pl)"
-                  >
-                    {{ z.name }}
-                  </text>
-                }
-                <rect
-                  class="outline"
-                  x="0"
-                  y="0"
-                  [attr.width]="pl.width"
-                  [attr.height]="pl.length"
-                />
-                <line
-                  class="door"
-                  [attr.x1]="pl.width / 2 - Math.min(1, pl.width / 8)"
-                  [attr.x2]="pl.width / 2 + Math.min(1, pl.width / 8)"
-                  [attr.y1]="pl.length"
-                  [attr.y2]="pl.length"
-                />
-                <text
-                  class="dims"
-                  [attr.x]="pl.width / 2"
-                  [attr.y]="pl.length + 1.2"
-                  [attr.font-size]="labelSize(pl)"
-                >
-                  ▲ {{ 'ai.designer.entrance' | translate }}
-                </text>
-              </svg>
-              <figcaption dir="ltr">{{ pl.width }} × {{ pl.length }} m</figcaption>
-            </figure>
-            <p [class]="pl.capacity >= guestCount() ? 'ok' : 'warn'" aria-live="polite">
-              {{
-                (pl.capacity >= guestCount() ? 'ai.designer.fits' : 'ai.designer.tooSmall')
-                  | translate
-                    : { tables: pl.tables.length, seats: pl.capacity, guests: guestCount() }
-              }}
-            </p>
-            <p class="muted small">
-              {{
-                'ai.designer.accessSummary'
-                  | translate: { width: pl.aisle.w, count: pl.accessible.length }
-              }}
-            </p>
-            @if (pl.accessible.length < pl.accessibleRequested) {
-              <p class="warn">{{ 'ai.designer.accessShortage' | translate }}</p>
-            }
-            <p class="muted small">{{ 'ai.designer.planningOnly' | translate }}</p>
-          } @else {
-            <p class="muted">{{ 'ai.designer.enterDims' | translate }}</p>
-          }
+          <app-floor-plan [zones]="r.zones" [plan]="plan()" [guests]="guestCount()" />
         </div>
 
         <div class="panel">
@@ -396,7 +303,6 @@ export class DesignerPage {
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly ordersApi = inject(OrdersApiService);
 
-  protected readonly Math = Math;
   protected description = '';
   protected guests = 50;
   protected eventType = '';
@@ -463,16 +369,6 @@ export class DesignerPage {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
-  }
-
-  protected labelSize(pl: RoomLayout): number {
-    return Math.max(0.45, Math.min(pl.width, pl.length) * 0.045);
-  }
-
-  /** اسم المنطقة في أعلاها (فوق الطاولات) إن كانت عالية، وفي منتصفها إن كانت شريطاً ضيقاً. */
-  protected labelY(h: number, pl: RoomLayout): number {
-    const size = this.labelSize(pl);
-    return h > size * 3 ? size * 0.9 : h / 2;
   }
 
   protected async pick(event: Event): Promise<void> {

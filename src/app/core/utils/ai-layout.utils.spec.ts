@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutRoom, normalizeZones, TABLE_SEATS } from './ai-layout.utils';
+import { defaultZonesFor, layoutRoom, normalizeZones, TABLE_SEATS } from './ai-layout.utils';
 
 describe('normalizeZones', () => {
   it('falls back to default zones when the model returns nothing', () => {
@@ -93,5 +93,21 @@ describe('layoutRoom', () => {
     const l = layoutRoom(NaN, Infinity, z, NaN);
     expect(l.tables).toHaveLength(0);
     expect(Number.isFinite(l.aisle.h)).toBe(true);
+  });
+
+  it('defaultZonesFor gives a full layout per event type', () => {
+    for (const type of ['Wedding', 'Conference', 'Exhibition', 'Birthday', 'Graduation', 'Other']) {
+      const zones = defaultZonesFor(type);
+      expect(zones.reduce((s, z) => s + z.share, 0)).toBe(100);
+      expect(zones.some((z) => z.kind === 'seating' || z.kind === 'dining')).toBe(true);
+    }
+    expect(defaultZonesFor('Wedding').map((z) => z.kind)).toContain('dance');
+    expect(defaultZonesFor('Conference').map((z) => z.kind)).not.toContain('dance');
+  });
+
+  it('a conference layout seats more guests than a wedding in the same room', () => {
+    const wedding = layoutRoom(20, 30, defaultZonesFor('Wedding'), 1000);
+    const conference = layoutRoom(20, 30, defaultZonesFor('Conference'), 1000);
+    expect(conference.capacity).toBeGreaterThan(wedding.capacity);
   });
 });

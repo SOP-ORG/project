@@ -366,6 +366,65 @@ export class AiToolsService {
   }
 
   // ===== (8) محلل الفعالية =====
+  static readonly layoutSchema = {
+    type: 'object',
+    properties: {
+      summary: { type: 'string' },
+      zones: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            kind: { type: 'string', enum: ZONE_KINDS },
+            share: { type: 'number' },
+          },
+          required: ['name', 'kind', 'share'],
+        },
+      },
+      tips: { type: 'array', items: { type: 'string' } },
+    },
+    required: ['summary', 'zones', 'tips'],
+  };
+
+  /**
+   * محسّن التوزيع المستقل (الميزة 17): النموذج يقترح المناطق ونسبها ونصائح الحركة فقط،
+   * والكود يرسم المخطط ويحسب السعة الفعلية (layoutRoom).
+   */
+  layoutAdvice(input: {
+    eventType: string;
+    guests: number;
+    width: number;
+    length: number;
+    notes: string;
+  }): Observable<LayoutAdvice> {
+    const system = [
+      'You optimize the floor layout of an event venue. The room is a rectangle; the entrance is in the middle of the back wall.',
+      'zones: 3-6 areas with name, kind (stage, dance, seating, dining, service, reception or other) and share = percent of the floor area (shares add up to 100).',
+      'Give seating or dining enough share for the guests; round tables seat 8 and need about 3.9 m by 3.9 m each including chairs and walkway.',
+      'summary: 1-2 sentences on the idea of the layout. tips: 3-5 short tips on guest flow, sight lines to the stage, service routes and emergency exits.',
+      'Do not output prices or invent the room features.',
+      this.features.langInstruction(),
+    ].join('\n');
+    const user = `Event type: ${input.eventType}. Guests: ${input.guests}. Room: ${input.width} m wide, ${input.length} m long.${input.notes ? ` Notes: ${input.notes.slice(0, 400)}` : ''}`;
+    return this.ai
+      .ask<{ summary?: unknown; zones?: unknown[]; tips?: unknown[] }>(
+        system,
+        user,
+        AiToolsService.layoutSchema,
+      )
+      .pipe(
+        map((raw) => ({
+          summary: String(raw.summary ?? '').trim(),
+          zones: normalizeZones(raw.zones),
+          tips: (raw.tips ?? [])
+            .map((t) => String(t).trim())
+            .filter(Boolean)
+            .slice(0, 5),
+        })),
+      );
+  }
+
   static readonly riskSchema = {
     type: 'object',
     properties: {
@@ -429,6 +488,61 @@ export class AiToolsService {
         return { plans, extra };
       }),
     );
+  }
+
+  static readonly greenSchema = {
+    type: 'object',
+    properties: {
+      summary: { type: 'string' },
+      ideas: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { title: { type: 'string' }, detail: { type: 'string' } },
+          required: ['title', 'detail'],
+        },
+      },
+      greenKeywords: { type: 'array', items: { type: 'string' } },
+    },
+    required: ['summary', 'ideas', 'greenKeywords'],
+  };
+
+  /**
+   * مستشار الاستدامة (الميزة 18): المؤشرات يحسبها الكود (greenMetrics)، والنموذج يكتب
+   * أفكاراً عملية لتقليل الهدر مبنية عليها، وكلمات بحث لمنتجات قابلة لإعادة الاستخدام.
+   */
+  sustainabilityAdvice(eventFacts: string, metricFacts: string): Observable<GreenAdvice> {
+    const system = [
+      'You are a sustainability advisor for an event organizer on an equipment rental and services marketplace.',
+      'The metrics below were computed exactly from the real orders, rentals and bookings; rely on them and do not invent other numbers (no carbon figures).',
+      'summary: 1-2 sentences on how green the plan is now.',
+      'ideas: 3-5 concrete ideas, most impactful first, each with a short title and one or two sentences of detail:',
+      'rent instead of buy, fewer separate deliveries by grouping suppliers, local suppliers, reusable or digital decor and invitations, less food waste, leftover donation.',
+      'greenKeywords: 3-6 short product search words (single nouns, in the event language and English) for reusable or rentable items that support the ideas.',
+      this.features.langInstruction(),
+    ].join('\n');
+    return this.ai
+      .ask<{
+        summary?: unknown;
+        ideas?: { title?: unknown; detail?: unknown }[];
+        greenKeywords?: unknown[];
+      }>(system, `${eventFacts}\n${metricFacts}`, AiToolsService.greenSchema)
+      .pipe(
+        map((raw) => ({
+          summary: String(raw.summary ?? '').trim(),
+          ideas: (raw.ideas ?? [])
+            .map((x) => ({
+              title: String(x?.title ?? '').trim(),
+              detail: String(x?.detail ?? '').trim(),
+            }))
+            .filter((x) => x.title)
+            .slice(0, 5),
+          greenKeywords: (raw.greenKeywords ?? [])
+            .map((k) => String(k).trim())
+            .filter((k) => k.length > 1)
+            .slice(0, 6),
+        })),
+      );
   }
 
   static readonly analyzerSchema = {
@@ -497,6 +611,18 @@ export interface ContractAnalysis {
 export interface ContractHighlight {
   quote: string;
   kind: 'cost' | 'risk';
+}
+
+export interface GreenAdvice {
+  summary: string;
+  ideas: { title: string; detail: string }[];
+  greenKeywords: string[];
+}
+
+export interface LayoutAdvice {
+  summary: string;
+  zones: DesignZone[];
+  tips: string[];
 }
 
 interface RiskPlansRaw {

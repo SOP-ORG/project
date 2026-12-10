@@ -1,0 +1,153 @@
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
+import { catchError, forkJoin, of, Subscription } from 'rxjs';
+import { EventPlan, Product, User } from '../../core/models';
+import { aiErrorKey } from '../../core/services/ai.service';
+import { AiToolsService, GreenAdvice } from '../../core/services/ai-tools.service';
+import { AuthService } from '../../core/services/auth.service';
+import { CatalogService, matchesText } from '../../core/services/catalog.service';
+import { EventPlanningService } from '../../core/services/event-planning.service';
+import { rentDisplay } from '../../core/utils/rent-price.utils';
+import { greenFacts, greenMetrics, GreenMetrics } from '../../core/utils/sustainability.utils';
+import { MoneyPipe } from '../../shared/pipes/money.pipe';
+
+/**
+ * مستشار الاستدامة (الميزة 18) كأداة مستقلة: مؤشرات خضراء يحسبها الكود من طلبات الفعالية
+ * (نسبة الاستئجار، رحلات التوصيل، الموردون المحليون)، والنموذج يقترح أفكاراً وكلمات بحث
+ * تتحول إلى منتجات حقيقية قابلة للاستئجار. [الدليل: /ai/sustainability]
+ */
+@Component({
+  selector: 'app-sustainability-page',
+  imports: [
+    FormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    MatSelectModule,
+    TranslatePipe,
+    MoneyPipe,
+  ],
+  templateUrl: './sustainability.page.html',
+  styleUrls: ['./ai-tool.scss', './sustainability.page.scss'],
+})
+export class SustainabilityPage implements OnInit {
+  private readonly ai = inject(AiToolsService);
+  private readonly auth = inject(AuthService);
+  private readonly planning = inject(EventPlanningService);
+  private readonly catalog = inject(CatalogService);
+  protected readonly rentOf = rentDisplay;
+
+  /** ?event= لفتح فعالية محددة. */
+  readonly event = input<string>();
+
+  protected readonly events = signal<EventPlan[]>([]);
+  protected readonly loaded = signal(false);
+  protected readonly eventId = signal<string | null>(null);
+  protected readonly metrics = signal<GreenMetrics | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly advice = signal<GreenAdvice | null>(null);
+  private readonly products = signal<Product[]>([]);
+  private readonly owners = signal(new Map<string, User>());
+  private running?: Subscription;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
+  }
+
+  protected readonly selected = computed(
+    () => this.events().find((e) => e.id === this.eventId()) ?? null,
+  );
+  /** good ≥ 70، medium ≥ 40، وإلا low. */
+  protected readonly band = computed(() => {
+    const s = this.metrics()?.score;
+    if (s == null) return null;
+    return s >= 70 ? 'good' : s >= 40 ? 'medium' : 'low';
+  });
+  /** منتجات حقيقية تطابق كلمات الاستدامة، والقابلة للاستئجار أولاً. */
+  protected readonly green = computed(() => {
+    const words = this.advice()?.greenKeywords ?? [];
+    if (!words.length) return [];
+    return this.products()
+      .filter((p) => words.some((w) => matchesText(w, p.name, p.keywords)))
+      .sort((a, b) => Number(b.offerType !== 'sale') - Number(a.offerType !== 'sale'))
+      .slice(0, 6);
+  });
+
+  ngOnInit(): void {
+    const user = this.auth.currentUser();
+    if (!user) return;
+    forkJoin({
+      catalog: this.catalog.products().pipe(catchError(() => of(null))),
+      owners: this.catalog.approvedOwners().pipe(catchError(() => of(new Map<string, User>()))),
+    }).subscribe(({ catalog, owners }) => {
+      this.products.set(catalog?.items ?? []);
+      this.owners.set(owners);
+      this.planning.visibleTo(user).subscribe((list) => {
+        const events = list.map((x) => x.event).sort((a, b) => a.date.localeCompare(b.date));
+        this.events.set(events);
+        this.loaded.set(true);
+        const wanted = this.event();
+        const first = events.find((e) => e.date >= new Date().toISOString().slice(0, 10));
+        const pick =
+          wanted && events.some((e) => e.id === wanted) ? wanted : (first ?? events[0])?.id;
+        if (pick) this.select(pick);
+      });
+    });
+  }
+
+  protected select(id: string): void {
+    if (id === this.eventId()) return;
+    this.cancel();
+    this.eventId.set(id);
+    this.advice.set(null);
+    this.error.set(null);
+    this.metrics.set(null);
+    const e = this.selected();
+    if (!e) return;
+    this.planning.requestsOf(e).subscribe({
+      next: (requests) => {
+        if (this.eventId() !== e.id) return;
+        this.metrics.set(greenMetrics(requests, (id) => this.owners().get(id)?.business?.city));
+      },
+      error: () => this.metrics.set(greenMetrics([], () => undefined)),
+    });
+  }
+
+  protected advise(): void {
+    const e = this.selected();
+    const m = this.metrics();
+    if (!e || !m || this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    const eventFacts = [
+      `Event type: ${e.type}. Guests: ${e.attendees}. Location: ${e.location}. Date: ${e.date}.`,
+      e.description ? `Description: ${e.description.slice(0, 500)}` : '',
+      `Requirements: ${e.requirements.map((r) => r.title).join(', ') || 'none'}.`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    this.running = this.ai.sustainabilityAdvice(eventFacts, greenFacts(m)).subscribe({
+      next: (a) => this.advice.set(a),
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.error.set(aiErrorKey(err));
+      },
+      complete: () => this.busy.set(false),
+    });
+  }
+
+  protected cancel(): void {
+    this.running?.unsubscribe();
+    this.busy.set(false);
+  }
+}

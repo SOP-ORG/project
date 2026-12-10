@@ -107,6 +107,8 @@ export type SupportLinkKey = keyof typeof SUPPORT_LINKS;
 export interface SupportLink {
   key: SupportLinkKey;
   to: string;
+  /** رابط إلى طلب محدد (صفحة تفاصيله) بدل القائمة. */
+  request?: { kind: RequestBrief['kind']; id: string };
 }
 
 const MAX_TOPICS = 2;
@@ -152,5 +154,23 @@ export function briefOf(
       status: x.status,
       ...(x.createdAt ? { createdAt: x.createdAt } : {}),
       ...(x.paymentDeadline ? { paymentDeadline: x.paymentDeadline } : {}),
+    }));
+}
+
+const KIND_LIST: Record<RequestBrief['kind'], SupportLinkKey> = {
+  order: 'orders',
+  rental: 'rentals',
+  booking: 'bookings',
+};
+
+/** روابط صفحات تفاصيل الطلبات في جواب «أين طلبي؟»: الأحدث أولاً، حتى 3. */
+export function requestLinks(requests: RequestBrief[], max = 3): SupportLink[] {
+  return [...requests]
+    .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
+    .slice(0, max)
+    .map((r) => ({
+      key: KIND_LIST[r.kind],
+      to: `${SUPPORT_LINKS[KIND_LIST[r.kind]]}/${r.id}`,
+      request: { kind: r.kind, id: r.id },
     }));
 }

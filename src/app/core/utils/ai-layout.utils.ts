@@ -74,6 +74,51 @@ const DEFAULT_ZONES: DesignZone[] = [
   { name: 'reception', kind: 'reception', share: 10 },
 ];
 
+/**
+ * توزيع مبدئي حسب نوع الفعالية، يحسبه الكود بلا نموذج (محسّن التوزيع المستقل).
+ * الأسماء تُترجم في الصفحة حسب النوع؛ المجموع 100.
+ */
+const ZONES_BY_TYPE: Record<string, [ZoneKind, number][]> = {
+  Wedding: [
+    ['stage', 12],
+    ['dance', 15],
+    ['dining', 55],
+    ['service', 8],
+    ['reception', 10],
+  ],
+  Conference: [
+    ['stage', 15],
+    ['seating', 65],
+    ['service', 8],
+    ['reception', 12],
+  ],
+  Exhibition: [
+    ['other', 55],
+    ['seating', 15],
+    ['service', 10],
+    ['reception', 20],
+  ],
+  Birthday: [
+    ['stage', 8],
+    ['dance', 15],
+    ['dining', 55],
+    ['service', 12],
+    ['reception', 10],
+  ],
+  Graduation: [
+    ['stage', 18],
+    ['seating', 62],
+    ['service', 8],
+    ['reception', 12],
+  ],
+};
+
+export function defaultZonesFor(type: string): DesignZone[] {
+  const list = ZONES_BY_TYPE[type];
+  if (!list) return DEFAULT_ZONES.map((z) => ({ ...z }));
+  return list.map(([kind, share]) => ({ name: kind, kind, share }));
+}
+
 /** ينظّف مناطق النموذج: 6 كحد أقصى، نسب بين 5 و70، ومنطقة جلوس واحدة على الأقل. المجموع 100. */
 export function normalizeZones(raw: unknown[] | undefined): DesignZone[] {
   const zones = (Array.isArray(raw) ? raw : [])

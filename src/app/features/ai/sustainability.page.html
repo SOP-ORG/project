@@ -1,0 +1,117 @@
+<section class="container page">
+  <a class="back" routerLink="/ai"
+    ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
+  >
+  <h1>{{ 'ai.tools.sustainability.title' | translate }}</h1>
+  <p class="muted">{{ 'ai.green.intro' | translate }}</p>
+
+  @if (loaded() && !events().length) {
+    <p class="muted">{{ 'ai.analyzer.noEvents' | translate }}</p>
+    <a mat-stroked-button routerLink="/events">{{ 'ai.analyzer.toEvents' | translate }}</a>
+  } @else {
+    <div class="controls">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
+        <mat-label>{{ 'ai.analyzer.event' | translate }}</mat-label>
+        <mat-select [ngModel]="eventId()" (ngModelChange)="select($event)">
+          @for (e of events(); track e.id) {
+            <mat-option [value]="e.id">{{ e.name }} · {{ e.date }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (busy()) {
+        <span class="busy">
+          <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
+          <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
+        </span>
+      } @else if (metrics()) {
+        <button mat-flat-button (click)="advise()">
+          <mat-icon>eco</mat-icon
+          >{{ (advice() ? 'ai.green.again' : 'ai.green.advise') | translate }}
+        </button>
+      }
+    </div>
+  }
+  @if (error()) {
+    <p class="error">{{ error()! | translate }}</p>
+  }
+
+  @if (metrics(); as m) {
+    <div class="panel">
+      <div class="score-row">
+        @if (m.score !== null) {
+          <div class="score" [attr.data-band]="band()" role="status">
+            <b>{{ m.score }}</b><span>/100</span>
+          </div>
+          <div>
+            <h3>{{ 'ai.green.score' | translate }}</h3>
+            <p class="muted small">{{ 'ai.green.band.' + band() | translate }}</p>
+          </div>
+        } @else {
+          <p class="muted">{{ 'ai.green.noItems' | translate }}</p>
+        }
+      </div>
+      <ul class="facts">
+        <li>
+          <span class="muted">{{ 'ai.green.rentShare' | translate }}</span>
+          <b>{{ m.rentShare === null ? '—' : m.rentShare + '%' }}</b>
+          <small class="muted">{{
+            'ai.green.units' | translate: { rented: m.rentedUnits, bought: m.boughtUnits }
+          }}</small>
+        </li>
+        <li>
+          <span class="muted">{{ 'ai.green.deliveries' | translate }}</span>
+          <b>{{ m.deliveries }}</b>
+        </li>
+        <li>
+          <span class="muted">{{ 'ai.green.local' | translate }}</span>
+          <b>{{ m.knownSuppliers ? m.localSuppliers + ' / ' + m.knownSuppliers : '—' }}</b>
+        </li>
+        <li>
+          <span class="muted">{{ 'ai.green.bookings' | translate }}</span>
+          <b>{{ m.bookings }}</b>
+        </li>
+      </ul>
+      <p class="muted small">{{ 'ai.green.howScored' | translate }}</p>
+    </div>
+  }
+
+  @if (advice(); as a) {
+    @if (a.summary) {
+      <p class="panel">{{ a.summary }}</p>
+    }
+    @if (a.ideas.length) {
+      <div class="panel">
+        <h3>{{ 'ai.green.ideas' | translate }}</h3>
+        <ol class="ideas">
+          @for (i of a.ideas; track $index) {
+            <li>
+              <strong>{{ i.title }}</strong>
+              @if (i.detail) {
+                <span class="muted">{{ i.detail }}</span>
+              }
+            </li>
+          }
+        </ol>
+      </div>
+    }
+    @if (green().length) {
+      <div class="panel">
+        <h3>{{ 'ai.analyzer.greenProducts' | translate }}</h3>
+        <ul class="products">
+          @for (p of green(); track p.id) {
+            <li>
+              <a [routerLink]="['/products', p.id]">{{ p.name }}</a>
+              <span class="muted">
+                @if (rentOf(p); as rp) {
+                  {{ rp.amount | money }} {{ rp.unit | translate }}
+                } @else if (p.salePrice) {
+                  {{ p.salePrice | money }}
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  }
+</section>

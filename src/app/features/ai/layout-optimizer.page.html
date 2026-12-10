@@ -1,0 +1,130 @@
+<section class="container page">
+  <a class="back" routerLink="/ai"
+    ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
+  >
+  <h1>{{ 'ai.tools.layout.title' | translate }}</h1>
+  <p class="muted">{{ 'ai.layout.intro' | translate }}</p>
+
+  <div class="controls">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'ai.room.eventType' | translate }}</mat-label>
+      <mat-select [ngModel]="eventType()" (ngModelChange)="eventType.set($event)" name="type">
+        @for (t of types; track t) {
+          <mat-option [value]="t">{{ 'eventType.' + t | translate }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
+      <mat-label>{{ 'booking.guests' | translate }}</mat-label>
+      <input
+        matInput
+        type="number"
+        min="1"
+        max="5000"
+        [ngModel]="guests()"
+        (ngModelChange)="guests.set($event)"
+        name="guests"
+      />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
+      <mat-label>{{ 'ai.designer.width' | translate }}</mat-label>
+      <input
+        matInput
+        type="number"
+        min="4"
+        max="200"
+        [ngModel]="widthM()"
+        (ngModelChange)="widthM.set($event)"
+        name="w"
+      />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
+      <mat-label>{{ 'ai.designer.length' | translate }}</mat-label>
+      <input
+        matInput
+        type="number"
+        min="4"
+        max="200"
+        [ngModel]="lengthM()"
+        (ngModelChange)="lengthM.set($event)"
+        name="l"
+      />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
+      <mat-label>{{ 'ai.designer.aisleWidth' | translate }}</mat-label>
+      <input
+        matInput
+        type="number"
+        min="1.2"
+        max="3"
+        step="0.1"
+        [ngModel]="aisleWidth()"
+        (ngModelChange)="aisleWidth.set($event)"
+        name="aisle"
+      />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
+      <mat-label>{{ 'ai.designer.accessiblePlaces' | translate }}</mat-label>
+      <input
+        matInput
+        type="number"
+        min="0"
+        max="20"
+        step="1"
+        [ngModel]="accessiblePlaces()"
+        (ngModelChange)="accessiblePlaces.set($event)"
+        name="accessible"
+      />
+    </mat-form-field>
+  </div>
+  <div class="controls">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
+      <mat-label>{{ 'ai.layout.notes' | translate }}</mat-label>
+      <input
+        matInput
+        [(ngModel)]="notes"
+        name="notes"
+        maxlength="400"
+        [placeholder]="'ai.layout.notesHint' | translate"
+      />
+    </mat-form-field>
+    @if (busy()) {
+      <span class="busy">
+        <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
+        <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
+      </span>
+    } @else {
+      <button mat-flat-button [disabled]="!plan()" (click)="optimize()">
+        <mat-icon>auto_awesome</mat-icon>{{ 'ai.layout.optimize' | translate }}
+      </button>
+      @if (usingAi()) {
+        <button mat-button (click)="resetZones()">{{ 'ai.layout.reset' | translate }}</button>
+      }
+    }
+  </div>
+  @if (error()) {
+    <p class="error">{{ error()! | translate }}</p>
+  }
+
+  <p class="muted small">
+    {{ (usingAi() ? 'ai.layout.fromAi' : 'ai.layout.fromDefaults') | translate }}
+  </p>
+  @if (usingAi() && advice(); as a) {
+    @if (a.summary) {
+      <p class="panel">{{ a.summary }}</p>
+    }
+  }
+
+  <app-floor-plan [zones]="zones()" [plan]="plan()" [guests]="guestCount()" />
+
+  @if (usingAi() && advice()?.tips?.length) {
+    <div class="panel">
+      <h3>{{ 'ai.layout.tips' | translate }}</h3>
+      <ul>
+        @for (t of advice()!.tips; track $index) {
+          <li>{{ t }}</li>
+        }
+      </ul>
+    </div>
+  }
+</section>

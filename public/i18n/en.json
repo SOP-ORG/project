@@ -1513,6 +1513,14 @@
       "risk": {
         "title": "Risk & contingency planner",
         "desc": "Spot what could go wrong with your event and get a backup plan and alternative suppliers."
+      },
+      "layout": {
+        "title": "Venue layout optimizer",
+        "desc": "Enter the room size and guest count to get a floor plan with tables, aisles and accessible places, then let AI improve the zones."
+      },
+      "sustainability": {
+        "title": "Sustainability advisor",
+        "desc": "See how green your event plan is from your real orders and rentals, and get ideas to cut waste."
       }
     },
     "errors": {
@@ -1921,6 +1929,44 @@
       "none": "No risks found for this event right now. Check again as the date gets closer.",
       "extra": "Other risks to keep in mind",
       "weatherNote": "Weather risks are based on the season and the event location, not on a forecast."
+    },
+    "layout": {
+      "intro": "A floor plan is drawn instantly from the event type and room size. Ask the AI to improve the zones for your event; the seat count is always calculated, not guessed.",
+      "notes": "Notes for the AI (optional)",
+      "notesHint": "e.g. pillars in the middle, buffet near the kitchen door",
+      "optimize": "Optimize with AI",
+      "reset": "Back to the default layout",
+      "fromDefaults": "Default zones for this event type.",
+      "fromAi": "Zones suggested by AI for your event.",
+      "tips": "Guest flow tips",
+      "zone": {
+        "stage": "Stage",
+        "dance": "Dance floor",
+        "seating": "Seating",
+        "dining": "Dining",
+        "service": "Service",
+        "reception": "Reception",
+        "other": "Booths"
+      }
+    },
+    "green": {
+      "intro": "A green score from your event's real orders, rentals and bookings: how much is rented instead of bought, how many separate deliveries, and how many suppliers are local. AI then suggests ideas to cut waste.",
+      "advise": "Get green ideas",
+      "again": "Suggest again",
+      "score": "Green score",
+      "band": {
+        "good": "Good: most items are rented and deliveries are few.",
+        "medium": "Fair: there is room to rent more or group suppliers.",
+        "low": "Low: try renting instead of buying and fewer, local suppliers."
+      },
+      "noItems": "No active orders or rentals for this event yet, so there is no score. You can still get ideas.",
+      "rentShare": "Rented items",
+      "units": "{{rented}} rented · {{bought}} bought",
+      "deliveries": "Separate deliveries",
+      "local": "Local suppliers",
+      "bookings": "Service bookings",
+      "howScored": "Score: renting up to 50 points, fewer supplier deliveries up to 25, local suppliers up to 25. Cancelled and rejected requests are not counted.",
+      "ideas": "Ideas to cut waste"
     }
   },
   "biz": {

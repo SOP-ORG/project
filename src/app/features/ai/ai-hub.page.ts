@@ -13,12 +13,14 @@ interface AiTool {
 export const AI_TOOLS: AiTool[] = [
   { path: '/ai/designer', key: 'designer', icon: 'auto_awesome' },
   { path: '/ai/room-scanner', key: 'roomScanner', icon: 'photo_camera' },
+  { path: '/ai/layout', key: 'layout', icon: 'dashboard' },
   { path: '/ai/budget', key: 'budget', icon: 'savings' },
   { path: '/ai/visual-search', key: 'visualSearch', icon: 'image_search' },
   { path: '/ai/rent-or-buy', key: 'rentOrBuy', icon: 'balance' },
   { path: '/ai/contract', key: 'contract', icon: 'gavel' },
   { path: '/ai/analyzer', key: 'analyzer', icon: 'insights' },
   { path: '/ai/risk', key: 'risk', icon: 'shield' },
+  { path: '/ai/sustainability', key: 'sustainability', icon: 'eco' },
   { path: '/ai/availability', key: 'availability', icon: 'event_available' },
 ];
 

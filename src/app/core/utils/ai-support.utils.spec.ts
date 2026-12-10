@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   briefOf,
   linksFor,
+  requestLinks,
   normalizeTopics,
   SUPPORT_TOPICS,
   supportParams,
@@ -63,5 +64,17 @@ describe('ai-support.utils', () => {
     );
     expect(out.map((r) => r.id)).toEqual(['b2', 'c3']);
     expect(out[1]).not.toHaveProperty('paymentDeadline');
+  });
+
+  it('requestLinks points to the detail page of the newest requests', () => {
+    const links = requestLinks([
+      { kind: 'order', id: 'o1', status: 'Pending', createdAt: '2026-01-01' },
+      { kind: 'booking', id: 'b9', status: 'Confirmed', createdAt: '2026-03-01' },
+      { kind: 'rental', id: 'r5', status: 'Approved', createdAt: '2026-02-01' },
+      { kind: 'order', id: 'o0', status: 'Completed', createdAt: '2025-01-01' },
+    ]);
+    expect(links.map((l) => l.to)).toEqual(['/me/bookings/b9', '/me/rentals/r5', '/me/orders/o1']);
+    expect(links[0].request).toEqual({ kind: 'booking', id: 'b9' });
+    expect(requestLinks([])).toEqual([]);
   });
 });

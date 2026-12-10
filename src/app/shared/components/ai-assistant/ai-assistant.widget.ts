@@ -31,6 +31,7 @@ import { rankProducts, rankServices } from '../../../core/utils/ai-shopping.util
 import {
   briefOf,
   linksFor,
+  requestLinks,
   RequestBrief,
   SupportLink,
   supportParams,
@@ -147,9 +148,13 @@ interface ChatLine {
                 }
                 @if (line.links?.length) {
                   <p class="links">
-                    @for (l of line.links; track l.key) {
+                    @for (l of line.links; track l.to) {
                       <a mat-stroked-button [routerLink]="l.to" (click)="open.set(false)">
-                        {{ 'ai.support.link.' + l.key | translate }}
+                        @if (l.request; as rq) {
+                          {{ 'ai.support.kind.' + rq.kind | translate }} #{{ rq.id.slice(-4) }}
+                        } @else {
+                          {{ 'ai.support.link.' + l.key | translate }}
+                        }
                       </a>
                     }
                   </p>
@@ -425,7 +430,8 @@ export class AiAssistantWidget {
             this.push({
               from: 'assistant',
               text: this.supportText(topics, requests),
-              links: linksFor(topics),
+              // «أين طلبي؟»: رابط لكل طلب إلى صفحة تفاصيله، ثم صفحات المواضيع.
+              links: [...requestLinks(requests), ...linksFor(topics)],
             }),
           ),
         ),

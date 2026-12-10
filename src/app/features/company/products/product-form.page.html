@@ -9,8 +9,13 @@
     <form class="staged-editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <header class="head">
         <h2>{{ (editing() ? 'listing.editProduct' : 'listing.addProduct') | translate }}</h2>
-        <button mat-icon-button type="button" [disabled]="saving()"
-          [attr.aria-label]="'common.close' | translate" (click)="closeEditor()">
+        <button
+          mat-icon-button
+          type="button"
+          [disabled]="saving()"
+          [attr.aria-label]="'common.close' | translate"
+          (click)="closeEditor()"
+        >
           <mat-icon>close</mat-icon>
         </button>
       </header>
@@ -18,8 +23,13 @@
       <div class="editor-layout">
         <nav class="editor-stages" [attr.aria-label]="'listing.editSections' | translate">
           @for (stage of stages; track stage.label; let index = $index) {
-            <button type="button" class="editor-stage" [class.active]="activeStage() === index"
-              [attr.aria-current]="activeStage() === index ? 'step' : null" (click)="selectStage(index)">
+            <button
+              type="button"
+              class="editor-stage"
+              [class.active]="activeStage() === index"
+              [attr.aria-current]="activeStage() === index ? 'step' : null"
+              (click)="selectStage(index)"
+            >
               <span aria-hidden="true">{{ index + 1 }}</span>
               {{ stage.label | translate }}
             </button>
@@ -29,7 +39,9 @@
         <div #sectionBody class="editor-body">
           <section class="editor-section" data-stage="0" [hidden]="activeStage() !== 0">
             <app-image-tools
-              (conditionSuggested)="form.controls.condition.setValue($event.condition!); form.markAsDirty()"
+              (conditionSuggested)="
+                form.controls.condition.setValue($event.condition!); form.markAsDirty()
+              "
               (uploaded)="appendEnhancedImage($event)"
             />
             <app-seller-assistant
@@ -64,7 +76,12 @@
 
               <mat-form-field appearance="outline" class="wide">
                 <mat-label>{{ 'listing.description' | translate }}</mat-label>
-                <textarea matInput rows="4" formControlName="description" maxlength="2000"></textarea>
+                <textarea
+                  matInput
+                  rows="4"
+                  formControlName="description"
+                  maxlength="2000"
+                ></textarea>
                 @if (form.controls.description.hasError('minlength')) {
                   <mat-error>{{ 'validation.minLength' | translate: { n: 10 } }}</mat-error>
                 } @else if (form.controls.description.invalid) {
@@ -109,16 +126,58 @@
                 </mat-form-field>
               }
               @if (rents()) {
+                <div class="rent-rows wide" formArrayName="rentRows">
+                  <p class="rent-title">{{ 'listing.rentPrices' | translate }}</p>
+                  @for (row of rentRows.controls; track row; let i = $index) {
+                    <div class="rent-row" [formGroupName]="i">
+                      <mat-form-field appearance="outline">
+                        <mat-label>{{ 'listing.priceType' | translate }}</mat-label>
+                        <mat-select formControlName="unit" panelClass="product-editor-theme">
+                          @for (u of rentUnits; track u) {
+                            <mat-option [value]="u" [disabled]="unitTaken(u, row)">{{
+                              'rentUnit.' + u | translate
+                            }}</mat-option>
+                          }
+                        </mat-select>
+                      </mat-form-field>
+                      <mat-form-field appearance="outline">
+                        <mat-label>{{ 'listing.price' | translate }}</mat-label>
+                        <input matInput type="number" min="0" step="0.5" formControlName="price" />
+                        <span matTextSuffix>JOD</span>
+                        @if (row.controls.price.invalid) {
+                          <mat-error>{{ 'validation.positivePrice' | translate }}</mat-error>
+                        }
+                      </mat-form-field>
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="danger"
+                        [disabled]="rentRows.length <= 1"
+                        [attr.aria-label]="'listing.removePrice' | translate"
+                        [title]="'listing.removePrice' | translate"
+                        (click)="removeRentRow(i)"
+                      >
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    </div>
+                  }
+                  @if (freeUnits().length) {
+                    <button mat-stroked-button type="button" (click)="addRentRow()">
+                      <mat-icon>add</mat-icon>{{ 'listing.addPrice' | translate }}
+                    </button>
+                  }
+                </div>
                 <mat-form-field appearance="outline">
-                  <mat-label>{{ 'listing.dailyPrice' | translate }}</mat-label>
-                  <input matInput type="number" min="0" step="0.5" formControlName="dailyPrice" />
+                  <mat-label>{{ 'listing.lateFee' | translate }}</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    formControlName="lateFeePerDay"
+                  />
                   <span matTextSuffix>JOD</span>
-                </mat-form-field>
-                <mat-form-field appearance="outline">
-                  <mat-label>{{ 'listing.weeklyPrice' | translate }}</mat-label>
-                  <input matInput type="number" min="0" step="0.5" formControlName="weeklyPrice" />
-                  <span matTextSuffix>JOD</span>
-                  <mat-hint>{{ 'listing.weeklyHint' | translate }}</mat-hint>
+                  <mat-hint>{{ 'listing.lateFeeHint' | translate }}</mat-hint>
                 </mat-form-field>
                 <mat-form-field appearance="outline">
                   <mat-label>{{ 'listing.deposit' | translate }}</mat-label>
@@ -128,7 +187,13 @@
                 </mat-form-field>
                 <mat-form-field appearance="outline">
                   <mat-label>{{ 'listing.earlyFee' | translate }}</mat-label>
-                  <input matInput type="number" min="0" max="100" formControlName="earlyReturnFeePercent" />
+                  <input
+                    matInput
+                    type="number"
+                    min="0"
+                    max="100"
+                    formControlName="earlyReturnFeePercent"
+                  />
                   <span matTextSuffix>%</span>
                   @if (form.controls.earlyReturnFeePercent.invalid) {
                     <mat-error>{{ 'validation.percent' | translate }}</mat-error>
@@ -139,12 +204,33 @@
                 @if (form.hasError('saleRequired')) {
                   <p class="error wide">{{ 'listing.saleRequired' | translate }}</p>
                 }
-                @if (form.hasError('dailyRequired')) {
-                  <p class="error wide">{{ 'listing.dailyRequired' | translate }}</p>
+                @if (form.hasError('rentRequired')) {
+                  <p class="error wide">{{ 'listing.rentRequired' | translate }}</p>
+                }
+                @if (form.hasError('lateFeeRequired')) {
+                  <p class="error wide">{{ 'listing.lateFeeRequired' | translate }}</p>
+                }
+                @if (form.hasError('monthlyPrice')) {
+                  <p class="error wide">
+                    {{
+                      'validation.monthlyPrice'
+                        | translate: { max: form.getError('monthlyPrice').max }
+                    }}
+                  </p>
+                }
+                @if (form.hasError('monthlyMin')) {
+                  <p class="error wide">
+                    {{
+                      'validation.monthlyMin' | translate: { min: form.getError('monthlyMin').min }
+                    }}
+                  </p>
                 }
                 @if (form.hasError('weeklyPrice')) {
                   <p class="error wide">
-                    {{ 'validation.weeklyPrice' | translate: { max: form.getError('weeklyPrice').max } }}
+                    {{
+                      'validation.weeklyPrice'
+                        | translate: { max: form.getError('weeklyPrice').max }
+                    }}
                   </p>
                 }
               }
@@ -155,6 +241,7 @@
                 [salePrice]="form.controls.salePrice.value"
                 [dailyPrice]="form.controls.dailyPrice.value"
                 [weeklyPrice]="form.controls.weeklyPrice.value"
+                [name]="nameValue()"
                 [stock]="form.controls.totalQuantity.value - soldQuantity()"
                 (apply)="applySuggestedPrice($event)"
               />
@@ -187,7 +274,9 @@
                 <mat-label>{{ 'delivery.sizeLabel' | translate }}</mat-label>
                 <mat-select formControlName="deliverySize" panelClass="product-editor-theme">
                   @for (sz of deliverySizes; track sz) {
-                    <mat-option [value]="sz">{{ 'delivery.sizeOption_' + sz | translate }}</mat-option>
+                    <mat-option [value]="sz">{{
+                      'delivery.sizeOption_' + sz | translate
+                    }}</mat-option>
                   }
                 </mat-select>
                 <mat-hint>{{ 'delivery.sizeHint' | translate }}</mat-hint>
@@ -237,7 +326,12 @@
                 }
                 <mat-form-field appearance="outline" class="wide">
                   <mat-label>{{ 'listing.rentalTerms' | translate }}</mat-label>
-                  <textarea matInput rows="3" formControlName="rentalTerms" maxlength="2000"></textarea>
+                  <textarea
+                    matInput
+                    rows="3"
+                    formControlName="rentalTerms"
+                    maxlength="2000"
+                  ></textarea>
                   <mat-hint>{{ 'listing.rentalTermsHint' | translate }}</mat-hint>
                 </mat-form-field>
               }

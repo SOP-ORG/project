@@ -1,7 +1,8 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { areaLabel } from '../../../core/utils/governorates';
 import { MarketCardComponent } from '../../../shared/components/market-card/market-card.component';
 import { User } from '../../../core/models';
 import { CatalogService, matchesText } from '../../../core/services/catalog.service';
@@ -24,6 +25,7 @@ type RoleFilter = 'all' | 'Company' | 'ServiceProvider';
 })
 export class BusinessListPage implements OnInit {
   private readonly catalog = inject(CatalogService);
+  private readonly i18n = inject(TranslateService);
 
   protected readonly q = signal('');
   protected readonly role = signal<RoleFilter>('all');
@@ -40,7 +42,7 @@ export class BusinessListPage implements OnInit {
           u.business?.name,
           u.business?.description,
           u.business?.city,
-          u.business?.coveredAreas,
+          u.business?.coveredAreas?.map((a) => this.i18n.instant(areaLabel(a)) as string),
         ),
       ),
   );

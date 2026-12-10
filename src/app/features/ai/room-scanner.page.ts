@@ -16,6 +16,7 @@ import { RoomPlacement, RoomPlan } from '../../core/utils/ai-room.utils';
 import { inferCategoryIds, rankProducts } from '../../core/utils/ai-shopping.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { loadAndDownscale } from './image-load';
+import { rentDisplay } from '../../core/utils/rent-price.utils';
 
 interface PlacementView extends RoomPlacement {
   products: Product[];
@@ -123,8 +124,8 @@ interface PlacementView extends RoomPlacement {
                           <li>
                             <a [routerLink]="['/products', prod.id]">{{ prod.name }}</a>
                             <span class="muted">
-                              @if (prod.dailyPrice) {
-                                {{ prod.dailyPrice | money }} {{ 'price.perDay' | translate }}
+                              @if (rentOf(prod); as rp) {
+                                {{ rp.amount | money }} {{ rp.unit | translate }}
                               } @else if (prod.salePrice) {
                                 {{ prod.salePrice | money }}
                               }
@@ -291,6 +292,7 @@ interface PlacementView extends RoomPlacement {
   `,
 })
 export class RoomScannerPage {
+  protected readonly rentOf = rentDisplay;
   private readonly ai = inject(AiToolsService);
   private readonly catalogService = inject(CatalogService);
 

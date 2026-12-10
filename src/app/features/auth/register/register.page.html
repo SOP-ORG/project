@@ -213,8 +213,16 @@
                   }})</label
                 >
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                  <input id="register-coveredAreas" matInput formControlName="coveredAreas" />
-                  <mat-hint>{{ 'auth.coveredAreasHint' | translate }}</mat-hint>
+                  <mat-select
+                    id="register-coveredAreas"
+                    formControlName="coveredAreas"
+                    multiple
+                    [placeholder]="'auth.coveredAreasHint' | translate"
+                  >
+                    @for (g of governorates; track g) {
+                      <mat-option [value]="g">{{ 'governorates.' + g | translate }}</mat-option>
+                    }
+                  </mat-select>
                 </mat-form-field>
               </div>
               <div class="field">

@@ -26,6 +26,7 @@ import {
 } from '../../core/services/event-planning.service';
 import { eventMetrics, EventMetrics } from '../../core/utils/ai-tools.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { rentDisplay } from '../../core/utils/rent-price.utils';
 
 /**
  * محلل الفعالية (الميزة 8): أرقام الفعالية (الأيام المتبقية، الميزانية، المهام، الاحتياجات)
@@ -196,8 +197,8 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
                     <li>
                       <a [routerLink]="['/products', p.id]">{{ p.name }}</a>
                       <span class="muted">
-                        @if (p.dailyPrice) {
-                          {{ p.dailyPrice | money }} {{ 'price.perDay' | translate }}
+                        @if (rentOf(p); as rp) {
+                          {{ rp.amount | money }} {{ rp.unit | translate }}
                         } @else if (p.salePrice) {
                           {{ p.salePrice | money }}
                         }
@@ -218,6 +219,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
   styleUrl: './ai-tool.scss',
 })
 export class EventAnalyzerPage implements OnInit {
+  protected readonly rentOf = rentDisplay;
   private readonly ai = inject(AiToolsService);
   private readonly auth = inject(AuthService);
   private readonly planning = inject(EventPlanningService);

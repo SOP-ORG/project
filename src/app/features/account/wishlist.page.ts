@@ -17,6 +17,7 @@ import {
 } from '../../shared/components/item-card/item-card.component';
 import { WishlistButtonComponent } from '../../shared/components/wishlist-button/wishlist-button.component';
 import { priceUnitKey } from '../public/catalog/service-list.page';
+import { rentDisplay } from '../../core/utils/rent-price.utils';
 
 interface WishCard {
   key: string;
@@ -110,8 +111,8 @@ export class WishlistPage implements OnInit {
         if (p) {
           const prices: ItemCardPrice[] = [];
           if (p.offerType !== 'rent' && p.salePrice) prices.push({ amount: p.salePrice });
-          if (p.offerType !== 'sale' && p.dailyPrice)
-            prices.push({ amount: p.dailyPrice, unit: 'price.perDay' });
+          const rent = rentDisplay(p);
+          if (rent) prices.push(rent);
           cards.push({
             key: 'p' + p.id,
             type: 'product',

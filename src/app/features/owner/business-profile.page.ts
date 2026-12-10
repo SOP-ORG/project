@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
@@ -13,6 +14,7 @@ import { AccountService } from '../../core/services/account.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PHONE_PATTERN } from '../../core/utils/account.utils';
+import { GOVERNORATES, governoratesOf } from '../../core/utils/governorates';
 import { ImageUploaderComponent } from '../../shared/components/image-uploader/image-uploader.component';
 import { scrollToFirstInvalid } from '../../core/utils/form-focus.utils';
 
@@ -50,6 +52,7 @@ export function splitList(value: string): string[] {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatSelectModule,
     TranslatePipe,
     ImageUploaderComponent,
   ],
@@ -102,8 +105,11 @@ export function splitList(value: string): string[] {
         </mat-form-field>
         <mat-form-field appearance="outline" class="wide">
           <mat-label>{{ 'biz.coveredAreas' | translate }}</mat-label>
-          <input matInput formControlName="coveredAreas" />
-          <mat-hint>{{ 'listing.keywordsHint' | translate }}</mat-hint>
+          <mat-select formControlName="coveredAreas" multiple>
+            @for (g of governorates; track g) {
+              <mat-option [value]="g">{{ 'governorates.' + g | translate }}</mat-option>
+            }
+          </mat-select>
         </mat-form-field>
       </fieldset>
 
@@ -204,6 +210,7 @@ export function splitList(value: string): string[] {
   `,
 })
 export class BusinessProfilePage implements OnInit, HasUnsavedChanges {
+  protected readonly governorates = GOVERNORATES;
   private readonly auth = inject(AuthService);
   private readonly account = inject(AccountService);
   private readonly toast = inject(ToastService);
@@ -226,7 +233,7 @@ export class BusinessProfilePage implements OnInit, HasUnsavedChanges {
       nonNullable: true,
       validators: [Validators.required, Validators.minLength(20), Validators.maxLength(2000)],
     }),
-    coveredAreas: new FormControl('', { nonNullable: true }),
+    coveredAreas: new FormControl<string[]>([], { nonNullable: true }),
     logoUrl: new FormControl('', { nonNullable: true }),
     coverUrl: new FormControl('', { nonNullable: true }),
     gallery: new FormControl<string[]>([], { nonNullable: true }),
@@ -285,7 +292,7 @@ export class BusinessProfilePage implements OnInit, HasUnsavedChanges {
           : `https://${website}`
         : undefined,
       description: v.description.trim(),
-      coveredAreas: splitList(v.coveredAreas),
+      coveredAreas: governoratesOf(v.coveredAreas),
       logoUrl: v.logoUrl || undefined,
       coverUrl: v.coverUrl || undefined,
       gallery: v.gallery,
@@ -318,7 +325,7 @@ export class BusinessProfilePage implements OnInit, HasUnsavedChanges {
       location: b?.location ?? '',
       website: b?.website ?? '',
       description: b?.description ?? '',
-      coveredAreas: (b?.coveredAreas ?? []).join('، '),
+      coveredAreas: governoratesOf(b?.coveredAreas),
       logoUrl: b?.logoUrl ?? '',
       coverUrl: b?.coverUrl ?? '',
       gallery: b?.gallery ?? [],

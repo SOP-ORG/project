@@ -1,5 +1,17 @@
 import { DELIVERY_SIZES } from '../../../core/utils/delivery.utils';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, OnInit, signal, TemplateRef, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  OnInit,
+  signal,
+  TemplateRef,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -33,13 +45,18 @@ import { ListingService, ProductInput } from '../../../core/services/listing.ser
 import { ToastService } from '../../../core/services/toast.service';
 import { SellerDraft } from '../../../core/utils/ai-seller.utils';
 import { flowErrorKey } from '../../../core/utils/request.utils';
-import { ConfirmDialogComponent, type ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import {
+  ConfirmDialogComponent,
+  type ConfirmDialogData,
+} from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ImageUploaderComponent } from '../../../shared/components/image-uploader/image-uploader.component';
 import { ImageToolsComponent } from '../../../shared/components/image-tools/image-tools.component';
 import { PricingAdvisorComponent } from '../../../shared/components/pricing-advisor/pricing-advisor.component';
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 import { positivePriceValidator, weeklyPriceValidator } from '../../../shared/validators';
+import { MONTH_DAYS } from '../../../core/services/pricing.service';
+import { RENT_UNIT_FIELD, RENT_UNITS, RentUnit } from '../../../core/utils/rent-price.utils';
 import { SellerAssistantComponent } from './seller-assistant.component';
 import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
 
@@ -54,8 +71,38 @@ export function offerPricesValidator(group: AbstractControl): ValidationErrors |
   };
   const errors: ValidationErrors = {};
   if (offer !== 'rent' && !has('salePrice')) errors['saleRequired'] = true;
-  if (offer !== 'sale' && !has('dailyPrice')) errors['dailyRequired'] = true;
+  if (offer !== 'sale' && !['dailyPrice', 'weeklyPrice', 'monthlyPrice'].some(has))
+    errors['rentRequired'] = true;
+  const late = group.get('lateFeePerDay')?.value;
+  // غرامة التأخير إلزامية في التأجير (صفر مسموح = بلا غرامة).
+  if (offer !== 'sale' && (late === null || late === undefined || late === ''))
+    errors['lateFeeRequired'] = true;
   return Object.keys(errors).length ? errors : null;
+}
+
+/** السعر الشهري أقل من 30 × اليومي، وأعلى من الأسبوعي. */
+export function monthlyPriceValidator(group: AbstractControl): ValidationErrors | null {
+  const n = (k: string) => {
+    const v = group.get(k)?.value;
+    return v === null || v === '' || !(Number(v) > 0) ? null : Number(v);
+  };
+  const daily = n('dailyPrice');
+  const weekly = n('weeklyPrice');
+  const monthly = n('monthlyPrice');
+  if (monthly === null) return null;
+  if (daily !== null && monthly >= daily * MONTH_DAYS)
+    return { monthlyPrice: { max: daily * MONTH_DAYS } };
+  if (weekly !== null && monthly <= weekly) return { monthlyMin: { min: weekly } };
+  return null;
+}
+
+/** صف سعر تأجير: النوع (يومي/أسبوعي/شهري) والقيمة. */
+export type RentRow = FormGroup<{ unit: FormControl<RentUnit>; price: FormControl<number | null> }>;
+
+/** لا يتكرر نوع السعر في صفوف التأجير. */
+export function uniqueUnits(arr: AbstractControl): ValidationErrors | null {
+  const units = (arr.value as { unit: RentUnit }[]).map((r) => r.unit);
+  return new Set(units).size === units.length ? null : { duplicateUnit: true };
 }
 
 /** إن اختارت الشركة «يحتاج تركيب» فلا بد من رسم تركيب موجب. */
@@ -133,10 +180,40 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   protected readonly soldQuantity = signal(0);
   protected readonly activeStage = signal(0);
   protected readonly stages = [
-    { label: 'listing.basics', controls: ['name', 'categoryId', 'description', 'condition', 'keywords'], errors: [] },
-    { label: 'listing.pricing', controls: ['offerType', 'salePrice', 'dailyPrice', 'weeklyPrice', 'deposit', 'earlyReturnFeePercent'], errors: ['saleRequired', 'dailyRequired', 'weeklyPrice'] },
-    { label: 'delivery.productSection', controls: ['deliveryCompanyIds', 'deliverySize', 'needsSetup', 'setupFee'], errors: ['setupRequired'] },
-    { label: 'listing.stockSection', controls: ['totalQuantity', 'availableFrom', 'availableTo', 'rentalTerms'], errors: ['availableRange'] },
+    {
+      label: 'listing.basics',
+      controls: ['name', 'categoryId', 'description', 'condition', 'keywords'],
+      errors: [],
+    },
+    {
+      label: 'listing.pricing',
+      controls: [
+        'offerType',
+        'salePrice',
+        'rentRows',
+        'lateFeePerDay',
+        'deposit',
+        'earlyReturnFeePercent',
+      ],
+      errors: [
+        'saleRequired',
+        'rentRequired',
+        'lateFeeRequired',
+        'weeklyPrice',
+        'monthlyPrice',
+        'monthlyMin',
+      ],
+    },
+    {
+      label: 'delivery.productSection',
+      controls: ['deliveryCompanyIds', 'deliverySize', 'needsSetup', 'setupFee'],
+      errors: ['setupRequired'],
+    },
+    {
+      label: 'listing.stockSection',
+      controls: ['totalQuantity', 'availableFrom', 'availableTo', 'rentalTerms'],
+      errors: ['availableRange'],
+    },
     { label: 'listing.specs', controls: ['specifications'], errors: [] },
     { label: 'listing.images', controls: ['images'], errors: [] },
   ] as const;
@@ -160,6 +237,12 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
       salePrice: money(),
       dailyPrice: money(),
       weeklyPrice: money(),
+      monthlyPrice: money(),
+      rentRows: new FormArray<RentRow>([], { validators: uniqueUnits }),
+      lateFeePerDay: new FormControl<number | null>(null, [
+        Validators.min(0),
+        Validators.max(100000),
+      ]),
       deposit: new FormControl(0, {
         nonNullable: true,
         validators: [Validators.required, Validators.min(0)],
@@ -196,6 +279,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
       validators: [
         offerPricesValidator,
         weeklyPriceValidator(),
+        monthlyPriceValidator,
         availableRangeValidator,
         setupFeeValidator,
       ],
@@ -244,6 +328,14 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   }
 
   constructor() {
+    // صفوف الأسعار هي ما يراه المالك؛ تُنسخ إلى حقول المنتج الثلاثة للتحقق والحفظ.
+    this.rentRows.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.syncRentFields());
+    // البيع فقط: صفوف الإيجار مخفية فلا تمنع الحفظ.
+    this.form.controls.offerType.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.applyOfferMode());
     afterNextRender(() => {
       const ref = this.dialog.open(this.editor(), {
         panelClass: 'product-editor-theme',
@@ -251,15 +343,21 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
         height: 'min(660px, 90dvh)',
         maxWidth: '96vw',
         maxHeight: '90dvh',
-        ariaLabel: this.translate.instant(this.editing() ? 'listing.editProduct' : 'listing.addProduct'),
+        ariaLabel: this.translate.instant(
+          this.editing() ? 'listing.editProduct' : 'listing.addProduct',
+        ),
         direction: this.language.dir(),
         autoFocus: 'first-heading',
         disableClose: true,
         closeOnNavigation: false,
       });
       this.destroyRef.onDestroy(() => ref.close());
-      ref.keydownEvents()
-        .pipe(filter((event) => event.key === 'Escape' && !event.defaultPrevented), takeUntilDestroyed(this.destroyRef))
+      ref
+        .keydownEvents()
+        .pipe(
+          filter((event) => event.key === 'Escape' && !event.defaultPrevented),
+          takeUntilDestroyed(this.destroyRef),
+        )
         .subscribe((event) => {
           event.preventDefault();
           this.closeEditor();
@@ -281,14 +379,15 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
       confirmText: 'common.save',
       cancelText: 'common.cancel',
     };
-    return this.dialog.open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
-      data,
-      panelClass: 'product-editor-theme',
-      width: '420px',
-      autoFocus: 'dialog',
-    }).afterClosed().pipe(
-      switchMap((save) => save === true ? this.saveProduct() : of(save === false)),
-    );
+    return this.dialog
+      .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
+        data,
+        panelClass: 'product-editor-theme',
+        width: '420px',
+        autoFocus: 'dialog',
+      })
+      .afterClosed()
+      .pipe(switchMap((save) => (save === true ? this.saveProduct() : of(save === false))));
   }
 
   protected selectStage(index: number): void {
@@ -307,39 +406,52 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
     const id = this.id();
     if (!id) {
       this.addSpec();
+      this.addRentRow('daily');
       return;
     }
     this.loading.set(true);
-    this.productsApi.getById(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (p) => {
-        this.loading.set(false);
-        if (p.companyId !== this.auth.currentUser()?.id) {
+    this.productsApi
+      .getById(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (p) => {
+          this.loading.set(false);
+          if (p.companyId !== this.auth.currentUser()?.id) {
+            this.notFound.set(true);
+            return;
+          }
+          p.specifications.forEach(() => this.addSpec());
+          this.rentRows.clear({ emitEvent: false });
+          RENT_UNITS.forEach((u) => {
+            const price = p[RENT_UNIT_FIELD[u]];
+            if (price && price > 0) this.addRentRow(u, price);
+          });
+          if (!this.rentRows.length) this.addRentRow('daily');
+          this.soldQuantity.set(p.soldQuantity);
+          this.form.reset({
+            ...p,
+            salePrice: p.salePrice ?? null,
+            dailyPrice: p.dailyPrice ?? null,
+            weeklyPrice: p.weeklyPrice ?? null,
+            monthlyPrice: p.monthlyPrice ?? null,
+            lateFeePerDay: p.lateFeePerDay ?? null,
+            rentRows: this.rentRows.getRawValue(),
+            rentalTerms: p.rentalTerms ?? '',
+            deliveryCompanyIds: p.deliveryCompanyIds ?? [],
+            deliverySize: p.deliverySize ?? 'medium',
+            needsSetup: (p.setupFee ?? 0) > 0,
+            setupFee: p.setupFee ?? null,
+            keywords: p.keywords.join('، '),
+            availableFrom: p.availableFrom ?? '',
+            availableTo: p.availableTo ?? '',
+            specifications: p.specifications,
+          });
+        },
+        error: () => {
+          this.loading.set(false);
           this.notFound.set(true);
-          return;
-        }
-        p.specifications.forEach(() => this.addSpec());
-        this.soldQuantity.set(p.soldQuantity);
-        this.form.reset({
-          ...p,
-          salePrice: p.salePrice ?? null,
-          dailyPrice: p.dailyPrice ?? null,
-          weeklyPrice: p.weeklyPrice ?? null,
-          rentalTerms: p.rentalTerms ?? '',
-          deliveryCompanyIds: p.deliveryCompanyIds ?? [],
-          deliverySize: p.deliverySize ?? 'medium',
-          needsSetup: (p.setupFee ?? 0) > 0,
-          setupFee: p.setupFee ?? null,
-          keywords: p.keywords.join('، '),
-          availableFrom: p.availableFrom ?? '',
-          availableTo: p.availableTo ?? '',
-          specifications: p.specifications,
-        });
-      },
-      error: () => {
-        this.loading.set(false);
-        this.notFound.set(true);
-      },
-    });
+        },
+      });
   }
 
   hasUnsavedChanges(): boolean {
@@ -350,10 +462,75 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
     return this.form.controls.specifications;
   }
 
+  // ===== أسعار التأجير: صف لكل نوع (يومي/أسبوعي/شهري)، صف واحد على الأقل =====
+  protected readonly rentUnits = RENT_UNITS;
+
+  protected get rentRows() {
+    return this.form.controls.rentRows;
+  }
+
+  /** الأنواع غير المستخدمة بعد، لإضافة صف جديد. */
+  protected freeUnits(): RentUnit[] {
+    const used = new Set(this.rentRows.controls.map((r) => r.controls.unit.value));
+    return RENT_UNITS.filter((u) => !used.has(u));
+  }
+
+  /** هل النوع مستخدم في صف آخر؟ لتعطيله في قائمة هذا الصف. */
+  protected unitTaken(u: RentUnit, row: RentRow): boolean {
+    return this.rentRows.controls.some((r) => r !== row && r.controls.unit.value === u);
+  }
+
+  protected addRentRow(unit?: RentUnit, price: number | null = null): void {
+    const u = unit ?? this.freeUnits()[0];
+    if (!u) return;
+    this.rentRows.push(
+      new FormGroup({
+        unit: new FormControl<RentUnit>(u, { nonNullable: true }),
+        price: new FormControl<number | null>(price, [
+          Validators.required,
+          positivePriceValidator,
+          Validators.max(100000),
+        ]),
+      }),
+    );
+    this.applyOfferMode();
+  }
+
+  /** يعطّل صفوف الإيجار وغرامة التأخير في البيع فقط، ويعيد تفعيلها للإيجار. */
+  private applyOfferMode(): void {
+    const sale = this.form.controls.offerType.value === 'sale';
+    for (const c of [this.rentRows, this.form.controls.lateFeePerDay]) {
+      if (sale && c.enabled) c.disable({ emitEvent: false });
+      else if (!sale && c.disabled) c.enable({ emitEvent: false });
+    }
+    this.form.updateValueAndValidity({ emitEvent: false });
+  }
+
+  protected removeRentRow(i: number): void {
+    if (this.rentRows.length <= 1) return;
+    this.rentRows.removeAt(i);
+    this.form.markAsDirty();
+  }
+
+  private syncRentFields(): void {
+    const rows = this.rentRows.getRawValue();
+    for (const u of RENT_UNITS) {
+      const row = rows.find((r) => r.unit === u);
+      const price = row?.price;
+      this.form.controls[RENT_UNIT_FIELD[u]].setValue(
+        price === null || price === undefined || (price as unknown) === '' ? null : Number(price),
+      );
+    }
+  }
+
   /** سعر مقترح من مستشار التسعير بالذكاء الاصطناعي. */
   protected applySuggestedPrice(value: { mode: 'sale' | 'rent' | 'service'; price: number }): void {
     if (value.mode === 'sale') this.form.controls.salePrice.setValue(value.price);
-    if (value.mode === 'rent') this.form.controls.dailyPrice.setValue(value.price);
+    if (value.mode === 'rent') {
+      const row = this.rentRows.controls.find((r) => r.controls.unit.value === 'daily');
+      if (row) row.controls.price.setValue(value.price);
+      else this.addRentRow('daily', value.price);
+    }
     this.form.markAsDirty();
   }
 
@@ -394,9 +571,11 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   }
 
   protected submit(): void {
-    this.saveProduct().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((saved) => {
-      if (saved) void this.router.navigateByUrl(this.returnPath());
-    });
+    this.saveProduct()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((saved) => {
+        if (saved) void this.router.navigateByUrl(this.returnPath());
+      });
   }
 
   private saveProduct(): Observable<boolean> {
@@ -405,9 +584,10 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.toast.error('validation.fixErrors');
-      const index = this.stages.findIndex((stage) =>
-        stage.controls.some((name) => this.form.controls[name].invalid) ||
-        stage.errors.some((error) => this.form.hasError(error)),
+      const index = this.stages.findIndex(
+        (stage) =>
+          stage.controls.some((name) => this.form.controls[name].invalid) ||
+          stage.errors.some((error) => this.form.hasError(error)),
       );
       if (index >= 0) {
         this.selectStage(index);
@@ -449,6 +629,8 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
       salePrice: v.offerType !== 'rent' ? num(v.salePrice) : undefined,
       dailyPrice: v.offerType !== 'sale' ? num(v.dailyPrice) : undefined,
       weeklyPrice: v.offerType !== 'sale' ? num(v.weeklyPrice) : undefined,
+      monthlyPrice: v.offerType !== 'sale' ? num(v.monthlyPrice) : undefined,
+      lateFeePerDay: v.offerType !== 'sale' ? num(v.lateFeePerDay) : undefined,
       deposit: v.offerType !== 'sale' ? Number(v.deposit) : 0,
       deliveryCompanyIds: v.deliveryCompanyIds,
       deliverySize: v.deliverySize,

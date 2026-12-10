@@ -1,6 +1,7 @@
 import { Product } from '../models';
 import { calculateRentalCost, pricingSnapshotOf } from '../services/pricing.service';
 import { roundMoney } from './money.utils';
+import { canRent } from './rent-price.utils';
 
 /**
  * مقارنة العروض (الميزة 4): الأرقام والترتيب والأسباب كلها من الكود، والنموذج يفهم معيار
@@ -96,7 +97,7 @@ function costOf(p: Product, c: CompareCriteria): number | null {
   if (c.mode === 'buy') {
     return p.offerType !== 'rent' && p.salePrice ? roundMoney(p.salePrice * c.quantity) : null;
   }
-  if (p.offerType === 'sale' || !p.dailyPrice) return null;
+  if (!canRent(p)) return null;
   const end = new Date(Date.UTC(2000, 0, c.days)).toISOString().slice(0, 10);
   return calculateRentalCost(pricingSnapshotOf(p), '2000-01-01', end, c.quantity).rentalCost;
 }

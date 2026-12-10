@@ -166,7 +166,8 @@
     "loadMore": "Load more",
     "search": "Search",
     "empty": "Nothing here yet.",
-    "edit": "Edit"
+    "edit": "Edit",
+    "undo": "Undo"
   },
   "pagination": {
     "previous": "Previous",
@@ -216,7 +217,10 @@
     "suspendedTitle": "Your account is suspended",
     "suspendedBody": "Your account has been suspended and you can't use the platform right now. Contact the administration to learn why.",
     "refresh": "Refresh status",
-    "contact": "Contact administration"
+    "contact": "Contact administration",
+    "rejectedTitle": "Your account request was rejected",
+    "rejectedBody": "The admin team reviewed your request and did not approve it. Contact us if you'd like an explanation or a review.",
+    "rejectReason": "Reason:"
   },
   "home": {
     "title": "Everything your event needs, in one place",
@@ -377,7 +381,9 @@
     "passwordMismatch": "Passwords don't match.",
     "hoursRange": "Enter between 1 and 72 hours.",
     "fixErrors": "Fix the highlighted fields and try again.",
-    "percent": "Enter a percentage from 0 to 100."
+    "percent": "Enter a percentage from 0 to 100.",
+    "monthlyPrice": "The monthly price must be less than {{max}} (30 × daily).",
+    "monthlyMin": "The monthly price must be higher than the weekly price ({{min}})."
   },
   "camera": {
     "start": "Start camera",
@@ -409,8 +415,8 @@
     "description": "Description",
     "city": "City",
     "location": "Address",
-    "coveredAreas": "Areas served",
-    "coveredAreasHint": "Separate with commas, e.g. Amman, Zarqa",
+    "coveredAreas": "Governorates served",
+    "coveredAreasHint": "Choose one or more governorates",
     "website": "Website (optional)",
     "stepFace": "Face enrollment",
     "faceEnrollHint": "Enroll your face to log in with one look. You can skip and use email and password.",
@@ -454,7 +460,10 @@
     "businessesSubtitle": "Approve new accounts and follow companies and providers",
     "searchBusinesses": "Search companies, providers...",
     "allTypes": "All types",
-    "statBusinesses": "Total businesses"
+    "statBusinesses": "Total businesses",
+    "reject": "Reject",
+    "rejected": "Account rejected",
+    "rejectTitle": "Reject account"
   },
   "catalog": {
     "productsTitle": "Equipment",
@@ -509,7 +518,8 @@
     "perWeek": "/ week",
     "perHour": "/ hour",
     "perBooking": "/ booking",
-    "perPerson": "/ person"
+    "perPerson": "/ person",
+    "perMonth": "per month"
   },
   "condition": {
     "New": "New",
@@ -797,6 +807,10 @@
       "title": "Delivery job available",
       "body": "A new delivery job fits your vehicle. The first to accept gets it.",
       "body_pickup": "An equipment pickup job fits your vehicle. The first to accept gets it."
+    },
+    "AccountRejected": {
+      "title": "Your account request was rejected",
+      "body": "Open this notification to see the reason."
     }
   },
   "upload": {
@@ -808,7 +822,8 @@
     "notConfigured": "Photo upload is off (Cloudinary settings are missing).",
     "linkPlaceholder": "Or paste an https image link",
     "addLink": "Add link",
-    "invalidLink": "The link must start with https"
+    "invalidLink": "The link must start with https",
+    "removed": "Image removed"
   },
   "qr": {
     "scan": "Scan QR code",
@@ -1089,7 +1104,16 @@
     "noWorkingDays": "Choose at least one working day.",
     "saveBeforeClosing": "Save your changes before closing the editor?",
     "editSections": "Product editing sections",
-    "samplePhoto": "Illustrative photo"
+    "samplePhoto": "Illustrative photo",
+    "rentPrices": "Rental prices",
+    "priceType": "Price type",
+    "addPrice": "Add a price option",
+    "removePrice": "Remove price option",
+    "rentRequired": "Add at least one rental price (daily, weekly or monthly).",
+    "lateFee": "Late fee per day",
+    "lateFeeHint": "Per unit for each day the return is late. Enter 0 for no late fee.",
+    "lateFeeRequired": "Set the late fee per day (0 for no late fee).",
+    "perUnitDay": "per unit/day"
   },
   "inventory": {
     "title": "Inventory",
@@ -1790,7 +1814,7 @@
     }
   },
   "biz": {
-    "coveredAreas": "Areas served",
+    "coveredAreas": "Governorates served",
     "gallery": "Portfolio",
     "products": "Equipment",
     "services": "Services",
@@ -2322,5 +2346,57 @@
   },
   "adminRequests": {
     "search": "Search by request number, customer or business..."
+  },
+  "governorates": {
+    "amman": "Amman (Capital)",
+    "irbid": "Irbid",
+    "zarqa": "Zarqa",
+    "balqa": "Balqa",
+    "mafraq": "Mafraq",
+    "jerash": "Jerash",
+    "ajloun": "Ajloun",
+    "madaba": "Madaba",
+    "karak": "Karak",
+    "tafilah": "Tafilah",
+    "maan": "Ma'an",
+    "aqaba": "Aqaba"
+  },
+  "rentUnit": {
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "monthly": "Monthly (30 days)"
+  },
+  "priceSearch": {
+    "hint": "You can also search the web for this product's prices in Jordan.",
+    "noLocalData": "There isn't enough data on the platform for this product. Search the web for its prices in Jordan.",
+    "button": "Search prices in Jordan",
+    "searching": "Searching the web…",
+    "found": "Prices found on the web ({{n}})",
+    "suggested": "Suggested price (median)",
+    "disclaimer": "Prices come from general search results and may be for sale or different periods. Check the sources before applying.",
+    "notEnough": "Not enough prices in JOD were found (at least 3) to suggest a price. Check the sources below, if any.",
+    "errors": {
+      "notConfigured": "Web search isn't set up yet: add your Ollama key to server/.env.local, then start the search server.",
+      "unavailable": "The local search server isn't running. Start it with npm run price:server.",
+      "badKey": "The Ollama key is invalid. Check it in server/.env.local.",
+      "failed": "Couldn't search the web right now. Try again later."
+    }
+  },
+  "customerRecord": {
+    "title": {
+      "none": "New customer: no previous history on the platform",
+      "good": "This customer has a good record",
+      "caution": "Note: this customer's record has some issues",
+      "risk": "Warning: this customer's record shows risks"
+    },
+    "completed": "Completed requests: {{n}}",
+    "late": "Late returns: {{n}}",
+    "lateNow": "Items overdue with them right now: {{n}}",
+    "damaged": "Returns with moderate or severe damage: {{n}}",
+    "unpaid": "Unpaid amounts due: {{n}}",
+    "expired": "Approved requests they never paid: {{n}}",
+    "note": "Based on their history with all businesses on the platform. The decision is yours.",
+    "loading": "Checking the customer's record…",
+    "failed": "Couldn't load the customer's record right now."
   }
 }

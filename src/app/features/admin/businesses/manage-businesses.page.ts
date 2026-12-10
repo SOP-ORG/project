@@ -8,6 +8,7 @@ import { matchesText } from '../../../core/services/catalog.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { AccountAdminService } from '../../../core/services/account-admin.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { openApproveDialog } from '../../../shared/components/approve-dialog/approve-dialog.component';
 import { openConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
@@ -110,6 +111,29 @@ type RoleFilter = Role | 'All';
                   >
                     <mat-icon>check</mat-icon>{{ 'admin.approve' | translate }}
                   </button>
+                  <button
+                    type="button"
+                    class="kit-btn danger"
+                    [disabled]="busyId() === u.id"
+                    (click)="reject(u)"
+                  >
+                    <mat-icon>close</mat-icon>{{ 'admin.reject' | translate }}
+                  </button>
+                }
+                @case ('Rejected') {
+                  @if (u.rejectReason) {
+                    <p class="reject-reason">
+                      <strong>{{ 'account.rejectReason' | translate }}</strong> {{ u.rejectReason }}
+                    </p>
+                  }
+                  <button
+                    type="button"
+                    class="kit-btn"
+                    [disabled]="busyId() === u.id"
+                    (click)="approve(u)"
+                  >
+                    <mat-icon>check</mat-icon>{{ 'admin.approve' | translate }}
+                  </button>
                 }
                 @case ('Approved') {
                   <button
@@ -149,6 +173,14 @@ type RoleFilter = Role | 'All';
     .kit-card {
       grid-template-rows: auto 1fr auto auto;
     }
+    .reject-reason {
+      flex-basis: 100%;
+      margin: 0;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--danger-soft);
+      font-size: 0.85rem;
+    }
     .top {
       display: flex;
       align-items: center;
@@ -168,7 +200,7 @@ export class ManageBusinessesPage {
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
 
-  protected readonly filters: Filter[] = ['Pending', 'Approved', 'Suspended', 'All'];
+  protected readonly filters: Filter[] = ['Pending', 'Approved', 'Rejected', 'Suspended', 'All'];
   protected readonly filter = signal<Filter>('Pending');
   protected readonly users = signal<User[]>([]);
   protected readonly loaded = signal(false);
@@ -277,6 +309,15 @@ export class ManageBusinessesPage {
 
   protected approve(u: User): void {
     this.run(u, this.accounts.approve(u), 'admin.approved');
+  }
+
+  protected reject(u: User): void {
+    openApproveDialog(this.dialog, { mode: 'reject', rejectTitle: 'admin.rejectTitle' }).subscribe(
+      (res) => {
+        if (res?.mode === 'reject')
+          this.run(u, this.accounts.reject(u, res.reason), 'admin.rejected');
+      },
+    );
   }
 
   protected suspend(u: User): void {

@@ -3,10 +3,11 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/d
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Rental } from '../../../core/models';
+import { Rental, RentalPricingSnapshot } from '../../../core/models';
 import { LocalDatePipe } from '../../pipes/local-date.pipe';
 import { MoneyPipe } from '../../pipes/money.pipe';
 import { SignaturePadComponent } from '../signature-pad/signature-pad.component';
+import { dailyRateOf } from '../../../core/services/pricing.service';
 
 /**
  * عقد التأجير: الشروط وتفاصيل التكلفة والتوقيعان. [ملحق §7.1]
@@ -38,7 +39,7 @@ import { SignaturePadComponent } from '../signature-pad/signature-pad.component'
         <dt>{{ 'contract.earlyFee' | translate }}</dt>
         <dd>{{ r.pricing.earlyReturnFeePercent }}%</dd>
         <dt>{{ 'contract.lateFee' | translate }}</dt>
-        <dd>{{ r.pricing.dailyPrice | money }} / {{ 'contract.perUnitDay' | translate }}</dd>
+        <dd>{{ lateFeeOf(r.pricing) | money }} / {{ 'contract.perUnitDay' | translate }}</dd>
       }
     </dl>
     <p class="clauses">{{ r.contract?.terms || ('contract.defaultTerms' | translate) }}</p>
@@ -108,6 +109,10 @@ import { SignaturePadComponent } from '../signature-pad/signature-pad.component'
   `,
 })
 export class ContractComponent {
+  /** غرامة يوم التأخير للوحدة من نسخة الأسعار الثابتة. */
+  protected lateFeeOf(p: RentalPricingSnapshot): number {
+    return p.lateFeePerDay ?? dailyRateOf(p);
+  }
   readonly rental = input.required<Rental>();
   readonly title = input('');
   readonly canSign = input(false);

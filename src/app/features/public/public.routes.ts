@@ -49,6 +49,12 @@ export const PUBLIC_ROUTES: Routes = [
     data: { kind: 'suspended' },
     loadComponent: accountStatus,
   },
+  {
+    path: 'account/rejected',
+    canActivate: [authGuard],
+    data: { kind: 'rejected' },
+    loadComponent: accountStatus,
+  },
 
   // ===== السوق =====
   { path: 'products', loadComponent: productList },

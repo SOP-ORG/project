@@ -14,7 +14,13 @@ import { ImageFallbackDirective } from '../../directives/image-fallback.directiv
  */
 @Component({
   selector: 'app-image-uploader',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, TranslatePipe, ImageFallbackDirective],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    TranslatePipe,
+    ImageFallbackDirective,
+  ],
   template: `
     <div class="grid">
       @for (url of images(); track url; let i = $index) {
@@ -25,9 +31,10 @@ import { ImageFallbackDirective } from '../../directives/image-fallback.directiv
             type="button"
             class="remove"
             [attr.aria-label]="'upload.remove' | translate"
+            [title]="'upload.remove' | translate"
             (click)="remove(i)"
           >
-            <mat-icon>close</mat-icon>
+            <mat-icon>delete</mat-icon>
           </button>
         </figure>
       }
@@ -88,9 +95,21 @@ import { ImageFallbackDirective } from '../../directives/image-fallback.directiv
     }
     .remove {
       position: absolute;
-      inset-block-start: 0;
-      inset-inline-end: 0;
-      background: color-mix(in srgb, var(--bg) 80%, transparent);
+      inset-block-start: 4px;
+      inset-inline-end: 4px;
+      --mat-icon-button-state-layer-size: 32px;
+      width: 32px;
+      height: 32px;
+      padding: 4px;
+      border-radius: 50%;
+      background: var(--surface);
+      color: var(--danger);
+      box-shadow: 0 1px 4px color-mix(in srgb, var(--text) 25%, transparent);
+    }
+    .remove mat-icon {
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
     }
     .link {
       display: flex;
@@ -163,7 +182,15 @@ export class ImageUploaderComponent {
     el.value = '';
   }
 
+  /** يزيل الصورة من النموذج فقط (لا يحذفها من Cloudinary)، مع إمكانية التراجع. */
   protected remove(index: number): void {
+    const url = this.images()[index];
+    if (url === undefined) return;
     this.images.update((list) => list.filter((_, i) => i !== index));
+    this.toast.undoable('upload.removed', () =>
+      this.images.update((list) =>
+        list.includes(url) ? list : [...list.slice(0, index), url, ...list.slice(index)],
+      ),
+    );
   }
 }

@@ -8,7 +8,7 @@
 // ===== أنواع مشتركة =====
 export type Role =
   'Customer' | 'Company' | 'ServiceProvider' | 'DeliveryCompany' | 'DeliveryWorker' | 'Admin';
-export type AccountStatus = 'Pending' | 'Approved' | 'Suspended';
+export type AccountStatus = 'Pending' | 'Approved' | 'Suspended' | 'Rejected';
 
 export type RequestStatus =
   | 'Pending'
@@ -64,6 +64,7 @@ export interface User {
   avatarUrl?: string;
   role: Role;
   status: AccountStatus;
+  rejectReason?: string; // سبب رفض الأدمن لحساب الشركة أو المزوّد أو شركة التوصيل
   faceToken?: string; // من Face++
   addresses: Address[];
   wishlist: WishlistItem[];
@@ -122,6 +123,10 @@ export interface Product {
   salePrice?: number;
   dailyPrice?: number;
   weeklyPrice?: number;
+  /** سعر 30 يوماً. للتأجير يكفي سعر واحد على الأقل من اليومي أو الأسبوعي أو الشهري. */
+  monthlyPrice?: number;
+  /** غرامة كل يوم تأخير للوحدة. غيابها = السعر اليومي (أو ما يعادله). */
+  lateFeePerDay?: number;
   deposit: number;
   /** شركات التوصيل المسموحة لهذا المنتج (واحدة على الأقل). التوصيل الذاتي غير مسموح. */
   deliveryCompanyIds: string[];
@@ -222,8 +227,12 @@ export interface Order extends RequestLinks {
 // ===== 6. rentals =====
 /** نسخة ثابتة من أسعار المنتج وقت الطلب. [ملحق §4.1] */
 export interface RentalPricingSnapshot {
+  /** 0 = لا يؤجَّر باليوم (تُقرَّب المدة لأصغر وحدة متاحة). */
   dailyPrice: number;
+  /** 0 = لا يوجد سعر أسبوعي. */
   weeklyPrice: number;
+  monthlyPrice?: number;
+  lateFeePerDay?: number;
   deposit: number; // للوحدة
   earlyReturnFeePercent: number;
 }
@@ -451,6 +460,7 @@ export type NotificationType =
   | 'Completed'
   | 'RefundIssued'
   | 'AccountSuspended'
+  | 'AccountRejected'
   | 'NewBusinessPending'
   | 'QuoteAccepted'
   | 'QuoteRejected'

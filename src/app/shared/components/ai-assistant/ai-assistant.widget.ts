@@ -38,6 +38,7 @@ import {
 } from '../../../core/utils/ai-support.utils';
 import { silentContext } from '../../../core/http/http-context';
 import { MoneyPipe } from '../../pipes/money.pipe';
+import { rentDisplay } from '../../../core/utils/rent-price.utils';
 
 interface ChatLine {
   from: 'user' | 'assistant';
@@ -103,8 +104,8 @@ interface ChatLine {
                             @if (p.salePrice) {
                               {{ p.salePrice | money }}
                             }
-                            @if (p.dailyPrice) {
-                              · {{ p.dailyPrice | money }} {{ 'price.perDay' | translate }}
+                            @if (rentOf(p); as rp) {
+                              · {{ rp.amount | money }} {{ rp.unit | translate }}
                             }
                           </span>
                         </span>
@@ -334,6 +335,7 @@ interface ChatLine {
   `,
 })
 export class AiAssistantWidget {
+  protected readonly rentOf = rentDisplay;
   private readonly auth = inject(AuthService);
   private readonly features = inject(AiFeaturesService);
   private readonly catalogService = inject(CatalogService);

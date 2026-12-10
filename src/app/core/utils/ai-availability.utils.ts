@@ -2,6 +2,7 @@ import { Category, Order, Product, Rental } from '../models';
 import { availableForPeriod, availableForSale } from '../services/availability.service';
 import { addDays, daysInclusive, todayLocal } from './date.utils';
 import { inferCategoryIds, rankProducts } from './ai-shopping.utils';
+import { rentDailyRate } from './rent-price.utils';
 
 /**
  * مساعد التوفّر (الميزة 8): النموذج يفهم الطلب فقط (ماذا، كم، متى، شراء أم إيجار).
@@ -113,7 +114,7 @@ export interface AvailabilityPlan {
 }
 
 function priceOf(p: Product, mode: AvailMode): number {
-  return (mode === 'rent' ? p.dailyPrice : p.salePrice) ?? Number.POSITIVE_INFINITY;
+  return (mode === 'rent' ? rentDailyRate(p) : p.salePrice) ?? Number.POSITIVE_INFINITY;
 }
 
 function availableOf(

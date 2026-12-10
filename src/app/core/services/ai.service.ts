@@ -1,8 +1,9 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { catchError, defer, finalize, map, Observable, throwError } from 'rxjs';
+import { catchError, defer, finalize, map, Observable, of, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { silentContext } from '../http/http-context';
+import { LanguageService } from './language.service';
 
 /** أسباب فشل الذكاء الاصطناعي، تُعرض بمفاتيح ai.errors.<code>. */
 export type AiErrorCode = 'unavailable' | 'badResponse' | 'failed';
@@ -39,6 +40,46 @@ export function toAiError(err: unknown): AiError {
     return new AiError('unavailable');
   }
   return new AiError('failed');
+}
+
+/** حروف لغات لا يستخدمها الموقع (سيريلية، صينية/يابانية، كورية، تايلندية، يونانية…). */
+const FOREIGN_SCRIPT =
+  /[\u0370-\u03FF\u0400-\u052F\u0590-\u05FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+
+/** هل في أي نص داخل الرد حروف من لغة غير العربية والإنجليزية؟ */
+export function hasForeignScript(value: unknown, depth = 0): boolean {
+  if (depth > 32) return false;
+  if (typeof value === 'string') return FOREIGN_SCRIPT.test(value);
+  if (Array.isArray(value)) return value.some((v) => hasForeignScript(v, depth + 1));
+  if (value && typeof value === 'object')
+    return Object.values(value).some((v) => hasForeignScript(v, depth + 1));
+  return false;
+}
+
+/**
+ * لغة الرد: لغة ما كتبه المستخدم بنفسه إن كان نصاً حراً (عربي أو لاتيني)،
+ * وإلا لغة الموقع. البيانات المرسلة كـ JSON لا تحدد اللغة.
+ */
+export function replyLanguage(userText: string, siteLang: 'ar' | 'en'): 'ar' | 'en' {
+  const t = userText.trim();
+  if (!t || t.startsWith('{') || t.startsWith('[')) return siteLang;
+  const arabic = (t.match(/[\u0600-\u06FF]/g) ?? []).length;
+  const latin = (t.match(/[A-Za-z]/g) ?? []).length;
+  if (arabic === 0 && latin === 0) return siteLang;
+  return arabic >= latin ? 'ar' : 'en';
+}
+
+/** قاعدة اللغة التي تُضاف لكل Prompt، وتتقدم على أي تعليمة لغة أخرى فيه. */
+export function languageRule(lang: 'ar' | 'en', strict = false): string {
+  const name = lang === 'ar' ? 'Arabic' : 'English';
+  return [
+    `LANGUAGE RULE (overrides any other language instruction): write every human-readable text value in ${name}.`,
+    'Never use Russian, Chinese or any other language or script.',
+    'Keep enum values, IDs and numbers exactly as given; when a field explicitly asks for words in both Arabic and English, keep both.',
+    ...(strict
+      ? [`Your previous answer used another language. Rewrite all text in ${name} only.`]
+      : []),
+  ].join(' ');
 }
 
 interface OllamaChatResponse {
@@ -94,10 +135,31 @@ export function matchesAiSchema(value: unknown, schema: object, depth = 0): bool
 @Injectable({ providedIn: 'root' })
 export class AiService {
   private readonly http = inject(HttpClient);
+  private readonly language = inject(LanguageService);
   private readonly pending = signal(0);
   readonly busy = computed(() => this.pending() > 0);
 
+  /**
+   * يرسل الطلب بقاعدة لغة واحدة لكل الأدوات: لغة نص المستخدم، وإلا لغة الموقع.
+   * إن ظهرت في الرد لغة أخرى (مثل الروسية) يعيد الطلب مرة واحدة بتشديد، ثم يرفض الرد.
+   */
   ask<T>(system: string, user: string, schema: object, images?: string[]): Observable<T> {
+    const lang = replyLanguage(user, this.language.lang() === 'ar' ? 'ar' : 'en');
+    return this.send<T>(`${system}\n${languageRule(lang)}`, user, schema, images).pipe(
+      switchMap((value) =>
+        hasForeignScript(value)
+          ? this.send<T>(`${system}\n${languageRule(lang, true)}`, user, schema, images).pipe(
+              map((retry) => {
+                if (hasForeignScript(retry)) throw new AiError('badResponse');
+                return retry;
+              }),
+            )
+          : of(value),
+      ),
+    );
+  }
+
+  private send<T>(system: string, user: string, schema: object, images?: string[]): Observable<T> {
     const { url, textModel, visionModel } = environment.ollama;
     return defer(() => {
       this.pending.update((n) => n + 1);

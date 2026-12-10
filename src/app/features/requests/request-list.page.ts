@@ -94,7 +94,9 @@ export class RequestListPage implements OnInit {
   readonly kind = input<RequestKind>('order');
   readonly perspective = input<Perspective>('customer');
 
-  protected readonly isCompanyOwner = computed(() => this.isOwner() && this.auth.currentUser()?.role === 'Company');
+  protected readonly isCompanyOwner = computed(
+    () => this.isOwner() && this.auth.currentUser()?.role === 'Company',
+  );
   protected readonly previewRentals = companyPreviewRentals();
   protected readonly showPreview = signal(true);
   protected readonly rows = signal<Row[]>([]);
@@ -342,12 +344,14 @@ export class RequestListPage implements OnInit {
   // ===== الإجراءات =====
 
   protected approve(row: Row): void {
-    openApproveDialog(this.dialog, { mode: 'approve', defaultHours: row.defaultHours }).subscribe(
-      (res) => {
-        if (res?.mode === 'approve')
-          this.run(row, this.flow.approve(this.kind(), row.r.id, res.hours), 'requests.approved');
-      },
-    );
+    openApproveDialog(this.dialog, {
+      mode: 'approve',
+      defaultHours: row.defaultHours,
+      customerId: row.r.customerId,
+    }).subscribe((res) => {
+      if (res?.mode === 'approve')
+        this.run(row, this.flow.approve(this.kind(), row.r.id, res.hours), 'requests.approved');
+    });
   }
 
   protected reject(row: Row): void {
@@ -413,10 +417,12 @@ export class RequestListPage implements OnInit {
       return of(
         list.map((r) => ({
           r,
-          title: (r as Order).items.map((item) => {
-            const name = this.isCompanyOwner() ? productDisplayName(item.name) : item.name;
-            return `${name} × ${item.quantity}`;
-          }).join(this.isCompanyOwner() ? ', ' : '، '),
+          title: (r as Order).items
+            .map((item) => {
+              const name = this.isCompanyOwner() ? productDisplayName(item.name) : item.name;
+              return `${name} × ${item.quantity}`;
+            })
+            .join(this.isCompanyOwner() ? ', ' : '، '),
           defaultHours: 24,
         })),
       );
@@ -451,7 +457,12 @@ export class RequestListPage implements OnInit {
           const f = byId.get(
             kind === 'rental' ? (r as Rental).productId : (r as Booking).serviceId,
           );
-          return { r, title: (this.isCompanyOwner() && f ? productDisplayName(f.name) : f?.name) ?? '—', defaultHours: f?.hours ?? 24, qrCode: f?.qr };
+          return {
+            r,
+            title: (this.isCompanyOwner() && f ? productDisplayName(f.name) : f?.name) ?? '—',
+            defaultHours: f?.hours ?? 24,
+            qrCode: f?.qr,
+          };
         });
       }),
     );

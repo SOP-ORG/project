@@ -2,6 +2,7 @@ import { EventPlan, Product } from '../models';
 import { calculateRentalCost, pricingSnapshotOf } from '../services/pricing.service';
 import { addDays, daysInclusive, todayLocal } from './date.utils';
 import { roundMoney, sumMoney } from './money.utils';
+import { canRent as canRentProduct } from './rent-price.utils';
 
 // ===== (3) شراء أم تأجير؟ =====
 
@@ -37,7 +38,7 @@ export function rentOrBuy(p: Product, input: RentOrBuyInput): RentOrBuyResult {
   const totalUses = Math.max(1, Math.round(input.usesPerYear * input.years));
   const days = Math.max(1, Math.round(input.daysPerUse));
   const canBuy = p.offerType !== 'rent' && !!p.salePrice;
-  const canRent = p.offerType !== 'sale' && !!p.dailyPrice;
+  const canRent = canRentProduct(p);
   const buyTotal = canBuy ? roundMoney(p.salePrice! * quantity) : 0;
   const start = '2030-01-01';
   const rentPerUse = canRent

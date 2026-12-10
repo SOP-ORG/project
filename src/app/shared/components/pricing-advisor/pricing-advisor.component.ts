@@ -16,7 +16,12 @@ import {
   PricingObservation,
 } from '../../../core/utils/ai-pricing.utils';
 import { addDays, daysInclusive, localDayOf, todayLocal } from '../../../core/utils/date.utils';
-import { calculateRentalCost } from '../../../core/services/pricing.service';
+import { calculateRentalCost, dailyRateOf } from '../../../core/services/pricing.service';
+import {
+  PriceSearchError,
+  PriceSearchService,
+  WebPriceReport,
+} from '../../../core/services/price-search.service';
 import { holdsCapacity } from '../../../core/utils/status.utils';
 import { MoneyPipe } from '../../pipes/money.pipe';
 import { AiOwnerService } from '../../../core/services/ai-owner.service';
@@ -72,6 +77,68 @@ import { effectiveRentalEnd } from '../../../core/services/availability.service'
     </div>
     @if (error()) {
       <p class="error" role="alert">{{ error()! | translate }}</p>
+    }
+    @if (kind() === 'product') {
+      <div class="web">
+        <p class="small">
+          {{
+            (error() === 'ai.pricing.noData' ? 'priceSearch.noLocalData' : 'priceSearch.hint')
+              | translate
+          }}
+        </p>
+        <div class="actions">
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="searchWeb()"
+            [disabled]="webBusy() || name().trim().length < 2"
+          >
+            {{ 'priceSearch.button' | translate }}
+          </button>
+          @if (webBusy()) {
+            <span role="status">{{ 'priceSearch.searching' | translate }}</span>
+          }
+        </div>
+        @if (webError()) {
+          <p class="error" role="alert">{{ 'priceSearch.errors.' + webError() | translate }}</p>
+        }
+        @if (web(); as w) {
+          @if (w.summary; as s) {
+            <dl>
+              <dt>{{ 'priceSearch.found' | translate: { n: s.count } }}</dt>
+              <dd>{{ s.low | money }} — {{ s.high | money }}</dd>
+              <dt>{{ 'priceSearch.suggested' | translate }}</dt>
+              <dd>
+                <strong>{{ s.median | money }}</strong>
+              </dd>
+            </dl>
+            <p class="small">{{ 'priceSearch.disclaimer' | translate }}</p>
+            <div class="actions">
+              <button
+                mat-flat-button
+                type="button"
+                (click)="apply.emit({ mode: webMode, price: s.median })"
+              >
+                {{ 'ai.pricing.apply' | translate }}
+              </button>
+            </div>
+          } @else {
+            <p class="small">{{ 'priceSearch.notEnough' | translate }}</p>
+          }
+          @if (w.sources.length) {
+            <ul class="sources">
+              @for (src of w.sources; track src.url) {
+                <li>
+                  <a [href]="src.url" target="_blank" rel="noopener noreferrer nofollow">{{
+                    src.title
+                  }}</a>
+                  · {{ src.prices.join('، ') }} JOD
+                </li>
+              }
+            </ul>
+          }
+        }
+      </div>
     }
     @if (result(); as r) {
       <dl>
@@ -169,6 +236,19 @@ import { effectiveRentalEnd } from '../../../core/services/availability.service'
     .error {
       color: var(--danger);
     }
+    .web {
+      margin-block-start: var(--space-3);
+      padding-block-start: var(--space-3);
+      border-block-start: 1px solid var(--border);
+    }
+    .sources {
+      margin: var(--space-2) 0 0;
+      padding-inline-start: var(--space-4);
+      font-size: var(--fs-sm);
+    }
+    .sources a {
+      overflow-wrap: anywhere;
+    }
   `,
 })
 export class PricingAdvisorComponent {
@@ -178,6 +258,35 @@ export class PricingAdvisorComponent {
   private readonly rentals = inject(RentalsApiService);
   private readonly bookings = inject(BookingsApiService);
   private readonly ai = inject(AiOwnerService);
+  private readonly priceSearch = inject(PriceSearchService);
+  /** اسم المنتج للبحث عن أسعاره في الويب. */
+  readonly name = input('');
+  protected readonly webBusy = signal(false);
+  protected readonly web = signal<WebPriceReport | null>(null);
+  protected readonly webError = signal<PriceSearchError | null>(null);
+  protected webMode: 'sale' | 'rent' = 'rent';
+  private webRun?: Subscription;
+
+  /** يبحث عن أسعار المنتج في الأردن عبر الويب. الاقتراح هو الوسيط ويطبَّق بضغط المالك فقط. */
+  protected searchWeb(): void {
+    const name = this.name().trim();
+    if (name.length < 2 || this.webBusy()) return;
+    this.webMode = this.mode;
+    this.web.set(null);
+    this.webError.set(null);
+    this.webBusy.set(true);
+    this.webRun?.unsubscribe();
+    this.webRun = this.priceSearch.search(name, this.webMode).subscribe({
+      next: (report) => {
+        this.web.set(report);
+        this.webBusy.set(false);
+      },
+      error: (code: PriceSearchError) => {
+        this.webError.set(code);
+        this.webBusy.set(false);
+      },
+    });
+  }
   readonly kind = input<'product' | 'service'>('product');
   readonly itemId = input<string>();
   readonly categoryId = input('');
@@ -220,7 +329,10 @@ export class PricingAdvisorComponent {
   private running?: Subscription;
   private context = '';
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      this.running?.unsubscribe();
+      this.webRun?.unsubscribe();
+    });
   }
   private key(): string {
     return [
@@ -316,7 +428,7 @@ export class PricingAdvisorComponent {
                   p.categoryId === this.categoryId() &&
                   (this.mode === 'sale' ? p.offerType !== 'rent' : p.offerType !== 'sale'),
               )
-              .map((p) => (this.mode === 'sale' ? p.salePrice : p.dailyPrice) ?? 0)
+              .map((p) => (this.mode === 'sale' ? (p.salePrice ?? 0) : dailyRateOf(p)))
           : c
               .services!.items.filter(
                 (s) =>

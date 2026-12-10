@@ -46,7 +46,7 @@
       <h2>{{ 'biz.coveredAreas' | translate }}</h2>
       <div class="chips">
         @for (a of u.business!.coveredAreas; track a) {
-          <span class="chip">{{ a }}</span>
+          <span class="chip">{{ areaLabel(a) | translate }}</span>
         }
       </div>
     }

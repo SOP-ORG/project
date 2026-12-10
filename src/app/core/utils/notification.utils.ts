@@ -25,6 +25,7 @@ export const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   ChangeApplied: 'event_available',
   AccountApproved: 'verified_user',
   AccountSuspended: 'block',
+  AccountRejected: 'cancel',
   NewBusinessPending: 'store',
   EventReminder: 'event',
   DeliveryRequested: 'local_shipping',

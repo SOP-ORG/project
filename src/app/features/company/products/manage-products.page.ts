@@ -16,6 +16,7 @@ import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog
 import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { sampleProductImage, productDisplayName } from './sample-product-display';
+import { rentRates } from '../../../core/utils/rent-price.utils';
 
 /** منتجات الشركة: بحث، إضافة، تعديل، ملصق QR، حذف. [الدليل: ManageProductsPage] */
 @Component({
@@ -94,8 +95,8 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
                     @if (p.offerType !== 'rent' && p.salePrice) {
                       <span>{{ 'listing.sale' | translate }} {{ p.salePrice | money }}</span>
                     }
-                    @if (p.offerType !== 'sale' && p.dailyPrice) {
-                      <span>{{ 'listing.daily' | translate }} {{ p.dailyPrice | money }}</span>
+                    @for (r of ratesOf(p); track r.unit) {
+                      <span>{{ r.amount | money }} {{ r.label | translate }}</span>
                     }
                   </p>
                   <p class="muted">
@@ -355,6 +356,7 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
   `,
 })
 export class ManageProductsPage implements OnInit {
+  protected readonly ratesOf = rentRates;
   private readonly auth = inject(AuthService);
   private readonly listings = inject(ListingService);
   private readonly dialog = inject(MatDialog);

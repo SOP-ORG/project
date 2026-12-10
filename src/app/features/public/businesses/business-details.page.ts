@@ -14,6 +14,8 @@ import {
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 import { priceUnitKey } from '../catalog/service-list.page';
+import { areaLabel } from '../../../core/utils/governorates';
+import { rentDisplay } from '../../../core/utils/rent-price.utils';
 
 /** مسار تفاصيل الخدمة حسب نوعها. */
 function serviceLink(s: ServiceItem): unknown[] {
@@ -39,6 +41,7 @@ function serviceLink(s: ServiceItem): unknown[] {
   styleUrls: ['../detail-page.scss', './business-details.page.scss'],
 })
 export class BusinessDetailsPage implements OnInit {
+  protected readonly areaLabel = areaLabel;
   private readonly usersApi = inject(UsersApiService);
   private readonly productsApi = inject(ProductsApiService);
   private readonly servicesApi = inject(ServicesApiService);
@@ -81,9 +84,8 @@ export class BusinessDetailsPage implements OnInit {
   protected productPrices(p: Product): ItemCardPrice[] {
     const prices: ItemCardPrice[] = [];
     if (p.offerType !== 'rent' && p.salePrice) prices.push({ amount: p.salePrice });
-    if (p.offerType !== 'sale' && p.dailyPrice) {
-      prices.push({ amount: p.dailyPrice, unit: 'price.perDay' });
-    }
+    const rent = rentDisplay(p);
+    if (rent) prices.push(rent);
     return prices;
   }
 

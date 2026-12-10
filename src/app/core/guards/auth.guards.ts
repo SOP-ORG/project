@@ -47,6 +47,7 @@ export const statusGuard: CanActivateFn = () => {
     map((user) => {
       if (user?.status === 'Pending') return router.createUrlTree(['/account/pending']);
       if (user?.status === 'Suspended') return router.createUrlTree(['/account/suspended']);
+      if (user?.status === 'Rejected') return router.createUrlTree(['/account/rejected']);
       return true;
     }),
   );

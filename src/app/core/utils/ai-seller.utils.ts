@@ -1,6 +1,7 @@
 import { Category, Product } from '../models';
 import { inferCategoryIds } from './ai-shopping.utils';
 import { roundMoney } from './money.utils';
+import { dailyRateOf } from '../services/pricing.service';
 
 /** مسودة مساعد البائع بعد التنظيف. */
 export interface SellerDraft {
@@ -91,13 +92,16 @@ function range(values: number[]): PriceHint['sale'] {
  * الكود يحسب الأسعار، لا النموذج. [الدليل: القاعدة الذهبية] لا يحسب المنتج نفسه عند التعديل.
  */
 export function priceHint(
-  products: Pick<Product, 'id' | 'categoryId' | 'salePrice' | 'dailyPrice'>[],
+  products: Pick<
+    Product,
+    'id' | 'categoryId' | 'salePrice' | 'dailyPrice' | 'weeklyPrice' | 'monthlyPrice'
+  >[],
   categoryId: string,
   excludeId?: string,
 ): PriceHint | null {
   const same = products.filter((p) => p.categoryId === categoryId && p.id !== excludeId);
   if (!same.length) return null;
   const sale = range(same.map((p) => p.salePrice ?? 0));
-  const daily = range(same.map((p) => p.dailyPrice ?? 0));
+  const daily = range(same.map((p) => dailyRateOf(p)));
   return sale || daily ? { basedOn: same.length, sale, daily } : null;
 }

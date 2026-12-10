@@ -46,8 +46,9 @@ export class AccountAdminService {
   }
 
   approve(user: User): Observable<User> {
+    // rejectReason: undefined يحذف سبب رفض سابق (التحديث يرسل السجل كاملاً).
     return this.usersApi
-      .patch(user.id, { status: 'Approved' })
+      .patch(user.id, { status: 'Approved', rejectReason: undefined })
       .pipe(
         switchMap((u) => this.notifications.send(u.id, 'AccountApproved', '/').pipe(map(() => u))),
       );
@@ -60,6 +61,19 @@ export class AccountAdminService {
         this.notifications.send(u.id, 'AccountSuspended', '/account/suspended').pipe(map(() => u)),
       ),
     );
+  }
+
+  /** رفض حساب ينتظر الاعتماد، مع السبب. يُرفض فقط إن بقي Pending عند الحفظ. */
+  reject(user: User, reason: string): Observable<User> {
+    return this.usersApi
+      .patch(user.id, { status: 'Rejected', rejectReason: reason.trim() }, (current) => {
+        if (current.status !== 'Pending') throw new FlowError('INVALID_TRANSITION');
+      })
+      .pipe(
+        switchMap((u) =>
+          this.notifications.send(u.id, 'AccountRejected', '/account/rejected').pipe(map(() => u)),
+        ),
+      );
   }
 
   reactivate(user: User): Observable<User> {

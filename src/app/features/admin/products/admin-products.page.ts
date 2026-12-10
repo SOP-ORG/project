@@ -23,6 +23,7 @@ import {
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { rentDisplay } from '../../../core/utils/rent-price.utils';
 
 type StockFilter = 'all' | 'in' | 'low' | 'out';
 type OfferFilter = 'all' | Product['offerType'];
@@ -128,9 +129,10 @@ const stockOf = (p: Product) => p.totalQuantity - p.soldQuantity;
               <span class="kit-pill">{{ 'offer.' + p.offerType | translate }}</span>
             </span>
             <span class="kit-cell price" role="cell">
-              {{ (p.offerType === 'rent' ? p.dailyPrice : (p.salePrice ?? p.dailyPrice)) | money }}
-              @if (p.offerType === 'rent') {
-                <small>{{ 'price.perDay' | translate }}</small>
+              @if (p.offerType !== 'rent' && p.salePrice) {
+                {{ p.salePrice | money }}
+              } @else if (rentOf(p); as rp) {
+                {{ rp.amount | money }} <small>{{ rp.unit | translate }}</small>
               }
             </span>
             <span class="kit-cell" role="cell">
@@ -213,6 +215,7 @@ const stockOf = (p: Product) => p.totalQuantity - p.soldQuantity;
   `,
 })
 export class AdminProductsPage implements OnInit {
+  protected readonly rentOf = rentDisplay;
   private readonly productsApi = inject(ProductsApiService);
   private readonly usersApi = inject(UsersApiService);
   private readonly categoriesApi = inject(CategoriesApiService);

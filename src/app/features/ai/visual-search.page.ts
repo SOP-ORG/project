@@ -15,6 +15,7 @@ import {
   ItemCardPrice,
 } from '../../shared/components/item-card/item-card.component';
 import { loadAndDownscale } from './image-load';
+import { rentDisplay } from '../../core/utils/rent-price.utils';
 
 /**
  * البحث بالصورة (الميزة 11): نموذج الرؤية يصف الصورة ويعطي كلمات بحث وتصنيفاً،
@@ -171,9 +172,8 @@ export class VisualSearchPage {
   protected prices(p: Product): ItemCardPrice[] {
     const prices: ItemCardPrice[] = [];
     if (p.offerType !== 'rent' && p.salePrice) prices.push({ amount: p.salePrice });
-    if (p.offerType !== 'sale' && p.dailyPrice) {
-      prices.push({ amount: p.dailyPrice, unit: 'price.perDay' });
-    }
+    const rent = rentDisplay(p);
+    if (rent) prices.push(rent);
     return prices;
   }
 

@@ -4,11 +4,18 @@
     "secure": false,
     "changeOrigin": true
   },
+  "/api/price-search": {
+    "target": "http://127.0.0.1:3002",
+    "secure": false,
+    "changeOrigin": false
+  },
   "/facepp": {
     "target": "https://api-us.faceplusplus.com",
     "secure": true,
     "changeOrigin": true,
-    "pathRewrite": { "^/facepp": "" },
+    "pathRewrite": {
+      "^/facepp": ""
+    },
     "logLevel": "warn"
   }
 }

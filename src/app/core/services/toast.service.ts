@@ -24,6 +24,20 @@ export class ToastService {
     this.show('info', key, params);
   }
 
+  /** رسالة بزر «تراجع» يستدعي onUndo إن ضُغط قبل اختفائها. */
+  undoable(key: string, onUndo: () => void): void {
+    this.snackBar
+      .open(this.translate.instant(key), this.translate.instant('common.undo'), {
+        duration: 6000,
+        direction: this.language.dir(),
+        panelClass: 'toast-info',
+        horizontalPosition: 'center',
+        verticalPosition: 'bottom',
+      })
+      .onAction()
+      .subscribe(onUndo);
+  }
+
   private show(kind: ToastKind, key: string, params?: Record<string, unknown>, duration = 4000) {
     this.snackBar.open(
       this.translate.instant(key, params),

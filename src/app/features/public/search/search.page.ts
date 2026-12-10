@@ -12,6 +12,7 @@ import {
   ItemCardPrice,
 } from '../../../shared/components/item-card/item-card.component';
 import { priceUnitKey } from '../catalog/service-list.page';
+import { rentDisplay } from '../../../core/utils/rent-price.utils';
 
 const LIMIT = 24;
 
@@ -145,9 +146,8 @@ export class SearchPage implements OnInit {
   protected productPrices(p: Product): ItemCardPrice[] {
     const prices: ItemCardPrice[] = [];
     if (p.offerType !== 'rent' && p.salePrice) prices.push({ amount: p.salePrice });
-    if (p.offerType !== 'sale' && p.dailyPrice) {
-      prices.push({ amount: p.dailyPrice, unit: 'price.perDay' });
-    }
+    const rent = rentDisplay(p);
+    if (rent) prices.push(rent);
     return prices;
   }
 

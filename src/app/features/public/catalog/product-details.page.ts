@@ -34,7 +34,11 @@ import {
 import { AuthService } from '../../../core/services/auth.service';
 import { availableForPeriod, availableForSale } from '../../../core/services/availability.service';
 import { CartService } from '../../../core/services/cart.service';
-import { calculateRentalCost, pricingSnapshotOf } from '../../../core/services/pricing.service';
+import {
+  calculateRentalCost,
+  dailyRateOf,
+  pricingSnapshotOf,
+} from '../../../core/services/pricing.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { addDays, todayLocal } from '../../../core/utils/date.utils';
 import {
@@ -59,6 +63,7 @@ interface ProductData {
  * التقييمات والتعليقات: المرحلة 3.
  */
 import { WishlistButtonComponent } from '../../../shared/components/wishlist-button/wishlist-button.component';
+import { canRent as canRentProduct, rentRates } from '../../../core/utils/rent-price.utils';
 @Component({
   selector: 'app-product-details-page',
   imports: [
@@ -85,6 +90,16 @@ import { WishlistButtonComponent } from '../../../shared/components/wishlist-but
   styleUrls: ['../detail-page.scss', '../detail-fields.scss'],
 })
 export class ProductDetailsPage implements OnInit {
+  /** أسعار التأجير التي حددها المالك (يومي/أسبوعي/شهري). */
+  protected readonly rates = computed(() => {
+    const p = this.product();
+    return p ? rentRates(p) : [];
+  });
+  /** غرامة يوم التأخير للوحدة: المحددة، وإلا ما يعادل اليوم. */
+  protected readonly lateFee = computed(() => {
+    const p = this.product();
+    return p ? (p.lateFeePerDay ?? dailyRateOf(p)) : 0;
+  });
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly productsApi = inject(ProductsApiService);
   private readonly usersApi = inject(UsersApiService);
@@ -108,7 +123,7 @@ export class ProductDetailsPage implements OnInit {
   });
   protected readonly canRent = computed(() => {
     const p = this.product();
-    return !!p && p.offerType !== 'sale' && !!p.dailyPrice;
+    return !!p && canRentProduct(p);
   });
   /** الشركة والمزوّد والأدمن يتصفحون فقط. */
   protected readonly canOrder = computed(

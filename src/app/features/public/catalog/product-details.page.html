@@ -141,17 +141,25 @@
                 >
                 <div class="panel">
                   <div class="rental-rates">
-                    <p class="price-line">
-                      {{ p.dailyPrice | money }}<small>{{ 'price.perDay' | translate }}</small>
-                    </p>
-                    @if (p.weeklyPrice) {
-                      <p class="weekly-rate">
-                        <span>{{ 'detailDesign.weeklyRate' | translate }}</span><strong
-                          >{{ p.weeklyPrice | money }}
-                          <small>{{ 'price.perWeek' | translate }}</small></strong
-                        >
-                      </p>
+                    @for (r of rates(); track r.unit; let first = $first) {
+                      @if (first) {
+                        <p class="price-line">
+                          {{ r.amount | money }}<small>{{ r.label | translate }}</small>
+                        </p>
+                      } @else {
+                        <p class="weekly-rate">
+                          <span>{{ 'rentUnit.' + r.unit | translate }}</span><strong
+                            >{{ r.amount | money }} <small>{{ r.label | translate }}</small></strong
+                          >
+                        </p>
+                      }
                     }
+                    <p class="weekly-rate">
+                      <span>{{ 'listing.lateFee' | translate }}</span><strong
+                        >{{ lateFee() | money }}
+                        <small>{{ 'listing.perUnitDay' | translate }}</small></strong
+                      >
+                    </p>
                   </div>
                   <form [formGroup]="rentForm" (ngSubmit)="addToCartRent()">
                     <div class="two">

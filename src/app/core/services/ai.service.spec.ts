@@ -1,5 +1,6 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { describe, expect, it } from 'vitest';
@@ -8,11 +9,14 @@ import {
   AiError,
   aiErrorKey,
   AiService,
+  hasForeignScript,
+  replyLanguage,
   matchesAiSchema,
   parseAiJson,
   stripDataUrl,
   toAiError,
 } from './ai.service';
+import { LanguageService } from './language.service';
 
 describe('AiService helpers', () => {
   it('rejects malformed nested JSON while allowing nullable schema fields', () => {
@@ -70,7 +74,11 @@ describe('AiService helpers', () => {
 describe('AiService.ask', () => {
   function setup() {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: LanguageService, useValue: { lang: signal('ar') } },
+      ],
     });
     return {
       ai: TestBed.inject(AiService),
@@ -123,5 +131,43 @@ describe('AiService.ask', () => {
     http.expectOne(environment.ollama.url);
     sub.unsubscribe();
     expect(ai.busy()).toBe(false);
+  });
+
+  it('answers in the language the user typed, and retries once on a foreign script', async () => {
+    const { ai, http } = setup();
+    const p = firstValueFrom(
+      ai.ask<{ text: string }>('sys', 'I need 50 chairs', { type: 'object' }),
+    );
+    const first = http.expectOne(environment.ollama.url);
+    expect(first.request.body.messages[0].content).toContain('in English');
+    first.flush({ message: { content: '{"text":"Привет"}' } });
+    const retry = http.expectOne(environment.ollama.url);
+    expect(retry.request.body.messages[0].content).toContain('Rewrite all text in English only');
+    retry.flush({ message: { content: '{"text":"Hello"}' } });
+    expect(await p).toEqual({ text: 'Hello' });
+  });
+
+  it('rejects a reply that is still in a foreign script after the retry', async () => {
+    const { ai, http } = setup();
+    const p = firstValueFrom(ai.ask('s', 'أحتاج كراسي', { type: 'object' }));
+    const first = http.expectOne(environment.ollama.url);
+    expect(first.request.body.messages[0].content).toContain('in Arabic');
+    first.flush({ message: { content: '{"t":"Привет"}' } });
+    http.expectOne(environment.ollama.url).flush({ message: { content: '{"t":"你好"}' } });
+    await expect(p).rejects.toMatchObject({ code: 'badResponse' });
+  });
+});
+
+describe('reply language', () => {
+  it('uses the typed language, or the site language for JSON data', () => {
+    expect(replyLanguage('أريد 100 كرسي', 'en')).toBe('ar');
+    expect(replyLanguage('100 gold chairs please', 'ar')).toBe('en');
+    expect(replyLanguage('{"name":"chair"}', 'ar')).toBe('ar');
+    expect(replyLanguage('120', 'en')).toBe('en');
+  });
+
+  it('detects foreign scripts anywhere in the reply', () => {
+    expect(hasForeignScript({ a: ['ok', { b: 'Цена' }] })).toBe(true);
+    expect(hasForeignScript({ a: 'سعر مناسب', b: 'Good price', n: 4 })).toBe(false);
   });
 });

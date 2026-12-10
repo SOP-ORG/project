@@ -24,6 +24,7 @@ import { addDays, todayLocal } from '../../core/utils/date.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { RequirementsDraftComponent } from '../../shared/components/requirements-draft/requirements-draft.component';
 import { loadAndDownscale } from './image-load';
+import { canRent, rentDisplay } from '../../core/utils/rent-price.utils';
 
 interface DesignLine extends BudgetLineRaw {
   products: Product[];
@@ -338,8 +339,8 @@ interface DesignLine extends BudgetLineRaw {
                         <a [routerLink]="['/products', p.id]">{{ p.name }}</a>
                         <span class="buy">
                           <span class="muted">
-                            @if (l.rent && p.dailyPrice) {
-                              {{ p.dailyPrice | money }} {{ 'price.perDay' | translate }}
+                            @if (l.rent && rentOf(p); as rp) {
+                              {{ rp.amount | money }} {{ rp.unit | translate }}
                             } @else if (p.salePrice) {
                               {{ p.salePrice | money }}
                             }
@@ -386,6 +387,7 @@ interface DesignLine extends BudgetLineRaw {
   styleUrls: ['./ai-tool.scss', './designer.page.scss'],
 })
 export class DesignerPage {
+  protected readonly rentOf = rentDisplay;
   readonly event = input<string>();
   private readonly ai = inject(AiToolsService);
   private readonly catalogService = inject(CatalogService);
@@ -551,7 +553,7 @@ export class DesignerPage {
    * والشراء إن كان المنتج لا يؤجَّر. نفس فحوص صفحة المنتج: المتاح ناقص ما في السلة.
    */
   protected addToCart(l: DesignLine, p: Product, index: number): void {
-    const rent = l.rent && p.offerType !== 'sale' && !!p.dailyPrice;
+    const rent = l.rent && canRent(p);
     const buy = !rent && p.offerType !== 'rent' && !!p.salePrice;
     const date = this.eventDate;
     if (!rent && !buy) {

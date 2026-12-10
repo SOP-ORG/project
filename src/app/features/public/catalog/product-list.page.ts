@@ -13,6 +13,7 @@ import { Catalog, CatalogService, matchesText } from '../../../core/services/cat
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
+import { rentDailyRate, rentDisplay } from '../../../core/utils/rent-price.utils';
 
 type OfferFilter = 'all' | 'sale' | 'rent';
 type Sort = 'newest' | 'priceAsc' | 'priceDesc' | 'rating';
@@ -21,7 +22,7 @@ const PAGE_SIZE = 12;
 
 /** أقل سعر ظاهر للمنتج، للترتيب. */
 function displayPrice(p: Product): number {
-  return Math.min(p.salePrice ?? Infinity, p.dailyPrice ?? Infinity);
+  return Math.min(p.salePrice ?? Infinity, rentDailyRate(p) ?? Infinity);
 }
 
 /** قائمة المنتجات + الفلاتر. [الدليل: صفحة 6] */
@@ -93,8 +94,8 @@ export class ProductListPage {
   protected pricesOf(p: Product): ItemCardPrice[] {
     const prices: ItemCardPrice[] = [];
     if (p.offerType !== 'rent' && p.salePrice) prices.push({ amount: p.salePrice });
-    if (p.offerType !== 'sale' && p.dailyPrice)
-      prices.push({ amount: p.dailyPrice, unit: 'price.perDay' });
+    const rent = rentDisplay(p);
+    if (rent) prices.push(rent);
     return prices;
   }
 }

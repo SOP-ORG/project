@@ -1,4 +1,5 @@
 import { Category, Product, ServiceItem } from '../models';
+import { rentDailyRate } from './rent-price.utils';
 
 /** ما يستخرجه النموذج من رسالة التسوق. النموذج لا يخترع منتجات: يعطي معايير فقط. */
 export interface ShoppingIntent {
@@ -87,9 +88,9 @@ export function rankServices(
 
 /** السعر المرجعي للمقارنة مع الحد: سعر البيع للشراء، والسعر اليومي للتأجير. */
 export function referencePrice(p: Product, offer: ShoppingIntent['offer']): number | null {
-  if (offer === 'rent') return p.dailyPrice ?? null;
+  if (offer === 'rent') return rentDailyRate(p);
   if (offer === 'sale') return p.salePrice ?? null;
-  return p.salePrice ?? p.dailyPrice ?? null;
+  return p.salePrice ?? rentDailyRate(p);
 }
 
 function offerMatches(p: Product, offer: ShoppingIntent['offer']): boolean {

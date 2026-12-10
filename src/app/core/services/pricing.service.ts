@@ -25,9 +25,60 @@ export function pricingSnapshotOf(p: Product): RentalPricingSnapshot {
   return {
     dailyPrice: daily,
     weeklyPrice: p.weeklyPrice ?? daily * 7,
+    ...(p.monthlyPrice ? { monthlyPrice: p.monthlyPrice } : {}),
+    ...(p.lateFeePerDay !== undefined && p.lateFeePerDay !== null
+      ? { lateFeePerDay: p.lateFeePerDay }
+      : {}),
     deposit: p.deposit,
     earlyReturnFeePercent: p.earlyReturnFeePercent,
   };
+}
+
+/** أيام الشهر في التسعير الشهري. */
+export const MONTH_DAYS = 30;
+
+/**
+ * تكلفة الوحدة لعدد أيام:
+ * - مع سعر يومي (الحالة الأصلية): أشهر كاملة بالشهري إن وُجد، ثم أسابيع كاملة بالأسبوعي، ثم الأيام باليومي.
+ * - دون سعر يومي: تُقرَّب المدة لأعلى إلى أصغر وحدة يعرضها المالك (أسبوع أو شهر 30 يوماً)،
+ *   ولا تتجاوز أسابيع الباقي سعر شهر كامل إن وُجد.
+ */
+export function unitRentalCost(pricing: RentalPricingSnapshot, days: number): number {
+  const d = pricing.dailyPrice > 0 ? pricing.dailyPrice : 0;
+  const w = pricing.weeklyPrice > 0 ? pricing.weeklyPrice : 0;
+  const m = pricing.monthlyPrice && pricing.monthlyPrice > 0 ? pricing.monthlyPrice : 0;
+  let rest = Math.max(0, days);
+  let cost = 0;
+  if (m) {
+    cost += Math.floor(rest / MONTH_DAYS) * m;
+    rest %= MONTH_DAYS;
+  }
+  if (d) {
+    cost += Math.floor(rest / 7) * (w || d * 7) + (rest % 7) * d;
+    return cost;
+  }
+  if (w) {
+    if (rest > 0) {
+      const weeks = Math.ceil(rest / 7) * w;
+      cost += m ? Math.min(weeks, m) : weeks;
+    }
+    return cost;
+  }
+  if (m && rest > 0) cost += m;
+  return cost;
+}
+
+/** سعر يوم واحد تقريبي: اليومي، وإلا الأسبوعي ÷ 7، وإلا الشهري ÷ 30. للترتيب والغرامة الافتراضية. */
+export function dailyRateOf(pricing: {
+  dailyPrice?: number;
+  weeklyPrice?: number;
+  monthlyPrice?: number;
+}): number {
+  if (pricing.dailyPrice && pricing.dailyPrice > 0) return pricing.dailyPrice;
+  if (pricing.weeklyPrice && pricing.weeklyPrice > 0) return roundMoney(pricing.weeklyPrice / 7);
+  if (pricing.monthlyPrice && pricing.monthlyPrice > 0)
+    return roundMoney(pricing.monthlyPrice / MONTH_DAYS);
+  return 0;
 }
 
 /**
@@ -44,11 +95,7 @@ export function calculateRentalCost(
   setupUnitFee = 0,
 ): RentalCost {
   const days = daysInclusive(start, end);
-  const weeks = Math.floor(days / 7);
-  const rest = days % 7;
-  const rentalCost = roundMoney(
-    (weeks * pricing.weeklyPrice + rest * pricing.dailyPrice) * quantity,
-  );
+  const rentalCost = roundMoney(unitRentalCost(pricing, days) * quantity);
   const deposit = roundMoney(pricing.deposit * quantity);
   const fee = roundMoney(deliveryFee);
   const setupFee = setupCost(setupUnitFee, quantity);
@@ -104,14 +151,15 @@ export function lateDays(endDate: string, returnDate: string): number {
   return Math.max(0, daysInclusive(endDate, returnDate) - 1);
 }
 
-/** غرامة التأخير = أيام التأخير × السعر اليومي (النسخة الثابتة) × الكمية. [ملحق §7.3] */
+/** غرامة التأخير = أيام التأخير × غرامة اليوم (lateFeePerDay، وإلا السعر اليومي) × الكمية. [ملحق §7.3] */
 export function calculateLateFee(
   pricing: RentalPricingSnapshot,
   endDate: string,
   returnDate: string,
   quantity: number,
 ): number {
-  return roundMoney(lateDays(endDate, returnDate) * pricing.dailyPrice * quantity);
+  const perDay = pricing.lateFeePerDay ?? dailyRateOf(pricing);
+  return roundMoney(lateDays(endDate, returnDate) * perDay * quantity);
 }
 
 export interface DepositSettlement {

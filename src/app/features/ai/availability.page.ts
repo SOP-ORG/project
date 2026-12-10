@@ -20,6 +20,7 @@ import {
 } from '../../core/utils/ai-availability.utils';
 import { addDays, todayLocal } from '../../core/utils/date.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { rentDisplay } from '../../core/utils/rent-price.utils';
 
 /**
  * مساعد التوفّر (الميزة 8). النموذج يفهم الجملة ويملأ الحقول، والتوفّر والتقسيم بين الشركات
@@ -205,8 +206,8 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
                       </td>
                       <td>{{ ownerName(o.product.companyId) }}</td>
                       <td>
-                        @if (r.mode === 'rent' && o.product.dailyPrice) {
-                          {{ o.product.dailyPrice | money }} {{ 'price.perDay' | translate }}
+                        @if (r.mode === 'rent' && rentOf(o.product); as rp) {
+                          {{ rp.amount | money }} {{ rp.unit | translate }}
                         } @else if (r.mode === 'buy' && o.product.salePrice) {
                           {{ o.product.salePrice | money }}
                         } @else {
@@ -272,6 +273,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
   `,
 })
 export class AvailabilityPage implements OnInit {
+  protected readonly rentOf = rentDisplay;
   private readonly features = inject(AiFeaturesService);
   private readonly catalogs = inject(CatalogService);
   private readonly rentalsApi = inject(RentalsApiService);

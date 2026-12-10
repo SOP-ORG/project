@@ -34,7 +34,6 @@
     border-block-start: 1px solid var(--border);
   }
 
-
   fieldset {
     min-inline-size: 0;
     margin-block-end: 0;
@@ -134,5 +133,35 @@
     padding: 4px;
     gap: 4px;
     overflow-wrap: anywhere;
+  }
+}
+
+// صفوف أسعار التأجير: النوع + القيمة + حذف، وزر لإضافة نوع آخر.
+.rent-rows {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.rent-title {
+  margin: 0;
+  font-weight: 600;
+}
+.rent-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  inline-size: 100%;
+}
+.rent-row .danger {
+  margin-block-start: 8px;
+  color: var(--danger);
+}
+@media (max-width: 520px) {
+  .rent-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .rent-row mat-form-field:first-child {
+    grid-column: 1 / -1;
   }
 }

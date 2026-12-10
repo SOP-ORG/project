@@ -166,6 +166,8 @@ export interface ServiceItem {
   maxGuests?: number; // سعة القاعة
   minOrder?: number; // الحد الأدنى للتموين بالأشخاص
   amenities?: string[]; // مرافق القاعة
+  /** أنواع الفعاليات المناسبة للقاعة. غيابه = مناسبة لكل الأنواع. */
+  eventTypes?: EventType[];
   menu?: { name: string; pricePerPerson: number; items: string[] }[];
   tiers: { name: string; price: number; features: string[] }[]; // باقات داخلية
   coveredAreas: string[];

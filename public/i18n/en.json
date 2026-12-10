@@ -528,7 +528,9 @@
     "ratingAtLeast": "{{n}}★ & up",
     "availableOn": "Available on",
     "inStock": "Available: {{n}}",
-    "similarProducts": "Similar products"
+    "similarProducts": "Similar products",
+    "eventType": "Event type",
+    "eventTypes": "Suitable event types"
   },
   "offer": {
     "sale": "Buy",
@@ -1135,7 +1137,8 @@
     "lateFee": "Late fee per day",
     "lateFeeHint": "Per unit for each day the return is late. Enter 0 for no late fee.",
     "lateFeeRequired": "Set the late fee per day (0 for no late fee).",
-    "perUnitDay": "per unit/day"
+    "perUnitDay": "per unit/day",
+    "eventTypesHint": "Leave empty if the venue suits every event type."
   },
   "inventory": {
     "title": "Inventory",

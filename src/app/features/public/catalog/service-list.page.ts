@@ -2,10 +2,24 @@ import { liveRefresh } from '../../../core/utils/live-refresh';
 import { Component, computed, inject, input, linkedSignal, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
+import { catchError, of } from 'rxjs';
+import { BookingsApiService } from '../../../core/services/api';
+import { CurrencyService } from '../../../core/services/currency.service';
+import { RATES_FROM_JOD } from '../../../core/utils/currency.utils';
+import { cityLabel } from '../../../core/utils/delivery.utils';
+import {
+  activeServiceFilterCount,
+  amenityOptions,
+  matchesServiceFilters,
+  ServiceFilters,
+} from '../../../core/utils/service-filter.utils';
+import { todayLocal } from '../../../core/utils/date.utils';
+import { CityNamePipe } from '../../../shared/pipes/city-name.pipe';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MarketCardComponent } from '../../../shared/components/market-card/market-card.component';
-import { ServiceItem, ServiceType } from '../../../core/models';
+import { Booking, EventType, ServiceItem, ServiceType } from '../../../core/models';
 import { Catalog, CatalogService, matchesText } from '../../../core/services/catalog.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
@@ -36,6 +50,8 @@ export function priceUnitKey(s: ServiceItem): string {
     CategoryNamePipe,
     MarketCardComponent,
     EmptyStateComponent,
+    MatIconModule,
+    CityNamePipe,
   ],
   templateUrl: './service-list.page.html',
   styleUrl: '../market-list.scss',
@@ -52,9 +68,64 @@ export class ServiceListPage implements OnInit {
   readonly category = input<string>('');
   protected readonly categoryId = linkedSignal(() => this.category() ?? '');
   protected readonly guests = signal<number | null>(null);
+
+  // ===== فلاتر إضافية: الموقع، السعر، التاريخ (للكل) + نوع الفعالية والمرافق (للقاعات) =====
+  private readonly bookingsApi = inject(BookingsApiService);
+  protected readonly currency = inject(CurrencyService);
+  protected readonly eventTypes: EventType[] = [
+    'Wedding',
+    'Conference',
+    'Exhibition',
+    'Birthday',
+    'Graduation',
+    'Other',
+  ];
+  protected readonly minDate = todayLocal();
+  protected readonly city = signal('');
+  protected readonly minPrice = signal<number | null>(null);
+  protected readonly maxPrice = signal<number | null>(null);
+  protected readonly eventType = signal<EventType | ''>('');
+  protected readonly amenities = signal<string[]>([]);
+  protected readonly date = signal('');
+  protected readonly showMore = signal(false);
+  /** الحجوزات تُحمَّل مرة واحدة عند أول اختيار لتاريخ. null = غير محمّلة أو فشلت. */
+  private readonly bookings = signal<Booking[] | null>(null);
+  private bookingsRequested = false;
+
+  protected readonly extra = computed<ServiceFilters>(() => ({
+    city: this.city(),
+    // المدخل بالعملة المعروضة، والأسعار المحفوظة بالدينار.
+    minPrice: this.toJod(this.minPrice()),
+    maxPrice: this.toJod(this.maxPrice()),
+    eventType: this.type() === 'venue' ? this.eventType() : '',
+    amenities: this.type() === 'venue' ? this.amenities() : [],
+    date: this.date(),
+  }));
+  protected readonly extraCount = computed(() => activeServiceFilterCount(this.extra()));
+  protected readonly amenityList = computed(() => amenityOptions(this.catalog()?.items ?? []));
+  /** مدن المزوّدين والمناطق التي يغطونها (بدون تكرار بالإملاء). */
+  protected readonly cities = computed(() => {
+    const c = this.catalog();
+    if (!c) return [];
+    const seen = new Map<string, string>();
+    for (const s of c.items) {
+      for (const place of [
+        c.owners.get(s.providerId)?.business?.city ?? '',
+        ...(s.coveredAreas ?? []),
+      ]) {
+        const t = place.trim();
+        if (t && !seen.has(cityLabel(t))) seen.set(cityLabel(t), t);
+      }
+    }
+    return [...seen.values()];
+  });
+  protected readonly hasFilters = computed(
+    () => !!this.text() || !!this.categoryId() || this.guests() != null || this.extraCount() > 0,
+  );
+
   /** يعود لأول صفحة كلما تغيّر فلتر. */
   protected readonly limit = linkedSignal({
-    source: () => [this.text(), this.categoryId(), this.guests()],
+    source: () => [this.text(), this.categoryId(), this.guests(), this.extra(), this.bookings()],
     computation: () => PAGE_SIZE,
   });
   protected readonly pageSize = PAGE_SIZE;
@@ -64,13 +135,16 @@ export class ServiceListPage implements OnInit {
     const c = this.catalog();
     if (!c) return [];
     const guests = this.guests();
+    const extra = this.extra();
+    const bookings = this.bookings();
     return c.items
       .filter(
         (s) =>
           matchesText(this.text(), s.name, s.description, s.amenities) &&
           (!this.categoryId() || s.categoryId === this.categoryId()) &&
           (!guests || !s.maxGuests || s.maxGuests >= guests) &&
-          (!guests || !s.minOrder || s.minOrder <= guests),
+          (!guests || !s.minOrder || s.minOrder <= guests) &&
+          matchesServiceFilters(s, extra, c.owners.get(s.providerId)?.business?.city, bookings),
       )
       .sort((a, b) => b.ratingAvg - a.ratingAvg);
   });
@@ -88,6 +162,40 @@ export class ServiceListPage implements OnInit {
 
   private load(): void {
     this.catalogService.services(this.type()).subscribe((c) => this.catalog.set(c));
+  }
+
+  protected setDate(value: string): void {
+    this.date.set(value);
+    if (value && !this.bookingsRequested) {
+      this.bookingsRequested = true;
+      // فشل التحميل: يبقى الفلتر على أيام العمل فقط.
+      this.bookingsApi
+        .getAll()
+        .pipe(catchError(() => of(null)))
+        .subscribe((list) => this.bookings.set(list));
+    }
+  }
+
+  protected setPrice(target: 'min' | 'max', raw: string): void {
+    const n = raw === '' ? null : Number(raw);
+    const v = n != null && Number.isFinite(n) && n >= 0 ? n : null;
+    (target === 'min' ? this.minPrice : this.maxPrice).set(v);
+  }
+
+  private toJod(v: number | null): number | null {
+    return v == null ? null : v / RATES_FROM_JOD[this.currency.currency()];
+  }
+
+  protected resetFilters(): void {
+    this.text.set('');
+    this.categoryId.set('');
+    this.guests.set(null);
+    this.city.set('');
+    this.minPrice.set(null);
+    this.maxPrice.set(null);
+    this.eventType.set('');
+    this.amenities.set([]);
+    this.date.set('');
   }
 
   protected ownerName(id: string): string {

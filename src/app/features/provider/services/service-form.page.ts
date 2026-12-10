@@ -17,7 +17,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Category, ServiceItem, ServiceType } from '../../../core/models';
+import { Category, EventType, ServiceItem, ServiceType } from '../../../core/models';
 import { HasUnsavedChanges } from '../../../core/guards/unsaved-changes.guard';
 import { CategoriesApiService, ServicesApiService } from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
@@ -123,6 +123,14 @@ export class ServiceFormPage implements OnInit, HasUnsavedChanges {
   private saved = false;
 
   protected readonly types: ServiceType[] = ['service', 'venue', 'catering'];
+  protected readonly eventTypeOptions: EventType[] = [
+    'Wedding',
+    'Conference',
+    'Exhibition',
+    'Birthday',
+    'Graduation',
+    'Other',
+  ];
   protected readonly models: PricingModel[] = ['perBooking', 'perHour', 'perPerson'];
   /** 0 = الأحد. الأسماء من Intl حسب لغة الصفحة. */
   protected readonly days = [0, 1, 2, 3, 4, 5, 6].map((d) => ({
@@ -161,6 +169,8 @@ export class ServiceFormPage implements OnInit, HasUnsavedChanges {
         Validators.pattern(/^\d+$/),
       ]),
       amenities: text(500),
+      /** أنواع الفعاليات المناسبة للقاعة (اختياري؛ فارغ = كل الأنواع). */
+      eventTypes: new FormControl<EventType[]>([], { nonNullable: true }),
       coveredAreas: text(500),
       workingDays: new FormControl<number[]>([0, 1, 2, 3, 4], { nonNullable: true }),
       openTime: new FormControl('09:00', { nonNullable: true, validators: Validators.required }),
@@ -217,6 +227,7 @@ export class ServiceFormPage implements OnInit, HasUnsavedChanges {
           maxGuests: s.maxGuests ?? null,
           minOrder: s.minOrder ?? null,
           amenities: (s.amenities ?? []).join('، '),
+          eventTypes: s.eventTypes ?? [],
           coveredAreas: s.coveredAreas.join('، '),
           bookingTerms: s.bookingTerms ?? '',
           tiers: s.tiers.map((t) => ({ ...t, features: t.features.join('، ') })),
@@ -314,6 +325,7 @@ export class ServiceFormPage implements OnInit, HasUnsavedChanges {
       maxGuests: v.type === 'venue' ? Number(v.maxGuests) : undefined,
       minOrder: v.type === 'catering' ? Number(v.minOrder) : undefined,
       amenities: v.type === 'venue' ? splitList(v.amenities) : undefined,
+      eventTypes: v.type === 'venue' && v.eventTypes.length ? v.eventTypes : undefined,
       menu:
         v.type === 'catering'
           ? v.menu.map((m) => ({

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -6,7 +6,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, of, Subscription } from 'rxjs';
 import { Category } from '../../../core/models';
-import { aiErrorKey } from '../../../core/services/ai.service';
+import { aiErrorKey, stripDataUrl } from '../../../core/services/ai.service';
+import { loadAndDownscale } from '../../ai/image-load';
 import { AiFeaturesService } from '../../../core/services/ai-features.service';
 import { ProductsApiService } from '../../../core/services/api';
 import { silentContext } from '../../../core/http/http-context';
@@ -35,6 +36,33 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
         <strong>{{ 'ai.seller.title' | translate }}</strong>
       </header>
       <p class="muted">{{ 'ai.seller.intro' | translate }}</p>
+      <label class="actions">
+        {{ 'ai.seller.photo' | translate }}
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          [disabled]="busy()"
+          (change)="pickPhoto($event)"
+        />
+      </label>
+      @if (photo(); as src) {
+        <div class="actions">
+          <img
+            [src]="src"
+            [alt]="'ai.seller.photo' | translate"
+            width="96"
+            height="72"
+            style="object-fit:contain"
+          /><button
+            mat-button
+            type="button"
+            (click)="photo.set(null); draft.set(null)"
+            [disabled]="busy()"
+          >
+            {{ 'common.remove' | translate }}
+          </button>
+        </div>
+      }
       <textarea
         rows="2"
         [(ngModel)]="notes"
@@ -49,11 +77,16 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
           <span class="muted">{{ 'ai.thinking' | translate }}</span>
           <button mat-button type="button" (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
         } @else {
-          <button mat-stroked-button type="button" [disabled]="!name().trim()" (click)="suggest()">
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="!name().trim() && !photo()"
+            (click)="suggest()"
+          >
             <mat-icon>auto_awesome</mat-icon>
             {{ 'ai.seller.suggest' | translate }}
           </button>
-          @if (!name().trim()) {
+          @if (!name().trim() && !photo()) {
             <span class="muted">{{ 'ai.seller.needName' | translate }}</span>
           }
         }
@@ -65,6 +98,9 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
       @if (draft(); as d) {
         <div class="draft">
+          @if (d.name) {
+            <strong>{{ d.name }}</strong>
+          }
           <p>{{ d.description }}</p>
           @if (categoryName(); as c) {
             <p>
@@ -117,9 +153,9 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
   styles: `
     .assist {
       display: grid;
-      gap: 8px;
-      padding: 12px 16px;
-      margin-block-end: 16px;
+      gap: var(--space-2);
+      padding: var(--space-3) var(--space-4);
+      margin-block-end: var(--space-4);
       border: 1px dashed var(--primary);
       border-radius: var(--radius);
       background: var(--primary-soft);
@@ -127,7 +163,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     header {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--space-2);
       color: var(--primary);
     }
     p {
@@ -135,14 +171,14 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     }
     .muted {
       color: var(--muted);
-      font-size: 0.9rem;
+      font-size: var(--fs-md);
     }
     textarea {
       width: 100%;
       box-sizing: border-box;
-      padding: 8px 10px;
+      padding: var(--space-2) var(--space-3);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       background: var(--surface);
       color: var(--text);
       font: inherit;
@@ -151,7 +187,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     .actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
       flex-wrap: wrap;
     }
     .error {
@@ -160,15 +196,15 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     .draft,
     .hint {
       display: grid;
-      gap: 6px;
-      padding: 10px 12px;
-      border-radius: 8px;
+      gap: var(--space-2);
+      padding: var(--space-3);
+      border-radius: var(--radius-sm);
       background: var(--surface);
       justify-items: start;
     }
     ul {
       margin: 0;
-      padding-inline-start: 18px;
+      padding-inline-start: var(--space-5);
     }
   `,
 })
@@ -185,12 +221,45 @@ export class SellerAssistantComponent {
   readonly apply = output<SellerDraft>();
 
   protected notes = '';
+  protected readonly photo = signal<string | null>(null);
+  private photoVersion = 0;
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly draft = signal<SellerDraft | null>(null);
   protected readonly hint = signal<PriceHint | null>(null);
   protected readonly hintChecked = signal(false);
   private running?: Subscription;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.running?.unsubscribe();
+      this.photoVersion++;
+    });
+  }
+
+  protected async pickPhoto(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const version = ++this.photoVersion;
+    this.photo.set(null);
+    this.draft.set(null);
+    this.error.set(null);
+    if (!file) return;
+    if (
+      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      this.error.set('ai.seller.badPhoto');
+      return;
+    }
+    try {
+      const image = await loadAndDownscale(file);
+      if (version === this.photoVersion) this.photo.set(image);
+    } catch {
+      if (version === this.photoVersion) this.error.set('ai.seller.badPhoto');
+    }
+  }
 
   protected readonly categoryName = computed(() => {
     const id = this.draft()?.categoryId;
@@ -199,10 +268,16 @@ export class SellerAssistantComponent {
   });
 
   protected suggest(): void {
+    if (this.busy() || (!this.name().trim() && !this.photo())) return;
     this.busy.set(true);
     this.error.set(null);
     this.running = this.ai
-      .sellerDraft(this.name().trim(), this.notes.trim(), this.categories())
+      .sellerDraft(
+        this.name().trim(),
+        this.notes.trim(),
+        this.categories(),
+        this.photo() ? stripDataUrl(this.photo()!) : undefined,
+      )
       .subscribe({
         next: (d) => {
           this.busy.set(false);

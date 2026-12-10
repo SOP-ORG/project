@@ -7,6 +7,7 @@ import {
   ChartCardComponent,
   ChartSeries,
 } from '../../../shared/components/chart-card/chart-card.component';
+import { KitHeroComponent } from '../../../shared/admin-kit';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
@@ -22,23 +23,31 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     StatCardComponent,
     ChartCardComponent,
     EmptyStateComponent,
+    KitHeroComponent,
   ],
   template: `
-    <header class="head">
-      <h2>{{ 'home.dashboardTitle' | translate }}</h2>
-      <a class="link" routerLink="/admin/reports">
+    <app-kit-hero
+      [title]="'home.dashboardTitle' | translate"
+      [subtitle]="'home.adminSubtitle' | translate"
+    >
+      <a kitActions class="link" routerLink="/admin/reports">
         {{ 'sidebar.reports' | translate }}
         <mat-icon class="flip">arrow_back</mat-icon>
       </a>
-    </header>
+    </app-kit-hero>
 
     @if (overview(); as o) {
       <div class="stats">
-        <app-stat-card icon="group" [label]="'reports.users' | translate" [value]="o.users" />
-        <a class="stat-link" routerLink="/admin/businesses">
+        <app-stat-card
+          icon="group"
+          color="var(--primary)"
+          [label]="'reports.users' | translate"
+          [value]="o.users"
+        />
+        <a class="stat-link" [class.attn]="o.pendingBusinesses > 0" routerLink="/admin/businesses">
           <app-stat-card
             icon="store"
-            color="var(--warning)"
+            color="var(--accent)"
             [label]="'reports.pendingBusinesses' | translate"
             [value]="o.pendingBusinesses"
           />
@@ -62,12 +71,14 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
           <app-chart-card
             [title]="'reports.revenueMonthly' | translate"
             type="line"
+            [showLegend]="false"
             [labels]="monthLabels()"
             [series]="revenueSeries()"
           />
           <app-chart-card
             [title]="'reports.topBusinesses' | translate"
             type="bar"
+            [showLegend]="false"
             [labels]="bizLabels()"
             [series]="bizSeries()"
           />
@@ -82,38 +93,53 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
   styles: `
     :host {
       display: grid;
-      gap: 20px;
+      gap: var(--space-5);
     }
     .head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: var(--space-3);
       flex-wrap: wrap;
     }
     h2 {
       margin: 0;
+      font-size: clamp(1.8rem, 3vw, 2.4rem);
     }
     .link {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: var(--space-1);
       color: var(--primary);
       text-decoration: none;
+      transition:
+        background 0.25s,
+        transform 0.25s;
+    }
+    .link:hover {
+      background: var(--accent);
+      transform: translateY(-2px);
     }
     .stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+      gap: var(--space-3);
     }
     .stat-link {
+      display: block;
+      border-radius: var(--radius-lg);
       color: inherit;
       text-decoration: none;
     }
+    /* انتظار موافقة: لفت انتباه بالبرتقالي فقط عند وجود طلبات معلّقة */
+    .stat-link.attn {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
     .charts {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      gap: var(--space-3);
     }
   `,
 })

@@ -64,16 +64,16 @@ interface InboxRow extends ThreadSummary {
     .threads {
       list-style: none;
       padding: 0;
-      margin: 16px 0;
+      margin: var(--space-4) 0;
       display: grid;
-      gap: 8px;
+      gap: var(--space-2);
     }
     a {
       display: flex;
       align-items: center;
-      gap: 12px;
-      padding: 12px 16px;
-      border-radius: 12px;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius);
       background: var(--surface);
       color: inherit;
       text-decoration: none;
@@ -99,7 +99,7 @@ interface InboxRow extends ThreadSummary {
     .meta {
       display: grid;
       justify-items: end;
-      gap: 4px;
+      gap: var(--space-1);
     }
     .staff-inbox .threads {
       gap: 12px;
@@ -128,15 +128,15 @@ interface InboxRow extends ThreadSummary {
       text-align: end;
     }
     .time {
-      font-size: 12px;
+      font-size: var(--fs-2xs);
       color: var(--muted);
     }
     .count {
       min-width: 20px;
-      padding: 0 6px;
+      padding: 0 var(--space-2);
       border-radius: 10px;
       text-align: center;
-      font-size: 12px;
+      font-size: var(--fs-2xs);
       background: var(--primary);
       color: var(--on-primary);
     }

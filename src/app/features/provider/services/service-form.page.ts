@@ -29,6 +29,7 @@ import { ImageUploaderComponent } from '../../../shared/components/image-uploade
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 import { positivePriceValidator, timeRangeValidator } from '../../../shared/validators';
 import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
+import { PricingAdvisorComponent } from '../../../shared/components/pricing-advisor/pricing-advisor.component';
 
 type PricingModel = ServiceItem['pricingModel'];
 
@@ -80,6 +81,7 @@ const menuGroup = () =>
 @Component({
   selector: 'app-service-form-page',
   imports: [
+    PricingAdvisorComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -94,7 +96,7 @@ const menuGroup = () =>
     EmptyStateComponent,
   ],
   templateUrl: './service-form.page.html',
-  styleUrl: '../../owner/listing-form.scss',
+  styleUrls: ['../../owner/listing-form.scss', './service-form.page.scss'],
 })
 export class ServiceFormPage implements OnInit, HasUnsavedChanges {
   private readonly auth = inject(AuthService);
@@ -110,6 +112,14 @@ export class ServiceFormPage implements OnInit, HasUnsavedChanges {
   private readonly allCategories = signal<Category[]>([]);
   protected readonly notFound = signal(false);
   protected readonly saving = signal(false);
+  protected readonly activeStage = signal(0);
+  protected readonly stages = [
+    'listing.basics',
+    'listing.pricing',
+    'catalog.tiers',
+    'listing.schedule',
+    'listing.images',
+  ] as const;
   private saved = false;
 
   protected readonly types: ServiceType[] = ['service', 'venue', 'catering'];
@@ -255,6 +265,10 @@ export class ServiceFormPage implements OnInit, HasUnsavedChanges {
   protected setImages(list: string[]): void {
     this.form.controls.images.setValue(list);
     this.form.markAsDirty();
+  }
+
+  protected selectStage(index: number): void {
+    this.activeStage.set(index);
   }
 
   protected submit(): void {

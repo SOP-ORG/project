@@ -14,6 +14,7 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
 import { CameraCaptureComponent } from '../../../shared/components/camera-capture/camera-capture.component';
 import { AuthShellComponent } from '../auth-shell.component';
 import { authErrorKey } from '../auth-errors';
+import { PasswordVisibilityComponent } from '../password-visibility.component';
 
 /** الدخول بالوجه، والإيميل وكلمة المرور كخيار احتياطي. */
 @Component({
@@ -30,6 +31,7 @@ import { authErrorKey } from '../auth-errors';
     MatProgressSpinnerModule,
     TranslatePipe,
     CameraCaptureComponent,
+    PasswordVisibilityComponent,
   ],
   templateUrl: './login.page.html',
   styleUrls: ['../auth.scss', '../auth-camera.scss', './login.page.scss'],
@@ -43,6 +45,7 @@ export class LoginPage {
 
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly feedbackTab = signal(0);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     email: ['', [Validators.required, Validators.email]],

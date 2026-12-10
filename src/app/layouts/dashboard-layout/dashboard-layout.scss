@@ -1,32 +1,50 @@
 .dashboard-shell {
   height: 100vh;
-  background-color: var(--bg);
+  // خلفية ملوّنة ناعمة خلف الأسطح الزجاجية
+  background: var(--wallpaper) var(--bg);
+  --mat-sidenav-content-background-color: transparent;
 }
 
 .sidebar {
   width: var(--sidebar-width);
+  // شريط جانبي زجاجي كما في macOS
   background: var(--surface);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
   border-inline-end: 1px solid var(--border);
 }
 
-.dashboard-drawer {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  block-size: 100%;
-  gap: 8px;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--header-height);
+  padding-inline: var(--space-4);
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: none;
+  border-block-end: 1px solid var(--border);
 }
 
-.dashboard-drawer app-sidebar {
-  display: block;
-  min-block-size: 0;
-  overflow: auto;
+.topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  gap: var(--space-1);
+  height: var(--header-height);
+  // شريط زجاجي مصنفر (macOS)
+  background: var(--surface);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow: var(--highlight);
+  color: var(--text);
+  border-block-end: 1px solid var(--border);
 }
 
-.sidebar-tools,
-.drawer-menu {
-  border: 1px solid var(--glass-edge, var(--border));
-  background: var(--glass-frost, var(--surface));
-  backdrop-filter: var(--glass-blur, blur(22px));
+.title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
 }
 
 .sidebar-tools {
@@ -34,13 +52,9 @@
   margin: 0 4px 4px;
 }
 
-.sidebar-tools summary {
-  display: grid;
-  place-items: center;
-  min-block-size: 44px;
-  border-radius: inherit;
-  cursor: pointer;
-  list-style: none;
+.content {
+  max-width: 1280px;
+  padding: var(--space-7) var(--space-8) var(--space-12);
 }
 
 .sidebar-tools summary::-webkit-details-marker {
@@ -68,32 +82,7 @@
     --dashboard-rail-label-opacity: 0;
     --dashboard-rail-motion: 240ms cubic-bezier(0.2, 0.65, 0.3, 1);
   }
-
-  .dashboard-shell:has(.sidebar:hover),
-  .dashboard-shell:has(.sidebar:focus-within),
-  .dashboard-shell:has(.sidebar-tools[open]) {
-    --dashboard-rail-size: 250px;
-    --dashboard-rail-label-opacity: 1;
-  }
-
-  .dashboard-shell .sidebar {
-    inline-size: var(--dashboard-rail-size);
-    padding: 10px 8px;
-    background: transparent;
-    border: 0;
-    backdrop-filter: none;
-    transition: inline-size var(--dashboard-rail-motion);
-  }
-
-  .dashboard-shell > mat-sidenav-content {
-    // Material sets inline margins as the drawer opens. Use the animated rail size on desktop.
-    margin-inline: var(--dashboard-rail-size) 0 !important;
-    transition: margin-inline-start var(--dashboard-rail-motion);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dashboard-shell {
-    --dashboard-rail-motion: 0s;
+  .content {
+    padding: var(--space-4);
   }
 }

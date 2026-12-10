@@ -65,7 +65,7 @@ interface Step {
     .steps {
       display: grid;
       gap: 0;
-      margin: 8px 0;
+      margin: var(--space-2) 0;
       padding: 0;
       list-style: none;
     }
@@ -73,8 +73,8 @@ interface Step {
       position: relative;
       display: flex;
       align-items: flex-start;
-      gap: 10px;
-      padding-bottom: 14px;
+      gap: var(--space-3);
+      padding-bottom: var(--space-4);
       color: var(--muted);
     }
     li:not(:last-child)::before {
@@ -108,7 +108,7 @@ interface Step {
     li.done .dot {
       border-color: var(--success);
       background: var(--success);
-      color: var(--surface);
+      color: var(--surface-solid);
     }
     li.current .dot {
       border-color: var(--primary);
@@ -162,12 +162,12 @@ interface Step {
     }
     .proof {
       display: grid;
-      gap: 6px;
+      gap: var(--space-2);
     }
     .photos {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .photos img {
       width: 96px;

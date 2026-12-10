@@ -67,7 +67,7 @@ import { ImageFallbackDirective } from '../../directives/image-fallback.directiv
     .grid {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: var(--space-2);
     }
     figure,
     .tile {
@@ -75,7 +75,7 @@ import { ImageFallbackDirective } from '../../directives/image-fallback.directiv
       width: 88px;
       height: 88px;
       margin: 0;
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       overflow: hidden;
       border: 1px dashed var(--border);
       display: grid;
@@ -94,8 +94,8 @@ import { ImageFallbackDirective } from '../../directives/image-fallback.directiv
     }
     .link {
       display: flex;
-      gap: 8px;
-      margin-block-start: 8px;
+      gap: var(--space-2);
+      margin-block-start: var(--space-2);
     }
     @media (max-width: 480px) {
       .link {
@@ -108,8 +108,8 @@ import { ImageFallbackDirective } from '../../directives/image-fallback.directiv
     .link input {
       flex: 1;
       min-width: 0;
-      padding: 8px 10px;
-      border-radius: 8px;
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: transparent;
       color: inherit;
@@ -118,7 +118,7 @@ import { ImageFallbackDirective } from '../../directives/image-fallback.directiv
     .add {
       cursor: pointer;
       text-align: center;
-      font-size: 12px;
+      font-size: var(--fs-2xs);
       align-content: center;
     }
   `,

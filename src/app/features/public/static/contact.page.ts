@@ -6,12 +6,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthService } from '../../../core/services/auth.service';
+import { CONTACT_EMAIL } from '../../../core/utils/contact';
 
 /**
  * بريد التواصل. عنوان مؤقت (نطاق .example محجوز للأمثلة): يغيّره الفريق إلى البريد الحقيقي.
  * لا يوجد مورد رسائل تواصل في MockAPI، فالنموذج يفتح برنامج البريد برسالة جاهزة بدل الحفظ.
  */
-export const CONTACT_EMAIL = 'support@smart-events.example';
+export { CONTACT_EMAIL };
 
 /** يبني رابط mailto مع الموضوع والنص (مُرمَّزين). */
 export function mailtoLink(to: string, subject: string, body: string): string {
@@ -74,12 +75,12 @@ export function mailtoLink(to: string, subject: string, body: string): string {
       color: var(--muted);
     }
     .small {
-      font-size: 0.85rem;
+      font-size: var(--fs-sm);
     }
     form {
       display: grid;
-      gap: 8px;
-      margin-top: 16px;
+      gap: var(--space-2);
+      margin-top: var(--space-4);
     }
     button {
       justify-self: start;

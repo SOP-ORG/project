@@ -1,133 +1,148 @@
-<app-auth-shell>
+<app-auth-shell class="register-shell">
   <section class="auth-form" aria-labelledby="auth-title">
     <header class="form-heading">
       <h1 id="auth-title">{{ 'auth.registerTitle' | translate }}</h1>
-      <p>{{ 'authDesign.registerHint' | translate }}</p>
+      <p class="existing-account">
+        {{ 'auth.haveAccount' | translate }}
+        <a routerLink="/login">{{ 'nav.login' | translate }}</a>
+      </p>
     </header>
 
-    <mat-stepper linear orientation="vertical" #stepper>
+    <mat-stepper linear labelPosition="bottom" #stepper>
       <!-- 1. بيانات الحساب -->
-      <mat-step [stepControl]="account" [label]="'auth.stepAccount' | translate">
-        <form [formGroup]="account" class="tab">
-          <span class="field-label">{{ 'auth.accountType' | translate }}</span>
-          <mat-button-toggle-group
-            class="roles"
-            formControlName="role"
-            [attr.aria-label]="'auth.accountType' | translate"
-          >
-            @for (r of roles; track r) {
-              <mat-button-toggle [value]="r">
-                <mat-icon aria-hidden="true">
-                  @switch (r) {
-                    @case ('Customer') {
-                      person
+      <mat-step [stepControl]="account" [label]="'authDesign.accountStep' | translate">
+        <form [formGroup]="account" class="tab account-form">
+          <fieldset class="account-section">
+            <legend>{{ 'auth.accountType' | translate }}</legend>
+            <mat-button-toggle-group
+              class="roles"
+              formControlName="role"
+              [attr.aria-label]="'auth.accountType' | translate"
+            >
+              @for (r of roles; track r) {
+                <mat-button-toggle [value]="r">
+                  <mat-icon class="role-icon" aria-hidden="true">
+                    @switch (r) {
+                      @case ('Customer') {
+                        person
+                      }
+                      @case ('Company') {
+                        inventory_2
+                      }
+                      @case ('ServiceProvider') {
+                        storefront
+                      }
+                      @case ('DeliveryCompany') {
+                        local_shipping
+                      }
                     }
-                    @case ('Company') {
-                      inventory_2
-                    }
-                    @case ('ServiceProvider') {
-                      storefront
-                    }
-                    @case ('DeliveryCompany') {
-                      local_shipping
-                    }
-                  }
-                </mat-icon>
-                <span>{{ 'role.' + r | translate }}</span>
-              </mat-button-toggle>
-            }
-          </mat-button-toggle-group>
-
-          <div class="field">
-            <label for="register-fullName">{{ 'auth.fullName' | translate }}</label>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-icon matIconPrefix>person</mat-icon>
-              <input
-                id="register-fullName"
-                matInput
-                formControlName="fullName"
-                autocomplete="name"
-              />
-              @if (account.controls.fullName.invalid) {
-                <mat-error>{{ 'validation.minLength' | translate: { n: 3 } }}</mat-error>
+                  </mat-icon>
+                  <span class="role-copy">
+                    <span class="role-title">{{ 'role.' + r | translate }}</span>
+                  </span>
+                </mat-button-toggle>
               }
-            </mat-form-field>
-          </div>
+            </mat-button-toggle-group>
+            <p class="role-description" aria-live="polite">
+              {{ 'authDesign.roleHint.' + account.controls.role.value | translate }}
+            </p>
+          </fieldset>
 
-          <div class="two">
+          <fieldset class="account-section">
+            <legend class="field-group-label">{{ 'auth.stepAccount' | translate }}</legend>
             <div class="field">
-              <label for="register-email">{{ 'auth.email' | translate }}</label>
+              <label for="register-fullName">{{ 'auth.fullName' | translate }}</label>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-icon matIconPrefix>mail</mat-icon>
                 <input
-                  id="register-email"
+                  id="register-fullName"
                   matInput
-                  type="email"
-                  dir="ltr"
-                  formControlName="email"
-                  autocomplete="email"
+                  formControlName="fullName"
+                  autocomplete="name"
                 />
-                @if (account.controls.email.invalid) {
-                  <mat-error>{{ 'validation.email' | translate }}</mat-error>
+                @if (account.controls.fullName.invalid) {
+                  <mat-error>{{ 'validation.minLength' | translate: { n: 3 } }}</mat-error>
                 }
               </mat-form-field>
             </div>
-            <div class="field">
-              <label for="register-phone">{{ 'auth.phone' | translate }}</label>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-icon matIconPrefix>call</mat-icon>
-                <input
-                  id="register-phone"
-                  matInput
-                  type="tel"
-                  dir="ltr"
-                  formControlName="phone"
-                  placeholder="07XXXXXXXX"
-                />
-                @if (account.controls.phone.invalid) {
-                  <mat-error>{{ 'validation.jordanPhone' | translate }}</mat-error>
-                }
-              </mat-form-field>
-            </div>
-          </div>
 
-          <div class="two">
-            <div class="field">
-              <label for="register-password">{{ 'auth.password' | translate }}</label>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-icon matIconPrefix>lock</mat-icon>
-                <input
-                  id="register-password"
-                  matInput
-                  type="password"
-                  formControlName="password"
-                  autocomplete="new-password"
-                />
-                @if (account.controls.password.invalid) {
-                  <mat-error>{{ 'validation.minLength' | translate: { n: 6 } }}</mat-error>
-                }
-              </mat-form-field>
+            <div class="two">
+              <div class="field">
+                <label for="register-email">{{ 'auth.email' | translate }}</label>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <input
+                    id="register-email"
+                    matInput
+                    type="email"
+                    dir="ltr"
+                    formControlName="email"
+                    autocomplete="email"
+                  />
+                  @if (account.controls.email.invalid) {
+                    <mat-error>{{ 'validation.email' | translate }}</mat-error>
+                  }
+                </mat-form-field>
+              </div>
+              <div class="field">
+                <label for="register-phone">{{ 'auth.phone' | translate }}</label>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <input
+                    id="register-phone"
+                    matInput
+                    type="tel"
+                    dir="ltr"
+                    formControlName="phone"
+                    autocomplete="tel-national"
+                    placeholder="07XXXXXXXX"
+                  />
+                  @if (account.controls.phone.invalid) {
+                    <mat-error>{{ 'validation.jordanPhone' | translate }}</mat-error>
+                  }
+                </mat-form-field>
+              </div>
             </div>
-            <div class="field">
-              <label for="register-confirmPassword">{{ 'auth.confirmPassword' | translate }}</label>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-icon matIconPrefix>lock</mat-icon>
-                <input
-                  id="register-confirmPassword"
-                  matInput
-                  type="password"
-                  formControlName="confirm"
-                  autocomplete="new-password"
-                />
-                @if (account.controls.confirm.hasError('required')) {
-                  <mat-error>{{ 'validation.required' | translate }}</mat-error>
-                }
-              </mat-form-field>
+            <div class="two">
+              <div class="field">
+                <label for="register-password">{{ 'auth.password' | translate }}</label>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <input
+                    #registerPassword
+                    id="register-password"
+                    matInput
+                    type="password"
+                    formControlName="password"
+                    autocomplete="new-password"
+                  />
+                  <app-password-visibility matIconSuffix [field]="registerPassword" />
+                  @if (account.controls.password.invalid) {
+                    <mat-error>{{ 'validation.minLength' | translate: { n: 6 } }}</mat-error>
+                  }
+                  <mat-hint>{{ 'validation.minLength' | translate: { n: 6 } }}</mat-hint>
+                </mat-form-field>
+              </div>
+              <div class="field">
+                <label for="register-confirmPassword">{{
+                  'auth.confirmPassword' | translate
+                }}</label>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <input
+                    #registerConfirmPassword
+                    id="register-confirmPassword"
+                    matInput
+                    type="password"
+                    formControlName="confirm"
+                    autocomplete="new-password"
+                  />
+                  <app-password-visibility matIconSuffix [field]="registerConfirmPassword" />
+                  @if (account.controls.confirm.hasError('required')) {
+                    <mat-error>{{ 'validation.required' | translate }}</mat-error>
+                  }
+                </mat-form-field>
+              </div>
             </div>
-          </div>
-          @if (account.hasError('passwordMismatch') && account.controls.confirm.touched) {
-            <p class="error" role="alert">{{ 'validation.passwordMismatch' | translate }}</p>
-          }
+            @if (account.hasError('passwordMismatch') && account.controls.confirm.touched) {
+              <p class="error" role="alert">{{ 'validation.passwordMismatch' | translate }}</p>
+            }
+          </fieldset>
 
           <div class="step-actions">
             <button
@@ -190,29 +205,30 @@
                 </mat-form-field>
               </div>
             </div>
-            <div class="field">
-              <label for="register-coveredAreas"
-                >{{ 'auth.coveredAreas' | translate }} ({{
-                  'authDesign.optional' | translate
-                }})</label
-              >
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <input id="register-coveredAreas" matInput formControlName="coveredAreas" />
-                <mat-hint>{{ 'auth.coveredAreasHint' | translate }}</mat-hint>
-              </mat-form-field>
-            </div>
-            <div class="field">
-              <label for="register-website">{{ 'auth.website' | translate }}</label>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-icon matIconPrefix>language</mat-icon>
-                <input
-                  id="register-website"
-                  matInput
-                  type="url"
-                  dir="ltr"
-                  formControlName="website"
-                />
-              </mat-form-field>
+            <div class="two">
+              <div class="field">
+                <label for="register-coveredAreas"
+                  >{{ 'auth.coveredAreas' | translate }} ({{
+                    'authDesign.optional' | translate
+                  }})</label
+                >
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <input id="register-coveredAreas" matInput formControlName="coveredAreas" />
+                  <mat-hint>{{ 'auth.coveredAreasHint' | translate }}</mat-hint>
+                </mat-form-field>
+              </div>
+              <div class="field">
+                <label for="register-website">{{ 'auth.website' | translate }}</label>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <input
+                    id="register-website"
+                    matInput
+                    type="url"
+                    dir="ltr"
+                    formControlName="website"
+                  />
+                </mat-form-field>
+              </div>
             </div>
             <div class="step-actions">
               <button mat-button matStepperPrevious type="button">
@@ -232,17 +248,23 @@
       }
 
       <!-- 3. الوجه -->
-      <mat-step [label]="'auth.stepFace' | translate" [optional]="true">
+      <mat-step [label]="'authDesign.faceStep' | translate" [optional]="true">
         <div class="tab">
           <p class="muted">{{ 'auth.faceEnrollHint' | translate }}</p>
           @if (faceToken()) {
-            <p class="ok"><mat-icon>check_circle</mat-icon> {{ 'auth.faceSaved' | translate }}</p>
+            <p class="ok" role="status">
+              <mat-icon aria-hidden="true">check_circle</mat-icon>
+              {{ 'auth.faceSaved' | translate }}
+            </p>
           } @else {
-            <app-camera-capture (captured)="enrollFace($event)" />
+            <div class="camera-panel" [attr.aria-busy]="faceBusy()">
+              <span class="camera-state">{{ 'authDesign.cameraActive' | translate }}</span>
+              <app-camera-capture (captured)="enrollFace($event)" />
+            </div>
           }
           @if (faceBusy()) {
             <div class="status" role="status">
-              <mat-spinner diameter="24" /> {{ 'auth.checking' | translate }}
+              <mat-spinner diameter="18" /> {{ 'auth.checking' | translate }}
             </div>
           }
           <div class="step-actions">
@@ -259,7 +281,35 @@
       <!-- 4. الحفظ -->
       <mat-step [label]="'auth.stepConfirm' | translate">
         <div class="tab">
-          <p>{{ 'auth.confirmHint' | translate }}</p>
+          <p class="muted">{{ 'auth.confirmHint' | translate }}</p>
+          <dl class="account-review">
+            <div>
+              <dt>{{ 'auth.fullName' | translate }}</dt>
+              <dd>{{ account.controls.fullName.value }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'auth.email' | translate }}</dt>
+              <dd>
+                <bdi>{{ account.controls.email.value }}</bdi>
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'auth.phone' | translate }}</dt>
+              <dd>
+                <bdi>{{ account.controls.phone.value }}</bdi>
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'auth.accountType' | translate }}</dt>
+              <dd>{{ 'role.' + account.controls.role.value | translate }}</dd>
+            </div>
+            @if (isBusiness()) {
+              <div>
+                <dt>{{ 'auth.businessName' | translate }}</dt>
+                <dd>{{ business.controls.name.value }}</dd>
+              </div>
+            }
+          </dl>
           @if (isBusiness()) {
             <p class="muted">{{ 'auth.businessPendingNote' | translate }}</p>
           }
@@ -277,16 +327,13 @@
 
     @if (saving()) {
       <div class="status" role="status">
-        <mat-spinner diameter="24" /> {{ 'auth.saving' | translate }}
+        <mat-spinner diameter="18" /> {{ 'auth.saving' | translate }}
       </div>
     }
     @if (error(); as e) {
-      <p class="error" role="alert">{{ e | translate }}</p>
+      <p class="error" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>{{ e | translate }}
+      </p>
     }
-
-    <p class="switch">
-      {{ 'auth.haveAccount' | translate }}
-      <a routerLink="/login">{{ 'nav.login' | translate }}</a>
-    </p>
   </section>
 </app-auth-shell>

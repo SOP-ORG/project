@@ -148,13 +148,7 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
     .search {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex: 1 1 160px;
-      min-inline-size: 0;
-      padding-inline: 12px;
-      border: 1px solid var(--field-border);
-      background: var(--surface);
-      color: var(--muted);
+      gap: var(--space-2);
     }
     .search:focus-within {
       outline: 2px solid var(--accent);
@@ -270,7 +264,8 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
       margin: 0;
     }
     h3 {
-      font-size: 1rem;
+      margin: 0 0 var(--space-1);
+      font-size: var(--fs-base);
     }
     h3 a {
       color: inherit;
@@ -279,8 +274,8 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
     h3 a:is(:hover, :focus-visible) {
       color: var(--accent-ink, var(--text));
     }
-    .info p {
-      font-size: 0.8rem;
+    .small {
+      font-size: var(--fs-xs);
     }
     .prices {
       display: flex;
@@ -294,11 +289,7 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
     .actions {
       display: flex;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 2px;
-      margin-block-start: auto;
-      padding: 3px;
-      border-block-start: 1px solid var(--border);
+      gap: var(--space-1);
     }
     .actions .mat-mdc-icon-button {
       display: grid;

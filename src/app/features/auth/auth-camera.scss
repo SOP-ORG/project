@@ -1,19 +1,41 @@
+.camera-state {
+  display: none;
+}
+
+.camera-panel:has(video:not([hidden])) .camera-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-block-end: 6px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.camera-state::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  content: '';
+}
+
 :host ::ng-deep .auth-form app-camera-capture {
   .frame {
-    --scan-corner: 15px;
+    --scan-corner: 13px;
     --scan-ink: var(--field-border);
     --scan-edge: linear-gradient(var(--scan-ink), var(--scan-ink));
-    aspect-ratio: 1.95;
+    aspect-ratio: 2.25;
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
-    border-radius: 18px;
+    border-radius: 14px;
     background: var(--neutral-soft);
   }
 
   .frame:has(video:not([hidden]), img) {
     aspect-ratio: 4 / 3;
-    max-width: 360px;
+    max-width: min(100%, 360px, 44dvh);
     background: var(--surface);
   }
 
@@ -28,20 +50,17 @@
   }
 
   .placeholder mat-icon {
-    padding: 12px;
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    background: var(--surface);
-    color: var(--primary);
-    box-shadow: 0 4px 16px color-mix(in srgb, var(--on-plate) 8%, transparent);
+    color: var(--accent-ink);
   }
 
   .frame:has(.placeholder p) {
     aspect-ratio: auto;
+    border-color: var(--danger);
 
     .placeholder {
       height: auto;
       min-height: 144px;
+      background: var(--danger-soft);
     }
 
     p {
@@ -72,14 +91,14 @@
   }
 
   .frame:has(video:not([hidden])) {
-    --scan-ink: #e7f0ee;
+    --scan-ink: var(--photo-highlight);
 
     &::before {
       inset: 12% 17%;
       width: auto;
       height: auto;
       transform: none;
-      filter: drop-shadow(0 1px 3px rgb(15 56 61 / 0.8));
+      filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--photo-shade) 80%, transparent));
     }
   }
 
@@ -107,8 +126,9 @@
     z-index: 1;
     inset: 12% 17%;
     pointer-events: none;
-    background: linear-gradient(90deg, transparent, #e7f0ee, transparent) 50% 0 / 100% 2px no-repeat;
-    opacity: 0.65;
+    background: linear-gradient(90deg, transparent, var(--photo-highlight), transparent) 50% 0 /
+      100% 2px no-repeat;
+    opacity: 0.42;
     animation: auth-scan 3.6s ease-in-out infinite alternate;
   }
   @keyframes auth-scan {

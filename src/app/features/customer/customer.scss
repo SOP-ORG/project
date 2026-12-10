@@ -1,82 +1,87 @@
 // تنسيق مشترك لصفحات العميل (السلة، إتمام الطلب، الدفع، طلباتي).
 
 .page {
-  max-width: 1040px;
-  padding-block: 32px 64px;
+  max-width: min(1040px, 100%);
+  padding-block: var(--space-8) var(--space-16);
 }
 
 h1 {
-  margin: 0 0 20px;
-  font-size: 1.6rem;
+  margin: 0 0 var(--space-6);
+  font-size: var(--fs-3xl);
+  letter-spacing: -0.01em;
 }
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 24px;
+  // عمود الملخّص يتناسب مع عرض الصفحة
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 32%, 360px);
+  gap: var(--space-6);
   align-items: start;
 }
 
 .panel {
-  padding: 20px;
+  padding: var(--card-pad);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow: var(--highlight), var(--shadow);
 }
 
 .panel h2 {
-  margin: 0 0 12px;
-  font-size: 1.1rem;
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lg);
 }
 
 .group {
-  margin-block-end: 20px;
+  margin-block-end: var(--space-5);
 }
 
 .group-title {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 8px;
-  font-size: 1rem;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-base);
   color: var(--muted);
 }
 
 .line {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 12px;
-  margin-block-end: 8px;
+  padding: var(--space-3) var(--space-4);
+  margin-block-end: var(--space-3);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
 }
 
 .line img {
   width: 72px;
   height: 56px;
   object-fit: cover;
-  border-radius: 8px;
-  background: var(--surface);
+  border-radius: var(--radius-sm);
+  background: var(--neutral-soft);
 }
 
 .line h3 {
-  margin: 0 0 4px;
-  font-size: 1rem;
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-base);
 }
 
 .line p {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 
 .line-end {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .qty {
@@ -97,8 +102,8 @@ h1 {
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-block-start: 16px;
+  gap: var(--space-3);
+  margin-block-start: var(--space-5);
 }
 
 .full {
@@ -110,20 +115,20 @@ h1 {
 }
 
 .note {
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
   line-height: 1.6;
 }
 
 .addresses {
   display: grid;
-  gap: 8px;
-  margin-block-end: 12px;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
 }
 
 .address-form {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0 12px;
+  gap: 0 var(--space-3);
 }
 
 .address-form .wide {

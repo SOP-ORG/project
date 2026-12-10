@@ -98,12 +98,12 @@ const PAGE_SIZE = 20;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: var(--space-3);
       flex-wrap: wrap;
     }
     .day {
-      margin: 24px 0 8px;
-      font-size: 14px;
+      margin: var(--space-6) 0 var(--space-2);
+      font-size: var(--fs-sm);
       font-weight: 600;
       color: var(--muted);
     }
@@ -112,14 +112,14 @@ const PAGE_SIZE = 20;
       padding: 0;
       margin: 0;
       display: grid;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .item {
       width: 100%;
       display: flex;
       align-items: flex-start;
-      gap: 12px;
-      padding: 12px 16px;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--surface);
@@ -152,17 +152,17 @@ const PAGE_SIZE = 20;
       font-weight: 600;
     }
     .body {
-      font-size: 14px;
+      font-size: var(--fs-sm);
       color: var(--muted);
     }
     .meta {
       display: grid;
       justify-items: end;
-      gap: 6px;
+      gap: var(--space-2);
       flex-shrink: 0;
     }
     .time {
-      font-size: 12px;
+      font-size: var(--fs-2xs);
       color: var(--muted);
     }
     .dot {
@@ -174,7 +174,7 @@ const PAGE_SIZE = 20;
     .more {
       display: flex;
       justify-content: center;
-      margin-top: 16px;
+      margin-top: var(--space-4);
     }
   `,
 })

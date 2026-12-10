@@ -1,7 +1,9 @@
 @use '@angular/material' as mat;
 @use './themes';
+@use './admin-kit';
 
-$font: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+// خط الموقع كاملاً: Cairo للعربية، ثم Manrope
+$font: 'Cairo', 'Manrope', sans-serif;
 
 // ثيم Angular Material يتبع color-scheme: مضيء افتراضياً، وداكن مع الكلاس dark.
 html {
@@ -37,16 +39,16 @@ html {
   --mat-sys-secondary-container: var(--primary-soft);
   --mat-sys-on-secondary-container: var(--text);
   --mat-sys-tertiary: var(--accent);
-  --mat-sys-on-tertiary: #1d2a2c;
+  --mat-sys-on-tertiary: var(--on-primary);
   --mat-sys-background: var(--bg);
   --mat-sys-on-background: var(--text);
-  --mat-sys-surface: var(--surface);
+  --mat-sys-surface: var(--surface-solid);
   --mat-sys-on-surface: var(--text);
   --mat-sys-on-surface-variant: var(--muted);
   --mat-sys-surface-variant: var(--neutral-soft);
-  --mat-sys-surface-container-lowest: var(--surface);
-  --mat-sys-surface-container-low: var(--surface);
-  --mat-sys-surface-container: var(--surface);
+  --mat-sys-surface-container-lowest: var(--surface-solid);
+  --mat-sys-surface-container-low: var(--surface-solid);
+  --mat-sys-surface-container: var(--surface-solid);
   --mat-sys-surface-container-high: var(--neutral-soft);
   --mat-sys-surface-container-highest: var(--neutral-soft);
   --mat-sys-outline: var(--field-border);
@@ -57,11 +59,27 @@ html {
   --mat-sys-corner-medium: var(--radius);
   --mat-sys-corner-large: var(--radius-lg);
   --mat-sys-corner-extra-large: 28px;
-  --mat-button-filled-container-shape: var(--radius);
-  --mat-button-outlined-container-shape: var(--radius);
-  --mat-button-text-container-shape: var(--radius);
-  --mat-button-protected-container-shape: var(--radius);
-  --mat-form-field-outlined-container-shape: var(--radius);
+  // عناصر التحكم بزوايا 8 كما في macOS، والبطاقات 12
+  --mat-button-filled-container-shape: var(--radius-sm);
+  --mat-button-outlined-container-shape: var(--radius-sm);
+  --mat-button-text-container-shape: var(--radius-sm);
+  --mat-button-protected-container-shape: var(--radius-sm);
+  --mat-button-tonal-container-shape: var(--radius-sm);
+  --mat-form-field-outlined-container-shape: var(--radius-sm);
+  --mat-button-toggle-shape: var(--radius-sm);
+  --mat-chip-container-shape-radius: var(--radius-sm);
+  --mat-list-active-indicator-shape: var(--radius-sm);
+  // النوافذ والقوائم المنبثقة: زجاج أكثف
+  --mat-menu-container-color: var(--surface-strong);
+  --mat-menu-container-shape: var(--radius);
+  --mat-select-panel-background-color: var(--surface-strong);
+  --mat-autocomplete-background-color: var(--surface-strong);
+  --mat-dialog-container-color: var(--surface-strong);
+  --mat-dialog-container-shape: var(--radius-lg);
+  --mat-datepicker-calendar-container-background-color: var(--surface-strong);
+  --mat-datepicker-calendar-container-shape: var(--radius);
+  --mat-sidenav-container-background-color: var(--surface);
+  --mat-sidenav-content-background-color: transparent;
 }
 
 html,
@@ -72,8 +90,142 @@ body {
 body {
   margin: 0;
   font-family: $font;
-  background: var(--bg);
+  // خلفية ملوّنة ناعمة تظهر خلف الأسطح الزجاجية
+  background: var(--wallpaper) fixed var(--bg);
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  font-size: var(--fs-base);
+  line-height: var(--lh-body);
+}
+
+// ===== الطباعة الأساسية: مقياس واحد لكل الموقع =====
+// الصفحات تكتب h1/h2... دون أحجام، فتأخذ هذا المقياس؛ والعناوين تتكيّف مع عرض الشاشة.
+h1,
+h2,
+h3,
+h4 {
+  line-height: var(--lh-tight);
+  font-weight: 700;
+  margin-block: 0 var(--space-3);
+}
+h1 {
+  font-size: var(--fs-3xl);
+  margin-block-end: var(--space-5);
+}
+h2 {
+  font-size: var(--fs-2xl);
+}
+h3 {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+h4 {
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+p {
+  margin-block: 0 var(--space-3);
+}
+small {
+  font-size: var(--fs-xs);
+}
+
+// ===== حاويات تتكيّف خطوطها مع عرضها (Container Queries) =====
+// أي بطاقة بهذه الكلاسات تصبح حاوية، فيصغر عنوانها ورقمها في البطاقات الضيقة ويكبر في العريضة.
+:where(.panel, .tile, .stat, .cq) {
+  container-type: inline-size;
+}
+:where(.panel, .tile, .cq) :where(h2) {
+  font-size: clamp(var(--fs-lg), 0.8rem + 2.4cqi, var(--fs-2xl));
+}
+:where(.panel, .tile, .cq) :where(h3) {
+  font-size: clamp(var(--fs-base), 0.75rem + 2cqi, var(--fs-xl));
+}
+
+// ===== أسلوب macOS: زجاج مصنفر =====
+// كلاس عام لأي سطح زجاجي جديد
+.glass {
+  background: var(--surface);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--highlight), var(--shadow);
+}
+
+// القوائم والنوافذ المنبثقة
+.mat-mdc-menu-panel,
+.mat-mdc-select-panel,
+.mat-mdc-autocomplete-panel,
+.mat-datepicker-content,
+.mat-mdc-dialog-surface {
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  border: 1px solid var(--border);
+  box-shadow: var(--highlight), var(--shadow-lg) !important;
+}
+.mat-mdc-select-panel,
+.mat-mdc-autocomplete-panel {
+  border-radius: var(--radius) !important;
+}
+.cdk-overlay-dark-backdrop {
+  background: rgb(10 10 9 / 0.28);
+  backdrop-filter: blur(3px);
+}
+
+// الزر الرئيسي: تعبئة داكنة مع لمعة خفيفة وظل
+.mat-mdc-unelevated-button:not(:disabled) {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.1), transparent);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 1px 0 rgb(255 255 255 / 0.12);
+}
+.mat-mdc-outlined-button:not(:disabled) {
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+// حلقة تركيز برتقالية واضحة للوحة المفاتيح
+:is(a, button, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+// عدد النتائج في صفحات التصفح (القوائم تضيف تنسيقها في market-list.scss)
+.result-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+// أيقونة مُعبّأة (نجوم التقييم مثلاً): الخط مُحمّل بمحور FILL من 0 إلى 1
+.mat-icon.fill {
+  font-variation-settings: 'FILL' 1;
+}
+
+// شريط التمرير النحيف
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(127 127 120 / 0.45) transparent;
+}
+
+// العنصر النشط في القوائم: كبسولة برتقالية متدرّجة بنص أبيض (لمسة حيوية)
+.mat-mdc-nav-list .mat-mdc-list-item {
+  margin-block: 2px;
+  border-radius: var(--radius-sm);
+}
+.mat-mdc-list-item.mdc-list-item--activated {
+  background: var(--accent-grad);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 1px 0 rgb(255 255 255 / 0.22);
+  --mat-list-active-indicator-color: transparent;
+  --mat-list-list-item-label-text-color: var(--on-accent);
+  --mat-list-list-item-leading-icon-color: var(--on-accent);
+  --mat-list-list-item-hover-label-text-color: var(--on-accent);
+  --mat-list-list-item-focus-label-text-color: var(--on-accent);
+  --mat-list-list-item-hover-leading-icon-color: var(--on-accent);
 }
 
 a {
@@ -87,9 +239,10 @@ a {
 
 // حاوية المحتوى العامة
 .container {
-  max-width: 1200px;
+  max-width: var(--page-max);
   margin-inline: auto;
-  padding-inline: 16px;
+  padding-inline: var(--gutter);
+  box-sizing: border-box;
 }
 
 .muted {
@@ -99,7 +252,7 @@ a {
 // شارات الحالة (StatusColorDirective)
 .status-tone {
   display: inline-block;
-  padding: 2px 10px;
+  padding: 3px 10px;
   border-radius: 999px;
   font-size: 0.85em;
   font-weight: 600;

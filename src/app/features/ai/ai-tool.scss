@@ -2,7 +2,7 @@
 .back {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--primary);
   text-decoration: none;
 }
@@ -10,14 +10,14 @@
   color: var(--muted);
 }
 .small {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 .controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin: 16px 0;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
 }
 .controls .narrow {
   width: 130px;
@@ -29,7 +29,7 @@
 .busy {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--muted);
 }
 .error {
@@ -42,45 +42,45 @@
   color: var(--success);
 }
 .panel {
-  padding: 14px 16px;
+  padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 .panel h2,
 .panel h3 {
-  margin: 0 0 8px;
-  font-size: 1.05rem;
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-lg);
 }
 .panel ul,
 .panel ol {
   margin: 0;
-  padding-inline-start: 20px;
+  padding-inline-start: var(--space-5);
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .highlight {
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
   background: var(--primary-soft);
 }
 .grid2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-3);
 }
 .products {
   list-style: none;
   padding: 0;
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   display: grid;
   gap: 2px;
 }
 .products li {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .products a {
   color: var(--primary);
@@ -89,8 +89,8 @@
 .upload {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 16px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   border: 1px dashed var(--primary);
   border-radius: var(--radius);
   color: var(--primary);
@@ -100,9 +100,9 @@ textarea.big {
   width: 100%;
   box-sizing: border-box;
   min-height: 180px;
-  padding: 10px 12px;
+  padding: var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -113,7 +113,7 @@ table.lines {
   border-collapse: collapse;
 }
 table.lines td {
-  padding: 6px 4px;
+  padding: var(--space-2) var(--space-1);
   border-bottom: 1px solid var(--border);
 }
 table.lines td.num {
@@ -123,17 +123,17 @@ table.lines td.num {
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .chip {
-  padding: 2px 10px;
+  padding: 2px var(--space-3);
   border-radius: 999px;
   background: var(--neutral-soft);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 .badge {
   display: inline-block;
-  padding: 2px 10px;
+  padding: 2px var(--space-3);
   border-radius: 999px;
   font-weight: 600;
 }
@@ -148,4 +148,70 @@ table.lines td.num {
 .badge.critical {
   background: var(--danger-soft);
   color: var(--danger);
+}
+
+// قوائم فيها إجراء لكل بند (تحويل لمهمة، بحث عن مزوّد)
+.actions-list {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.actions-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  padding-block-end: var(--space-2);
+  border-block-end: 1px solid var(--border);
+}
+.actions-list li > span:first-child {
+  flex: 1 1 200px;
+}
+.added {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--success);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.added mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+// نص العقد مع تمييز التكاليف المخفية والمخاطر
+.marked-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.legend {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--fs-xs);
+}
+.marked {
+  max-height: 420px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  line-height: 2;
+}
+mark {
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: inherit;
+}
+mark.cost {
+  background: var(--warning-soft);
+  box-shadow: inset 0 -2px 0 var(--warning);
+}
+mark.risk {
+  background: var(--danger-soft);
+  box-shadow: inset 0 -2px 0 var(--danger);
 }

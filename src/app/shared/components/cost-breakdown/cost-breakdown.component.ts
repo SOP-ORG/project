@@ -34,8 +34,8 @@ export interface CostRow {
     .row {
       display: flex;
       justify-content: space-between;
-      gap: 16px;
-      padding-block: 6px;
+      gap: var(--space-4);
+      padding-block: var(--space-2);
     }
     dt {
       color: var(--muted);
@@ -45,8 +45,8 @@ export interface CostRow {
       font-variant-numeric: tabular-nums;
     }
     .total {
-      margin-block-start: 6px;
-      padding-block-start: 10px;
+      margin-block-start: var(--space-2);
+      padding-block-start: var(--space-3);
       border-block-start: 1px solid var(--border);
       font-weight: 700;
     }

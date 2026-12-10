@@ -1,11 +1,9 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ExportColumn, ExportService } from '../../../core/services/export.service';
+import { KitHeroComponent, KitKpi } from '../../admin-kit';
 import { ChartCardComponent, ChartSeries } from '../chart-card/chart-card.component';
 import { DataTableComponent, TableColumn } from '../data-table/data-table.component';
 import type { ChartType } from 'chart.js';
@@ -18,39 +16,37 @@ import type { ChartType } from 'chart.js';
   selector: 'app-report-view',
   imports: [
     FormsModule,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
     MatIconModule,
     TranslatePipe,
     ChartCardComponent,
     DataTableComponent,
+    KitHeroComponent,
   ],
   template: `
     <section class="report">
-      <header class="bar">
-        <h2>{{ title() }}</h2>
-        <div class="actions">
-          @if (dateKey()) {
-            <mat-form-field appearance="outline" class="date">
-              <mat-label>{{ 'reports.from' | translate }}</mat-label>
-              <input matInput type="date" [ngModel]="from()" (ngModelChange)="from.set($event)" />
-            </mat-form-field>
-            <mat-form-field appearance="outline" class="date">
-              <mat-label>{{ 'reports.to' | translate }}</mat-label>
-              <input matInput type="date" [ngModel]="to()" (ngModelChange)="to.set($event)" />
-            </mat-form-field>
-          }
-          <button mat-stroked-button (click)="exportExcel()">
-            <mat-icon>table_view</mat-icon>
-            {{ 'reports.excel' | translate }}
-          </button>
-          <button mat-stroked-button (click)="exportPdf()">
-            <mat-icon>picture_as_pdf</mat-icon>
-            {{ 'reports.pdf' | translate }}
-          </button>
-        </div>
-      </header>
+      <app-kit-hero [title]="title()" [subtitle]="subtitle()" [kpis]="kpis()" />
+
+      <div class="tools kit-glass">
+        @if (dateKey()) {
+          <label class="kit-select">
+            <span>{{ 'reports.from' | translate }}</span>
+
+            <input type="date" [ngModel]="from()" (ngModelChange)="from.set($event)" />
+          </label>
+          <label class="kit-select">
+            <span>{{ 'reports.to' | translate }}</span>
+
+            <input type="date" [ngModel]="to()" (ngModelChange)="to.set($event)" />
+          </label>
+        }
+        <span class="spacer"></span>
+        <button type="button" class="kit-btn" (click)="exportExcel()">
+          <mat-icon>table_view</mat-icon>{{ 'reports.excel' | translate }}
+        </button>
+        <button type="button" class="kit-btn primary" (click)="exportPdf()">
+          <mat-icon>picture_as_pdf</mat-icon>{{ 'reports.pdf' | translate }}
+        </button>
+      </div>
 
       @if (chartSeries().length) {
         <app-chart-card
@@ -58,6 +54,7 @@ import type { ChartType } from 'chart.js';
           [type]="chartType()"
           [labels]="chartLabels()"
           [series]="chartSeries()"
+          [showLegend]="chartSeries().length > 1"
         />
       }
 
@@ -72,26 +69,26 @@ import type { ChartType } from 'chart.js';
   styles: `
     .report {
       display: grid;
-      gap: 20px;
+      gap: var(--space-5);
     }
-    .bar {
+    .tools {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: var(--space-3);
     }
-    h2 {
-      margin: 0;
+    .spacer {
+      flex: 1;
     }
     .actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
     }
-    .date {
-      width: 150px;
+    input[type='date']:focus-visible {
+      outline: 2px solid var(--accent);
     }
   `,
 })
@@ -99,6 +96,9 @@ export class ReportViewComponent<T extends Record<string, unknown>> {
   private readonly exporter = inject(ExportService);
 
   readonly title = input('');
+  readonly subtitle = input('');
+  /** بطاقات أرقام اختيارية في الرأس. */
+  readonly kpis = input<KitKpi[]>([]);
   readonly columns = input<TableColumn<T>[]>([]);
   readonly rows = input<T[]>([]);
   readonly pageSize = input(10);

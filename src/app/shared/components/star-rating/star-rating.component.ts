@@ -17,7 +17,7 @@ import { TranslatePipe } from '@ngx-translate/core';
         [attr.aria-label]="'reviews.starsLabel' | translate: { n: value() }"
       >
         @for (s of stars; track s) {
-          <mat-icon [class.on]="s <= rounded()">{{ icon(s) }}</mat-icon>
+          <mat-icon [class.on]="s - 0.5 <= rounded()">{{ icon(s) }}</mat-icon>
         }
       </span>
     } @else {
@@ -56,6 +56,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     }
     mat-icon.on {
       color: var(--accent);
+      font-variation-settings: 'FILL' 1;
     }
     .pick {
       --star-size: 32px;

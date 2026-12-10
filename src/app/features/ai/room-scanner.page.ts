@@ -10,7 +10,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Product } from '../../core/models';
 import { aiErrorKey, stripDataUrl } from '../../core/services/ai.service';
-import { AiFeaturesService } from '../../core/services/ai-features.service';
+import { AiToolsService } from '../../core/services/ai-tools.service';
 import { Catalog, CatalogService } from '../../core/services/catalog.service';
 import { RoomPlacement, RoomPlan } from '../../core/utils/ai-room.utils';
 import { inferCategoryIds, rankProducts } from '../../core/utils/ai-shopping.utils';
@@ -82,8 +82,18 @@ interface PlacementView extends RoomPlacement {
       @if (image(); as src) {
         <div class="result">
           <div class="photo">
+            @if (placements().length) {
+              <div class="compare" role="group" [attr.aria-label]="'ai.room.compare' | translate">
+                <button type="button" [class.on]="!showAfter()" (click)="showAfter.set(false)">
+                  {{ 'ai.room.before' | translate }}
+                </button>
+                <button type="button" [class.on]="showAfter()" (click)="showAfter.set(true)">
+                  {{ 'ai.room.after' | translate }}
+                </button>
+              </div>
+            }
             <img [src]="src" [alt]="'ai.room.photoAlt' | translate" />
-            @for (p of placements(); track $index) {
+            @for (p of showAfter() ? placements() : []; track $index) {
               <span
                 class="marker"
                 [style.left.%]="p.x * 100"
@@ -135,10 +145,41 @@ interface PlacementView extends RoomPlacement {
     </section>
   `,
   styles: `
+    /* قبل/بعد: مفتاح فوق الصورة */
+    .compare {
+      position: absolute;
+      inset-block-start: var(--space-2);
+      inset-inline-start: var(--space-2);
+      z-index: 2;
+      display: inline-flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--surface-strong);
+      backdrop-filter: var(--glass);
+      -webkit-backdrop-filter: var(--glass);
+      box-shadow: var(--shadow-sm);
+    }
+    .compare button {
+      height: 28px;
+      padding-inline: var(--space-3);
+      border: 0;
+      border-radius: 999px;
+      background: none;
+      color: var(--muted);
+      font: inherit;
+      font-size: var(--fs-xs);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .compare button.on {
+      background: var(--accent-grad);
+      color: var(--on-accent);
+    }
     .back {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: var(--space-1);
       color: var(--primary);
       text-decoration: none;
     }
@@ -149,8 +190,8 @@ interface PlacementView extends RoomPlacement {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
-      margin: 16px 0;
+      gap: var(--space-3);
+      margin: var(--space-4) 0;
     }
     .small {
       width: 120px;
@@ -158,8 +199,8 @@ interface PlacementView extends RoomPlacement {
     .upload {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 10px 16px;
+      gap: var(--space-2);
+      padding: var(--space-3) var(--space-4);
       border: 1px dashed var(--primary);
       border-radius: var(--radius);
       color: var(--primary);
@@ -168,7 +209,7 @@ interface PlacementView extends RoomPlacement {
     .busy {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
       color: var(--muted);
     }
     .error {
@@ -177,7 +218,7 @@ interface PlacementView extends RoomPlacement {
     .result {
       display: grid;
       grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
-      gap: 16px;
+      gap: var(--space-4);
       align-items: start;
     }
     @media (max-width: 800px) {
@@ -211,19 +252,19 @@ interface PlacementView extends RoomPlacement {
     }
     .plan {
       display: grid;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .summary {
       margin: 0;
-      padding: 10px 12px;
-      border-radius: 8px;
+      padding: var(--space-3);
+      border-radius: var(--radius-sm);
       background: var(--primary-soft);
     }
     ol {
       margin: 0;
-      padding-inline-start: 20px;
+      padding-inline-start: var(--space-5);
       display: grid;
-      gap: 12px;
+      gap: var(--space-3);
     }
     li p {
       margin: 2px 0;
@@ -231,26 +272,26 @@ interface PlacementView extends RoomPlacement {
     .products {
       list-style: none;
       padding: 0;
-      margin: 4px 0 0;
+      margin: var(--space-1) 0 0;
       display: grid;
       gap: 2px;
     }
     .products li {
       display: flex;
       justify-content: space-between;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .products a {
       color: var(--primary);
       text-decoration: none;
     }
     .small-text {
-      font-size: 0.85rem;
+      font-size: var(--fs-sm);
     }
   `,
 })
 export class RoomScannerPage {
-  private readonly ai = inject(AiFeaturesService);
+  private readonly ai = inject(AiToolsService);
   private readonly catalogService = inject(CatalogService);
 
   protected readonly image = signal<string | null>(null);
@@ -258,6 +299,8 @@ export class RoomScannerPage {
   protected readonly error = signal<string | null>(null);
   protected readonly plan = signal<RoomPlan | null>(null);
   protected readonly placements = signal<PlacementView[]>([]);
+  /** قبل/بعد: الصورة كما هي، أو مع مواضع التجهيزات المقترحة. */
+  protected readonly showAfter = signal(true);
   protected eventType = '';
   protected guests: number | null = null;
 
@@ -270,6 +313,7 @@ export class RoomScannerPage {
     this.error.set(null);
     this.plan.set(null);
     this.placements.set([]);
+    this.showAfter.set(true);
     if (!file.type.startsWith('image/')) {
       this.error.set('ai.room.notImage');
       return;

@@ -68,7 +68,7 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
     .menu-header {
       display: flex;
       flex-direction: column;
-      padding: 8px 16px;
+      padding: var(--space-2) var(--space-4);
     }
     @media (max-width: 600px) {
       .user-button .name {

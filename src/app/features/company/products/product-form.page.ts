@@ -36,6 +36,8 @@ import { flowErrorKey } from '../../../core/utils/request.utils';
 import { ConfirmDialogComponent, type ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ImageUploaderComponent } from '../../../shared/components/image-uploader/image-uploader.component';
+import { ImageToolsComponent } from '../../../shared/components/image-tools/image-tools.component';
+import { PricingAdvisorComponent } from '../../../shared/components/pricing-advisor/pricing-advisor.component';
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 import { positivePriceValidator, weeklyPriceValidator } from '../../../shared/validators';
 import { SellerAssistantComponent } from './seller-assistant.component';
@@ -79,6 +81,8 @@ const money = () =>
 @Component({
   selector: 'app-product-form-page',
   imports: [
+    ImageToolsComponent,
+    PricingAdvisorComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -125,6 +129,8 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   protected readonly notFound = signal(false);
   protected readonly saving = signal(false);
   protected readonly loading = signal(false);
+  /** الكمية المباعة: مخزون مستشار التسعير = الكمية الكلية ناقص المباع. */
+  protected readonly soldQuantity = signal(0);
   protected readonly activeStage = signal(0);
   protected readonly stages = [
     { label: 'listing.basics', controls: ['name', 'categoryId', 'description', 'condition', 'keywords'], errors: [] },
@@ -214,6 +220,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   /** يطبّق مسودة الذكاء الاصطناعي: الوصف والكلمات دائماً، والتصنيف والمواصفات إن وُجدت. */
   protected applyDraft(d: SellerDraft): void {
     const c = this.form.controls;
+    if (!c.name.value.trim() && d.name) c.name.setValue(d.name);
     if (d.description) c.description.setValue(d.description);
     if (d.keywords.length) c.keywords.setValue(d.keywords.join('، '));
     if (d.categoryId) c.categoryId.setValue(d.categoryId);
@@ -311,6 +318,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
           return;
         }
         p.specifications.forEach(() => this.addSpec());
+        this.soldQuantity.set(p.soldQuantity);
         this.form.reset({
           ...p,
           salePrice: p.salePrice ?? null,
@@ -340,6 +348,18 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
 
   protected get specs() {
     return this.form.controls.specifications;
+  }
+
+  /** سعر مقترح من مستشار التسعير بالذكاء الاصطناعي. */
+  protected applySuggestedPrice(value: { mode: 'sale' | 'rent' | 'service'; price: number }): void {
+    if (value.mode === 'sale') this.form.controls.salePrice.setValue(value.price);
+    if (value.mode === 'rent') this.form.controls.dailyPrice.setValue(value.price);
+    this.form.markAsDirty();
+  }
+
+  /** صورة محسّنة من أدوات الصور تُضاف لقائمة الصور. */
+  protected appendEnhancedImage(url: string): void {
+    this.setImages([...this.form.controls.images.value, url]);
   }
 
   protected addSpec(): void {

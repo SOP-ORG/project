@@ -44,6 +44,11 @@ import { openLinkDialog } from './link-request-dialog.component';
   ],
   template: `
     @if (ctx.event(); as e) {
+      @if (ctx.can('edit')) {
+        <a mat-stroked-button routerLink="/ai/designer" [queryParams]="{ event: e.id }"
+          ><mat-icon>auto_awesome</mat-icon>{{ 'ai.requirementsDraft.suggest' | translate }}</a
+        >
+      }
       <div class="summary">
         <span>{{
           'events.reqDone' | translate: { done: counts().done, total: e.requirements.length }

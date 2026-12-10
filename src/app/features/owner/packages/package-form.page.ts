@@ -35,6 +35,12 @@ import { ImageUploaderComponent } from '../../../shared/components/image-uploade
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { positivePriceValidator } from '../../../shared/validators';
 import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
+import { PackageBuilderComponent } from './package-builder.component';
+import {
+  normalizePackageDraft,
+  PackageCandidate,
+  PackageDraft,
+} from '../../../core/utils/ai-package.utils';
 
 type OwnerRole = Package['ownerRole'];
 type ItemGroup = FormGroup<{ itemId: FormControl<string>; quantity: FormControl<number> }>;
@@ -74,6 +80,7 @@ export function uniqueItemsValidator(items: AbstractControl): ValidationErrors |
     MoneyPipe,
     ImageUploaderComponent,
     EmptyStateComponent,
+    PackageBuilderComponent,
   ],
   templateUrl: './package-form.page.html',
   styleUrl: '../listing-form.scss',
@@ -154,6 +161,39 @@ export class PackageFormPage implements OnInit, HasUnsavedChanges {
       offer === 'rent' ? p.offerType !== 'sale' : p.offerType !== 'rent',
     );
   });
+
+  protected readonly aiCandidates = computed<PackageCandidate[]>(() =>
+    this.isCompany()
+      ? this.productChoices()
+          .map((p) => ({
+            itemId: p.id,
+            itemType: 'product' as const,
+            name: p.name,
+            unitPrice: (this.value().offerType === 'rent' ? p.dailyPrice : p.salePrice) ?? 0,
+            quantityLimit: Math.max(0, p.totalQuantity - p.soldQuantity),
+          }))
+          .filter((p) => p.quantityLimit > 0 && p.unitPrice > 0)
+      : this.services().map((s) => ({
+          itemId: s.id,
+          itemType: 'service' as const,
+          name: s.name,
+          unitPrice: s.basePrice,
+          quantityLimit: 1,
+        })),
+  );
+
+  protected applyAiDraft(draft: PackageDraft): void {
+    const d = normalizePackageDraft(draft, this.aiCandidates());
+    if (!d.items.length) return;
+    this.items.clear();
+    d.items.forEach((i) => {
+      this.addItem();
+      this.items.at(this.items.length - 1).setValue({ itemId: i.itemId, quantity: i.quantity });
+    });
+    this.form.patchValue({ name: d.name, description: d.description, price: d.price });
+    this.form.markAsDirty();
+    this.form.updateValueAndValidity();
+  }
 
   /** مجموع البنود منفردة: سقف السعر للشركة، ومرجع للمزوّد (السعر الأساسي لكل خدمة). */
   protected readonly itemsValue = computed(() => {

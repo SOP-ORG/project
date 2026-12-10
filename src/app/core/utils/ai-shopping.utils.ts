@@ -1,4 +1,4 @@
-import { Category, Product } from '../models';
+import { Category, Product, ServiceItem } from '../models';
 
 /** ما يستخرجه النموذج من رسالة التسوق. النموذج لا يخترع منتجات: يعطي معايير فقط. */
 export interface ShoppingIntent {
@@ -34,6 +34,7 @@ export function normalizeIntent(
   raw: Partial<ShoppingIntent>,
   categories: Pick<Category, 'id' | 'nameAr' | 'nameEn'>[],
 ): ShoppingIntent {
+  raw = raw && typeof raw === 'object' ? raw : {};
   const valid = new Set(categories.map((c) => c.id));
   const offer = raw.offer === 'sale' || raw.offer === 'rent' ? raw.offer : 'any';
   const maxPrice = typeof raw.maxPrice === 'number' && raw.maxPrice > 0 ? raw.maxPrice : null;
@@ -41,12 +42,18 @@ export function normalizeIntent(
     typeof raw.quantity === 'number' && raw.quantity > 0 ? Math.round(raw.quantity) : null;
   const keywords = [
     ...new Set(
-      (raw.keywords ?? [])
+      (Array.isArray(raw.keywords) ? raw.keywords : [])
         .map((k) => String(k).trim().toLowerCase())
         .filter((k) => k.length > 1 && !/\d/.test(k)),
     ),
   ].slice(0, 8);
-  const picked = [...new Set((raw.categoryIds ?? []).map(String).filter((id) => valid.has(id)))];
+  const picked = [
+    ...new Set(
+      (Array.isArray(raw.categoryIds) ? raw.categoryIds : [])
+        .map(String)
+        .filter((id) => valid.has(id)),
+    ),
+  ];
   return {
     reply: typeof raw.reply === 'string' ? raw.reply : '',
     categoryIds: picked.length ? picked : inferCategoryIds(keywords, categories),
@@ -55,6 +62,27 @@ export function normalizeIntent(
     offer,
     quantity,
   };
+}
+
+/** Only real, matching service listings; displayed prices keep their actual pricing unit. */
+export function rankServices(
+  services: ServiceItem[],
+  intent: ShoppingIntent,
+  limit = 3,
+): ServiceItem[] {
+  if (!intent.keywords.length && !intent.categoryIds.length) return [];
+  return services
+    .filter((s) => s.capacity > 0 && (intent.maxPrice === null || s.basePrice <= intent.maxPrice))
+    .map((s) => ({
+      s,
+      category: intent.categoryIds.includes(s.categoryId) ? 1 : 0,
+      text: intent.keywords.filter((k) => `${s.name} ${s.description}`.toLowerCase().includes(k))
+        .length,
+    }))
+    .filter((x) => x.category || x.text)
+    .sort((a, b) => b.category - a.category || b.text - a.text || b.s.ratingAvg - a.s.ratingAvg)
+    .slice(0, limit)
+    .map((x) => x.s);
 }
 
 /** السعر المرجعي للمقارنة مع الحد: سعر البيع للشراء، والسعر اليومي للتأجير. */

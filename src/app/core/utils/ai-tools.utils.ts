@@ -75,6 +75,42 @@ export function checkContractTotal(
   return { sum, statedTotal, difference: Math.abs(diff) > 0.01 ? diff : 0 };
 }
 
+export interface TextSegment {
+  text: string;
+  kind: 'cost' | 'risk' | null;
+}
+
+/**
+ * يقسّم النص إلى مقاطع ويميّز المقتطفات التي أعادها النموذج (بحث غير حساس لحالة الأحرف).
+ * مقتطف غير موجود حرفياً في النص يُتجاهل، والمقاطع المتداخلة يفوز أولها.
+ */
+export function highlightSegments(
+  text: string,
+  highlights: { quote: string; kind: 'cost' | 'risk' }[],
+): TextSegment[] {
+  const lower = text.toLowerCase();
+  const ranges: { start: number; end: number; kind: 'cost' | 'risk' }[] = [];
+  for (const h of highlights) {
+    const q = h.quote.trim().toLowerCase();
+    if (q.length < 3) continue;
+    const start = lower.indexOf(q);
+    if (start < 0) continue;
+    const end = start + q.length;
+    if (ranges.some((r) => start < r.end && r.start < end)) continue;
+    ranges.push({ start, end, kind: h.kind });
+  }
+  ranges.sort((a, b) => a.start - b.start);
+  const out: TextSegment[] = [];
+  let pos = 0;
+  for (const r of ranges) {
+    if (r.start > pos) out.push({ text: text.slice(pos, r.start), kind: null });
+    out.push({ text: text.slice(r.start, r.end), kind: r.kind });
+    pos = r.end;
+  }
+  if (pos < text.length) out.push({ text: text.slice(pos), kind: null });
+  return out;
+}
+
 // ===== (8) محلل الفعالية =====
 
 export interface EventMetrics {

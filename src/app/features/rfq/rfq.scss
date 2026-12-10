@@ -1,8 +1,8 @@
 .page {
   max-width: 1040px;
-  padding-block: 32px 64px;
+  padding-block: var(--space-8) var(--space-16);
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .head {
@@ -10,22 +10,22 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 h1 {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: var(--fs-3xl);
 }
 
 h2 {
-  margin: 8px 0 0;
-  font-size: 1.1rem;
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-lg);
 }
 
 h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--fs-lg);
 }
 
 p {
@@ -35,23 +35,23 @@ p {
 .back {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   text-decoration: none;
 }
 
 .small {
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 
 .list {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .card {
   display: grid;
-  gap: 6px;
-  padding: 16px 20px;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
@@ -70,21 +70,21 @@ a.card:focus-visible,
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: var(--space-1) var(--space-4);
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 
 .status {
-  padding: 2px 10px;
+  padding: 2px var(--space-3);
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: var(--fs-2xs);
   white-space: nowrap;
   background: var(--neutral-soft);
   color: var(--text);
@@ -115,14 +115,14 @@ a.card:focus-visible,
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 
 .quote {
   display: grid;
-  gap: 8px;
-  padding: 16px 20px;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
@@ -137,34 +137,34 @@ a.card:focus-visible,
   }
 
   .price {
-    font-size: 1.25rem;
+    font-size: var(--fs-xl);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
 }
 
 .tag {
-  font-size: 0.75rem;
+  font-size: var(--fs-2xs);
   color: var(--success);
   font-weight: 600;
 }
 
 .warn {
   color: var(--danger);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 
 .note {
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius);
   background: var(--surface);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 
 form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-3);
   align-items: start;
 
   .wide {
@@ -174,7 +174,7 @@ form {
 
 @media (max-width: 600px) {
   .page {
-    padding-block: 20px 48px;
+    padding-block: var(--space-5) var(--space-12);
   }
 }
 

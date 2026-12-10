@@ -142,14 +142,14 @@ import {
       max-width: 560px;
     }
     .panel {
-      margin-block-end: 16px;
+      margin-block-end: var(--space-4);
     }
     .methods {
       display: grid;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .full {
-      margin-block-start: 12px;
+      margin-block-start: var(--space-3);
     }
   `,
 })

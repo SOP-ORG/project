@@ -26,13 +26,13 @@
   background: var(--glass);
   border: 1px solid var(--border);
   border-radius: var(--bar-radius);
-  box-shadow: 0 8px 24px rgb(15 56 61 / 0.1);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--on-plate) 10%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(1.2);
   backdrop-filter: blur(20px) saturate(1.2);
   transition: box-shadow 0.2s;
 }
 .scrolled .bar {
-  box-shadow: 0 14px 32px rgb(15 56 61 / 0.16);
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--on-plate) 16%, transparent);
 }
 
 // لوح الشعار: صلب، ويمتد بميل ناعم نحو الشريط (CSS فقط، يتبدل تلقائياً مع RTL).
@@ -97,12 +97,12 @@
     background-color 0.2s,
     color 0.2s,
     box-shadow 0.2s;
-  // الصفحة الحالية: لوح فاتح بارز مثل لوح الشعار، بشريط ذهبي في بدايته وظل ناعم.
+  // الصفحة الحالية: تمييز خوخي مع شريط بلون الهوية.
   &.active {
-    background: var(--brand-plate);
-    color: var(--on-plate);
+    background: var(--primary-soft);
+    color: var(--accent-ink);
     font-weight: 600;
-    box-shadow: 0 6px 16px rgb(15 56 61 / 0.22);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--on-plate) 10%, transparent);
   }
   &.active::before {
     content: '';
@@ -154,7 +154,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 14px 32px rgb(15 56 61 / 0.16);
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--on-plate) 16%, transparent);
   display: grid;
   gap: 12px;
   max-height: calc(100vh - 110px);

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSelectModule } from '@angular/material/select';
@@ -47,7 +47,9 @@ export class ServiceListPage implements OnInit {
 
   protected readonly catalog = signal<Catalog<ServiceItem> | null>(null);
   protected readonly text = signal('');
-  protected readonly categoryId = signal('');
+  /** ?category= من روابط «ابحث عن مزوّد» (الاحتياجات ومحلل الفعالية). */
+  readonly category = input<string>('');
+  protected readonly categoryId = linkedSignal(() => this.category() ?? '');
   protected readonly guests = signal<number | null>(null);
   protected readonly limit = signal(PAGE_SIZE);
   protected readonly pageSize = PAGE_SIZE;

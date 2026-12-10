@@ -112,26 +112,41 @@
     </div>
   </div>
 
+  @if (compare.ids().length) {
+    <div class="compare-tray" role="region" [attr.aria-label]="'compare.title' | translate">
+      <span>{{ 'compare.selected' | translate: { n: compare.ids().length } }}</span>
+      <button mat-button type="button" (click)="compare.clear()">
+        {{ 'compare.clear' | translate }}
+      </button>
+      <a mat-flat-button routerLink="/compare" [class.disabled]="compare.ids().length < 2">
+        {{ 'compare.open' | translate }}
+      </a>
+    </div>
+  }
+
   @if (catalog()) {
     <div class="equipment-grid">
       @for (p of visible(); track p.id) {
-        <app-market-card
-          [link]="['/products', p.id]"
-          [title]="p.name"
-          [subtitle]="ownerName(p.companyId)"
-          [image]="p.images[0]"
-          [description]="p.description"
-          [prices]="pricesOf(p)"
-          [badge]="'offer.' + p.offerType"
-          [rating]="p.ratingAvg"
-          [ratingCount]="p.ratingCount"
-          priceMode="product"
-          [facts]="[
-            ('marketDesign.condition' | translate) +
-              ': ' +
-              ('condition.' + p.condition | translate),
-          ]"
-        />
+        <div class="cmp-cell">
+          <app-market-card
+            [link]="['/products', p.id]"
+            [title]="p.name"
+            [subtitle]="ownerName(p.companyId)"
+            [image]="p.images[0]"
+            [description]="p.description"
+            [prices]="pricesOf(p)"
+            [badge]="'offer.' + p.offerType"
+            [rating]="p.ratingAvg"
+            [ratingCount]="p.ratingCount"
+            priceMode="product"
+            [facts]="[
+              ('marketDesign.condition' | translate) +
+                ': ' +
+                ('condition.' + p.condition | translate),
+            ]"
+          />
+          <app-compare-toggle [productId]="p.id" />
+        </div>
       } @empty {
         <div class="empty-results">
           <app-empty-state icon="search_off" message="catalog.noResults" />

@@ -3,7 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { CompareService } from '../../../core/services/compare.service';
+import { CompareToggleComponent } from '../../../shared/components/compare-toggle/compare-toggle.component';
 import { MarketCardComponent } from '../../../shared/components/market-card/market-card.component';
 import { Product } from '../../../core/models';
 import { Catalog, CatalogService, matchesText } from '../../../core/services/catalog.service';
@@ -33,6 +36,8 @@ function displayPrice(p: Product): number {
     CategoryNamePipe,
     EmptyStateComponent,
     MarketCardComponent,
+    CompareToggleComponent,
+    RouterLink,
   ],
   templateUrl: './product-list.page.html',
   styleUrl: './product-list.page.scss',
@@ -41,9 +46,12 @@ export class ProductListPage {
   /** ?q= من البحث العام في الشريط العلوي. */
   readonly q = input<string>('');
 
+  protected readonly compare = inject(CompareService);
   protected readonly catalog = signal<Catalog<Product> | null>(null);
   protected readonly text = linkedSignal(() => this.q() ?? '');
-  protected readonly categoryId = signal('');
+  /** ?category= من روابط «ابحث عن مزوّد» (الاحتياجات ومحلل الفعالية). */
+  readonly category = input<string>('');
+  protected readonly categoryId = linkedSignal(() => this.category() ?? '');
   protected readonly offer = signal<OfferFilter>('all');
   protected readonly sort = signal<Sort>('newest');
   protected readonly limit = signal(PAGE_SIZE);

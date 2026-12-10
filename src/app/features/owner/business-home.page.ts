@@ -119,23 +119,23 @@ const BUCKETS: StatusBucket[] = [
   styles: `
     :host {
       display: grid;
-      container-type: inline-size;
-      max-inline-size: 1360px;
-      min-inline-size: 0;
-      gap: 20px;
-      margin-inline: auto;
+      gap: var(--space-5);
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+    h2 {
+      margin: 0;
     }
     .link {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      min-block-size: 44px;
-      padding: 6px 14px;
-      box-sizing: border-box;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      background: var(--surface);
-      color: var(--text);
+      gap: var(--space-1);
+      color: var(--primary);
       text-decoration: none;
     }
     .link:is(:hover, :focus-visible) {
@@ -148,47 +148,38 @@ const BUCKETS: StatusBucket[] = [
     .stats,
     .charts {
       display: grid;
-      gap: 16px;
-      min-inline-size: 0;
-    }
-    .stats {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .charts {
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+      gap: var(--space-3);
     }
     .stat-link {
       color: inherit;
       text-decoration: none;
     }
-    .top {
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      gap: var(--space-3);
+    }
+    .card {
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px;
-    }
-    .top h3 {
-      margin: 0 0 12px;
-    }
-    .top ol {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-      gap: 10px;
-      list-style: none;
-      padding: 0;
-      margin: 0;
-    }
-    .requested-card {
-      display: grid;
-      align-content: start;
-      gap: 6px;
-      padding: 14px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
       background: var(--surface);
-      overflow-wrap: anywhere;
+      padding: var(--space-4);
     }
-    .requested-card bdi {
-      font-weight: 600;
+    .card h3 {
+      margin: 0 0 var(--space-2);
+      font-size: var(--fs-base);
+    }
+    ol {
+      margin: 0;
+      padding-inline-start: var(--space-5);
+      display: grid;
+      gap: var(--space-2);
+    }
+    li {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-3);
     }
     .count {
       color: var(--muted);

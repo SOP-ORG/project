@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EventPlan, Product } from '../models';
-import { checkContractTotal, eventMetrics, rentOrBuy } from './ai-tools.utils';
+import { checkContractTotal, eventMetrics, rentOrBuy, highlightSegments } from './ai-tools.utils';
 
 const product = (p: Partial<Product>) =>
   ({
@@ -75,5 +75,30 @@ describe('ai-tools.utils', () => {
       requirementsTotal: 2,
     });
     expect(eventMetrics(e, '2027-01-13').daysLeft).toBe(-2);
+  });
+});
+
+describe('highlightSegments', () => {
+  const text = 'Delivery fee is extra. Deposit is NOT refundable after 3 days.';
+
+  it('marks verbatim quotes and keeps the rest of the text in order', () => {
+    const segs = highlightSegments(text, [
+      { quote: 'not refundable after 3 days', kind: 'risk' },
+      { quote: 'Delivery fee is extra', kind: 'cost' },
+    ]);
+    expect(segs.map((s) => s.text).join('')).toBe(text);
+    expect(segs.filter((s) => s.kind).map((s) => [s.kind, s.text])).toEqual([
+      ['cost', 'Delivery fee is extra'],
+      ['risk', 'NOT refundable after 3 days'],
+    ]);
+  });
+
+  it('ignores quotes that are not in the text and overlapping ones', () => {
+    const segs = highlightSegments(text, [
+      { quote: 'Deposit is NOT', kind: 'risk' },
+      { quote: 'is NOT refundable', kind: 'cost' },
+      { quote: 'free parking', kind: 'cost' },
+    ]);
+    expect(segs.filter((s) => s.kind).map((s) => s.text)).toEqual(['Deposit is NOT']);
   });
 });

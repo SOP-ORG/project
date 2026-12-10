@@ -515,7 +515,19 @@
     "imageCounter": "{{n}} من {{total}}",
     "originalSize": "الحجم الأصلي",
     "fitToScreen": "ملاءمة الشاشة",
-    "dimensions": "{{w}} × {{h}} px"
+    "dimensions": "{{w}} × {{h}} px",
+    "moreFilters": "فلاتر أكثر",
+    "priceRange": "السعر ({{currency}})",
+    "min": "من",
+    "max": "إلى",
+    "minPrice": "أقل سعر",
+    "maxPrice": "أعلى سعر",
+    "location": "الموقع",
+    "company": "الشركة",
+    "rating": "التقييم",
+    "ratingAtLeast": "{{n}}★ فأعلى",
+    "availableOn": "متاح بتاريخ",
+    "inStock": "المتوفر: {{n}}"
   },
   "offer": {
     "sale": "شراء",

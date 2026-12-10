@@ -15,17 +15,23 @@ import { ItemCardPrice } from '../../../shared/components/item-card/item-card.co
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 import { liveRefresh } from '../../../core/utils/live-refresh';
 import { isOutOfStock } from '../../../core/services/availability.service';
-import { rentDailyRate, rentDisplay } from '../../../core/utils/rent-price.utils';
+import { rentDisplay } from '../../../core/utils/rent-price.utils';
+import { CurrencyService } from '../../../core/services/currency.service';
+import { RATES_FROM_JOD } from '../../../core/utils/currency.utils';
+import { cityLabel } from '../../../core/utils/delivery.utils';
+import {
+  activeFilterCount,
+  displayPrice,
+  matchesProductFilters,
+  ProductFilters,
+} from '../../../core/utils/product-filter.utils';
+import { CityNamePipe } from '../../../shared/pipes/city-name.pipe';
+import { MatIconModule } from '@angular/material/icon';
 
 type OfferFilter = 'all' | 'sale' | 'rent';
 type Sort = 'newest' | 'priceAsc' | 'priceDesc' | 'rating';
 
 const PAGE_SIZE = 12;
-
-/** أقل سعر ظاهر للمنتج، للترتيب. */
-function displayPrice(p: Product): number {
-  return Math.min(p.salePrice ?? Infinity, rentDailyRate(p) ?? Infinity);
-}
 
 /** قائمة المنتجات + الفلاتر. [الدليل: صفحة 6] */
 @Component({
@@ -41,6 +47,8 @@ function displayPrice(p: Product): number {
     MarketCardComponent,
     CompareToggleComponent,
     RouterLink,
+    CityNamePipe,
+    MatIconModule,
   ],
   templateUrl: './product-list.page.html',
   styleUrl: './product-list.page.scss',
@@ -50,6 +58,7 @@ export class ProductListPage {
   readonly q = input<string>('');
 
   protected readonly compare = inject(CompareService);
+  protected readonly currency = inject(CurrencyService);
   protected readonly catalog = signal<Catalog<Product> | null>(null);
   protected readonly text = linkedSignal(() => this.q() ?? '');
   /** ?category= من روابط «ابحث عن مزوّد» (الاحتياجات ومحلل الفعالية). */
@@ -59,21 +68,74 @@ export class ProductListPage {
   protected readonly sort = signal<Sort>('newest');
   /** يعود لأول صفحة كلما تغيّر فلتر، فتظهر النتائج الجديدة من البداية. */
   protected readonly limit = linkedSignal({
-    source: () => [this.text(), this.categoryId(), this.offer(), this.sort()],
+    source: () => [this.text(), this.categoryId(), this.offer(), this.sort(), this.extra()],
     computation: () => PAGE_SIZE,
   });
   protected readonly pageSize = PAGE_SIZE;
   protected readonly sorts: Sort[] = ['newest', 'priceAsc', 'priceDesc', 'rating'];
 
+  // ===== فلاتر إضافية: السعر، الموقع، الشركة، التقييم، التاريخ =====
+  protected readonly minPrice = signal<number | null>(null);
+  protected readonly maxPrice = signal<number | null>(null);
+  protected readonly city = signal('');
+  protected readonly companyId = signal('');
+  protected readonly minRating = signal(0);
+  protected readonly date = signal('');
+  protected readonly ratings = [4.5, 4, 3];
+  protected readonly extra = computed<ProductFilters>(() => ({
+    // المدخل بالعملة المعروضة، والأسعار المحفوظة بالدينار.
+    minPrice: this.toJod(this.minPrice()),
+    maxPrice: this.toJod(this.maxPrice()),
+    city: this.city(),
+    companyId: this.companyId(),
+    minRating: this.minRating(),
+    date: this.date(),
+  }));
+  protected readonly extraCount = computed(() => activeFilterCount(this.extra()));
+  /** لوحة «فلاتر أكثر» مفتوحة؟ تُفتح تلقائياً إن وُجد فلتر مفعّل. */
+  protected readonly showMore = signal(false);
+
+  /** الشركات التي لها منتجات معروضة، مرتبة بالاسم. */
+  protected readonly companies = computed(() => {
+    const c = this.catalog();
+    if (!c) return [];
+    const ids = new Set(c.items.map((p) => p.companyId));
+    return [...ids]
+      .map((id) => ({ id, name: this.ownerName(id) }))
+      .filter((x) => x.name)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  });
+  /** مدن الشركات المالكة (بدون تكرار). */
+  protected readonly cities = computed(() => {
+    const c = this.catalog();
+    if (!c) return [];
+    const seen = new Map<string, string>();
+    for (const p of c.items) {
+      const city = c.owners.get(p.companyId)?.business?.city?.trim();
+      if (city && !seen.has(cityLabel(city))) seen.set(cityLabel(city), city);
+    }
+    return [...seen.values()];
+  });
+  protected readonly hasFilters = computed(
+    () =>
+      !!this.text() ||
+      !!this.categoryId() ||
+      this.offer() !== 'all' ||
+      this.sort() !== 'newest' ||
+      this.extraCount() > 0,
+  );
+
   protected readonly filtered = computed(() => {
     const c = this.catalog();
     if (!c) return [];
     const offer = this.offer();
+    const extra = this.extra();
     const list = c.items.filter(
       (p) =>
         matchesText(this.text(), p.name, p.description, p.keywords) &&
         (!this.categoryId() || p.categoryId === this.categoryId()) &&
-        (offer === 'all' || p.offerType === offer || p.offerType === 'both'),
+        (offer === 'all' || p.offerType === offer || p.offerType === 'both') &&
+        matchesProductFilters(p, extra, c.owners.get(p.companyId)?.business?.city),
     );
     const sorters: Record<Sort, (a: Product, b: Product) => number> = {
       newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
@@ -96,6 +158,35 @@ export class ProductListPage {
 
   private load(): void {
     this.catalogService.products().subscribe((c) => this.catalog.set(c));
+  }
+
+  protected resetFilters(): void {
+    this.text.set('');
+    this.categoryId.set('');
+    this.offer.set('all');
+    this.sort.set('newest');
+    this.minPrice.set(null);
+    this.maxPrice.set(null);
+    this.city.set('');
+    this.companyId.set('');
+    this.minRating.set(0);
+    this.date.set('');
+  }
+
+  private toJod(v: number | null): number | null {
+    return v == null ? null : v / RATES_FROM_JOD[this.currency.currency()];
+  }
+
+  /** حقل رقمي فارغ أو غير صالح = بلا حد. */
+  protected setPrice(target: 'min' | 'max', raw: string): void {
+    const n = raw === '' ? null : Number(raw);
+    const v = n != null && Number.isFinite(n) && n >= 0 ? n : null;
+    (target === 'min' ? this.minPrice : this.maxPrice).set(v);
+  }
+
+  /** المتاح للبيع حالياً (دون الحجوزات)، يُعرض في البطاقة. */
+  protected stockOf(p: Product): number {
+    return Math.max(0, (p.totalQuantity ?? 0) - (p.soldQuantity ?? 0));
   }
 
   protected ownerName(id: string): string {

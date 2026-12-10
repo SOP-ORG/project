@@ -515,7 +515,19 @@
     "imageCounter": "{{n}} of {{total}}",
     "originalSize": "Original size",
     "fitToScreen": "Fit to screen",
-    "dimensions": "{{w}} × {{h}} px"
+    "dimensions": "{{w}} × {{h}} px",
+    "moreFilters": "More filters",
+    "priceRange": "Price ({{currency}})",
+    "min": "Min",
+    "max": "Max",
+    "minPrice": "Minimum price",
+    "maxPrice": "Maximum price",
+    "location": "Location",
+    "company": "Company",
+    "rating": "Rating",
+    "ratingAtLeast": "{{n}}★ & up",
+    "availableOn": "Available on",
+    "inStock": "Available: {{n}}"
   },
   "offer": {
     "sale": "Buy",

@@ -3,21 +3,25 @@
     <a mat-stroked-button routerLink="/provider/services">{{ 'listing.back' | translate }}</a>
   </app-empty-state>
 } @else {
-  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <form class="staged-editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <header class="head">
       <h2>{{ (editing() ? 'listing.editService' : 'listing.addService') | translate }}</h2>
       <a mat-button routerLink="/provider/services">{{ 'common.cancel' | translate }}</a>
     </header>
 
-    <app-pricing-advisor
-      kind="service"
-      [itemId]="id()"
-      [categoryId]="form.controls.categoryId.value"
-      [serviceType]="type()"
-      [pricingModel]="form.controls.pricingModel.value"
-      [basePrice]="form.controls.basePrice.value"
-      (apply)="form.controls.basePrice.setValue($event.price); form.markAsDirty()"
-    />
+    <div class="editor-layout">
+      <nav class="editor-stages" [attr.aria-label]="'listing.editSections' | translate">
+        @for (stage of stages; track stage; let index = $index) {
+          <button type="button" class="editor-stage" [class.active]="activeStage() === index"
+            [attr.aria-current]="activeStage() === index ? 'step' : null" (click)="selectStage(index)">
+            <span aria-hidden="true">{{ index + 1 }}</span>
+            {{ stage | translate }}
+          </button>
+        }
+      </nav>
+
+      <div class="editor-body">
+    <section class="editor-section" [hidden]="activeStage() !== 0">
     <fieldset>
       <legend>{{ 'listing.basics' | translate }}</legend>
       <mat-form-field appearance="outline">
@@ -83,7 +87,9 @@
         }
       }
     </fieldset>
+    </section>
 
+    <section class="editor-section" [hidden]="activeStage() !== 1">
     <fieldset>
       <legend>{{ 'listing.pricing' | translate }}</legend>
       <mat-form-field appearance="outline">
@@ -102,6 +108,16 @@
           <mat-error>{{ 'validation.positivePrice' | translate }}</mat-error>
         }
       </mat-form-field>
+      <app-pricing-advisor
+        class="wide"
+        kind="service"
+        [itemId]="id()"
+        [categoryId]="form.controls.categoryId.value"
+        [serviceType]="type()"
+        [pricingModel]="form.controls.pricingModel.value"
+        [basePrice]="form.controls.basePrice.value"
+        (apply)="form.controls.basePrice.setValue($event.price); form.markAsDirty()"
+      />
       <mat-form-field appearance="outline">
         <mat-label>{{ 'listing.capacity' | translate }}</mat-label>
         <input matInput type="number" min="1" max="100" step="1" formControlName="capacity" />
@@ -126,7 +142,9 @@
         }
       </mat-form-field>
     </fieldset>
+    </section>
 
+    <section class="editor-section" [hidden]="activeStage() !== 2">
     <fieldset>
       <legend>{{ 'catalog.tiers' | translate }}</legend>
       <div class="rows wide" formArrayName="tiers">
@@ -194,7 +212,9 @@
         </div>
       </fieldset>
     }
+    </section>
 
+    <section class="editor-section" [hidden]="activeStage() !== 3">
     <fieldset>
       <legend>{{ 'listing.schedule' | translate }}</legend>
       <div class="checks wide" role="group" [attr.aria-label]="'catalog.workingDays' | translate">
@@ -228,7 +248,9 @@
         <textarea matInput rows="3" formControlName="bookingTerms" maxlength="2000"></textarea>
       </mat-form-field>
     </fieldset>
+    </section>
 
+    <section class="editor-section" [hidden]="activeStage() !== 4">
     <fieldset>
       <legend>{{ 'listing.images' | translate }}</legend>
       <app-image-uploader
@@ -239,6 +261,9 @@
         folder="services"
       />
     </fieldset>
+    </section>
+      </div>
+    </div>
 
     <div class="submit">
       <button mat-flat-button type="submit" [disabled]="saving()">

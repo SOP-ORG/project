@@ -168,6 +168,10 @@
     "empty": "Nothing here yet.",
     "edit": "Edit"
   },
+  "pagination": {
+    "previous": "Previous",
+    "next": "Next"
+  },
   "reports": {
     "from": "From",
     "to": "To",

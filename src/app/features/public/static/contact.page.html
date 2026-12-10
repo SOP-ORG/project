@@ -92,7 +92,7 @@
     </aside>
   </div>
 
-  <section class="faq" aria-labelledby="faq-title">
+  <section id="faq" class="faq" aria-labelledby="faq-title">
     <div class="faq-head">
       <div>
         <h2 id="faq-title">{{ 'faq.title' | translate }}</h2>
@@ -119,8 +119,7 @@
     @for (g of groups(); track g.key) {
       <div class="group">
         <h3>
-          <mat-icon aria-hidden="true">{{ g.icon }}</mat-icon
-          >{{ g.key | translate }}
+          <mat-icon aria-hidden="true">{{ g.icon }}</mat-icon>{{ g.key | translate }}
         </h3>
         @for (i of g.items; track i.id) {
           <details class="qa" [open]="!!query()">

@@ -64,7 +64,13 @@ export class ProductListPage {
   /** ?category= من روابط «ابحث عن مزوّد» (الاحتياجات ومحلل الفعالية). */
   readonly category = input<string>('');
   protected readonly categoryId = linkedSignal(() => this.category() ?? '');
-  protected readonly offer = signal<OfferFilter>('all');
+  /** ?offer=sale|rent من روابط «عرض الكل» في الرئيسية. */
+  readonly offerParam = input<string>('', { alias: 'offer' });
+  protected readonly offer = linkedSignal<OfferFilter>(() =>
+    this.offerParam() === 'sale' || this.offerParam() === 'rent'
+      ? (this.offerParam() as OfferFilter)
+      : 'all',
+  );
   protected readonly sort = signal<Sort>('newest');
   /** يعود لأول صفحة كلما تغيّر فلتر، فتظهر النتائج الجديدة من البداية. */
   protected readonly limit = linkedSignal({

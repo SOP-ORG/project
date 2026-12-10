@@ -1,0 +1,385 @@
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="copy">
+      <span class="eyebrow">{{ 'home.eyebrow' | translate }}</span>
+      <h1>{{ 'home.title' | translate }}</h1>
+      <p class="lead">{{ 'home.subtitle' | translate }}</p>
+      <form class="search" role="search" (ngSubmit)="search()">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input
+          name="q"
+          type="search"
+          [(ngModel)]="query"
+          [placeholder]="'home.searchPlaceholder' | translate"
+          [attr.aria-label]="'home.searchPlaceholder' | translate"
+        />
+        <button mat-flat-button type="submit">{{ 'home.search' | translate }}</button>
+      </form>
+      <div class="actions">
+        <a mat-stroked-button routerLink="/products">{{ 'home.browseProducts' | translate }}</a>
+        <a mat-stroked-button routerLink="/services">{{ 'home.browseServices' | translate }}</a>
+      </div>
+    </div>
+    <aside class="event-card" aria-hidden="true">
+      <span class="chip">{{ 'home.cardChip' | translate }}</span>
+      <h2>{{ 'home.cardTitle' | translate }}</h2>
+      <p><mat-icon>event</mat-icon>{{ 'home.cardDate' | translate }}</p>
+      <p><mat-icon>location_on</mat-icon>{{ 'home.cardPlace' | translate }}</p>
+      <div class="bar"><span></span></div>
+      <small>{{ 'home.cardBudget' | translate }}</small>
+    </aside>
+  </div>
+
+  <!-- نظرة على المنصّة -->
+  <div class="container">
+    <ul class="overview" [attr.aria-label]="'home.overviewTitle' | translate">
+      @if (overview(); as stats) {
+        @for (s of stats; track s.key) {
+          <li>
+            <mat-icon aria-hidden="true">{{ s.icon }}</mat-icon>
+            <b>{{ s.n }}</b>
+            <span>{{ 'home.stat_' + s.key | translate }}</span>
+          </li>
+        }
+      } @else {
+        @for (n of [1, 2, 3, 4]; track n) {
+          <li class="skeleton" aria-hidden="true"></li>
+        }
+      }
+    </ul>
+  </div>
+</section>
+
+<!-- ما نقدّمه + تصنيفات المعدات -->
+<section class="container block">
+  <h2>{{ 'home.categoriesTitle' | translate }}</h2>
+  <div class="cats">
+    @for (c of types; track c.key) {
+      <a class="cat" [routerLink]="c.link">
+        <mat-icon>{{ c.icon }}</mat-icon>
+        <b>{{ 'home.cat_' + c.key | translate }}</b>
+        <span class="muted">{{ 'home.cat_' + c.key + '_d' | translate }}</span>
+      </a>
+    }
+  </div>
+  @if (productCategories().length) {
+    <h3 class="sub">{{ 'home.equipmentCategories' | translate }}</h3>
+    <div class="chips">
+      @for (c of productCategories(); track c.category.id) {
+        <a class="chip-link" routerLink="/products" [queryParams]="{ category: c.category.id }">
+          {{ c.category | categoryName }}
+          <span class="count">{{ c.count }}</span>
+        </a>
+      }
+    </div>
+  }
+</section>
+
+<!-- منتجات للبيع والإيجار -->
+<section class="container block">
+  <div class="section-head">
+    <h2>{{ 'home.productsTitle' | translate }}</h2>
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      [value]="offer()"
+      (change)="offer.set($event.value)"
+      [attr.aria-label]="'home.productsTitle' | translate"
+    >
+      <mat-button-toggle value="sale">{{ 'offer.sale' | translate }}</mat-button-toggle>
+      <mat-button-toggle value="rent">{{ 'offer.rent' | translate }}</mat-button-toggle>
+    </mat-button-toggle-group>
+    <a class="see-all" routerLink="/products" [queryParams]="{ offer: offer() }"
+      >{{ 'home.seeAll' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+    >
+  </div>
+  @if (products() === null) {
+    <div class="grid" aria-busy="true">
+      @for (n of [1, 2, 3, 4]; track n) {
+        <div class="skeleton card-skeleton" aria-hidden="true"></div>
+      }
+    </div>
+  } @else if (offerProducts().length) {
+    <div class="grid">
+      @for (p of offerProducts(); track p.id) {
+        <app-market-card
+          [link]="['/products', p.id]"
+          [title]="p.name"
+          [subtitle]="ownerName(p.companyId)"
+          [image]="p.images[0]"
+          priceMode="product"
+          [prices]="productPrices(p)"
+          [rating]="p.ratingAvg"
+          [ratingCount]="p.ratingCount"
+          [badge]="'offer.' + p.offerType"
+          [outOfStock]="outOfStock(p)"
+        />
+      }
+    </div>
+  } @else {
+    <p class="muted">{{ 'catalog.noResults' | translate }}</p>
+  }
+</section>
+
+<!-- الأكثر طلباً -->
+@if (popular().length) {
+  <section class="band">
+    <div class="container block">
+      <div class="section-head">
+        <h2>{{ 'home.popularTitle' | translate }}</h2>
+        <p class="muted">{{ 'home.popularText' | translate }}</p>
+      </div>
+      <ol class="popular">
+        @for (p of popular(); track p.id; let i = $index) {
+          <li>
+            <span class="rank" aria-hidden="true">{{ i + 1 }}</span>
+            <app-market-card
+              [link]="['/products', p.id]"
+              [title]="p.name"
+              [subtitle]="ownerName(p.companyId)"
+              [image]="p.images[0]"
+              priceMode="product"
+              [prices]="productPrices(p)"
+              [rating]="p.ratingAvg"
+              [ratingCount]="p.ratingCount"
+              [outOfStock]="outOfStock(p)"
+            />
+          </li>
+        }
+      </ol>
+    </div>
+  </section>
+}
+
+<!-- القاعات والخدمات والتموين -->
+<section class="container block">
+  <div class="section-head">
+    <h2>{{ 'home.servicesTitle' | translate }}</h2>
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      [value]="serviceType()"
+      (change)="serviceType.set($event.value)"
+      [attr.aria-label]="'home.servicesTitle' | translate"
+    >
+      <mat-button-toggle value="venue">{{ 'home.cat_venues' | translate }}</mat-button-toggle>
+      <mat-button-toggle value="service">{{ 'home.cat_services' | translate }}</mat-button-toggle>
+      <mat-button-toggle value="catering">{{ 'home.cat_catering' | translate }}</mat-button-toggle>
+    </mat-button-toggle-group>
+    <a
+      class="see-all"
+      [routerLink]="
+        serviceType() === 'venue'
+          ? '/venues'
+          : serviceType() === 'catering'
+            ? '/catering'
+            : '/services'
+      "
+      >{{ 'home.seeAll' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+    >
+  </div>
+  @if (services() === null) {
+    <div class="grid" aria-busy="true">
+      @for (n of [1, 2, 3, 4]; track n) {
+        <div class="skeleton card-skeleton" aria-hidden="true"></div>
+      }
+    </div>
+  } @else if (topOfType().length) {
+    <div class="grid">
+      @for (s of topOfType(); track s.id) {
+        <app-market-card
+          [link]="serviceLink(s)"
+          [title]="s.name"
+          [subtitle]="ownerName(s.providerId)"
+          [image]="s.images[0]"
+          [prices]="servicePrices(s)"
+          [rating]="s.ratingAvg"
+          [ratingCount]="s.ratingCount"
+        />
+      }
+    </div>
+  } @else {
+    <p class="muted">{{ 'catalog.noResults' | translate }}</p>
+  }
+</section>
+
+<!-- الباقات -->
+@if (packages()?.length) {
+  <section class="band">
+    <div class="container block">
+      <div class="section-head">
+        <h2>{{ 'home.packagesTitle' | translate }}</h2>
+        <p class="muted">{{ 'home.packagesText' | translate }}</p>
+        <a class="see-all" routerLink="/packages"
+          >{{ 'home.seeAll' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+        >
+      </div>
+      <div class="grid">
+        @for (k of packages()!.slice(0, 4); track k.id) {
+          <app-market-card
+            [link]="['/packages', k.id]"
+            [title]="k.name"
+            [subtitle]="ownerName(k.ownerId)"
+            [image]="k.images[0]"
+            [description]="k.description"
+            [prices]="packagePrices(k)"
+            [facts]="['home.guests' | translate: { n: k.attendees }]"
+            badge="home.package"
+          />
+        }
+      </div>
+    </div>
+  </section>
+}
+
+<!-- الشركات المميزة -->
+@if (featured().length) {
+  <section class="container block">
+    <div class="section-head">
+      <h2>{{ 'home.featuredTitle' | translate }}</h2>
+      <p class="muted">{{ 'home.featuredText' | translate }}</p>
+      <a class="see-all" routerLink="/businesses"
+        >{{ 'home.seeAll' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+      >
+    </div>
+    <div class="grid">
+      @for (f of featured(); track f.owner.id) {
+        <app-market-card
+          [link]="['/businesses', f.owner.id]"
+          [title]="f.owner.business!.name"
+          [subtitle]="f.owner.business?.city ?? ''"
+          [image]="f.owner.business?.coverUrl || f.owner.business?.logoUrl"
+          [description]="f.owner.business?.description"
+          [tags]="['role.' + f.owner.role | translate]"
+          badge="marketDesign.approved"
+          action="marketDesign.viewProfile"
+        >
+          <app-supplier-score cardExtra [score]="f.score" />
+        </app-market-card>
+      }
+    </div>
+  </section>
+}
+
+<!-- آراء العملاء -->
+@if (testimonials().length) {
+  <section class="band">
+    <div class="container block">
+      <div class="section-head">
+        <h2>{{ 'home.reviewsTitle' | translate }}</h2>
+        <p class="muted">{{ 'home.reviewsText' | translate }}</p>
+      </div>
+      <div class="reviews">
+        @for (t of testimonials(); track t.review.id) {
+          <figure class="review">
+            <app-star-rating [value]="t.review.rating" [readonly]="true" />
+            <blockquote>{{ t.review.comment }}</blockquote>
+            <figcaption>
+              @if (reviewLink(t.review); as link) {
+                <a [routerLink]="link">{{ t.name }}</a>
+              } @else {
+                <span>{{ t.name }}</span>
+              }
+              <span class="muted">
+                · {{ 'reviews.verified' | translate }} · {{ t.review.createdAt | localDate }}</span
+              >
+            </figcaption>
+          </figure>
+        }
+      </div>
+    </div>
+  </section>
+}
+
+<!-- الذكاء الاصطناعي -->
+<section class="container block">
+  <div class="ai">
+    <div class="ai-copy">
+      <span class="eyebrow"
+        ><mat-icon aria-hidden="true">auto_awesome</mat-icon
+        >{{ 'home.aiEyebrow' | translate }}</span
+      >
+      <h2>{{ 'home.aiTitle' | translate }}</h2>
+      <p>{{ 'ai.hub.subtitle' | translate }}</p>
+      <a mat-flat-button class="gold" routerLink="/ai">{{ 'home.aiButton' | translate }}</a>
+    </div>
+    <ul class="ai-tools">
+      @for (t of aiTools; track t.key) {
+        <li>
+          <a [routerLink]="t.path">
+            <mat-icon aria-hidden="true">{{ t.icon }}</mat-icon>
+            <span>
+              <b>{{ 'ai.tools.' + t.key + '.title' | translate }}</b>
+              <small>{{ 'ai.tools.' + t.key + '.desc' | translate }}</small>
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+  </div>
+</section>
+
+<!-- كيف يعمل -->
+<section class="band">
+  <div class="container block">
+    <h2>{{ 'home.howTitle' | translate }}</h2>
+    <ol class="steps">
+      @for (n of [1, 2, 3, 4]; track n) {
+        <li>
+          <span class="num">{{ n }}</span>
+          <b>{{ 'home.step' + n | translate }}</b>
+          <span class="muted">{{ 'home.step' + n + '_d' | translate }}</span>
+        </li>
+      }
+    </ol>
+  </div>
+</section>
+
+<section class="container block trust">
+  <div class="panel">
+    <mat-icon>local_shipping</mat-icon>
+    <h3>{{ 'home.deliveryTitle' | translate }}</h3>
+    <p class="muted">{{ 'home.deliveryText' | translate }}</p>
+  </div>
+  <div class="panel">
+    <mat-icon>verified_user</mat-icon>
+    <h3>{{ 'home.trustTitle' | translate }}</h3>
+    <p class="muted">{{ 'home.trustText' | translate }}</p>
+  </div>
+</section>
+
+<section class="container block">
+  <div class="cta">
+    <div>
+      <h2>{{ 'home.ctaTitle' | translate }}</h2>
+      <p>{{ 'home.ctaText' | translate }}</p>
+    </div>
+    <a mat-flat-button class="gold" routerLink="/register">{{ 'home.ctaButton' | translate }}</a>
+  </div>
+</section>
+
+<!-- التواصل -->
+<section class="container block contact">
+  <h2>{{ 'home.contactTitle' | translate }}</h2>
+  <div class="contact-links">
+    <a routerLink="/contact">
+      <mat-icon aria-hidden="true">mail</mat-icon>
+      <span
+        ><b>{{ 'contact.title' | translate }}</b
+        ><small>{{ 'home.contactText' | translate }}</small></span
+      >
+    </a>
+    <a routerLink="/contact" fragment="faq">
+      <mat-icon aria-hidden="true">help</mat-icon>
+      <span
+        ><b>{{ 'faq.title' | translate }}</b
+        ><small>{{ 'faq.lead' | translate }}</small></span
+      >
+    </a>
+    <a [href]="'mailto:' + email">
+      <mat-icon aria-hidden="true">alternate_email</mat-icon>
+      <span
+        ><b>{{ 'contact.emailUs' | translate }}</b
+        ><small dir="ltr">{{ email }}</small></span
+      >
+    </a>
+  </div>
+</section>

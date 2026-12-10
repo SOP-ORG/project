@@ -1,3 +1,4 @@
+import { ViewportScroller } from '@angular/common';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   ApplicationConfig,
@@ -24,8 +25,10 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       withComponentInputBinding(),
-      withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
+      withInMemoryScrolling({ scrollPositionRestoration: 'top', anchorScrolling: 'enabled' }),
     ),
+    // روابط #قسم: يبقى العنوان ظاهراً تحت الشريط العلوي العائم (ارتفاعه ~74px).
+    provideAppInitializer(() => inject(ViewportScroller).setOffset([0, 96])),
     provideHttpClient(withInterceptors([loadingInterceptor, errorInterceptor])),
     provideFirebaseApp(() => initializeApp(environment.firebase)),
     provideAuth(() => getAuth()),

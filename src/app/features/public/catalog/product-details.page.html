@@ -325,6 +325,28 @@
       </div>
     </div>
 
+    @if (similar().length) {
+      <section class="similar" aria-labelledby="similar-title">
+        <h2 id="similar-title">{{ 'catalog.similarProducts' | translate }}</h2>
+        <div class="similar-grid">
+          @for (sp of similar(); track sp.id) {
+            <app-market-card
+              [link]="['/products', sp.id]"
+              [title]="sp.name"
+              [subtitle]="similarOwnerName(sp.companyId)"
+              [image]="sp.images[0]"
+              [prices]="similarPrices(sp)"
+              [badge]="'offer.' + sp.offerType"
+              [rating]="sp.ratingAvg"
+              [ratingCount]="sp.ratingCount"
+              [outOfStock]="isOutOfStock(sp)"
+              priceMode="product"
+            />
+          }
+        </div>
+      </section>
+    }
+
     <div class="feedback">
       <app-reviews-section targetType="product" [targetId]="p.id" />
       <app-comments-section targetType="product" [targetId]="p.id" />

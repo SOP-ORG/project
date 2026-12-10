@@ -527,7 +527,8 @@
     "rating": "التقييم",
     "ratingAtLeast": "{{n}}★ فأعلى",
     "availableOn": "متاح بتاريخ",
-    "inStock": "المتوفر: {{n}}"
+    "inStock": "المتوفر: {{n}}",
+    "similarProducts": "منتجات مشابهة"
   },
   "offer": {
     "sale": "شراء",

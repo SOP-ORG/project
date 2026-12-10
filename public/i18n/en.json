@@ -527,7 +527,8 @@
     "rating": "Rating",
     "ratingAtLeast": "{{n}}★ & up",
     "availableOn": "Available on",
-    "inStock": "Available: {{n}}"
+    "inStock": "Available: {{n}}",
+    "similarProducts": "Similar products"
   },
   "offer": {
     "sale": "Buy",

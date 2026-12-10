@@ -8,12 +8,11 @@ import {
   effect,
   inject,
   input,
-  OnInit,
   Signal,
   signal,
   untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -24,7 +23,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatTabsModule } from '@angular/material/tabs';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { forkJoin, map, of, startWith, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, startWith, switchMap } from 'rxjs';
 import { Order, Product, Rental, User } from '../../../core/models';
 import {
   OrdersApiService,
@@ -34,6 +33,12 @@ import {
 } from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
 import { availableForPeriod, availableForSale } from '../../../core/services/availability.service';
+import { CatalogService } from '../../../core/services/catalog.service';
+import { similarProducts } from '../../../core/utils/similar-products.utils';
+import { isOutOfStock } from '../../../core/services/availability.service';
+import { rentDisplay } from '../../../core/utils/rent-price.utils';
+import { MarketCardComponent } from '../../../shared/components/market-card/market-card.component';
+import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 import { CartService } from '../../../core/services/cart.service';
 import {
   calculateRentalCost,
@@ -87,11 +92,12 @@ import { canRent as canRentProduct, rentRates } from '../../../core/utils/rent-p
     ImageFallbackDirective,
     CostBreakdownComponent,
     EmptyStateComponent,
+    MarketCardComponent,
   ],
   templateUrl: './product-details.page.html',
   styleUrls: ['../detail-page.scss', '../detail-fields.scss', './product-details.page.scss'],
 })
-export class ProductDetailsPage implements OnInit {
+export class ProductDetailsPage {
   /** أسعار التأجير التي حددها المالك (يومي/أسبوعي/شهري). */
   protected readonly rates = computed(() => {
     const p = this.product();
@@ -111,6 +117,11 @@ export class ProductDetailsPage implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
+  private readonly catalog = inject(CatalogService);
+
+  /** منتجات مشابهة (نفس التصنيف أو كلمات مشتركة). */
+  protected readonly similar = signal<Product[]>([]);
+  private readonly similarOwners = signal<Map<string, User>>(new Map());
   protected readonly auth = inject(AuthService);
 
   readonly id = input.required<string>();
@@ -222,31 +233,54 @@ export class ProductDetailsPage implements OnInit {
     ];
   });
 
-  ngOnInit(): void {
-    this.productsApi
-      .getById(this.id())
+  constructor() {
+    // الصفحة نفسها تُعاد استخدامها عند الانتقال لمنتج آخر (مثل «منتجات مشابهة»)، فالتحميل يتبع id.
+    toObservable(this.id)
       .pipe(
-        switchMap((product) =>
-          forkJoin({
-            product: of(product),
-            owner: this.usersApi.getById(product.companyId).pipe(map((u) => u as User | null)),
-            rentals: this.rentalsApi.getAll({ productId: product.id }),
-            orders: this.ordersApi.getAll({ companyId: product.companyId }),
-          }),
-        ),
+        switchMap((id) => {
+          this.data.set(null);
+          this.notFound.set(false);
+          this.similar.set([]);
+          this.imageIndex.set(0);
+          this.buySetup.set(false);
+          this.buyForm.reset();
+          this.rentForm.reset();
+          return this.productsApi.getById(id).pipe(
+            switchMap((product) =>
+              forkJoin({
+                product: of(product),
+                owner: this.usersApi.getById(product.companyId).pipe(map((u) => u as User | null)),
+                rentals: this.rentalsApi.getAll({ productId: product.id }),
+                orders: this.ordersApi.getAll({ companyId: product.companyId }),
+              }),
+            ),
+            catchError(() => of(null)),
+          );
+        }),
+        takeUntilDestroyed(),
       )
-      .subscribe({
-        next: (d) => {
-          // عنصر شركة غير معتمدة لا يُعرض. [ملحق §3.1]
-          if (d.owner?.status !== 'Approved') {
-            this.notFound.set(true);
-            return;
-          }
-          this.data.set(d);
-          this.buyForm.controls.quantity.updateValueAndValidity();
-          this.rentForm.updateValueAndValidity();
-        },
-        error: () => this.notFound.set(true),
+      .subscribe((d) => {
+        // عنصر شركة غير معتمدة لا يُعرض. [ملحق §3.1]
+        if (!d || d.owner?.status !== 'Approved') {
+          this.notFound.set(true);
+          return;
+        }
+        this.data.set(d);
+        this.buyForm.controls.quantity.updateValueAndValidity();
+        this.rentForm.updateValueAndValidity();
+        this.loadSimilar(d.product);
+      });
+  }
+
+  /** منتجات مشابهة من الكتالوج المعتمد؛ فشلها لا يؤثر على الصفحة. */
+  private loadSimilar(product: Product): void {
+    this.catalog
+      .products()
+      .pipe(catchError(() => of(null)))
+      .subscribe((c) => {
+        if (!c || this.product()?.id !== product.id) return;
+        this.similarOwners.set(c.owners);
+        this.similar.set(similarProducts(product, c.items, 4));
       });
   }
 
@@ -268,6 +302,21 @@ export class ProductDetailsPage implements OnInit {
       onIndex: (i) => this.imageIndex.set(i),
     });
   }
+
+  protected similarOwnerName(id: string): string {
+    const o = this.similarOwners().get(id);
+    return o?.business?.name ?? o?.fullName ?? '';
+  }
+
+  protected similarPrices(p: Product): ItemCardPrice[] {
+    const prices: ItemCardPrice[] = [];
+    if (p.offerType !== 'rent' && p.salePrice) prices.push({ amount: p.salePrice });
+    const rent = rentDisplay(p);
+    if (rent) prices.push(rent);
+    return prices;
+  }
+
+  protected readonly isOutOfStock = isOutOfStock;
 
   protected ownerName(): string {
     const o = this.data()?.owner;

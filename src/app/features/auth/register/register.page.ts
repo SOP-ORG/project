@@ -23,6 +23,7 @@ import { CameraCaptureComponent } from '../../../shared/components/camera-captur
 import { jordanPhoneValidator } from '../../../shared/validators';
 import { AuthShellComponent } from '../auth-shell.component';
 import { authErrorKey } from '../auth-errors';
+import { PasswordVisibilityComponent } from '../password-visibility.component';
 
 type RegisterRole = Exclude<Role, 'Admin' | 'DeliveryWorker'>;
 
@@ -47,6 +48,7 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
     MatProgressSpinnerModule,
     TranslatePipe,
     CameraCaptureComponent,
+    PasswordVisibilityComponent,
   ],
   providers: [
     {

@@ -113,7 +113,7 @@ interface Category {
       align-items: center;
     }
     .eyebrow {
-      color: var(--accent);
+      color: var(--accent-ink);
       font-weight: 600;
     }
     h1 {
@@ -166,7 +166,7 @@ interface Category {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      box-shadow: 0 12px 32px rgb(15 56 61 / 0.12);
+      box-shadow: 0 12px 32px color-mix(in srgb, var(--on-plate) 12%, transparent);
     }
     .event-card h2 {
       margin: 0;
@@ -274,7 +274,7 @@ interface Category {
       border-radius: var(--radius-lg);
     }
     .panel mat-icon {
-      color: var(--accent);
+      color: var(--accent-ink);
     }
     .panel h3 {
       margin: 8px 0;
@@ -303,7 +303,7 @@ interface Category {
     }
     .gold {
       --mat-button-filled-container-color: var(--accent);
-      --mat-button-filled-label-text-color: #1d2a2c;
+      --mat-button-filled-label-text-color: var(--on-accent);
     }
     @media (max-width: 800px) {
       .hero-grid {

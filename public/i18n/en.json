@@ -1,5 +1,16 @@
 {
   "authDesign": {
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "cameraActive": "Camera active",
+    "accountStep": "Account",
+    "faceStep": "Face setup",
+    "roleHint": {
+      "Customer": "Plan events and book what you need.",
+      "Company": "List equipment for sale or rent.",
+      "ServiceProvider": "List your event services and receive bookings.",
+      "DeliveryCompany": "Manage delivery requests and your team."
+    },
     "faceMethod": "Face login",
     "emailMethod": "Email & password",
     "backHome": "Back to home",
@@ -11,7 +22,7 @@
     "registerHint": "Choose your account type and enter your details to get started.",
     "ai": "AI planning",
     "scene": "Everything your event needs. All in one place.",
-    "services": "Plan with AI, book your venue and catering, and rent or buy equipment for the day."
+    "services": "Book what you need and keep every event detail together."
   },
   "marketDesign": {
     "price": "Price",

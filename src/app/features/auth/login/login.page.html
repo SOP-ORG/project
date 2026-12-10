@@ -5,26 +5,19 @@
       <p>{{ 'authDesign.loginHint' | translate }}</p>
     </header>
 
-    <mat-tab-group mat-stretch-tabs animationDuration="0ms">
-      <mat-tab>
-        <ng-template mat-tab-label
-          ><mat-icon>face</mat-icon>{{ 'authDesign.faceMethod' | translate }}</ng-template
-        >
-        <div class="tab">
-          <p class="muted">{{ 'auth.faceHint' | translate }}</p>
-          <app-camera-capture (captured)="loginWithFace($event)" />
-        </div>
-      </mat-tab>
-
+    <mat-tab-group #methods mat-stretch-tabs animationDuration="0ms">
       <mat-tab>
         <ng-template mat-tab-label
           ><mat-icon>mail</mat-icon>{{ 'authDesign.emailMethod' | translate }}</ng-template
         >
-        <form class="tab" [formGroup]="form" (ngSubmit)="loginWithEmail()">
+        <form
+          class="tab email-panel"
+          [formGroup]="form"
+          (ngSubmit)="feedbackTab.set(0); loginWithEmail()"
+        >
           <div class="field">
             <label for="login-email">{{ 'auth.email' | translate }}</label>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-icon matIconPrefix>mail</mat-icon>
               <input
                 id="login-email"
                 matInput
@@ -41,14 +34,15 @@
           <div class="field">
             <label for="login-password">{{ 'auth.password' | translate }}</label>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-icon matIconPrefix>lock</mat-icon>
               <input
+                #loginPassword
                 id="login-password"
                 matInput
                 type="password"
                 formControlName="password"
                 autocomplete="current-password"
               />
+              <app-password-visibility matIconSuffix [field]="loginPassword" />
               @if (form.controls.password.invalid && form.controls.password.touched) {
                 <mat-error>{{ 'validation.required' | translate }}</mat-error>
               }
@@ -59,15 +53,32 @@
           </button>
         </form>
       </mat-tab>
+
+      <mat-tab>
+        <ng-template mat-tab-label
+          ><mat-icon>face</mat-icon>{{ 'authDesign.faceMethod' | translate }}</ng-template
+        >
+        <div class="tab face-panel">
+          <p class="muted">{{ 'auth.faceHint' | translate }}</p>
+          <div class="camera-panel" [attr.aria-busy]="busy()">
+            <span class="camera-state">{{ 'authDesign.cameraActive' | translate }}</span>
+            <app-camera-capture (captured)="feedbackTab.set(1); loginWithFace($event)" />
+          </div>
+        </div>
+      </mat-tab>
     </mat-tab-group>
 
-    @if (busy()) {
-      <div class="status" role="status">
-        <mat-spinner diameter="24" /> {{ 'auth.checking' | translate }}
-      </div>
-    }
-    @if (error(); as e) {
-      <p class="error" role="alert">{{ e | translate }}</p>
+    @if (feedbackTab() === methods.selectedIndex) {
+      @if (busy()) {
+        <div class="status" role="status">
+          <mat-spinner diameter="18" /> {{ 'auth.checking' | translate }}
+        </div>
+      }
+      @if (error(); as e) {
+        <p class="error" role="alert">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>{{ e | translate }}
+        </p>
+      }
     }
 
     <p class="switch">

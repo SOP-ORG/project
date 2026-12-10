@@ -1,27 +1,67 @@
+.form-heading {
+  margin-block-end: clamp(16px, 2.8dvh, 28px);
+}
+
+.form-heading h1 {
+  font-size: clamp(34px, min(4.15vw, 6.5dvh), 58px);
+  font-weight: 700;
+}
+
+.form-heading p {
+  max-width: 42ch;
+}
+
+.face-panel,
+.email-panel {
+  gap: clamp(10px, 1.8dvh, 18px);
+  padding: 16px 2px 4px;
+}
+
+.face-panel > p {
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.email-panel button {
+  margin-block-start: 4px;
+}
+
+.switch {
+  column-gap: 12px;
+  font-size: 0.92rem;
+}
+
 :host ::ng-deep .auth-form {
   .mat-mdc-tab-labels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
     padding: 4px;
-    gap: 3px;
-    background: var(--neutral-soft);
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: 13px;
+    background: var(--neutral-soft);
   }
   .mat-mdc-tab {
+    box-sizing: border-box;
     padding: 0 8px;
     min-width: 0;
-    border-radius: 12px;
+    border: 1px solid transparent;
+    border-radius: 9px;
     height: auto;
     min-height: 44px;
   }
   .mat-mdc-tab:not(.mdc-tab--active):hover {
-    background: var(--primary-soft);
+    border-color: var(--accent-ink);
   }
   .mat-mdc-tab:focus-visible {
     outline-offset: -2px;
   }
   .mdc-tab--active {
+    border-color: var(--border);
     background: var(--surface);
-    box-shadow: 0 2px 6px color-mix(in srgb, var(--on-plate) 12%, transparent);
+  }
+  .mdc-tab--active .mdc-tab__text-label {
+    color: var(--accent-ink);
   }
   .mdc-tab-indicator {
     display: none;
@@ -32,6 +72,7 @@
     align-items: center;
     white-space: normal;
     line-height: 1.25;
+    font-weight: 600;
   }
   .mdc-tab__text-label mat-icon {
     flex: none;
@@ -42,11 +83,22 @@
   .mat-mdc-tab-header {
     border: none;
   }
-  .mat-mdc-tab-labels {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .mat-mdc-tab-label-container {
     min-width: 0;
+  }
+
+  .face-panel app-camera-capture .frame:has(.placeholder) {
+    background: var(--neutral-soft);
+  }
+
+  .face-panel app-camera-capture .frame:has(.placeholder):not(:has(.placeholder p)) {
+    --scan-ink: var(--accent-ink);
+  }
+}
+
+@media (max-width: 400px) {
+  :host ::ng-deep .auth-form .mdc-tab__text-label {
+    gap: 5px;
+    font-size: 0.8rem;
   }
 }

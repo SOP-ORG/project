@@ -139,3 +139,41 @@
   --on-plate: #164b50;
   --brand-plate: #e7f0ee;
 }
+
+// PublicLayout contains the storefront, customer area and authentication.
+// Set tokens on the root so dialogs and menus rendered in overlays inherit them.
+:root:has(app-public-layout),
+:root.dark:has(app-public-layout) {
+  --bg: #e5e4e1;
+  --surface: #fdfdfa;
+  --text: #171716;
+  --muted: #56544f;
+  --border: #cecdc7;
+  --primary: #171716;
+  --on-primary: #fdfdfa;
+  --primary-soft: #fce8de;
+  --neutral-soft: #eeede9;
+  --accent: #ed6535;
+  --accent-ink: #a93d1d;
+  --on-accent: #171716;
+  --field-border: #77746c;
+  --brand-plate: #fdfdfa;
+  --on-plate: #171716;
+  --photo-shade: #171716;
+  --photo-highlight: #fce8de;
+  --mat-sys-on-tertiary: var(--on-accent);
+}
+
+:root.dark:has(app-public-layout) {
+  --bg: #212120;
+  --surface: #2c2927;
+  --text: #fdfdfa;
+  --muted: #d2cbc4;
+  --border: #514943;
+  --primary: #fdfdfa;
+  --on-primary: #171716;
+  --primary-soft: #4c3026;
+  --neutral-soft: #36312d;
+  --accent-ink: #ffad8c;
+  --field-border: #a99d94;
+}

@@ -49,3 +49,23 @@ export function normalizeRoomPlan(raw: { summary?: unknown; placements?: unknown
     }));
   return { summary: String(raw.summary ?? '').trim(), placements };
 }
+
+/**
+ * أوقات الإطارات المأخوذة من فيديو القاعة (بالثواني): موزعة بين 10% و90% من المدة،
+ * لتجنّب البداية والنهاية (غالباً اهتزاز أو شاشة سوداء). مدة غير صالحة = إطار واحد عند 0.
+ */
+export function frameTimes(duration: number, count = 4): number[] {
+  if (!Number.isFinite(duration) || duration <= 0 || count < 1) return [0];
+  if (count === 1) return [Math.round((duration / 2) * 100) / 100];
+  return Array.from(
+    { length: count },
+    (_, i) => Math.round(duration * (0.1 + (0.8 * i) / (count - 1)) * 100) / 100,
+  );
+}
+
+/** الإطارات المرسلة للنموذج: الرئيسي أولاً (عليه تُحسب المواضع) ثم زاويتان أخريان كحد أقصى. */
+export function framesForModel(frames: string[], main: number, extra = 2): string[] {
+  if (!frames.length) return [];
+  const i = Math.min(Math.max(0, main), frames.length - 1);
+  return [frames[i], ...frames.filter((_, j) => j !== i).slice(0, extra)];
+}

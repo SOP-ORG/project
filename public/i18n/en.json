@@ -1557,9 +1557,9 @@
       "badPhoto": "Choose a JPEG, PNG or WebP image up to 5 MB."
     },
     "room": {
-      "intro": "Upload a photo of the empty venue, and I'll suggest where the equipment goes, with real products from the platform for each piece.",
-      "upload": "Upload a venue photo",
-      "change": "Change photo",
+      "intro": "Upload a photo or a short video of the empty venue, and I will suggest where the equipment goes, with real products from the platform for each piece. Videos are processed on your device; only a few frames are sent to the AI.",
+      "upload": "Upload a photo or video",
+      "change": "Change photo or video",
       "eventType": "Event type",
       "analyze": "Analyze photo",
       "analyzing": "Analyzing the photo... this may take a minute.",
@@ -1568,8 +1568,19 @@
       "noProducts": "No matching products on the platform right now.",
       "notImage": "The file is not a valid image.",
       "compare": "Before and after",
-      "before": "Before",
-      "after": "After"
+      "readingVideo": "Reading frames from the video…",
+      "frames": "Video frames",
+      "pickFrame": "Pick the frame that shows the space best. Placements are drawn on it; the other frames help the AI see more angles.",
+      "frameN": "Frame {{n}}",
+      "view": {
+        "before": "Before",
+        "after": "After",
+        "compare": "Compare"
+      },
+      "slider": "Drag to compare before and after",
+      "download": "Download the after image",
+      "videoTooBig": "The video is larger than 200 MB. Upload a shorter clip.",
+      "notVideo": "We could not read this video. Try another file or a photo."
     },
     "budget": {
       "intro": "Split the budget across equipment, venues, catering and services, with real catalogue options based on guests and duration.",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { downscaleDims, normalizeRoomPlan } from './ai-room.utils';
+import { downscaleDims, framesForModel, frameTimes, normalizeRoomPlan } from './ai-room.utils';
 
 describe('ai-room.utils', () => {
   it('downscaleDims keeps the ratio and never upscales', () => {
@@ -33,5 +33,18 @@ describe('ai-room.utils', () => {
   it('normalizeRoomPlan limits to 8 placements', () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ item: `i${i}`, x: 0.5, y: 0.5 }));
     expect(normalizeRoomPlan({ placements: many }).placements).toHaveLength(8);
+  });
+
+  it('frameTimes spreads frames between 10% and 90% of the video', () => {
+    expect(frameTimes(10)).toEqual([1, 3.67, 6.33, 9]);
+    expect(frameTimes(10, 1)).toEqual([5]);
+    expect(frameTimes(NaN)).toEqual([0]);
+    expect(frameTimes(0)).toEqual([0]);
+  });
+
+  it('framesForModel puts the chosen frame first and caps the extras', () => {
+    expect(framesForModel(['a', 'b', 'c', 'd'], 2)).toEqual(['c', 'a', 'b']);
+    expect(framesForModel(['a'], 5)).toEqual(['a']);
+    expect(framesForModel([], 0)).toEqual([]);
   });
 });

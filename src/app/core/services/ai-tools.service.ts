@@ -47,7 +47,13 @@ export class AiToolsService {
    * يحلّل صورة القاعة (Base64 بلا بادئة، مصغّرة) ويقترح مواضع المعدات.
    * الإحداثيات نسبة من الصورة، والكود يرسم العلامات ويجلب منتجات حقيقية لكل قطعة.
    */
-  roomPlan(imageBase64: string, eventType: string, guests: number | null): Observable<RoomPlan> {
+  roomPlan(
+    imageBase64: string | string[],
+    eventType: string,
+    guests: number | null,
+  ): Observable<RoomPlan> {
+    // من فيديو: الإطار الأول هو المشهد الرئيسي، والباقي زوايا أخرى للسياق فقط.
+    const images = Array.isArray(imageBase64) ? imageBase64 : [imageBase64];
     const system = [
       'You are an event planner looking at a photo of an empty venue.',
       'Briefly describe the space (size, shape, light, obstacles) in summary (1-2 sentences).',
@@ -56,13 +62,17 @@ export class AiToolsService {
       'quantity (whole number), x and y = where it goes in the photo as fractions from 0 to 1',
       '(x: 0 = left edge, 1 = right edge; y: 0 = top, 1 = bottom), and reason (one short sentence).',
       'Only place items on the floor area you can see. Do not output prices.',
+      ...(images.length > 1
+        ? [
+            `You get ${images.length} frames of the same venue from a video. Image 1 is the main view;`,
+            'the others are other angles for context. x and y always refer to image 1.',
+          ]
+        : []),
       this.features.langInstruction(),
     ].join('\n');
     const user = `Event type: ${eventType || 'general event'}. Guests: ${guests ?? 'unknown'}.`;
     return this.ai
-      .ask<Parameters<typeof normalizeRoomPlan>[0]>(system, user, AiToolsService.roomSchema, [
-        imageBase64,
-      ])
+      .ask<Parameters<typeof normalizeRoomPlan>[0]>(system, user, AiToolsService.roomSchema, images)
       .pipe(map((raw) => normalizeRoomPlan(raw)));
   }
 

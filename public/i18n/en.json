@@ -2015,7 +2015,17 @@
     "subject": "Subject",
     "message": "Message",
     "send": "Send by email",
-    "hint": "Your email app will open with a ready message to {{email}}."
+    "hint": "Your email app will open with a ready message to {{email}}.",
+    "email": "Email",
+    "details": "Contact details",
+    "emailUs": "Email us",
+    "copy": "Copy email address",
+    "copied": "Email address copied.",
+    "assistant": "Support assistant",
+    "assistantText": "Ask the assistant button at the corner of any page about your orders, payment and delivery.",
+    "aboutRequest": "About a specific request",
+    "aboutRequestText": "Message the company or provider from the request page or from Messages.",
+    "aboutLink": "About the platform"
   },
   "me": {
     "hello": "Hello {{name}}",
@@ -2471,5 +2481,38 @@
     "deleted": "Review deleted.",
     "deleteTitle": "Delete review",
     "deleteMsg": "Delete your review of \"{{name}}\"? This cannot be undone."
+  },
+  "faq": {
+    "title": "Frequently asked questions",
+    "lead": "Quick answers about ordering, payment, delivery, rentals and accounts.",
+    "search": "Search the questions",
+    "results": "{{n}} matching questions",
+    "none": "No question matches your search. Write to us using the form above.",
+    "group": {
+      "payment": "Orders and payment",
+      "delivery": "Delivery",
+      "rentals": "Rentals and deposit",
+      "bookings": "Bookings and reviews",
+      "accounts": "Company accounts"
+    },
+    "q": {
+      "paymentTest": "Is the payment real?",
+      "orderPayment": "How does buying work, and how long do I have to pay?",
+      "approval": "Why is my rental or booking request still pending?",
+      "paymentDeadline": "What happens after my request is accepted?",
+      "cancellation": "Can I cancel a request?",
+      "delivery": "How does delivery work?",
+      "deliveryNoAccept": "What if no delivery company accepts my order?",
+      "lateReturn": "What if I return rented equipment late?",
+      "damageDeposit": "How much of the deposit is deducted for damage?",
+      "earlyReturn": "Can I return rented equipment early?",
+      "bookingChange": "How do I change a booking?",
+      "completion": "When is a request marked completed?",
+      "reviews": "When can I write a review?",
+      "business": "How do I join as a company or service provider?"
+    },
+    "a": {
+      "business": "Choose “Sign up”, then pick Equipment company, Service provider or Delivery company as the account type and fill in your business details. An admin reviews the account, and your listings appear to customers once it is approved."
+    }
   }
 }

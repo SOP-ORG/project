@@ -395,3 +395,11 @@
   --mat-checkbox-selected-focus-icon-color: var(--accent-ink);
   --mat-checkbox-selected-checkmark-color: var(--surface);
 }
+
+// متغيرات صفحات الدخول والتسجيل الجديدة (فرع Client-design) للموقع العام فقط.
+// ألوان phase-3 تبقى كما هي: هنا نعرّف المتغيرات الجديدة دون تغيير أي لون موجود.
+:root:has(app-public-layout) {
+  --accent-ink: var(--accent-strong); // نص برتقالي داكن (نفس --accent-strong في الفاتح والداكن)
+  --photo-shade: #171716;
+  --photo-highlight: #fce8de;
+}

@@ -1,113 +1,143 @@
 :host {
   display: block;
-  padding: 0 clamp(12px, 2.3vw, 40px);
+  padding-inline: clamp(12px, 2.4vw, 40px);
+  background: radial-gradient(
+    ellipse at 12% 100%,
+    color-mix(in srgb, var(--accent) 18%, var(--bg)),
+    transparent 55%
+  );
 }
+
 .spread {
   display: grid;
-  grid-template: 'form scene' auto / minmax(0, 1fr) minmax(0, 0.98fr);
+  grid-template: 'form scene' auto / minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: clamp(12px, 1.5vw, 24px);
   max-width: 1420px;
-  box-sizing: border-box;
-  margin: 0 auto;
-  padding: clamp(8px, 1vw, 16px);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 30px;
-  box-shadow: 0 18px 58px color-mix(in srgb, var(--on-plate) 7%, transparent);
+  margin-inline: auto;
 }
+
 .spread:dir(rtl) {
   grid-template-areas: 'scene form';
-  grid-template-columns: minmax(0, 0.98fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
 }
+
 .form-pane {
   grid-area: form;
-  min-width: 0;
+  min-inline-size: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
+
 .form-content {
-  width: min(100%, 610px);
+  width: min(100%, 650px);
   box-sizing: border-box;
   margin-inline: auto;
-  padding: clamp(22px, 3vw, 48px);
+  padding: clamp(20px, 3vw, 48px);
 }
+
 .showcase {
+  grid-area: scene;
   position: relative;
   isolation: isolate;
-  grid-area: scene;
-  overflow: hidden;
   display: flex;
   align-items: flex-end;
-  border-radius: 21px;
-  background: var(--on-plate);
-  color: white;
+  overflow: hidden;
+  min-inline-size: 0;
+  padding: 0;
+  border-radius: var(--radius-lg);
+  background: var(--photo-shade);
 }
+
 .venue {
   position: absolute;
+  z-index: -1;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 34%;
-  z-index: -2;
+  object-position: center 26%;
 }
+
 .caption {
   position: relative;
+  isolation: isolate;
   width: 100%;
-  min-width: 0;
+  min-inline-size: 0;
   box-sizing: border-box;
-  padding: clamp(24px, 3vw, 48px);
+  padding: clamp(18px, 2.35vw, 36px);
+  color: #fdfdfa;
 }
+
 .caption::before {
-  content: '';
   position: absolute;
-  inset: -48px 0 0;
   z-index: -1;
+  inset: -72px 0 0;
   background: linear-gradient(
     transparent,
-    rgb(6 29 32 / 0.7) 56px,
-    rgb(6 29 32 / 0.88) 72%,
-    rgb(6 29 32 / 0.97)
+    color-mix(in srgb, var(--photo-shade) 79%, transparent) 72px,
+    var(--photo-shade)
   );
+  content: '';
+  pointer-events: none;
 }
+
 .caption h2 {
-  font-size: clamp(36px, 3.7vw, 58px);
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.035em;
-  text-wrap: balance;
   margin: 0;
+  font-size: clamp(22px, min(2.7vw, 5.6dvh), 40px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
+
 .caption h2:dir(rtl) {
-  line-height: 1.44;
+  line-height: 1.35;
   letter-spacing: normal;
 }
+
 .caption p {
-  max-width: 42ch;
-  margin: 14px 0 26px;
-  color: rgb(255 255 255 / 0.93);
-  font-size: 1rem;
-  line-height: 1.65;
+  max-width: 56ch;
+  margin: 8px 0 12px;
+  color: color-mix(in srgb, #fdfdfa 86%, transparent);
+  font-size: 0.94rem;
+  line-height: 1.55;
 }
-ul {
+
+.caption ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 18px;
-  list-style: none;
-  padding: 16px 0 0;
+  gap: 6px 14px;
   margin: 0;
-  border-top: 1px solid rgb(255 255 255 / 0.4);
+  padding: 10px 0 0;
+  border-block-start: 1px solid color-mix(in srgb, #fdfdfa 30%, transparent);
+  list-style: none;
 }
-li {
+
+.caption li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-weight: 500;
-  font-size: 0.92rem;
+  gap: 5px;
+  font-size: 0.86rem;
+  font-weight: 600;
 }
-li mat-icon {
-  color: #e9c890;
-  font-size: 20px;
-  width: 20px;
-  height: 20px;
+
+.caption mat-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--photo-highlight);
+  font-size: 18px;
 }
+
+:host(.register-shell) .caption p {
+  display: none;
+}
+
+:host(.register-shell) .caption ul {
+  margin-block-start: 12px;
+}
+
 @media (min-width: 861px) {
   :host {
     display: grid;
@@ -115,106 +145,60 @@ li mat-icon {
     box-sizing: border-box;
     block-size: 100dvh;
   }
+
   .masthead,
   .spread,
   .legal {
     width: min(100%, 1420px);
   }
+
   .spread {
     grid-template-rows: minmax(0, 1fr);
   }
+
   .form-pane {
     overflow: auto;
     scrollbar-gutter: stable both-edges;
     scrollbar-width: thin;
     overscroll-behavior-y: contain;
-    scroll-padding-block: 12px;
-    border-radius: 21px;
+    scroll-padding-block: 16px;
   }
+
   .form-content {
     display: flex;
     flex-direction: column;
     justify-content: center;
     min-block-size: 100%;
-    padding-block: clamp(12px, 1.75dvh, 28px);
-  }
-  .caption {
-    padding: clamp(18px, min(3vw, 4.8dvh), 48px);
-  }
-  .caption h2 {
-    font-size: clamp(26px, min(3.7vw, 6dvh), 58px);
-  }
-  .caption p {
-    margin-block: clamp(8px, 1.6dvh, 14px) clamp(12px, 2.8dvh, 26px);
-  }
-  .caption ul {
-    padding-block-start: clamp(8px, 1.8dvh, 16px);
-    row-gap: 6px;
+    padding-block: clamp(16px, 3dvh, 38px);
   }
 }
-@media (min-width: 861px) and (max-height: 820px) {
-  .spread {
-    padding: 8px;
-  }
-  .caption {
-    padding: 20px clamp(20px, 2.5vw, 36px);
-  }
-  .caption h2 {
-    font-size: clamp(26px, min(3.25vw, 5.5dvh), 44px);
-    line-height: 1.2;
-  }
-  .caption h2:dir(rtl) {
-    line-height: 1.36;
-  }
-  .caption p {
-    margin-block: 8px 14px;
-    line-height: 1.5;
-  }
-  .caption ul {
-    padding-block-start: 10px;
-    column-gap: 14px;
-  }
-}
+
 @media (max-width: 860px) {
   .spread,
   .spread:dir(rtl) {
     max-width: 620px;
     grid-template: 'form' auto 'scene' auto / minmax(0, 1fr);
   }
+
   .showcase {
-    min-height: 425px;
-  }
-  .form-content {
-    padding: clamp(16px, 5vw, 36px);
+    min-block-size: clamp(330px, 85vw, 445px);
   }
 }
-@media (max-width: 460px) {
-  :host {
-    padding: 0 8px 8px;
-  }
-  .spread {
-    border-radius: 22px;
-  }
+
+@media (min-width: 861px) and (max-height: 760px) {
   .form-content {
-    padding: 18px 6px 26px;
-  }
-  .showcase {
-    border-radius: 16px;
-  }
-  .caption {
-    padding: 20px;
-  }
-  .caption h2 {
-    font-size: clamp(28px, 8vw, 36px);
+    padding-block: 14px;
   }
 }
+
 @media (prefers-reduced-motion: no-preference) {
   .form-content {
-    animation: change-page 0.24s ease-out both;
+    animation: auth-appear 0.22s ease-out both;
   }
-  @keyframes change-page {
+
+  @keyframes auth-appear {
     from {
-      opacity: 0.65;
+      opacity: 0.75;
     }
   }
 }

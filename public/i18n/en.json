@@ -1846,7 +1846,21 @@
     "title": "Search results for \"{{q}}\"",
     "empty": "Type what you're looking for in the search bar at the top of the page.",
     "count": "{{n}} results",
-    "more": "See all with filters"
+    "more": "See all with filters",
+    "advancedTitle": "Advanced search",
+    "advancedSubtitle": "Search products, services, venues, catering and companies together, then narrow it down.",
+    "placeholder": "Search by name, description or city",
+    "kinds": "Result types",
+    "kind_product": "Products",
+    "kind_service": "Services",
+    "kind_venue": "Venues",
+    "kind_catering": "Catering",
+    "kind_company": "Companies",
+    "sort_relevance": "Best match",
+    "sort_priceAsc": "Price: low to high",
+    "sort_priceDesc": "Price: high to low",
+    "sort_rating": "Top rated",
+    "sort_popularity": "Most popular"
   },
   "about": {
     "title": "About us",

@@ -1,0 +1,62 @@
+// البحث المتقدم: يعتمد على تنسيقات market-list ويضيف أزرار الأنواع واللوحة الإضافية.
+.heading-icon mat-icon {
+  width: 28px;
+  height: 28px;
+  font-size: 28px;
+}
+.select-control > mat-icon {
+  flex: none;
+  color: var(--muted);
+}
+.kinds {
+  flex: 1 1 100%;
+  overflow-x: auto;
+}
+.kinds mat-button-toggle-group {
+  flex-wrap: nowrap;
+}
+.kind-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 12px;
+  line-height: 1;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.more-filters {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.more-filters .select-control {
+  flex: none;
+}
+.range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.range input {
+  flex: 1;
+  min-width: 0;
+}
+.range span {
+  color: var(--muted);
+}
+// على الشاشات الضيقة: الأزرار بعرضها الطبيعي ويُمرَّر الصف أفقياً بدل الضغط.
+.kinds mat-button-toggle-group {
+  width: max-content;
+  max-width: none;
+}
+.kinds mat-button-toggle {
+  flex: none;
+  white-space: nowrap;
+}

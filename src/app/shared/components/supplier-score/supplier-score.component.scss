@@ -1,0 +1,153 @@
+:host {
+  --tone: var(--muted);
+  --tone-soft: color-mix(in srgb, var(--muted) 14%, transparent);
+  display: contents;
+}
+:host(.level-excellent) {
+  --tone: var(--success);
+  --tone-soft: var(--success-soft);
+}
+:host(.level-good) {
+  --tone: var(--info);
+  --tone-soft: var(--info-soft);
+}
+:host(.level-fair) {
+  --tone: var(--warning);
+  --tone-soft: var(--warning-soft);
+}
+:host(.level-low) {
+  --tone: var(--danger);
+  --tone-soft: var(--danger-soft);
+}
+.muted {
+  color: var(--muted);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  background: var(--tone-soft);
+  color: var(--tone);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.badge mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+.badge b {
+  font-size: 13px;
+}
+
+.full {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.head p {
+  margin: 2px 0 0;
+}
+.level {
+  color: var(--tone);
+  font-weight: 700;
+}
+.ring {
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+.ring.new {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tone-soft);
+  color: var(--tone);
+}
+.ring circle {
+  fill: none;
+  stroke-width: 7;
+}
+.ring .track {
+  stroke: var(--tone-soft);
+}
+.ring .value {
+  stroke: var(--tone);
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+.ring text {
+  fill: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+}
+.parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.parts > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.parts dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.parts dt mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+.parts dd {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.parts b {
+  font-size: 18px;
+}
+.parts small {
+  color: var(--muted);
+}
+.how {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+}

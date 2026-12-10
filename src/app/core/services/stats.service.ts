@@ -6,11 +6,17 @@ import {
   BusinessStats,
   businessStats,
   KindedRequest,
-  qualityScore,
   revenueByMonth,
   topItems,
   TopItem,
 } from '../utils/stats.utils';
+import {
+  isSupplierReview,
+  requestOwner,
+  SupplierScore,
+  supplierScore,
+  supplierScores,
+} from '../utils/supplier-score.utils';
 import {
   BookingsApiService,
   OrdersApiService,
@@ -24,8 +30,8 @@ import {
 const SILENT = { context: silentContext() };
 
 /** معرّف المالك (الشركة أو المزوّد) للطلب. */
-export function ownerOf({ kind, r }: KindedRequest): string {
-  return kind === 'booking' ? (r as Booking).providerId : (r as Order | Rental).companyId;
+export function ownerOf(req: KindedRequest): string {
+  return requestOwner(req);
 }
 
 /** اسم العمل لكل حساب تجاري. */
@@ -66,6 +72,51 @@ export class StatsService {
   private readonly reviewsApi = inject(ReviewsApiService);
   private readonly usersApi = inject(UsersApiService);
 
+  /** درجة مورّد واحد لصفحته العامة. */
+  supplierScoreOf(user: User): Observable<SupplierScore> {
+    return forkJoin({
+      items: this.businessItems(user),
+      requests: this.businessRequests(user),
+    }).pipe(
+      switchMap(({ items, requests }) =>
+        this.businessReviews(user, new Set(items.map((i) => i.id))).pipe(
+          map((reviews) => {
+            const avg = reviews.length
+              ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+              : 0;
+            return supplierScore(businessStats(requests), avg, reviews.length);
+          }),
+        ),
+      ),
+    );
+  }
+
+  /** درجات كل المورّدين المذكورين (لقائمة الشركات). قراءة فقط؛ أي مورد يفشل يُعامل كفارغ. */
+  supplierScores(ownerIds: string[]): Observable<Map<string, SupplierScore>> {
+    const all = <T>(src: Observable<T[]>) => src.pipe(catchError(() => of([] as T[])));
+    return forkJoin({
+      orders: all(this.ordersApi.getAll(undefined, SILENT)),
+      rentals: all(this.rentalsApi.getAll(undefined, SILENT)),
+      bookings: all(this.bookingsApi.getAll(undefined, SILENT)),
+      reviews: all(this.reviewsApi.getAll(undefined, SILENT)),
+      products: all(this.productsApi.getAll(undefined, SILENT)),
+      services: all(this.servicesApi.getAll(undefined, SILENT)),
+    }).pipe(
+      map(({ orders, rentals, bookings, reviews, products, services }) => {
+        const requests: KindedRequest[] = [
+          ...orders.map((r): KindedRequest => ({ kind: 'order', r })),
+          ...rentals.map((r): KindedRequest => ({ kind: 'rental', r })),
+          ...bookings.map((r): KindedRequest => ({ kind: 'booking', r })),
+        ];
+        const itemOwner = new Map<string, string>([
+          ...products.map((p) => [p.id, p.companyId] as [string, string]),
+          ...services.map((x) => [x.id, x.providerId] as [string, string]),
+        ]);
+        return supplierScores(ownerIds, requests, reviews, itemOwner);
+      }),
+    );
+  }
+
   /** طلبات العمل الموحّدة حسب الدور: الشركة = شراء+تأجير، المزوّد = حجوزات. */
   businessRequests(user: User): Observable<KindedRequest[]> {
     if (user.role === 'Company') {
@@ -97,9 +148,8 @@ export class StatsService {
     return this.reviewsApi.getAll(undefined, SILENT).pipe(
       catchError(() => of([])),
       map((reviews) =>
-        reviews.filter(
-          (rv) =>
-            (rv.targetType === 'business' && rv.targetId === user.id) || itemIds.has(rv.targetId),
+        reviews.filter((rv) =>
+          isSupplierReview(rv, user.id, user.role === 'Company' ? 'product' : 'service', itemIds),
         ),
       ),
     );
@@ -128,15 +178,8 @@ export class StatsService {
     const ratingCount = reviews.length;
     const ratingAvg =
       ratingCount > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / ratingCount : 0;
-    const quality = qualityScore({
-      ratingAvg,
-      ratingCount,
-      completed: stats.byBucket.completed,
-      rejected: stats.byBucket.rejected,
-      cancelled: stats.byBucket.cancelled,
-      expired: stats.byBucket.expired,
-      totalReceived: stats.total,
-    });
+    // نفس الدالة التي تعرض الدرجة للعملاء، فلا يختلف الرقمان.
+    const quality = supplierScore(stats, ratingAvg, ratingCount).score;
     const names = new Map(items.map((i) => [i.id, i.name]));
     const itemRows = requests.flatMap((req) => this.itemRows(req, names));
     return {

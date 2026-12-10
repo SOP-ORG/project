@@ -21,6 +21,9 @@
             <span>{{ 'role.' + u.role | translate }}</span><span class="badge"
               ><app-detail-icon name="check" />{{ 'marketDesign.approved' | translate }}</span
             >
+            @if (score(); as sc) {
+              <app-supplier-score [score]="sc" />
+            }
           </div>
         </div>
       </div>
@@ -41,6 +44,12 @@
         <p class="about">{{ u.business!.description }}</p>
       }
     </div>
+
+    @if (score(); as sc) {
+      <div class="score-block">
+        <app-supplier-score mode="full" [score]="sc" />
+      </div>
+    }
 
     @if (u.business?.coveredAreas?.length) {
       <h2>{{ 'biz.coveredAreas' | translate }}</h2>

@@ -1,0 +1,91 @@
+@if (mode() === 'badge') {
+  <span class="badge" [attr.title]="'supplierScore.title' | translate">
+    <mat-icon aria-hidden="true">{{ isNew() ? 'fiber_new' : 'verified' }}</mat-icon>
+    @if (isNew()) {
+      {{ 'supplierScore.level.new' | translate }}
+    } @else {
+      <span class="sr-only">{{ 'supplierScore.title' | translate }}:</span>
+      <b dir="ltr">{{ score()!.score }}</b>
+      <span>{{ 'supplierScore.level.' + score()!.level | translate }}</span>
+    }
+  </span>
+} @else {
+  <section class="full" aria-labelledby="supplier-score-title">
+    <div class="head">
+      @if (isNew()) {
+        <span class="ring new" aria-hidden="true"><mat-icon>fiber_new</mat-icon></span>
+      } @else {
+        <svg class="ring" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="track" cx="32" cy="32" r="26" />
+          <circle
+            class="value"
+            cx="32"
+            cy="32"
+            r="26"
+            [attr.stroke-dasharray]="dash() + ' ' + ring"
+          />
+          <text x="32" y="37" text-anchor="middle">{{ score()!.score }}</text>
+        </svg>
+      }
+      <div>
+        <h2 id="supplier-score-title">{{ 'supplierScore.title' | translate }}</h2>
+        @if (isNew()) {
+          <p class="level">{{ 'supplierScore.level.new' | translate }}</p>
+          <p class="muted">{{ 'supplierScore.newHint' | translate }}</p>
+        } @else {
+          <p class="level">
+            {{ 'supplierScore.level.' + score()!.level | translate }}
+            <span class="muted" dir="ltr">· {{ score()!.score }}/100</span>
+          </p>
+        }
+      </div>
+    </div>
+
+    @if (score(); as s) {
+      <dl class="parts">
+        <div>
+          <dt>
+            <mat-icon aria-hidden="true">star</mat-icon>{{ 'supplierScore.rating' | translate }}
+          </dt>
+          <dd>
+            @if (s.ratingCount) {
+              <b dir="ltr">{{ s.ratingAvg | number: '1.1-1' }} / 5</b>
+              <small>{{ 'reviews.count' | translate: { n: s.ratingCount } }}</small>
+            } @else {
+              <span class="muted">{{ 'supplierScore.noData' | translate }}</span>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>
+            <mat-icon aria-hidden="true">task_alt</mat-icon
+            >{{ 'supplierScore.completion' | translate }}
+          </dt>
+          <dd>
+            @if (s.completionRate !== null) {
+              <b dir="ltr">{{ s.completionRate | percent }}</b>
+              <small>{{ 'supplierScore.completedCount' | translate: { n: s.completed } }}</small>
+            } @else {
+              <span class="muted">{{ 'supplierScore.noData' | translate }}</span>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>
+            <mat-icon aria-hidden="true">thumb_up</mat-icon
+            >{{ 'supplierScore.acceptance' | translate }}
+          </dt>
+          <dd>
+            @if (s.acceptanceRate !== null) {
+              <b dir="ltr">{{ s.acceptanceRate | percent }}</b>
+              <small>{{ 'supplierScore.receivedCount' | translate: { n: s.totalReceived } }}</small>
+            } @else {
+              <span class="muted">{{ 'supplierScore.noData' | translate }}</span>
+            }
+          </dd>
+        </div>
+      </dl>
+    }
+    <p class="how muted">{{ 'supplierScore.how' | translate }}</p>
+  </section>
+}

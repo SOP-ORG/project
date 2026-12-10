@@ -1,14 +1,19 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { areaLabel } from '../../../core/utils/governorates';
 import { MarketCardComponent } from '../../../shared/components/market-card/market-card.component';
 import { User } from '../../../core/models';
 import { CatalogService, matchesText } from '../../../core/services/catalog.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { SupplierScoreComponent } from '../../../shared/components/supplier-score/supplier-score.component';
+import { StatsService } from '../../../core/services/stats.service';
+import { compareByScore, SupplierScore } from '../../../core/utils/supplier-score.utils';
 
 type RoleFilter = 'all' | 'Company' | 'ServiceProvider';
+type SortBy = 'score' | 'name';
 
 /** الشركات والمزوّدون المعتمدون فقط. [الدليل: /businesses + ملحق §3.1] */
 @Component({
@@ -16,9 +21,11 @@ type RoleFilter = 'all' | 'Company' | 'ServiceProvider';
   imports: [
     FormsModule,
     MatButtonToggleModule,
+    MatSelectModule,
     TranslatePipe,
     MarketCardComponent,
     EmptyStateComponent,
+    SupplierScoreComponent,
   ],
   templateUrl: './business-list.page.html',
   styleUrl: '../market-list.scss',
@@ -26,14 +33,26 @@ type RoleFilter = 'all' | 'Company' | 'ServiceProvider';
 export class BusinessListPage implements OnInit {
   private readonly catalog = inject(CatalogService);
   private readonly i18n = inject(TranslateService);
+  private readonly stats = inject(StatsService);
 
   protected readonly q = signal('');
   protected readonly role = signal<RoleFilter>('all');
+  protected readonly sortBy = signal<SortBy>('score');
+  /** null = لم تُحمَّل بعد (أو فشلت)، فالقائمة تبقى أبجدية. */
+  protected readonly scores = signal<Map<string, SupplierScore> | null>(null);
   private readonly all = signal<User[]>([]);
   protected readonly loaded = signal(false);
   protected readonly failed = signal(false);
 
-  protected readonly filtered = computed(() =>
+  protected readonly filtered = computed(() => {
+    const scores = this.scores();
+    const list = this.matching();
+    return this.sortBy() === 'score' && scores
+      ? [...list].sort((a, b) => compareByScore(scores.get(a.id), scores.get(b.id)))
+      : list;
+  });
+
+  private readonly matching = computed(() =>
     this.all()
       .filter((u) => this.role() === 'all' || u.role === this.role())
       .filter((u) =>
@@ -56,6 +75,11 @@ export class BusinessListPage implements OnInit {
             .sort((a, b) => a.business!.name.localeCompare(b.business!.name)),
         );
         this.loaded.set(true);
+        // الدرجات بعد القائمة: لا تؤخر ظهور الشركات.
+        this.stats.supplierScores(this.all().map((u) => u.id)).subscribe({
+          next: (m) => this.scores.set(m),
+          error: () => this.scores.set(null),
+        });
       },
       error: () => this.failed.set(true),
     });

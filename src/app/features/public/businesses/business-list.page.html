@@ -24,6 +24,22 @@
             (ngModelChange)="q.set($event)"
             name="q" /></span
       ></label>
+      <div class="select-control sort-field">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 6h16M4 12h10M4 18h4M18 11v10m-3-3 3 3 3-3" />
+        </svg>
+        <div class="select-copy">
+          <span class="control-label">{{ 'catalog.sort' | translate }}</span>
+          <mat-select
+            [value]="sortBy()"
+            (valueChange)="sortBy.set($event)"
+            [aria-label]="'catalog.sort' | translate"
+          >
+            <mat-option value="score">{{ 'supplierScore.sortScore' | translate }}</mat-option>
+            <mat-option value="name">{{ 'supplierScore.sortName' | translate }}</mat-option>
+          </mat-select>
+        </div>
+      </div>
     </div>
     <mat-button-toggle-group
       [value]="role()"
@@ -54,7 +70,11 @@
           [tags]="['role.' + b.role | translate]"
           badge="marketDesign.approved"
           action="marketDesign.viewProfile"
-        />
+        >
+          @if (scores(); as m) {
+            <app-supplier-score cardExtra [score]="m.get(b.id) ?? null" />
+          }
+        </app-market-card>
       } @empty {
         <div class="empty-results">
           <app-empty-state icon="storefront" message="catalog.noResults" />

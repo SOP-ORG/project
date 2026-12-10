@@ -36,6 +36,7 @@
         ><span>{{ subtitle() }}</span>
       </p>
     }
+    <ng-content select="[cardExtra]" />
     @if (description()) {
       <p class="description">{{ description() }}</p>
     }

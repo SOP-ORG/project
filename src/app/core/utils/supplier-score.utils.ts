@@ -1,0 +1,128 @@
+import { Booking, Order, Rental, Review } from '../models';
+import { BusinessStats, businessStats, KindedRequest, qualityScore } from './stats.utils';
+
+/**
+ * درجة المورّد كما يراها العميل (الميزة 29). الرقم نفسه الذي يراه المورّد في لوحته (qualityScore)،
+ * مع تفصيل مكوّناته حتى يفهم العميل من أين جاء.
+ */
+export type SupplierLevel = 'new' | 'excellent' | 'good' | 'fair' | 'low';
+
+export interface SupplierScore {
+  /** 0–100. لا يُعرض للعميل حين level = 'new'. */
+  score: number;
+  level: SupplierLevel;
+  /** رضا العملاء: متوسط التقييمات (0 بلا تقييمات). */
+  ratingAvg: number;
+  ratingCount: number;
+  /** نسبة الإكمال من الطلبات التي حُسم أمرها. null = لا طلبات محسومة بعد. */
+  completionRate: number | null;
+  /** نسبة القبول: 1 − نسبة الرفض من كل الطلبات المستلمة. null = لا طلبات. */
+  acceptanceRate: number | null;
+  completed: number;
+  totalReceived: number;
+}
+
+/**
+ * أقل نشاط لعرض الدرجة: تقييم واحد على الأقل أو 3 طلبات محسومة.
+ * دونه يظهر «مورّد جديد» بدل درجة لا تعبّر عن شيء (طلب مرفوض واحد لا يحكم على مورّد).
+ */
+export const MIN_DECIDED_REQUESTS = 3;
+
+export const LEVEL_THRESHOLDS: { level: Exclude<SupplierLevel, 'new'>; min: number }[] = [
+  { level: 'excellent', min: 85 },
+  { level: 'good', min: 70 },
+  { level: 'fair', min: 50 },
+  { level: 'low', min: 0 },
+];
+
+/** الدرجة ومكوّناتها من إحصاءات الطلبات والتقييمات. */
+export function supplierScore(
+  stats: BusinessStats,
+  ratingAvg: number,
+  ratingCount: number,
+): SupplierScore {
+  const b = stats.byBucket;
+  const decided = b.completed + b.rejected + b.cancelled + b.expired;
+  const score = qualityScore({
+    ratingAvg,
+    ratingCount,
+    completed: b.completed,
+    rejected: b.rejected,
+    cancelled: b.cancelled,
+    expired: b.expired,
+    totalReceived: stats.total,
+  });
+  const isNew = ratingCount === 0 && decided < MIN_DECIDED_REQUESTS;
+  return {
+    score,
+    level: isNew ? 'new' : LEVEL_THRESHOLDS.find((t) => score >= t.min)!.level,
+    ratingAvg: ratingCount ? Math.round(ratingAvg * 10) / 10 : 0,
+    ratingCount,
+    completionRate: decided ? b.completed / decided : null,
+    acceptanceRate: stats.total ? 1 - b.rejected / stats.total : null,
+    completed: b.completed,
+    totalReceived: stats.total,
+  };
+}
+
+/**
+ * هل التقييم يخص هذا المورّد: تقييم ملفه التجاري، أو تقييم أحد عناصره من النوع الصحيح.
+ * النوع ضروري: معرّفات المنتجات والخدمات والمستخدمين مجموعات منفصلة وقد تتكرر الأرقام بينها.
+ */
+export function isSupplierReview(
+  rv: Pick<Review, 'targetType' | 'targetId'>,
+  ownerId: string,
+  itemType: 'product' | 'service',
+  itemIds: Set<string>,
+): boolean {
+  return (
+    (rv.targetType === 'business' && rv.targetId === ownerId) ||
+    (rv.targetType === itemType && itemIds.has(rv.targetId))
+  );
+}
+
+/** مالك الطلب: الشركة للشراء والتأجير، والمزوّد للحجز. */
+export function requestOwner({ kind, r }: KindedRequest): string {
+  return kind === 'booking' ? (r as Booking).providerId : (r as Order | Rental).companyId;
+}
+
+/**
+ * درجات كل المورّدين دفعة واحدة (لقائمة الشركات).
+ * التقييمات المحسوبة: تقييم الشركة نفسها وتقييمات عناصرها، كما في لوحة المورّد.
+ */
+export function supplierScores(
+  ownerIds: Iterable<string>,
+  requests: KindedRequest[],
+  reviews: Review[],
+  itemOwner: Map<string, string>,
+  now: Date = new Date(),
+): Map<string, SupplierScore> {
+  const reqBy = new Map<string, KindedRequest[]>();
+  for (const req of requests) {
+    const id = requestOwner(req);
+    reqBy.set(id, [...(reqBy.get(id) ?? []), req]);
+  }
+  const ratingsBy = new Map<string, number[]>();
+  for (const rv of reviews) {
+    const owner =
+      rv.targetType === 'business'
+        ? rv.targetId
+        : rv.targetType === 'product' || rv.targetType === 'service'
+          ? itemOwner.get(rv.targetId)
+          : undefined;
+    if (owner) ratingsBy.set(owner, [...(ratingsBy.get(owner) ?? []), rv.rating]);
+  }
+  const out = new Map<string, SupplierScore>();
+  for (const id of ownerIds) {
+    const ratings = ratingsBy.get(id) ?? [];
+    const avg = ratings.length ? ratings.reduce((s, x) => s + x, 0) / ratings.length : 0;
+    out.set(id, supplierScore(businessStats(reqBy.get(id) ?? [], now), avg, ratings.length));
+  }
+  return out;
+}
+
+/** ترتيب «الأعلى درجة»: المقيَّمون أولاً حسب الدرجة، ثم الجدد. */
+export function compareByScore(a: SupplierScore | undefined, b: SupplierScore | undefined): number {
+  const rank = (s?: SupplierScore) => (!s || s.level === 'new' ? -1 : s.score);
+  return rank(b) - rank(a) || (b?.ratingCount ?? 0) - (a?.ratingCount ?? 0);
+}

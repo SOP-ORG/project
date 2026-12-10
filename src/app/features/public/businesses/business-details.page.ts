@@ -12,6 +12,9 @@ import {
   UsersApiService,
 } from '../../../core/services/api';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { SupplierScoreComponent } from '../../../shared/components/supplier-score/supplier-score.component';
+import { StatsService } from '../../../core/services/stats.service';
+import { SupplierScore } from '../../../core/utils/supplier-score.utils';
 import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 import { priceUnitKey } from '../catalog/service-list.page';
 import { areaLabel } from '../../../core/utils/governorates';
@@ -37,6 +40,7 @@ function serviceLink(s: ServiceItem): unknown[] {
     MarketCardComponent,
     ImageFallbackDirective,
     EmptyStateComponent,
+    SupplierScoreComponent,
   ],
   templateUrl: './business-details.page.html',
   styleUrls: ['../detail-page.scss', './business-details.page.scss'],
@@ -46,6 +50,7 @@ export class BusinessDetailsPage implements OnInit {
   private readonly usersApi = inject(UsersApiService);
   private readonly productsApi = inject(ProductsApiService);
   private readonly servicesApi = inject(ServicesApiService);
+  private readonly stats = inject(StatsService);
 
   readonly id = input.required<string>();
 
@@ -53,6 +58,8 @@ export class BusinessDetailsPage implements OnInit {
   protected readonly products = signal<Product[]>([]);
   protected readonly services = signal<ServiceItem[]>([]);
   protected readonly notFound = signal(false);
+  /** undefined = قيد التحميل، null = تعذّر الحساب (لا يُعرض شيء). */
+  protected readonly score = signal<SupplierScore | null | undefined>(undefined);
   protected readonly serviceLink = serviceLink;
 
   ngOnInit(): void {
@@ -64,6 +71,10 @@ export class BusinessDetailsPage implements OnInit {
           return;
         }
         this.owner.set(u);
+        this.stats.supplierScoreOf(u).subscribe({
+          next: (sc) => this.score.set(sc),
+          error: () => this.score.set(null),
+        });
         forkJoin({
           products:
             u.role === 'Company'

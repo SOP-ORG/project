@@ -2514,5 +2514,25 @@
     "a": {
       "business": "Choose “Sign up”, then pick Equipment company, Service provider or Delivery company as the account type and fill in your business details. An admin reviews the account, and your listings appear to customers once it is approved."
     }
+  },
+  "supplierScore": {
+    "title": "Supplier score",
+    "level": {
+      "new": "New supplier",
+      "excellent": "Excellent",
+      "good": "Good",
+      "fair": "Fair",
+      "low": "Needs improvement"
+    },
+    "newHint": "Not enough completed requests or reviews yet to give a score.",
+    "rating": "Customer rating",
+    "completion": "Completion rate",
+    "acceptance": "Acceptance rate",
+    "completedCount": "{{n}} completed",
+    "receivedCount": "of {{n}} requests",
+    "noData": "No data yet",
+    "how": "Out of 100: 50% customer reviews of the supplier and its items, 30% requests completed out of those finished, and 20% requests not rejected. Shown after the first review or 3 finished requests.",
+    "sortScore": "Top score",
+    "sortName": "Name"
   }
 }

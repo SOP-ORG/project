@@ -45,7 +45,9 @@ export type FlowErrorCode =
   | 'INVALID_DELIVERY'
   | 'INVALID_WORKER'
   | 'SETUP_REQUIRED'
-  | 'RESELECT_EXPIRED';
+  | 'RESELECT_EXPIRED'
+  | 'INVALID_ACCOUNT'
+  | 'ADMIN_PROTECTED';
 
 export class FlowError extends Error {
   constructor(readonly code: FlowErrorCode) {

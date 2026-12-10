@@ -8,9 +8,11 @@ import {
   Observable,
   of,
   switchMap,
+  throwError,
   toArray,
 } from 'rxjs';
-import { RequestKind, User } from '../models';
+import { BusinessProfile, RequestKind, User } from '../models';
+import { PHONE_PATTERN } from '../utils/account.utils';
 import { AnyRequest, customerLink, FlowError, ownerIdOf, ownerLink } from '../utils/request.utils';
 import {
   BaseApiService,
@@ -21,8 +23,15 @@ import {
 } from './api';
 import { NotificationService } from './notification.service';
 
+/** ما يعدّله الأدمن في حساب: البيانات الشخصية والملف التجاري. البريد والدور لا يُعدّلان. */
+export interface AccountEdit {
+  fullName: string;
+  phone: string;
+  business?: Pick<BusinessProfile, 'name' | 'description' | 'city' | 'location' | 'website'>;
+}
+
 /**
- * اعتماد الحسابات وتعليقها (الأدمن). [ملحق §3.1]
+ * اعتماد الحسابات وتعليقها وتعديل بياناتها (الأدمن). [ملحق §3.1]
  * عند التعليق تُلغى طلبات الحساب التي لم تُدفع (Pending و AwaitingPayment) بسبب واضح،
  * أما الطلبات المؤكدة فتبقى ويتابعها الأدمن.
  */
@@ -42,6 +51,36 @@ export class AccountAdminService {
       this.usersApi.getAll({ role: 'DeliveryCompany' }),
     ]).pipe(
       map(([a, b, c]) => [...a, ...b, ...c].sort((x, y) => y.createdAt.localeCompare(x.createdAt))),
+    );
+  }
+
+  /**
+   * تعديل بيانات حساب من الأدمن. يقرأ السجل من الخادم ثم يكتبه كاملاً، فلا تضيع حقول أخرى.
+   * البريد مربوط بتسجيل الدخول فلا يُعدَّل هنا، والدور لا يتغير، وحسابات الأدمن محمية.
+   */
+  updateDetails(id: string, edit: AccountEdit): Observable<User> {
+    const fullName = edit.fullName.trim();
+    const phone = edit.phone.trim();
+    if (!fullName || !PHONE_PATTERN.test(phone))
+      return throwError(() => new FlowError('INVALID_ACCOUNT'));
+    return this.usersApi.getById(id).pipe(
+      switchMap((current) => {
+        if (current.role === 'Admin') throw new FlowError('ADMIN_PROTECTED');
+        let business = current.business;
+        if (business && edit.business) {
+          const b = edit.business;
+          if (!b.name.trim()) throw new FlowError('INVALID_ACCOUNT');
+          business = {
+            ...business,
+            name: b.name.trim(),
+            description: b.description.trim(),
+            city: b.city.trim(),
+            location: b.location.trim(),
+            website: b.website?.trim() || undefined,
+          };
+        }
+        return this.usersApi.update({ ...current, fullName, phone, business });
+      }),
     );
   }
 

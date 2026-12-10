@@ -383,7 +383,9 @@
       "RESELECT_EXPIRED": "The time to pick another delivery company has passed, and the order was cancelled.",
       "ALREADY_TAKEN": "Another worker accepted this job first.",
       "VEHICLE_TOO_SMALL": "Your vehicle is too small for this job.",
-      "PROOF_REQUIRED": "Take the delivery proof photo (and the setup photo if required) before completing."
+      "PROOF_REQUIRED": "Take the delivery proof photo (and the setup photo if required) before completing.",
+      "INVALID_ACCOUNT": "Check the name, phone number and business name.",
+      "ADMIN_PROTECTED": "Admin accounts cannot be edited from here."
     }
   },
   "validation": {
@@ -2621,5 +2623,32 @@
     "unpaid": "Not paid",
     "reverted": "Reverted",
     "notFound": "We could not find this request, or it is not yours."
+  },
+  "adminUser": {
+    "view": "View details",
+    "publicProfile": "Public profile",
+    "rejectReason": "Rejection reason",
+    "activity": "Account activity",
+    "orders": "Orders",
+    "rentals": "Rentals",
+    "bookings": "Bookings",
+    "reviews": "Reviews written",
+    "products": "Products",
+    "ordersReceived": "Orders received",
+    "rentalsReceived": "Rentals received",
+    "services": "Services",
+    "bookingsReceived": "Bookings received",
+    "details": "Account details",
+    "readOnly": "Admin accounts and your own account are view-only here.",
+    "emailHint": "The email is used to sign in, so it cannot be changed here.",
+    "business": "Business profile",
+    "businessName": "Business name",
+    "city": "City",
+    "location": "Address",
+    "description": "Description",
+    "addresses": "Saved addresses",
+    "noAddresses": "No saved addresses.",
+    "saved": "Account updated.",
+    "notFound": "We could not find this account."
   }
 }

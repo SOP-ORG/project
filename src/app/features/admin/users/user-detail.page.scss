@@ -1,0 +1,159 @@
+:host {
+  display: grid;
+  gap: 18px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--accent);
+  text-decoration: none;
+}
+.back:hover {
+  text-decoration: underline;
+}
+:host-context([dir='rtl']) .back mat-icon {
+  transform: scaleX(-1);
+}
+
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 22px;
+}
+.kit-avatar.big {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  font-size: 1.3rem;
+}
+.who {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.who h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.who p {
+  margin: 2px 0 0;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.activity {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.stat {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+}
+.stat mat-icon {
+  color: var(--accent);
+}
+.stat b {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+.stat span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.panel {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 22px;
+}
+.panel h2 {
+  margin: 0 0 12px;
+  font-size: 1.15rem;
+}
+.panel h3 {
+  margin: 12px 0 8px;
+  font-size: 1rem;
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.address {
+  display: flex;
+  gap: 10px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.6;
+}
+.address:last-child {
+  border-bottom: 0;
+}
+.address mat-icon {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.note {
+  margin: 0 0 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.note.danger {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+}
+.danger {
+  color: var(--danger);
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 0.85rem;
+}
+
+@media (max-width: 900px) {
+  .cols {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 520px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}

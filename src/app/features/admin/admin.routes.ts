@@ -16,6 +16,10 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () => import('./users/manage-users.page').then((m) => m.ManageUsersPage),
   },
   {
+    path: 'users/:id',
+    loadComponent: () => import('./users/user-detail.page').then((m) => m.UserDetailPage),
+  },
+  {
     path: 'businesses',
     loadComponent: () =>
       import('./businesses/manage-businesses.page').then((m) => m.ManageBusinessesPage),

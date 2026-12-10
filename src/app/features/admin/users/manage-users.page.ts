@@ -22,6 +22,7 @@ import {
   KitToolbarComponent,
 } from '../../../shared/admin-kit';
 import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
+import { initials, ROLE_ICONS, ROLE_TONES } from './user-display';
 
 type RoleFilter = Role | 'All';
 type StatusFilter = 'All' | 'Approved' | 'Pending' | 'Suspended';
@@ -83,7 +84,7 @@ const PAGE = 8;
       <section
         class="kit-table kit-glass"
         role="table"
-        style="--cols: 1.7fr 1.5fr 2fr 1.2fr 1.1fr 1fr 64px"
+        style="--cols: 1.7fr 1.5fr 2fr 1.2fr 1.1fr 1fr 104px"
       >
         <div class="kit-row head" role="row">
           <span role="columnheader">{{ 'admin.colUser' | translate }}</span>
@@ -102,7 +103,7 @@ const PAGE = 8;
                 initials(u.fullName)
               }}</span>
               <span class="name">
-                {{ u.fullName }}
+                <a class="name-link" [routerLink]="['/admin/users', u.id]">{{ u.fullName }}</a>
                 @if (u.business?.name) {
                   <small>{{ u.business!.name }}</small>
                 }
@@ -125,6 +126,12 @@ const PAGE = 8;
             </span>
             <span class="kit-cell" role="cell"><app-status-badge [status]="u.status" /></span>
             <span class="kit-cell end" role="cell">
+              <a
+                class="kit-more"
+                [routerLink]="['/admin/users', u.id]"
+                [attr.aria-label]="'adminUser.view' | translate"
+                ><mat-icon>visibility</mat-icon></a
+              >
               @if (canAct(u)) {
                 <button
                   type="button"
@@ -187,6 +194,18 @@ const PAGE = 8;
     }
     .mail {
       overflow-wrap: anywhere;
+    }
+    .name-link {
+      color: inherit;
+      text-decoration: none;
+    }
+    .name-link:hover,
+    .name-link:focus-visible {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+    .end {
+      gap: 6px;
     }
     :host ::ng-deep .danger {
       color: var(--danger);
@@ -294,34 +313,14 @@ export class ManageUsersPage implements OnInit {
     );
   }
 
-  protected initials(name: string): string {
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-    const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : name.trim().slice(0, 2);
-    return letters.toUpperCase();
-  }
+  protected readonly initials = initials;
 
   protected roleIcon(role: Role): string {
-    const icons: Record<Role, string> = {
-      Customer: 'person',
-      Company: 'business',
-      ServiceProvider: 'design_services',
-      DeliveryCompany: 'local_shipping',
-      DeliveryWorker: 'two_wheeler',
-      Admin: 'admin_panel_settings',
-    };
-    return icons[role];
+    return ROLE_ICONS[role];
   }
 
   protected tone(role: Role): string {
-    const tones: Record<Role, string> = {
-      Customer: 'kit-t-accent',
-      Company: 'kit-t-warn',
-      ServiceProvider: 'kit-t-info',
-      DeliveryCompany: 'kit-t-success',
-      DeliveryWorker: 'kit-t-success',
-      Admin: 'kit-t-ink',
-    };
-    return tones[role];
+    return ROLE_TONES[role];
   }
 
   protected suspend(u: User): void {

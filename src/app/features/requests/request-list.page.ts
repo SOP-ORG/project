@@ -6,7 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, forkJoin, map, Observable, of, switchMap, tap } from 'rxjs';
-import { Booking, Order, Rental, RequestKind, RequestStatus } from '../../core/models';
+import { Booking, Order, Rental, RequestKind, RequestStatus, User } from '../../core/models';
 import { silentContext } from '../../core/http/http-context';
 import { liveRefresh } from '../../core/utils/live-refresh';
 import { bundleStatus } from '../../core/services/package.service';
@@ -17,6 +17,7 @@ import {
   ProductsApiService,
   RentalsApiService,
   ServicesApiService,
+  UsersApiService,
 } from '../../core/services/api';
 import { AuthService } from '../../core/services/auth.service';
 import { BookingChangeService, pendingChange } from '../../core/services/booking-change.service';
@@ -42,6 +43,10 @@ import { Delivery } from '../../core/models';
 import { companyPreviewRentals } from '../company/company-preview-rentals';
 import { productDisplayName } from '../company/products/sample-product-display';
 import { DeliveryService } from '../../core/services/delivery.service';
+import { daysInclusive } from '../../core/utils/date.utils';
+import { ImageFallbackDirective } from '../../shared/directives/image-fallback.directive';
+import { CityNamePipe } from '../../shared/pipes/city-name.pipe';
+import { costLines } from './request-detail.utils';
 
 export type Perspective = 'customer' | 'owner';
 type Filter = 'open' | 'all';
@@ -56,6 +61,8 @@ interface Row {
 }
 
 /**
+ * مع id في المسار (me/orders/:id ...) تصبح الصفحة صفحة تفاصيل طلب واحد بنفس إجراءاته. [الدليل #15، #35]
+ *
  * قائمة الطلبات: مكوّن واحد للعميل (طلباتي، تأجيراتي، حجوزاتي) وللمالك (طلبات الشراء، التأجيرات، الحجوزات).
  * يقرأ kind و perspective من route.data. عند التحميل يطبّق الإلغاء الكسول. [الدليل §2 + ملحق §2]
  * التأجير: العقد والتسليم بـ QR والإرجاع المبكر والاستلام مع تسوية التأمين. [ملحق §7]
@@ -74,9 +81,11 @@ interface Row {
     DeliveryTrackerComponent,
     PaymentCountdownComponent,
     EmptyStateComponent,
+    ImageFallbackDirective,
+    CityNamePipe,
   ],
   templateUrl: './request-list.page.html',
-  styleUrl: '../owner/owner-list.scss',
+  styleUrls: ['../owner/owner-list.scss', './request-detail.scss'],
 })
 export class RequestListPage implements OnInit {
   private readonly auth = inject(AuthService);
@@ -91,9 +100,20 @@ export class RequestListPage implements OnInit {
   private readonly bookingsApi = inject(BookingsApiService);
   private readonly productsApi = inject(ProductsApiService);
   private readonly servicesApi = inject(ServicesApiService);
+  private readonly usersApi = inject(UsersApiService);
 
   readonly kind = input<RequestKind>('order');
   readonly perspective = input<Perspective>('customer');
+  /** معرّف الطلب من المسار: وجوده يعني صفحة التفاصيل. */
+  readonly id = input<string>();
+
+  protected readonly detail = computed(() => !!this.id());
+  /** الطرف الآخر في صفحة التفاصيل: الشركة أو المزوّد للعميل، والعميل للمالك. */
+  protected readonly counterpart = signal<User | null>(null);
+  /** العميل صاحب الطلب (لعنوان التوصيل). */
+  protected readonly customer = signal<User | null>(null);
+  protected readonly costLines = costLines;
+  protected readonly daysInclusive = daysInclusive;
 
   protected readonly isCompanyOwner = computed(
     () => this.isOwner() && this.auth.currentUser()?.role === 'Company',
@@ -106,6 +126,8 @@ export class RequestListPage implements OnInit {
   protected readonly filter = signal<Filter>('open');
 
   protected readonly visible = computed(() => {
+    const id = this.id();
+    if (id) return this.rows().filter((x) => x.r.id === id);
     const list = this.filter() === 'open' ? this.rows().filter((x) => isOpen(x.r)) : this.rows();
     return [...list].sort((a, b) => b.r.createdAt.localeCompare(a.r.createdAt));
   });
@@ -190,10 +212,58 @@ export class RequestListPage implements OnInit {
         next: (rows) => {
           this.rows.set(rows);
           this.loaded.set(true);
+          this.loadParties();
         },
         // بدون هذا تبقى الصفحة في التحميل للأبد عند أي خطأ شبكة (الـ Toast يعرضه الـ interceptor).
         error: () => this.loaded.set(true),
       });
+  }
+
+  /** صفحة التفاصيل: بيانات الطرف الآخر والعميل (العنوان). مرة واحدة. */
+  private loadParties(): void {
+    const row = this.visible()[0];
+    const me = this.auth.currentUser();
+    if (!this.detail() || !row || !me || this.counterpart()) return;
+    const opts = { context: silentContext() };
+    const get = (id: string) => this.usersApi.getById(id, opts).pipe(catchError(() => of(null)));
+    if (this.isOwner()) {
+      get(row.r.customerId).subscribe((u) => {
+        this.customer.set(u);
+        this.counterpart.set(u);
+      });
+    } else {
+      this.customer.set(me);
+      get(this.ownerId(row.r)).subscribe((u) => this.counterpart.set(u));
+    }
+  }
+
+  /** العودة من صفحة التفاصيل إلى قائمتها (/me/orders/5 → /me/orders). */
+  protected listUrl(): string {
+    return this.router.url.split(/[?#]/)[0].replace(/\/[^/]+$/, '');
+  }
+
+  protected ownerId(r: AnyRequest): string {
+    return this.kind() === 'booking' ? (r as Booking).providerId : (r as Order).companyId;
+  }
+
+  /** عنوان التوصيل كما في حساب العميل (قد يكون حُذف بعد الطلب). */
+  protected addressOf(r: AnyRequest) {
+    if (this.kind() === 'booking') return null;
+    const id = (r as Order).addressId;
+    return this.customer()?.addresses?.find((a) => a.id === id) ?? null;
+  }
+
+  /** رابط صفحة العنصر المطلوب: المنتج أو الخدمة حسب نوعها. */
+  protected itemLink(r: AnyRequest): unknown[] {
+    if (this.kind() === 'rental') return ['/products', (r as Rental).productId];
+    const b = r as Booking;
+    const base =
+      b.serviceType === 'venue'
+        ? '/venues'
+        : b.serviceType === 'catering'
+          ? '/catering'
+          : '/services';
+    return [base, b.serviceId];
   }
 
   // ===== أدوات للقالب =====

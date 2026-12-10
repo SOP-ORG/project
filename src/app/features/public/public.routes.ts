@@ -152,13 +152,31 @@ export const PUBLIC_ROUTES: Routes = [
     loadComponent: requestList,
   },
   {
+    path: 'me/orders/:id',
+    ...customer,
+    data: { ...customer.data, kind: 'order' },
+    loadComponent: requestList,
+  },
+  {
     path: 'me/rentals',
     ...customer,
     data: { ...customer.data, kind: 'rental' },
     loadComponent: requestList,
   },
   {
+    path: 'me/rentals/:id',
+    ...customer,
+    data: { ...customer.data, kind: 'rental' },
+    loadComponent: requestList,
+  },
+  {
     path: 'me/bookings',
+    ...customer,
+    data: { ...customer.data, kind: 'booking' },
+    loadComponent: requestList,
+  },
+  {
+    path: 'me/bookings/:id',
     ...customer,
     data: { ...customer.data, kind: 'booking' },
     loadComponent: requestList,

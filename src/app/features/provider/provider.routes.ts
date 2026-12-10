@@ -37,6 +37,11 @@ export const PROVIDER_ROUTES: Routes = [
   { path: 'packages/:id/edit', loadComponent: packageForm, canDeactivate: [unsavedChangesGuard] },
   { path: 'bookings', data: { kind: 'booking', perspective: 'owner' }, loadComponent: requestList },
   {
+    path: 'bookings/:id',
+    data: { kind: 'booking', perspective: 'owner' },
+    loadComponent: requestList,
+  },
+  {
     path: 'calendar',
     loadComponent: () =>
       import('../owner/availability-calendar.page').then((m) => m.AvailabilityCalendarPage),

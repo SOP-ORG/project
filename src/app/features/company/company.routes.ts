@@ -51,6 +51,16 @@ export const COMPANY_ROUTES: Routes = [
   { path: 'orders', data: { kind: 'order', perspective: 'owner' }, loadComponent: requestList },
   { path: 'rentals', data: { kind: 'rental', perspective: 'owner' }, loadComponent: requestList },
   {
+    path: 'orders/:id',
+    data: { kind: 'order', perspective: 'owner' },
+    loadComponent: requestList,
+  },
+  {
+    path: 'rentals/:id',
+    data: { kind: 'rental', perspective: 'owner' },
+    loadComponent: requestList,
+  },
+  {
     path: 'calendar',
     loadComponent: () =>
       import('../owner/availability-calendar.page').then((m) => m.AvailabilityCalendarPage),

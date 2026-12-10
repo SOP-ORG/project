@@ -170,9 +170,9 @@ const PAGE = 8;
     }
   `,
   styles: `
-    .search {
-      width: 100%;
-      margin-bottom: var(--space-3);
+    :host {
+      display: grid;
+      gap: 18px;
     }
     .name {
       display: grid;

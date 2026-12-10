@@ -158,10 +158,7 @@ const name = () =>
   styles: `
     :host {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-      gap: var(--space-2);
-      align-items: center;
-      margin-bottom: var(--space-4);
+      gap: 18px;
     }
     .form {
       padding: 20px 22px;

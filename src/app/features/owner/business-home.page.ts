@@ -102,7 +102,9 @@ const BUCKETS: StatusBucket[] = [
             @for (t of o.topItems; track t.id) {
               <li class="requested-card">
                 <bdi>{{ productDisplayName(t.name) }}</bdi>
-                <span class="count">{{ 'reports.requestCount' | translate: { count: t.count } }}</span>
+                <span class="count">{{
+                  'reports.requestCount' | translate: { count: t.count }
+                }}</span>
               </li>
             } @empty {
               <li class="muted">{{ 'reports.noData' | translate }}</li>
@@ -119,23 +121,23 @@ const BUCKETS: StatusBucket[] = [
   styles: `
     :host {
       display: grid;
-      gap: var(--space-5);
-    }
-    .head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-    }
-    h2 {
-      margin: 0;
+      container-type: inline-size;
+      max-inline-size: 1360px;
+      min-inline-size: 0;
+      gap: 20px;
+      margin-inline: auto;
     }
     .link {
       display: inline-flex;
       align-items: center;
-      gap: var(--space-1);
-      color: var(--primary);
+      gap: 8px;
+      min-block-size: 44px;
+      padding: 6px 14px;
+      box-sizing: border-box;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
       text-decoration: none;
     }
     .link:is(:hover, :focus-visible) {
@@ -148,38 +150,47 @@ const BUCKETS: StatusBucket[] = [
     .stats,
     .charts {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-      gap: var(--space-3);
+      gap: 16px;
+      min-inline-size: 0;
+    }
+    .stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .charts {
+      grid-template-columns: minmax(0, 1fr);
     }
     .stat-link {
       color: inherit;
       text-decoration: none;
     }
-    .charts {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-      gap: var(--space-3);
-    }
-    .card {
+    .top {
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      background: var(--surface);
-      padding: var(--space-4);
+      padding: 16px;
     }
-    .card h3 {
-      margin: 0 0 var(--space-2);
-      font-size: var(--fs-base);
+    .top h3 {
+      margin: 0 0 12px;
     }
-    ol {
-      margin: 0;
-      padding-inline-start: var(--space-5);
+    .top ol {
       display: grid;
-      gap: var(--space-2);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+      gap: 10px;
+      list-style: none;
+      padding: 0;
+      margin: 0;
     }
-    li {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--space-3);
+    .requested-card {
+      display: grid;
+      align-content: start;
+      gap: 6px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      overflow-wrap: anywhere;
+    }
+    .requested-card bdi {
+      font-weight: 600;
     }
     .count {
       color: var(--muted);

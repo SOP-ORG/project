@@ -64,20 +64,31 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
         </aside>
 
         <section class="results" [attr.aria-label]="'listing.productsTitle' | translate">
-          <p class="result-count" aria-live="polite">{{ 'listing.productsTitle' | translate }} · {{ visible().length }}</p>
+          <p class="result-count" aria-live="polite">
+            {{ 'listing.productsTitle' | translate }} · {{ visible().length }}
+          </p>
           <div class="product-grid">
             @for (p of visible(); track p.id) {
               @let title = productDisplayName(p.name);
               @let illustration = sampleProductImage(p.name);
               <article class="card product">
                 <a class="preview" [routerLink]="['/products', p.id]" [attr.aria-label]="title">
-                  <img appImageFallback [src]="illustration || p.images[0] || 'images/placeholder.svg'" alt="" loading="lazy" />
+                  <img
+                    appImageFallback
+                    [src]="illustration || p.images[0] || 'images/placeholder.svg'"
+                    alt=""
+                    loading="lazy"
+                  />
                   @if (illustration) {
                     <span class="photo-note">{{ 'listing.samplePhoto' | translate }}</span>
                   }
                 </a>
                 <div class="info">
-                  <h3><a [routerLink]="['/products', p.id]"><bdi>{{ title }}</bdi></a></h3>
+                  <h3>
+                    <a [routerLink]="['/products', p.id]"
+                      ><bdi>{{ title }}</bdi></a
+                    >
+                  </h3>
                   <p class="muted">{{ 'offer.' + p.offerType | translate }}</p>
                   <p class="prices">
                     @if (p.offerType !== 'rent' && p.salePrice) {
@@ -88,30 +99,48 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
                     }
                   </p>
                   <p class="muted">
-                    {{ 'listing.stock' | translate: { total: p.totalQuantity, sold: p.soldQuantity } }}
+                    {{
+                      'listing.stock' | translate: { total: p.totalQuantity, sold: p.soldQuantity }
+                    }}
                     @if (p.ratingCount) {
                       · ★ {{ p.ratingAvg.toFixed(1) }} ({{ p.ratingCount }})
                     }
                   </p>
                 </div>
                 <div class="actions">
-                  <a mat-icon-button [routerLink]="[p.id, 'edit']"
-                    [matTooltip]="'listing.edit' | translate" [attr.aria-label]="'listing.edit' | translate">
+                  <a
+                    mat-icon-button
+                    [routerLink]="[p.id, 'edit']"
+                    [matTooltip]="'listing.edit' | translate"
+                    [attr.aria-label]="'listing.edit' | translate"
+                  >
                     <mat-icon>edit</mat-icon>
                   </a>
-                  <button mat-icon-button [matTooltip]="'listing.delete' | translate"
-                    [attr.aria-label]="'listing.delete' | translate" [disabled]="busyId() === p.id" (click)="remove(p)">
+                  <button
+                    mat-icon-button
+                    [matTooltip]="'listing.delete' | translate"
+                    [attr.aria-label]="'listing.delete' | translate"
+                    [disabled]="busyId() === p.id"
+                    (click)="remove(p)"
+                  >
                     <mat-icon>delete_outline</mat-icon>
                   </button>
-                  <button mat-icon-button class="qr-action" [matTooltip]="'listing.qr' | translate"
-                    [attr.aria-label]="'listing.qr' | translate" (click)="qr(p)">
+                  <button
+                    mat-icon-button
+                    class="qr-action"
+                    [matTooltip]="'listing.qr' | translate"
+                    [attr.aria-label]="'listing.qr' | translate"
+                    (click)="qr(p)"
+                  >
                     <mat-icon>qr_code_2</mat-icon>
                   </button>
                 </div>
               </article>
             } @empty {
-              <app-empty-state icon="inventory_2"
-                [message]="q() || offer() ? 'listing.noMatch' : 'listing.noProducts'">
+              <app-empty-state
+                icon="inventory_2"
+                [message]="q() || offer() ? 'listing.noMatch' : 'listing.noProducts'"
+              >
                 @if (!q() && !offer()) {
                   <a mat-flat-button routerLink="new">{{ 'listing.addProduct' | translate }}</a>
                 }
@@ -148,7 +177,13 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
     .search {
       display: flex;
       align-items: center;
-      gap: var(--space-2);
+      gap: 8px;
+      flex: 1 1 160px;
+      min-inline-size: 0;
+      padding-inline: 12px;
+      border: 1px solid var(--field-border);
+      background: var(--surface);
+      color: var(--muted);
     }
     .search:focus-within {
       outline: 2px solid var(--accent);
@@ -264,8 +299,7 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
       margin: 0;
     }
     h3 {
-      margin: 0 0 var(--space-1);
-      font-size: var(--fs-base);
+      font-size: 1rem;
     }
     h3 a {
       color: inherit;
@@ -274,8 +308,8 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
     h3 a:is(:hover, :focus-visible) {
       color: var(--accent-ink, var(--text));
     }
-    .small {
-      font-size: var(--fs-xs);
+    .info p {
+      font-size: 0.8rem;
     }
     .prices {
       display: flex;
@@ -289,7 +323,11 @@ import { sampleProductImage, productDisplayName } from './sample-product-display
     .actions {
       display: flex;
       align-items: center;
-      gap: var(--space-1);
+      flex-wrap: wrap;
+      gap: 2px;
+      margin-block-start: auto;
+      padding: 3px;
+      border-block-start: 1px solid var(--border);
     }
     .actions .mat-mdc-icon-button {
       display: grid;
@@ -337,7 +375,10 @@ export class ManageProductsPage implements OnInit {
     return this.products().filter((p) => {
       if (offer && p.offerType !== offer) return false;
       if (!q) return true;
-      return [p.name, productDisplayName(p.name), ...p.keywords].join(' ').toLowerCase().includes(q);
+      return [p.name, productDisplayName(p.name), ...p.keywords]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
     });
   });
 

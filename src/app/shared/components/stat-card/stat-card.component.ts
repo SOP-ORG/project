@@ -8,7 +8,9 @@ import { MatIconModule } from '@angular/material/icon';
   template: `
     <div class="stat">
       @if (icon()) {
-        <span class="tile" [style.--c]="color()"><mat-icon class="icon">{{ icon() }}</mat-icon></span>
+        <span class="tile" [style.--c]="color()"
+          ><mat-icon class="icon">{{ icon() }}</mat-icon></span
+        >
       }
       <div class="body">
         <span class="value">{{ value() }}</span>
@@ -23,25 +25,35 @@ import { MatIconModule } from '@angular/material/icon';
     .stat {
       display: flex;
       align-items: center;
-      gap: var(--space-4);
-      padding: var(--card-pad);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--surface);
-      backdrop-filter: var(--glass);
-      -webkit-backdrop-filter: var(--glass);
-      box-shadow: var(--highlight), var(--shadow);
+      gap: 16px;
+      padding: 20px;
+      border: 1px solid var(--glass-edge, var(--border));
+      border-radius: var(--radius-lg);
+      background: var(--glass-frost, var(--surface));
+      backdrop-filter: var(--glass-blur, none);
+      box-shadow: 0 10px 34px var(--glass-shadow, transparent);
+      transition:
+        transform 0.25s ease,
+        box-shadow 0.25s ease;
     }
-    /* أيقونة داخل مربع ملوّن شفاف بلون البطاقة (لمسة حيوية) */
-    .icon {
-      width: 44px;
-      height: 44px;
-      padding: 10px;
-      box-sizing: border-box;
-      font-size: 24px;
+    .stat:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 16px 40px var(--glass-shadow, transparent);
+    }
+    .tile {
+      display: grid;
+      place-items: center;
       flex-shrink: 0;
-      border-radius: var(--radius-sm);
-      background: color-mix(in srgb, currentColor 14%, transparent);
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      color: var(--c);
+      background: color-mix(in srgb, var(--c) 14%, transparent);
+    }
+    .icon {
+      width: 28px;
+      height: 28px;
+      font-size: 28px;
     }
     .body {
       display: grid;
@@ -49,19 +61,18 @@ import { MatIconModule } from '@angular/material/icon';
       min-width: 0;
     }
     .value {
-      /* الرقم يتناسب مع عرض البطاقة (container query) */
-      font-size: clamp(1.25rem, 0.7rem + 6cqi, 1.875rem);
+      font-size: 1.85rem;
       font-weight: 700;
       line-height: 1.1;
       letter-spacing: -0.02em;
     }
     .label {
       color: var(--muted);
-      font-size: var(--fs-md);
+      font-size: 0.9rem;
     }
     .hint {
       color: var(--muted);
-      font-size: var(--fs-xs);
+      font-size: 0.78rem;
     }
   `,
 })

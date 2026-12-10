@@ -35,14 +35,17 @@ export interface ChartSeries {
       min-inline-size: 0;
     }
     .card {
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--surface);
-      padding: var(--space-4);
+      border: 1px solid var(--glass-edge, var(--border));
+      border-radius: var(--radius-lg);
+      background: var(--glass-frost, var(--surface));
+      backdrop-filter: var(--glass-blur, none);
+      box-shadow: 0 10px 34px var(--glass-shadow, transparent);
+      padding: 20px 22px 16px;
     }
     h3 {
-      margin: 0 0 var(--space-3);
-      font-size: var(--fs-base);
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+      font-weight: 650;
     }
     .canvas-wrap {
       position: relative;
@@ -140,7 +143,12 @@ export class ChartCardComponent {
           ? undefined
           : {
               // في العربية يبدأ المحور الزمني من اليمين.
-              x: { ticks: { color: muted }, grid: { display: false }, border: { display: false }, reverse: rtl },
+              x: {
+                ticks: { color: muted },
+                grid: { display: false },
+                border: { display: false },
+                reverse: rtl,
+              },
               y: {
                 ticks: { color: muted },
                 grid,

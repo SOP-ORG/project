@@ -175,6 +175,16 @@
   --glass-edge: #ffffffd9;
   --glass-shadow: #29252116;
 
+  // خط وزوايا تصميم لوحات التحكم (فروع التصميم)
+  font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+  --mat-sys-body-large-font: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+  --mat-sys-title-large-font: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+  --mat-button-filled-container-shape: var(--radius);
+  --mat-button-outlined-container-shape: var(--radius);
+  --mat-button-text-container-shape: var(--radius);
+  --mat-button-protected-container-shape: var(--radius);
+  --mat-form-field-outlined-container-shape: var(--radius);
+
   color: var(--text);
   --mat-sys-primary: var(--primary);
   --mat-sys-on-primary: var(--on-primary);
@@ -209,7 +219,6 @@
   --mat-sys-body-large-font: Arial, 'Helvetica Neue', sans-serif;
   --mat-sys-title-large-font: Arial, 'Helvetica Neue', sans-serif;
 }
-
 
 :root.dark :is(.dashboard-shell, .product-editor-theme) {
   --bg: #222223;
@@ -364,7 +373,9 @@
   }
 }
 
-.dashboard-shell .sidebar-actions :is(.mat-mdc-button, .mat-mdc-icon-button, .mat-mdc-unelevated-button) {
+.dashboard-shell
+  .sidebar-actions
+  :is(.mat-mdc-button, .mat-mdc-icon-button, .mat-mdc-unelevated-button) {
   display: grid;
   place-items: center;
   min-inline-size: 0;

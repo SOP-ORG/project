@@ -69,23 +69,25 @@ import type { ChartType } from 'chart.js';
   styles: `
     .report {
       display: grid;
-      gap: var(--space-5);
+      gap: 18px;
     }
     .tools {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3);
+      gap: 12px;
+      padding: 14px 16px;
     }
     .spacer {
       flex: 1;
     }
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
+    input[type='date'] {
+      padding: 10px 14px;
+      border: 1px solid var(--field-border);
+      border-radius: 14px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
     }
     input[type='date']:focus-visible {
       outline: 2px solid var(--accent);

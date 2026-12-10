@@ -93,13 +93,13 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
   styles: `
     :host {
       display: grid;
-      gap: var(--space-5);
+      gap: 20px;
     }
     .head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: var(--space-3);
+      gap: 12px;
       flex-wrap: wrap;
     }
     h2 {
@@ -109,8 +109,12 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     .link {
       display: inline-flex;
       align-items: center;
-      gap: var(--space-1);
-      color: var(--primary);
+      gap: 6px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-weight: 600;
       text-decoration: none;
       transition:
         background 0.25s,
@@ -122,8 +126,8 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     }
     .stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-      gap: var(--space-3);
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
     }
     .stat-link {
       display: block;
@@ -138,8 +142,13 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     }
     .charts {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-      gap: var(--space-3);
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    @media (min-width: 1100px) {
+      .charts {
+        grid-template-columns: 3fr 2fr;
+      }
     }
   `,
 })

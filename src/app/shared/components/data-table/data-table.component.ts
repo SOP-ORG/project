@@ -184,16 +184,9 @@ export interface TableColumn<T> {
       font-variant-numeric: tabular-nums;
     }
     .empty {
-      padding: var(--space-6);
+      padding: 28px;
       text-align: center;
       color: var(--muted);
-    }
-    .pager {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: var(--space-3);
-      margin-top: var(--space-3);
     }
   `,
 })

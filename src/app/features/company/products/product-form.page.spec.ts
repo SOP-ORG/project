@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -13,28 +13,32 @@ import { ProductFormPage } from './product-form.page';
 describe('product editor save before closing', () => {
   const choose = vi.fn();
   const updateProduct = vi.fn();
+  const createProduct = vi.fn();
+  const navigateByUrl = vi.fn();
   const toast = { success: vi.fn(), error: vi.fn() };
   let page: ProductFormPage;
+  let fixture: ComponentFixture<ProductFormPage>;
 
   beforeEach(() => {
     vi.resetAllMocks();
     updateProduct.mockReturnValue(of({}));
+    createProduct.mockReturnValue(of({}));
     TestBed.configureTestingModule({
       providers: [
         { provide: MatDialog, useValue: { open: () => ({ afterClosed: choose }) } },
-        { provide: Router, useValue: {} },
+        { provide: Router, useValue: { navigateByUrl } },
         { provide: TranslateService, useValue: {} },
         { provide: LanguageService, useValue: {} },
         { provide: CategoriesApiService, useValue: {} },
         { provide: ProductsApiService, useValue: {} },
         { provide: UsersApiService, useValue: {} },
         { provide: AuthService, useValue: { currentUser: () => ({ id: 'company-1' }) } },
-        { provide: ListingService, useValue: { updateProduct } },
+        { provide: ListingService, useValue: { updateProduct, createProduct } },
         { provide: ToastService, useValue: toast },
       ],
     }).overrideComponent(ProductFormPage, { set: { template: '', imports: [] } });
 
-    const fixture = TestBed.createComponent(ProductFormPage);
+    fixture = TestBed.createComponent(ProductFormPage);
     fixture.componentRef.setInput('id', '8');
     page = fixture.componentInstance;
     page['form'].patchValue({
@@ -92,4 +96,22 @@ describe('product editor save before closing', () => {
     expect(page['saving']()).toBe(false);
     expect(toast.error).toHaveBeenCalled();
   });
+
+  it('returns to inventory when the editor was opened from inventory', () => {
+    fixture.componentRef.setInput('returnTo', 'inventory');
+    page['closeEditor']();
+    expect(navigateByUrl).toHaveBeenCalledWith('/company/inventory');
+  });
+
+  it('creates a product from the staged add form and returns to products', () => {
+    fixture.componentRef.setInput('id', undefined);
+    page['submit']();
+    expect(createProduct).toHaveBeenCalledWith('company-1', expect.objectContaining({
+      name: 'PA speakers',
+      salePrice: 125,
+    }));
+    expect(updateProduct).not.toHaveBeenCalled();
+    expect(navigateByUrl).toHaveBeenCalledWith('/company/products');
+  });
+
 });

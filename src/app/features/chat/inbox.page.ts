@@ -20,7 +20,7 @@ interface InboxRow extends ThreadSummary {
   selector: 'app-inbox-page',
   imports: [RouterLink, MatIconModule, TranslatePipe, TimeAgoPipe, EmptyStateComponent],
   template: `
-    <section [class]="isCustomer ? 'container page' : ''">
+    <section [class]="isCustomer ? 'container page' : 'staff-inbox'">
       <h1>{{ 'chat.inbox' | translate }}</h1>
       @if (loaded()) {
         <ul class="threads">
@@ -31,12 +31,17 @@ interface InboxRow extends ThreadSummary {
                 <span class="main">
                   <span class="name">{{ t.name }}</span>
                   <span class="last">
-                    {{ 'chat.about.' + t.threadType | translate }} #{{ t.threadId }} ·
-                    {{ t.last.text || ('chat.changeRequest' | translate) }}
+                    @if (isCustomer) {
+                      {{ 'chat.about.' + t.threadType | translate }} #{{ t.threadId }} ·
+                    }
+                    <bdi>{{ t.last.text || ('chat.changeRequest' | translate) }}</bdi>
                   </span>
                 </span>
                 <span class="meta">
                   <span class="time">{{ t.last.createdAt | timeAgo }}</span>
+                  @if (!isCustomer) {
+                    <span class="context">{{ 'chat.about.' + t.threadType | translate }} #{{ t.threadId }}</span>
+                  }
                   @if (t.unread) {
                     <span
                       class="count"
@@ -95,6 +100,32 @@ interface InboxRow extends ThreadSummary {
       display: grid;
       justify-items: end;
       gap: 4px;
+    }
+    .staff-inbox .threads {
+      gap: 12px;
+    }
+    .staff-inbox a {
+      padding: 16px 18px;
+      gap: 14px;
+    }
+    .staff-inbox .main {
+      gap: 4px;
+    }
+    .staff-inbox .name {
+      font-weight: 750;
+    }
+    .staff-inbox .last {
+      font-size: 0.875rem;
+      font-weight: 400;
+    }
+    .context {
+      font-size: 0.75rem;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .staff-inbox .meta {
+      flex: 0 1 25%;
+      text-align: end;
     }
     .time {
       font-size: 12px;

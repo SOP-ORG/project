@@ -81,9 +81,41 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
           </div>
         </article>
       } @empty {
-        <app-empty-state icon="redeem" message="packages.noneMine">
-          <a mat-flat-button routerLink="new">{{ 'packages.add' | translate }}</a>
-        </app-empty-state>
+        @if (!isCompany || !showPreview()) {
+          <app-empty-state icon="redeem" message="packages.noneMine">
+            <a mat-flat-button routerLink="new">{{ 'packages.add' | translate }}</a>
+          </app-empty-state>
+        }
+      }
+
+      @if (isCompany) {
+        <section class="package-preview" aria-labelledby="package-preview-title">
+          <div class="preview-head">
+            <div>
+              <h3 id="package-preview-title">{{ 'companyPreview.packages' | translate }}</h3>
+              <p class="muted">{{ 'companyPreview.packageNote' | translate }}</p>
+            </div>
+            <button mat-stroked-button type="button" (click)="showPreview.set(!showPreview())"
+              [attr.aria-expanded]="showPreview()">
+              {{ (showPreview() ? 'companyPreview.hide' : 'companyPreview.show') | translate }}
+            </button>
+          </div>
+          @if (showPreview()) {
+            <div class="preview-grid">
+              @for (sample of samples; track sample.name) {
+                <article class="card preview-card">
+                  <img [src]="sample.image" alt="" loading="lazy" />
+                  <div class="preview-content">
+                    <h3>{{ sample.name }}</h3>
+                    <p class="muted">{{ sample.items }}</p>
+                    <strong>{{ sample.price | money }}</strong>
+                    <span class="muted"> {{ 'price.perDay' | translate }}</span>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        </section>
       }
     }
   `,
@@ -99,7 +131,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     .thumb {
       width: 72px;
       height: 72px;
-      object-fit: cover;
+      object-fit: contain;
       border-radius: 10px;
       flex-shrink: 0;
     }
@@ -122,6 +154,46 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     .actions {
       align-items: center;
     }
+    .package-preview {
+      display: grid;
+      gap: 14px;
+      margin-block-start: 18px;
+    }
+    .preview-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .preview-head p {
+      margin-block-start: 4px;
+    }
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+      gap: 14px;
+    }
+    .preview-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      padding: 8px;
+      margin: 0;
+    }
+    .preview-card img {
+      display: block;
+      width: 100%;
+      height: 120px;
+      object-fit: contain;
+      border-radius: var(--radius-sm);
+    }
+    .preview-content {
+      padding: 10px 6px;
+    }
+    .preview-content p {
+      margin-block: 4px 8px;
+    }
     @media (max-width: 640px) {
       .card {
         flex-wrap: wrap;
@@ -136,6 +208,13 @@ export class ManagePackagesPage implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
 
+  protected readonly isCompany = this.auth.currentUser()?.role === 'Company';
+  protected readonly showPreview = signal(true);
+  protected readonly samples = [
+    { name: 'Conference Audio Kit', items: '2 PA speakers · 2 wireless microphones', price: 85, image: 'images/sample-event-audio.png' },
+    { name: 'Production Transport Kit', items: '3 equipment cases · 2 cable organizers', price: 45, image: 'images/sample-equipment-case.png' },
+    { name: 'Reception Sound Package', items: '2 PA speakers · stands · cables', price: 65, image: 'images/sample-pa-speakers.png' },
+  ];
   protected readonly list = signal<Package[]>([]);
   protected readonly loaded = signal(false);
   protected readonly busyId = signal<string | null>(null);

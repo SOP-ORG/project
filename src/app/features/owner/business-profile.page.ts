@@ -110,30 +110,36 @@ export function splitList(value: string): string[] {
       <fieldset>
         <legend>{{ 'bizProfile.images' | translate }}</legend>
         <div class="wide images">
-          <span class="muted">{{ 'bizProfile.logo' | translate }}</span>
-          <app-image-uploader
-            [images]="one('logoUrl')"
-            (imagesChange)="setOne('logoUrl', $event)"
-            [max]="1"
-            [allowLinks]="true"
-            folder="logos"
-          />
-          <span class="muted">{{ 'bizProfile.cover' | translate }}</span>
-          <app-image-uploader
-            [images]="one('coverUrl')"
-            (imagesChange)="setOne('coverUrl', $event)"
-            [max]="1"
-            [allowLinks]="true"
-            folder="covers"
-          />
-          <span class="muted">{{ 'biz.gallery' | translate }}</span>
-          <app-image-uploader
-            [images]="form.controls.gallery.value"
-            (imagesChange)="setGallery($event)"
-            [max]="12"
-            [allowLinks]="true"
-            folder="gallery"
-          />
+          <div class="media-group">
+            <span>{{ 'bizProfile.logo' | translate }}</span>
+            <app-image-uploader
+              [images]="one('logoUrl')"
+              (imagesChange)="setOne('logoUrl', $event)"
+              [max]="1"
+              [allowLinks]="true"
+              folder="logos"
+            />
+          </div>
+          <div class="media-group">
+            <span>{{ 'bizProfile.cover' | translate }}</span>
+            <app-image-uploader
+              [images]="one('coverUrl')"
+              (imagesChange)="setOne('coverUrl', $event)"
+              [max]="1"
+              [allowLinks]="true"
+              folder="covers"
+            />
+          </div>
+          <div class="media-group portfolio">
+            <span>{{ 'biz.gallery' | translate }}</span>
+            <app-image-uploader
+              [images]="form.controls.gallery.value"
+              (imagesChange)="setGallery($event)"
+              [max]="12"
+              [allowLinks]="true"
+              folder="gallery"
+            />
+          </div>
         </div>
       </fieldset>
 
@@ -166,7 +172,31 @@ export function splitList(value: string): string[] {
   styles: `
     .images {
       display: grid;
-      gap: 6px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      gap: 16px;
+    }
+    .media-group {
+      display: grid;
+      align-content: start;
+      gap: 8px;
+      min-inline-size: 0;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--surface) 60%, transparent);
+    }
+    .media-group > span {
+      font-weight: 650;
+    }
+    .portfolio {
+      grid-column: 1 / -1;
+    }
+    .submit {
+      padding: 10px 14px;
+      border: 1px solid var(--glass-edge, var(--border));
+      border-radius: var(--radius);
+      background: var(--glass-frost, var(--surface));
+      backdrop-filter: var(--glass-blur, blur(20px));
     }
     .muted {
       color: var(--muted);

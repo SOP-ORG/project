@@ -11,6 +11,33 @@
     </mat-button-toggle-group>
   </header>
 
+  @if (isCompanyOwner() && kind() === 'rental') {
+    <section class="card" [attr.aria-label]="'companyPreview.rentals' | translate">
+      <div class="info">
+        <h3>{{ 'companyPreview.rentals' | translate }}</h3>
+        <p class="muted">{{ 'companyPreview.readOnly' | translate }}</p>
+      </div>
+      <button mat-button type="button" (click)="showPreview.set(!showPreview())" [attr.aria-expanded]="showPreview()">
+        {{ (showPreview() ? 'companyPreview.hide' : 'companyPreview.show') | translate }}
+      </button>
+    </section>
+    @if (showPreview()) {
+      @for (sample of previewRentals; track sample.id) {
+        <article class="card">
+          <div class="info">
+            <h3>{{ sample.title }}</h3>
+            <p class="muted">{{ sample.start | localDate }} – {{ sample.end | localDate }} ·
+              {{ 'catalog.quantity' | translate }}: {{ sample.quantity }}</p>
+          </div>
+          <div class="side">
+            <app-status-badge [status]="sample.status" />
+            <span class="amount">{{ sample.total | money }}</span>
+          </div>
+        </article>
+      }
+    }
+  }
+
   @if (loaded()) {
     @for (row of visible(); track row.r.id) {
       <article class="card">
@@ -113,7 +140,7 @@
               </button>
             </p>
             @if (trackingOpen(row.r.id, d)) {
-              <app-delivery-tracker [delivery]="d" />
+              <app-delivery-tracker [delivery]="d" [compact]="isCompanyOwner()" />
             }
           }
           @if (deliveryOf(row.r, 'pickup'); as pu) {

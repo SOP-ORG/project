@@ -27,7 +27,11 @@ export const COMPANY_ROUTES: Routes = [
     loadComponent: () =>
       import('./products/manage-products.page').then((m) => m.ManageProductsPage),
   },
-  { path: 'products/new', loadComponent: productForm, canDeactivate: [unsavedChangesGuard] },
+  {
+    path: 'products/new',
+    loadComponent: productForm,
+    canDeactivate: [(component: ProductFormPage) => component.confirmEditorExit()],
+  },
   {
     path: 'products/:id/edit',
     loadComponent: productForm,

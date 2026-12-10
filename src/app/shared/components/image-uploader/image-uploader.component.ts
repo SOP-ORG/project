@@ -6,6 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { concatMap, from } from 'rxjs';
 import { ToastService } from '../../../core/services/toast.service';
 import { UploadService } from '../../../core/services/upload.service';
+import { ImageFallbackDirective } from '../../directives/image-fallback.directive';
 
 /**
  * رفع عدة صور إلى Cloudinary، مع معاينة وحذف. [الدليل: ImageUploaderComponent]
@@ -13,12 +14,12 @@ import { UploadService } from '../../../core/services/upload.service';
  */
 @Component({
   selector: 'app-image-uploader',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, TranslatePipe],
+  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, TranslatePipe, ImageFallbackDirective],
   template: `
     <div class="grid">
       @for (url of images(); track url; let i = $index) {
         <figure>
-          <img [src]="url" [alt]="'upload.image' | translate: { n: i + 1 }" />
+          <img appImageFallback [src]="url" [alt]="'upload.image' | translate: { n: i + 1 }" />
           <button
             mat-icon-button
             type="button"
@@ -95,6 +96,14 @@ import { UploadService } from '../../../core/services/upload.service';
       display: flex;
       gap: 8px;
       margin-block-start: 8px;
+    }
+    @media (max-width: 480px) {
+      .link {
+        flex-wrap: wrap;
+      }
+      .link input {
+        flex-basis: 100%;
+      }
     }
     .link input {
       flex: 1;

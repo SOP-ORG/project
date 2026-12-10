@@ -1,5 +1,4 @@
 import { DELIVERY_SIZES } from '../../../core/utils/delivery.utils';
-import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, OnInit, signal, TemplateRef, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -80,7 +79,6 @@ const money = () =>
 @Component({
   selector: 'app-product-form-page',
   imports: [
-    NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -116,6 +114,10 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
 
   /** من المسار /:id/edit. */
   readonly id = input<string>();
+  readonly returnTo = input<string>();
+  protected readonly returnPath = computed(() =>
+    this.returnTo() === 'inventory' ? '/company/inventory' : '/company/products',
+  );
 
   protected readonly categories = signal<Category[]>([]);
   /** شركات التوصيل المعتمدة التي يختار منها صاحب المنتج. */
@@ -236,14 +238,13 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
 
   constructor() {
     afterNextRender(() => {
-      if (!this.editing()) return;
       const ref = this.dialog.open(this.editor(), {
         panelClass: 'product-editor-theme',
         width: '880px',
         height: 'min(660px, 90dvh)',
         maxWidth: '96vw',
         maxHeight: '90dvh',
-        ariaLabel: this.translate.instant('listing.editProduct'),
+        ariaLabel: this.translate.instant(this.editing() ? 'listing.editProduct' : 'listing.addProduct'),
         direction: this.language.dir(),
         autoFocus: 'first-heading',
         disableClose: true,
@@ -260,7 +261,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   }
 
   protected closeEditor(): void {
-    if (!this.saving()) void this.router.navigateByUrl('/company/products');
+    if (!this.saving()) void this.router.navigateByUrl(this.returnPath());
   }
 
   confirmEditorExit(): boolean | Observable<boolean> {
@@ -374,7 +375,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
 
   protected submit(): void {
     this.saveProduct().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((saved) => {
-      if (saved) void this.router.navigateByUrl('/company/products');
+      if (saved) void this.router.navigateByUrl(this.returnPath());
     });
   }
 
@@ -384,18 +385,14 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.toast.error('validation.fixErrors');
-      if (this.editing()) {
-        const index = this.stages.findIndex((stage) =>
-          stage.controls.some((name) => this.form.controls[name].invalid) ||
-          stage.errors.some((error) => this.form.hasError(error)),
-        );
-        if (index >= 0) {
-          this.selectStage(index);
-          const section = this.sectionBody()?.nativeElement.querySelector(`[data-stage="${index}"]`);
-          if (section) scrollToFirstInvalid(section);
-        }
-      } else {
-        scrollToFirstInvalid();
+      const index = this.stages.findIndex((stage) =>
+        stage.controls.some((name) => this.form.controls[name].invalid) ||
+        stage.errors.some((error) => this.form.hasError(error)),
+      );
+      if (index >= 0) {
+        this.selectStage(index);
+        const section = this.sectionBody()?.nativeElement.querySelector(`[data-stage="${index}"]`);
+        if (section) scrollToFirstInvalid(section);
       }
       return of(false);
     }

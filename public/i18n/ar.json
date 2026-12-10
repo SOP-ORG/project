@@ -916,6 +916,21 @@
     "unavailable": "التعليقات غير متاحة حالياً.",
     "failed": "تعذّر حفظ التعليق."
   },
+  "companyPreview": {
+    "packages": "باقات تجريبية",
+    "packageNote": "أمثلة للعرض فقط.",
+    "rentals": "إيجارات تجريبية",
+    "readOnly": "أمثلة للعرض فقط.",
+    "calendar": "تظهر الأمثلة باللون البرتقالي.",
+    "show": "عرض الأمثلة",
+    "hide": "إخفاء الأمثلة",
+    "stage_Requested": "طلب",
+    "stage_Accepted": "مقبول",
+    "stage_Assigned": "تعيين",
+    "stage_PickedUp": "استلام",
+    "stage_OnTheWay": "في الطريق",
+    "stage_Delivered": "تسليم"
+  },
   "listing": {
     "saveBeforeClosing": "هل تريد حفظ التغييرات قبل إغلاق المحرر؟",
     "editSections": "أقسام تعديل المنتج",
@@ -1199,6 +1214,7 @@
     "noComment": "بلا تعليق."
   },
   "rfq": {
+    "quoteCount": "العروض الواردة",
     "myTitle": "طلبات عروض الأسعار",
     "new": "طلب عرض سعر جديد",
     "intro": "صف ما تحتاجه، ويرسل لك المورّدون عروضاً متنافسة.",
@@ -1554,6 +1570,17 @@
     "contact": "الشخص المسؤول"
   },
   "calendar": {
+    "fewerRentals": "تأجيرات أقل",
+    "moreRentals": "تأجيرات أكثر",
+    "previousMonth": "الشهر السابق",
+    "nextMonth": "الشهر التالي",
+    "today": "اليوم",
+    "sample": "تأجير تجريبي",
+    "emptyDay": "لا توجد تأجيرات في هذا اليوم.",
+    "pickDay": "اختر يوماً",
+    "pickDayHint": "اختر تاريخاً لعرض تأجيراته.",
+    "monthView": "عرض الشهر",
+    "moreViews": "عرض الأسبوع والقائمة",
     "title": "تقويم التوفّر",
     "confirmed": "محجوز",
     "tentative": "بانتظار ردّك",

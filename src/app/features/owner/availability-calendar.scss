@@ -1,80 +1,413 @@
-// الصفحة بلا تغليف (ViewEncapsulation.None) حتى تصل الأنماط إلى عناصر FullCalendar،
-// فكل القواعد هنا تحت app-availability-calendar-page.
+// FullCalendar renders its own markup, so the hooks are scoped to the page host.
+.dashboard-shell .content:has(> app-availability-calendar-page) {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  block-size: 100%;
+  min-block-size: 420px;
+  padding: clamp(8px, 1.5vw, 20px);
+
+  .drawer-menu {
+    align-self: flex-start;
+    margin-block-end: 4px;
+  }
+}
+
 app-availability-calendar-page {
   display: grid;
-  gap: 12px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  flex: 1;
+  min-block-size: 0;
+  gap: 6px;
 
   .cal-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
+    padding: 6px 12px;
+    gap: 4px 12px;
+    background: var(--primary-soft);
   }
-  h2 {
-    margin: 0;
+
+  .cal-head > h2 {
+    font-size: clamp(1.1rem, 2.2vw, 1.5rem);
   }
+
   .legend {
     display: flex;
-    gap: 16px;
-    color: var(--muted);
-    font-size: 0.9rem;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    color: var(--text);
+    font-size: 0.8rem;
   }
+
   .legend span {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
   }
+
   .dot {
-    width: 12px;
-    height: 12px;
+    inline-size: 10px;
+    block-size: 10px;
     border-radius: 3px;
-    display: inline-block;
   }
+
   .dot.confirmed {
     background: var(--primary);
   }
+
   .dot.tentative {
-    border: 2px dashed var(--warning);
+    background: var(--warning-soft);
+    border: 1px dashed var(--warning);
   }
+
   .cal-wrap {
-    padding: 12px;
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding: 6px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
+    --fc-classic-background: var(--surface);
+    --fc-classic-foreground: var(--text);
+    --fc-classic-border: var(--border);
+    --fc-classic-strong-border: var(--border);
+    --fc-classic-primary: var(--primary);
+    --fc-classic-today: var(--accent-soft, var(--primary-soft));
+    --fc-classic-muted-foreground: var(--muted);
+    --fc-classic-button: var(--primary-soft);
+    --fc-classic-button-strong: var(--accent-soft, var(--primary-soft));
+    --fc-classic-button-foreground: var(--text);
   }
+
+  full-calendar {
+    display: block;
+    block-size: 100%;
+  }
+
+  .calendar-footer,
+  .calendar-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+
+  .calendar-footer {
+    justify-content: space-between;
+  }
+
   .cal-hint {
     margin: 0;
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: 0.8rem;
   }
 
-  // ألوان الثيم بدل ألوان FullCalendar الافتراضية
-  .fc {
-    --fc-border-color: var(--border);
-    --fc-page-bg-color: var(--surface);
-    --fc-neutral-bg-color: var(--neutral-soft);
-    --fc-today-bg-color: var(--primary-soft);
-    --fc-event-bg-color: var(--primary);
-    --fc-event-border-color: var(--primary);
-    --fc-event-text-color: var(--on-primary);
-    --fc-button-bg-color: var(--primary);
-    --fc-button-border-color: var(--primary);
-    --fc-button-text-color: var(--on-primary);
-    --fc-button-active-bg-color: var(--primary);
-    --fc-button-hover-bg-color: var(--primary);
+  .calendar-month-heading,
+  .calendar-navigation {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    font-size: 0.8rem;
+  }
+
+  .calendar-month-heading {
+    justify-content: center;
+  }
+
+  .calendar-month-heading h2 {
+    font-size: clamp(1rem, 2.4vw, 1.4rem);
+  }
+
+  .calendar-navigation button {
+    min-inline-size: 0;
+    min-block-size: 28px;
+    padding: 2px 6px;
+  }
+
+  .calendar-weekday {
+    background: var(--primary-soft);
+    font-size: clamp(0.65rem, 1.7vw, 0.85rem);
+  }
+
+  .calendar-other-month {
+    background: color-mix(in srgb, var(--primary-soft) 50%, var(--surface));
+  }
+
+  .calendar-today-number {
+    padding-inline: 5px;
+    border-radius: 4px;
+    background: var(--primary);
+    color: var(--on-primary);
+    font-weight: 700;
+  }
+
+  .calendar-month-event {
+    min-inline-size: 0;
+    background: var(--primary-soft);
     color: var(--text);
+    border-inline-start: 3px solid var(--primary);
+    border-radius: 4px;
   }
-  .fc a {
-    color: inherit;
+
+  .ev-preview.calendar-month-event {
+    background: var(--accent-soft, var(--primary-soft));
+    border-inline-start-color: var(--accent-ink, var(--primary));
   }
-  .fc .ev-tentative {
+
+  .ev-tentative.calendar-month-event {
     background: var(--warning-soft);
-    border: 2px dashed var(--warning);
-    color: var(--text);
+    border-inline-start: 3px dashed var(--warning);
   }
-  .fc .fc-event {
+
+  .calendar-month-event .calendar-event-title {
+    min-inline-size: 0;
+    font-size: clamp(0.65rem, 1.5vw, 0.82rem);
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .calendar-month-event:not(.ev-preview) {
     cursor: pointer;
+  }
+}
+
+app-availability-calendar-page {
+  --heat-base: #f4eeeb;
+  --heat-ink: #241710;
+
+  &:dir(rtl) .heat-legend {
+    direction: rtl;
+  }
+
+  .calendar-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(12px, 2vw, 24px);
+    min-block-size: 0;
+  }
+
+  .month-card,
+  .day-panel {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    border: 1px solid var(--glass-edge, var(--border));
+    border-radius: var(--radius-lg);
+    padding: clamp(12px, 2vw, 24px);
+    background: var(--surface);
+    box-shadow: 0 8px 24px var(--glass-shadow);
+  }
+
+  .month-card {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(6px, 1.5vh, 14px);
+    max-block-size: 100%;
+  }
+
+  .month-heading,
+  .month-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .month-heading {
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .month-heading h3,
+  .day-panel h3 {
+    margin: 0;
+    color: var(--text);
+    font-size: clamp(1.15rem, 2.5vw, 1.85rem);
+    line-height: 1.15;
+  }
+
+  .month-controls button,
+  .month-day {
+    border: 1px solid transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .month-controls button {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 34px;
+    min-block-size: 34px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+  }
+
+  .month-today {
+    padding-inline: 10px;
+    font-size: .83rem !important;
+  }
+
+  .month-controls mat-icon:dir(rtl) {
+    transform: scaleX(-1);
+  }
+
+  .month-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: auto;
+    grid-auto-rows: minmax(0, 1fr);
+    gap: clamp(3px, .6vw, 8px);
+    min-block-size: 0;
+    block-size: clamp(220px, 62dvh, 520px);
+  }
+
+  .month-weekday {
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: clamp(.64rem, 1.15vw, .87rem);
+    font-weight: 600;
+  }
+
+  .month-day {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 0;
+    border-radius: clamp(8px, 1.4vw, 16px);
+    background: color-mix(in srgb, var(--accent) var(--rental-heat, 0%), var(--heat-base));
+    color: var(--heat-ink);
+  }
+
+  .month-day:not(.has-rentals) {
+    background: color-mix(in srgb, var(--primary-soft) 42%, var(--surface));
+    color: var(--text);
+    font-size: clamp(.85rem, 1.5vw, 1.15rem);
+    font-weight: 700;
+  }
+
+  .month-day.is-today {
+    box-shadow: inset 0 -3px var(--accent-ink);
+  }
+
+  .month-day:hover {
+    border-color: var(--accent-ink);
+  }
+
+  .month-day[aria-pressed='true'] {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: -2px;
+  }
+
+  .month-controls button:focus-visible,
+  .month-day:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .heat-legend {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .heat-swatch {
+    inline-size: 13px;
+    block-size: 13px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--accent) var(--rental-heat), var(--heat-base));
+  }
+
+  .day-panel {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 8px;
+    min-block-size: 150px;
+    max-block-size: 100%;
+    text-align: center;
+  }
+
+  .day-panel > mat-icon {
+    box-sizing: content-box;
+    padding: 10px;
+    border-radius: 14px;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+
+  .day-panel p {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .day-panel.has-selection {
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: start;
+    justify-items: stretch;
+    text-align: start;
+  }
+
+  .day-events {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    overflow: auto;
+  }
+
+  .day-event {
+    display: grid;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    border-inline-start: 3px solid var(--primary);
+    background: var(--primary-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .day-event.is-preview {
+    background: var(--accent-soft);
+    border-inline-start-color: var(--accent-ink);
+  }
+
+  .day-event.is-tentative {
+    background: var(--warning-soft);
+    border-inline-start: 3px dashed var(--warning);
+  }
+
+  .day-event a {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .day-event span {
+    color: var(--muted);
+    font-size: .8rem;
+  }
+
+  @media (max-width: 720px) {
+    .calendar-board {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) minmax(84px, 23%);
+      gap: 8px;
+    }
+
+    .day-panel {
+      min-block-size: 0;
+      padding: 8px 12px;
+    }
+
+    .day-panel > mat-icon {
+      display: none;
+    }
+
+
   }
 }

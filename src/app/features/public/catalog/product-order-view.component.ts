@@ -69,7 +69,7 @@ export class ProductOrderViewComponent extends ProductDetailsPage {
     this.confirmAdded(before);
   }
   private loginRequired(): boolean {
-    if (this.auth.isLoggedIn()) return false;
+    if (this.auth.isLoggedIn() || this.sharedCartSession.guest()) return false;
     void this.shelfRouter.navigate(['/login'], {
       queryParams: { returnUrl: `/products/${this.id()}` },
     });

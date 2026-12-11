@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import {
   AbstractControl,
   FormControl,
@@ -16,6 +16,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { HasUnsavedChanges } from '../../core/guards/unsaved-changes.guard';
 import { EventPlan } from '../../core/models';
+import { AssistantBridgeService } from '../../core/services/assistant-bridge.service';
 import { AuthService } from '../../core/services/auth.service';
 import { EventPlanningService } from '../../core/services/event-planning.service';
 import { RfqService } from '../../core/services/rfq.service';
@@ -51,6 +52,12 @@ export function deadlineBeforeEventValidator(group: AbstractControl): Validation
       >
       <h1>{{ 'rfq.new' | translate }}</h1>
       <p class="muted">{{ 'rfq.formHint' | translate }}</p>
+      @if (fromAssistant()) {
+        <p class="assistant-note wide" role="status">
+          <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+          {{ 'ai.plan.rfqPageNote' | translate }}
+        </p>
+      }
 
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <mat-form-field appearance="outline" class="wide">
@@ -136,6 +143,17 @@ export function deadlineBeforeEventValidator(group: AbstractControl): Validation
     </section>
   `,
   styleUrl: './rfq.scss',
+  styles: `
+    .assistant-note {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-3);
+      border: 1px dashed var(--primary);
+      border-radius: var(--radius, 12px);
+      background: var(--primary-soft);
+    }
+  `,
 })
 export class RfqFormPage implements OnInit, HasUnsavedChanges {
   private readonly auth = inject(AuthService);
@@ -144,6 +162,9 @@ export class RfqFormPage implements OnInit, HasUnsavedChanges {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly bridge = inject(AssistantBridgeService);
+  /** المساعد ملأ الطلب: موافقة العميل في الدردشة («موافق») ترسله أيضاً. */
+  protected readonly fromAssistant = signal(false);
 
   protected readonly today = todayLocal();
   protected readonly busy = signal(false);
@@ -174,6 +195,26 @@ export class RfqFormPage implements OnInit, HasUnsavedChanges {
     },
     { validators: deadlineBeforeEventValidator },
   );
+
+  constructor() {
+    const draft = this.bridge.rfqDraft();
+    if (draft) {
+      this.form.patchValue({
+        title: draft.title,
+        description: draft.description,
+        eventDate: draft.eventDate,
+        deadline: draft.deadline,
+        budget: draft.budget ?? null,
+      });
+      this.fromAssistant.set(true);
+      this.bridge.rfqPageReady.set(true);
+    }
+    const sub = this.bridge.confirmRfq$.subscribe(() => this.submit());
+    inject(DestroyRef).onDestroy(() => {
+      sub.unsubscribe();
+      this.bridge.rfqPageReady.set(false);
+    });
+  }
 
   ngOnInit(): void {
     const user = this.auth.currentUser();
@@ -208,7 +249,10 @@ export class RfqFormPage implements OnInit, HasUnsavedChanges {
   protected submit(): void {
     this.form.markAllAsTouched();
     const user = this.auth.currentUser();
-    if (this.form.invalid || !user) return;
+    if (this.form.invalid || !user || this.busy()) {
+      if (this.fromAssistant() && this.form.invalid) this.bridge.rfqFailed$.next('invalid');
+      return;
+    }
     const v = this.form.getRawValue();
     this.busy.set(true);
     this.rfqService
@@ -225,12 +269,17 @@ export class RfqFormPage implements OnInit, HasUnsavedChanges {
       .subscribe({
         next: (rfq) => {
           this.saved = true;
+          if (this.fromAssistant()) {
+            this.bridge.rfqDraft.set(null);
+            this.bridge.rfqSent$.next(rfq);
+          }
           this.toast.success('rfq.created');
           void this.router.navigate(['/me/rfqs', rfq.id]);
         },
         error: (err: unknown) => {
           this.busy.set(false);
           this.toast.error(flowErrorKey(err));
+          if (this.fromAssistant()) this.bridge.rfqFailed$.next('failed');
         },
       });
   }

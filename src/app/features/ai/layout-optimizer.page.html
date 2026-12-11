@@ -1,9 +1,10 @@
-<section class="container page">
+<section class="container page" appVoiceFill>
   <a class="back" routerLink="/ai"
     ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
   >
   <h1>{{ 'ai.tools.layout.title' | translate }}</h1>
   <p class="muted">{{ 'ai.layout.intro' | translate }}</p>
+  <app-voice-fill />
 
   <div class="fields-grid">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">

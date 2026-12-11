@@ -1,4 +1,6 @@
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -46,6 +48,8 @@ const REQUEST_PATH = { order: '/me/orders', rental: '/me/rentals', booking: '/me
 @Component({
   selector: 'app-risk-planner-page',
   imports: [
+    VoiceFillDirective,
+    VoiceFillComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,

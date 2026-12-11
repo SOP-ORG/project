@@ -1,4 +1,6 @@
 import { DELIVERY_SIZES, cityLabel } from '../../../core/utils/delivery.utils';
+import { VoiceFillDirective } from '../../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../../shared/components/voice-fill/voice-fill.component';
 import {
   afterNextRender,
   Component,
@@ -127,7 +129,7 @@ const money = () =>
  */
 @Component({
   selector: 'app-product-form-page',
-  imports: [
+  imports: [VoiceFillDirective, VoiceFillComponent, 
     ImageToolsComponent,
     PricingAdvisorComponent,
     ReactiveFormsModule,

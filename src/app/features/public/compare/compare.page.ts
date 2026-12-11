@@ -1,4 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -26,7 +28,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 /** مقارنة المنتجات (الصفحة 8 + الميزة 4): جدول من بيانات حقيقية، وترتيب وأسباب من الكود. */
 @Component({
   selector: 'app-compare-page',
-  imports: [
+  imports: [VoiceFillDirective, VoiceFillComponent, 
     FormsModule,
     RouterLink,
     MatButtonModule,
@@ -51,7 +53,8 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
           <a mat-flat-button routerLink="/products">{{ 'compare.browse' | translate }}</a>
         </p>
       } @else {
-        <form class="criteria" (ngSubmit)="applyText()">
+        <form appVoiceFill class="criteria" (ngSubmit)="applyText()">
+          <app-voice-fill />
           <div class="fields">
             <label class="field">
               <span>{{ 'compare.mode' | translate }}</span>

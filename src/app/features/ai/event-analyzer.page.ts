@@ -1,4 +1,6 @@
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -36,6 +38,8 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
 @Component({
   selector: 'app-event-analyzer-page',
   imports: [
+    VoiceFillDirective,
+    VoiceFillComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,
@@ -47,12 +51,13 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
     MoneyPipe,
   ],
   template: `
-    <section class="container page">
+    <section class="container page" appVoiceFill>
       <a class="back" routerLink="/ai"
         ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
       >
       <h1>{{ 'ai.tools.analyzer.title' | translate }}</h1>
       <p class="muted">{{ 'ai.analyzer.intro' | translate }}</p>
+      <app-voice-fill />
 
       @if (loaded() && !events().length) {
         <div class="empty-block">

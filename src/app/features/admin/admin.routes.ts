@@ -48,6 +48,11 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: adminRequests,
   },
   {
+    path: 'opportunities',
+    loadComponent: () =>
+      import('../owner/market-opportunities.page').then((m) => m.MarketOpportunitiesPage),
+  },
+  {
     path: 'moderation',
     loadComponent: () => import('./moderation/moderation.page').then((m) => m.ModerationPage),
   },

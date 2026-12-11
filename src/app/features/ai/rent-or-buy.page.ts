@@ -1,4 +1,6 @@
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -23,6 +25,8 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 @Component({
   selector: 'app-rent-or-buy-page',
   imports: [
+    VoiceFillDirective,
+    VoiceFillComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,
@@ -35,12 +39,13 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
     MoneyPipe,
   ],
   template: `
-    <section class="container page">
+    <section class="container page" appVoiceFill>
       <a class="back" routerLink="/ai"
         ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
       >
       <h1>{{ 'ai.tools.rentOrBuy.title' | translate }}</h1>
       <p class="muted">{{ 'ai.rentOrBuy.intro' | translate }}</p>
+      <app-voice-fill />
 
       <div class="fields-grid">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">

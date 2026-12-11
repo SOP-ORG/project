@@ -1,4 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -34,6 +36,8 @@ interface PlacementView extends RoomPlacement {
 @Component({
   selector: 'app-room-scanner-page',
   imports: [
+    VoiceFillDirective,
+    VoiceFillComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,
@@ -45,12 +49,13 @@ interface PlacementView extends RoomPlacement {
     MoneyPipe,
   ],
   template: `
-    <section class="container page">
+    <section class="container page" appVoiceFill>
       <a class="back" routerLink="/ai"
         ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
       >
       <h1>{{ 'ai.tools.roomScanner.title' | translate }}</h1>
       <p class="muted">{{ 'ai.room.intro' | translate }}</p>
+      <app-voice-fill />
 
       <div class="fields-grid">
         <label class="upload">

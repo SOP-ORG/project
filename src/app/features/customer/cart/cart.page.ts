@@ -6,6 +6,9 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CartItem, cartItemTotal, CartService } from '../../../core/services/cart.service';
 import { calculateRentalCost } from '../../../core/services/pricing.service';
+import { CartInsightsComponent } from '../../../shared/components/cart-insights/cart-insights.component';
+import { SharedCartPanelComponent } from '../../../shared/components/shared-cart/shared-cart-panel.component';
+import { SharedCartService } from '../../../core/services/shared-cart.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
 import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
@@ -24,10 +27,13 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     LocalDatePipe,
     ImageFallbackDirective,
     EmptyStateComponent,
+    SharedCartPanelComponent,
+    CartInsightsComponent,
   ],
   template: `
     <section class="container page">
       <h1>{{ 'cart.title' | translate }}</h1>
+      <app-shared-cart-panel />
 
       @if (cart.items().length === 0) {
         <app-empty-state icon="shopping_cart" message="cart.empty">
@@ -36,6 +42,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
       } @else {
         <div class="layout">
           <div>
+            <app-cart-insights />
             @for (g of cart.groups(); track g.companyId; let gi = $index) {
               <div class="group">
                 <h2 class="group-title">
@@ -116,9 +123,11 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
             <h2>{{ 'cost.summary' | translate }}</h2>
             <p class="amount">{{ 'cost.total' | translate }}: {{ cart.total() | money }}</p>
             <p class="muted note">{{ 'cart.splitNote' | translate }}</p>
-            <a mat-flat-button class="full" routerLink="/checkout">{{
-              'cart.checkout' | translate
-            }}</a>
+            @if (!shared.guest()) {
+              <a mat-flat-button class="full" routerLink="/checkout">{{
+                'cart.checkout' | translate
+              }}</a>
+            }
           </aside>
         </div>
       }
@@ -128,6 +137,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 })
 export class CartPage {
   protected readonly cart = inject(CartService);
+  protected readonly shared = inject(SharedCartService);
 
   protected total(i: CartItem): number {
     return cartItemTotal(i);

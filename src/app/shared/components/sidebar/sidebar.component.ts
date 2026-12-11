@@ -23,6 +23,7 @@ export const SIDEBAR_ITEMS: Partial<Record<Role, SidebarItem[]>> = {
     { path: '/company/calendar', label: 'sidebar.calendar', icon: 'calendar_month' },
     { path: '/company/packages', label: 'sidebar.packages', icon: 'redeem' },
     { path: '/company/rfqs', label: 'sidebar.rfqs', icon: 'request_quote' },
+    { path: '/company/opportunities', label: 'sidebar.opportunities', icon: 'insights' },
     { path: '/company/messages', label: 'sidebar.messages', icon: 'forum' },
     { path: '/company/reports', label: 'sidebar.reports', icon: 'bar_chart' },
     { path: '/company/profile', label: 'sidebar.profile', icon: 'storefront' },
@@ -35,6 +36,7 @@ export const SIDEBAR_ITEMS: Partial<Record<Role, SidebarItem[]>> = {
     { path: '/provider/calendar', label: 'sidebar.calendar', icon: 'calendar_month' },
     { path: '/provider/packages', label: 'sidebar.packages', icon: 'redeem' },
     { path: '/provider/rfqs', label: 'sidebar.rfqs', icon: 'request_quote' },
+    { path: '/provider/opportunities', label: 'sidebar.opportunities', icon: 'insights' },
     { path: '/provider/messages', label: 'sidebar.messages', icon: 'forum' },
     { path: '/provider/reports', label: 'sidebar.reports', icon: 'bar_chart' },
     { path: '/provider/profile', label: 'sidebar.profile', icon: 'storefront' },
@@ -60,6 +62,7 @@ export const SIDEBAR_ITEMS: Partial<Record<Role, SidebarItem[]>> = {
     { path: '/admin/orders', label: 'sidebar.orders', icon: 'shopping_bag' },
     { path: '/admin/bookings', label: 'sidebar.bookings', icon: 'event_available' },
     { path: '/admin/reports', label: 'sidebar.reports', icon: 'bar_chart' },
+    { path: '/admin/opportunities', label: 'sidebar.opportunities', icon: 'insights' },
     { path: '/admin/moderation', label: 'sidebar.moderation', icon: 'shield' },
   ],
 };

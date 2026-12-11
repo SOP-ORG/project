@@ -1,4 +1,6 @@
 import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { VoiceFillDirective } from '../voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -30,8 +32,9 @@ import { effectiveRentalEnd } from '../../../core/services/availability.service'
 
 @Component({
   selector: 'app-pricing-advisor',
-  imports: [FormsModule, MatButtonModule, TranslatePipe, MoneyPipe],
-  template: `<section class="advisor">
+  imports: [VoiceFillDirective, VoiceFillComponent, FormsModule, MatButtonModule, TranslatePipe, MoneyPipe],
+  template: `<section appVoiceFill class="advisor">
+    <app-voice-fill />
     <h3>{{ 'ai.pricing.title' | translate }}</h3>
     <p>{{ 'ai.pricing.hint' | translate }}</p>
     @if (kind() === 'product') {

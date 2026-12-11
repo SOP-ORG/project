@@ -35,6 +35,10 @@ export const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   DeliveryPickedUp: 'inventory',
   DeliveryCancelled: 'cancel',
   DeliveryAvailable: 'local_shipping',
+  MissingDemand: 'production_quantity_limits',
+  RfqSent: 'outgoing_mail',
+  SharedCartUpdated: 'group',
+  MarketSignal: 'insights',
 };
 
 export function notificationIcon(type: NotificationType): string {

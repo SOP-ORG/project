@@ -475,7 +475,15 @@ export type NotificationType =
   | 'DeliveryAssigned'
   | 'DeliveryPickedUp'
   | 'DeliveryCancelled'
-  | 'DeliveryAvailable';
+  | 'DeliveryAvailable'
+  // طلب عميل لم يجد له مساعد التسوق مطابقاً أو كمية كافية (للأدمن)
+  | 'MissingDemand'
+  // للعميل: أرسل المساعد طلب عرض سعر باكيج نيابة عنه
+  | 'RfqSent'
+  // لصاحب السلة: اختار شخص شاركه الرابط منتجات لسلته
+  | 'SharedCartUpdated'
+  // سجل صامت (لا يراه أحد كإشعار): بحث أو طلب لم يجد نتيجة، لتحليل فرص السوق للمورّدين
+  | 'MarketSignal';
 
 export interface AppNotification {
   id: string;

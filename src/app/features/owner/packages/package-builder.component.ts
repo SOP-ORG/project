@@ -1,4 +1,6 @@
 import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -14,9 +16,10 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
 @Component({
   selector: 'app-package-builder',
-  imports: [FormsModule, MatButtonModule, TranslatePipe, MoneyPipe],
+  imports: [VoiceFillDirective, VoiceFillComponent, FormsModule, MatButtonModule, TranslatePipe, MoneyPipe],
   template: `
-    <section class="builder">
+    <section appVoiceFill class="builder">
+      <app-voice-fill />
       <h3>{{ 'ai.packageBuilder.title' | translate }}</h3>
       <p>{{ 'ai.packageBuilder.hint' | translate }}</p>
       <label

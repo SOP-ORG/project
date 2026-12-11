@@ -1,9 +1,12 @@
 import { CityNamePipe } from '../../../shared/pipes/city-name.pipe';
+import { CartInsightsComponent } from '../../../shared/components/cart-insights/cart-insights.component';
+import { ReviewDigestComponent } from '../../../shared/components/review-digest/review-digest.component';
 import {
   LatLng,
   LocationPickerComponent,
 } from '../../../shared/components/location-picker/location-picker.component';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { DeliveryInfo, ShoppingCoachService } from '../../../core/services/shopping-coach.service';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -56,6 +59,8 @@ import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
     MoneyPipe,
     EmptyStateComponent,
     DeliveryPickerComponent,
+    ReviewDigestComponent,
+    CartInsightsComponent,
   ],
   template: `
     <section class="container page">
@@ -66,6 +71,7 @@ import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
           <a mat-flat-button routerLink="/products">{{ 'home.browseProducts' | translate }}</a>
         </app-empty-state>
       } @else {
+        <app-cart-insights />
         <div class="layout">
           <div class="panel">
             <h2>{{ 'checkout.address' | translate }}</h2>
@@ -142,6 +148,7 @@ import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
           </div>
 
           <aside class="panel">
+            <app-review-digest [items]="digestItems()" />
             <h2>{{ 'cost.summary' | translate }}</h2>
             <p>
               {{
@@ -195,6 +202,10 @@ export class CheckoutPage {
   );
   protected readonly companies = signal<User[]>([]);
   protected readonly shipments = computed(() => shipmentsOf(this.cart.items()));
+  /** «ما رأي الناس؟» لكل منتج قبل الدفع. */
+  protected readonly digestItems = computed(() =>
+    this.cart.items().map((i) => ({ productId: i.productId, name: i.name })),
+  );
   /** اختيار كل رحلة: المفتاح = Shipment.key. */
   private readonly offers = signal<Record<string, DeliveryQuote | null>>({});
   protected readonly deliveryTotal = computed(() =>
@@ -232,12 +243,46 @@ export class CheckoutPage {
     details: [''],
   });
 
+  private readonly coach = inject(ShoppingCoachService);
+
   constructor() {
     this.delivery.companies().subscribe((list) => this.companies.set(list));
+    const destroyRef = inject(DestroyRef);
+    // توقف طويل قبل الإرسال: نوضح الرسوم والخطوات المتبقية.
+    this.coach.watchIdle(destroyRef, () =>
+      this.cart.items().length
+        ? {
+            stage: 'checkout',
+            rows: [
+              { label: 'cost.items', amount: this.cart.total() },
+              { label: 'cost.delivery', amount: this.deliveryTotal() },
+            ],
+            total: this.cart.total() + this.deliveryTotal(),
+            needsSignature: false,
+            missing: [
+              ...(this.addressId() ? [] : (['address'] as const)),
+              ...(this.allChosen() ? [] : (['delivery'] as const)),
+            ],
+          }
+        : null,
+    );
+    // بقاء عند اختيار التوصيل مع أكثر من شحنة: اقتراح تقليل الشحنات.
+    const t = setTimeout(() => {
+      if (this.shipments().length > 1) this.coach.deliveryHesitation(this.deliveryInfo(), 'idle');
+    }, 40_000);
+    destroyRef.onDestroy(() => clearTimeout(t));
+  }
+
+  private deliveryInfo(): DeliveryInfo {
+    return { shipments: this.shipments(), deliveryTotal: this.deliveryTotal(), companyNames: new Map() };
   }
 
   protected choose(key: string, offer: DeliveryQuote | null): void {
+    // تغيير اختيار سبق تحديده (لا الاختيار الأول التلقائي) يُعدّ تردداً.
+    const prev = this.offers()[key];
+    const changed = key in this.offers() && (prev?.fee !== offer?.fee || prev?.candidateIds.join() !== offer?.candidateIds.join());
     this.offers.update((o) => ({ ...o, [key]: offer }));
+    if (changed) this.coach.deliveryHesitation(this.deliveryInfo(), 'changes');
   }
 
   protected namesOf(items: { name: string }[]): string {

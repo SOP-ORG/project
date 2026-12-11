@@ -1,4 +1,6 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../../shared/components/voice-fill/voice-fill.component';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -24,7 +26,7 @@ export interface ScheduleApply {
  */
 @Component({
   selector: 'app-schedule-generator',
-  imports: [
+  imports: [VoiceFillDirective, VoiceFillComponent, 
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -46,7 +48,8 @@ export interface ScheduleApply {
         </header>
         <p class="muted small">{{ 'events.aiSchedule.intro' | translate }}</p>
 
-        <form [formGroup]="form" (ngSubmit)="generate()" novalidate>
+        <form appVoiceFill [formGroup]="form" (ngSubmit)="generate()" novalidate>
+          <app-voice-fill />
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="num">
             <mat-label>{{ 'events.from' | translate }}</mat-label>
             <input matInput type="time" formControlName="start" />

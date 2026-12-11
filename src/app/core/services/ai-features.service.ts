@@ -19,6 +19,7 @@ import {
 import { ACCEPT_HOURS } from '../utils/delivery.utils';
 import { normalizeSellerDraft, SellerDraft } from '../utils/ai-seller.utils';
 import { normalizeIntent, ShoppingIntent } from '../utils/ai-shopping.utils';
+import { normalizeFormFill, resolveRelativeDate, VoiceFieldSpec } from '../utils/voice-fill.utils';
 import { AiError, AiService } from './ai.service';
 import { CHANGE_PAYMENT_HOURS, normalizeSuggestion } from './booking-change.service';
 import { ChangeSuggestion } from './chat.service';
@@ -86,24 +87,340 @@ export class AiFeaturesService {
     required: ['reply', 'categoryIds', 'keywords', 'maxPrice', 'offer', 'quantity'],
   };
 
+  /** مثل shoppingSchema مع بنود الفعالية الكاملة (needs) لمساعد الدردشة. */
+  static readonly shoppingNeedsSchema = {
+    type: 'object',
+    properties: {
+      ...AiFeaturesService.shoppingSchema.properties,
+      needs: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { en: { type: 'string' }, ar: { type: 'string' } },
+          required: ['en', 'ar'],
+        },
+      },
+    },
+    required: [...AiFeaturesService.shoppingSchema.required, 'needs'],
+  };
+
+  private static readonly shoppingRules = [
+    'Choose categoryIds ONLY from this list (id: English / Arabic):',
+  ];
+
   shoppingIntent(message: string, categories: Category[]): Observable<ShoppingIntent> {
     const system = [
       'You are a shopping assistant for an event equipment, services, venues and catering marketplace (sale, rental and booking).',
       'Extract search criteria from the user message. Do NOT invent products or prices.',
-      'Choose categoryIds ONLY from this list (id: English / Arabic):',
+      ...AiFeaturesService.shoppingRules,
       categoryList(categories),
       'keywords: short search words in BOTH English and Arabic when possible.',
       'maxPrice: a number in JOD only if the user gave a budget per item, else null.',
       'offer: "rent" if they want to rent, "sale" if they want to buy, otherwise "any".',
-      'quantity: how many items they need, or null.',
-      'reply: one short friendly sentence in your own words saying what you will search for (do not repeat the user message).',
+      'quantity: how many items they need (or the number of guests for a whole event), or null.',
+      'needs: ONLY when the user wants to prepare a whole event or party (birthday, wedding, graduation, conference...) without naming one single item:',
+      'list 3-7 typical equipment items that event needs, each as {"en": one English word, "ar": one Arabic word}',
+      '(for example chairs, tables, lighting, sound system, decoration, tent, stage). Otherwise needs = [].',
+      'reply: one short friendly sentence in your own words saying what you will search for (do not repeat the user message). Reply in the same language the user wrote in.',
       'Example: "I need 100 gold chairs to rent under 5 JOD a day" ->',
-      '{"categoryIds":[<id of Chairs>],"keywords":["chair","gold","كرسي","ذهبي"],"maxPrice":5,"offer":"rent","quantity":100,"reply":"..."}',
-      this.langInstruction(),
+      '{"categoryIds":[<id of Chairs>],"keywords":["chair","gold","كرسي","ذهبي"],"maxPrice":5,"offer":"rent","quantity":100,"needs":[],"reply":"..."}',
+      'Example: "جهزلي حفلة عيد ميلاد ل 30 شخص" ->',
+      '{"categoryIds":[],"keywords":["party","حفلة"],"maxPrice":null,"offer":"any","quantity":30,"needs":[{"en":"chair","ar":"كرسي"},{"en":"table","ar":"طاولة"},{"en":"lighting","ar":"إضاءة"},{"en":"speaker","ar":"سماعات"},{"en":"balloon","ar":"بالون"}],"reply":"..."}',
     ].join('\n');
     return this.ai
-      .ask<Partial<ShoppingIntent>>(system, message, AiFeaturesService.shoppingSchema)
+      .ask<Partial<ShoppingIntent>>(system, message, AiFeaturesService.shoppingNeedsSchema)
       .pipe(map((raw) => normalizeIntent(raw, categories)));
+  }
+
+  /**
+   * صورة أو إطارات فيديو أرسلها العميل في الدردشة (مع نصه إن وُجد): يصف ما فيها ويستخرج
+   * معايير البحث. لا منتجات من النموذج: الكود يرتّب المنتجات الحقيقية.
+   */
+  mediaShoppingIntent(
+    imagesBase64: string[],
+    note: string,
+    categories: Category[],
+  ): Observable<ShoppingIntent> {
+    const system = [
+      'A customer of an event equipment marketplace sent photo(s) (possibly frames of one video) in the chat, maybe with a message.',
+      'If the photo shows an item, describe it for a product search. If it shows a venue or a party setup, list the equipment visible in "needs".',
+      'reply: one short friendly sentence saying what you see and what you will look for.',
+      'keywords: 3-8 search words: the main item type in English FIRST, then in Arabic, then color/material/style.',
+      ...AiFeaturesService.shoppingRules,
+      categoryList(categories),
+      'needs: for a scene with several items, 2-6 items as {"en","ar"} single words; else [].',
+      'maxPrice and quantity: from the message only, else null. offer: from the message, else "any".',
+      'The customer message has priority over the photo.',
+    ].join('\n');
+    const user = note.trim() || 'What is in this photo? Return the search criteria.';
+    return this.ai
+      .ask<Partial<ShoppingIntent>>(
+        system,
+        user,
+        AiFeaturesService.shoppingNeedsSchema,
+        imagesBase64,
+      )
+      .pipe(map((raw) => normalizeIntent(raw, categories)));
+  }
+
+  // ===== قراءة فاتورة مناسبة سابقة =====
+  static readonly invoiceSchema = {
+    type: 'object',
+    properties: {
+      title: { type: ['string', 'null'] },
+      guests: { type: ['number', 'null'] },
+      city: { type: ['string', 'null'] },
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            quantity: { type: 'number' },
+            kind: { type: 'string', enum: ['buy', 'rent'] },
+            unitPrice: { type: ['number', 'null'] },
+          },
+          required: ['name', 'quantity', 'kind', 'unitPrice'],
+        },
+      },
+    },
+    required: ['title', 'guests', 'city', 'items'],
+  };
+
+  /**
+   * يستخرج بنود فاتورة مناسبة سابقة (صورة أو نص ملصوق): اسم كل بند وكميته وهل كان
+   * شراءً أو إيجاراً، وعدد الحضور والمدينة إن ذُكرا. لا يخترع بنوداً غير موجودة.
+   */
+  invoiceItems(
+    imagesBase64: string[],
+    text: string,
+  ): Observable<{
+    title: string | null;
+    guests: number | null;
+    city: string | null;
+    items: { name: string; quantity: number; kind: 'buy' | 'rent'; unitPrice: number | null }[];
+  }> {
+    const system = [
+      'You read an invoice or quote from a past event (conference, wedding, party) for event equipment and services.',
+      'Extract every equipment line item: name (as written, keep the original language), quantity (number of units, not price), kind = rent if it was rented/hired (rental days, "إيجار", "hire") else buy, unitPrice per unit if shown else null.',
+      'Skip totals, taxes, delivery fees, discounts and payment lines. Also return title, number of attendees/guests and city if written, else null.',
+      'Never invent items that are not on the invoice.',
+    ].join('\n');
+    return this.ai
+      .ask<{
+        title?: unknown;
+        guests?: unknown;
+        city?: unknown;
+        items?: { name?: unknown; quantity?: unknown; kind?: unknown; unitPrice?: unknown }[];
+      }>(system, text.trim() || 'Read the attached invoice.', AiFeaturesService.invoiceSchema, imagesBase64.length ? imagesBase64 : undefined)
+      .pipe(
+        map((raw) => ({
+          title: typeof raw?.title === 'string' && raw.title.trim() ? raw.title.trim() : null,
+          guests: typeof raw?.guests === 'number' && raw.guests > 0 ? Math.round(raw.guests) : null,
+          city: typeof raw?.city === 'string' && raw.city.trim() ? raw.city.trim() : null,
+          items: (Array.isArray(raw?.items) ? raw.items : [])
+            .filter((i) => typeof i?.name === 'string' && i.name.trim())
+            .map((i) => ({
+              name: String(i.name).trim().slice(0, 120),
+              quantity: Math.max(1, Math.min(5000, Math.round(Number(i.quantity) || 1))),
+              kind: i.kind === 'rent' ? ('rent' as const) : ('buy' as const),
+              unitPrice: typeof i.unitPrice === 'number' && i.unitPrice > 0 ? i.unitPrice : null,
+            }))
+            .slice(0, 40),
+        })),
+      );
+  }
+
+  // ===== مراجعة السلة بالذكاء الاصطناعي =====
+  static readonly cartReviewSchema = {
+    type: 'object',
+    properties: { notes: { type: 'array', items: { type: 'string' } } },
+    required: ['notes'],
+  };
+
+  /**
+   * مراجعة أعمق للسلة: تعارض أو تكرار أو نقص واضح لا تكشفه القواعد (مثل بروجكتر بلا شاشة
+   * عرض، أو إيجار خيمة بلا إضاءة لمناسبة ليلية). يرجع حتى 4 ملاحظات قصيرة، أو [] إن كانت سليمة.
+   */
+  cartReview(
+    items: { name: string; quantity: number; kind: string; period?: string }[],
+  ): Observable<string[]> {
+    const ar = this.language.lang() === 'ar';
+    const system = [
+      'You review an event equipment shopping cart before payment.',
+      'Point out ONLY real problems: duplicates (an item already included in a bundle/set in the cart), conflicting items, clearly wrong quantities relative to each other, or an obviously missing companion item.',
+      'Each note is ONE full sentence that names the item(s) AND explains the problem and what to do, e.g. "The sound system already includes two microphones, so the 2 extra wireless microphones may be unnecessary."',
+      'Never just repeat an item line. Up to 4 notes. If there is no real problem return an empty list. Never invent prices.',
+      `Write in ${ar ? 'Arabic' : 'English'}.`,
+    ].join('\n');
+    const user = items
+      .map((i) => `- ${i.name} × ${i.quantity} (${i.kind}${i.period ? `, ${i.period}` : ''})`)
+      .join('\n');
+    return this.ai
+      .ask<{ notes?: unknown[] }>(system, user, AiFeaturesService.cartReviewSchema)
+      .pipe(
+        map((raw) =>
+          (Array.isArray(raw?.notes) ? raw.notes : [])
+            .filter((n): n is string => typeof n === 'string' && !!n.trim())
+            // ملاحظة حقيقية جملة كاملة، لا تكرار لسطر «اسم × كمية».
+            .filter((n) => n.trim().split(/\s+/).length >= 6 && !/×\s*\d+\s*$/.test(n.trim()))
+            .slice(0, 4),
+        ),
+      );
+  }
+
+  // ===== فرص السوق للمورّدين =====
+  static readonly marketInsightSchema = {
+    type: 'object',
+    properties: {
+      insights: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { i: { type: 'number' }, idea: { type: 'string' } },
+          required: ['i', 'idea'],
+        },
+      },
+    },
+    required: ['insights'],
+  };
+
+  /**
+   * لكل فرصة: جملة عملية لمورّد معدات وفعاليات (ماذا يضيف، ولمن). الأرقام تأتي من الكود،
+   * والنموذج يقترح فقط ولا يخترع أرقاماً.
+   */
+  marketInsights(
+    items: { label: string; variants: string[]; count: number; coverage: string; maxQuantity: number }[],
+  ): Observable<Map<number, string>> {
+    const ar = this.language.lang() === 'ar';
+    const system = [
+      'You advise event equipment rental companies and event service providers on what to add to their catalog.',
+      'Each line is something customers searched or asked for on the platform but did not find (coverage none) or found too little of (coverage weak).',
+      'For each line write ONE short practical sentence: what product or service to add, a typical use (e.g. conferences, weddings) and a concrete tip (rent vs sale, bundle, quantity).',
+      'Do not invent statistics or prices. Return insights with i = the line number.',
+      `Write in ${ar ? 'Arabic (Levantine-friendly, professional)' : 'English'}.`,
+    ].join('\n');
+    const user = items
+      .map(
+        (o, i) =>
+          `${i}. "${o.label}"${o.variants.length ? ` (also: ${o.variants.join('; ')})` : ''} | requests: ${o.count} | coverage: ${o.coverage}${o.maxQuantity ? ` | largest quantity asked: ${o.maxQuantity}` : ''}`,
+      )
+      .join('\n');
+    return this.ai
+      .ask<{ insights?: { i?: number; idea?: string }[] }>(
+        system,
+        user,
+        AiFeaturesService.marketInsightSchema,
+      )
+      .pipe(
+        map((raw) => {
+          const out = new Map<number, string>();
+          for (const x of Array.isArray(raw?.insights) ? raw.insights : []) {
+            if (typeof x?.i === 'number' && typeof x.idea === 'string' && x.idea.trim()) {
+              out.set(x.i, x.idea.trim());
+            }
+          }
+          return out;
+        }),
+      );
+  }
+
+  // ===== ملخص آراء الناس قبل الدفع =====
+  static readonly reviewDigestSchema = {
+    type: 'object',
+    properties: {
+      summary: { type: 'string' },
+      pros: { type: 'array', items: { type: 'string' } },
+      cons: { type: 'array', items: { type: 'string' } },
+    },
+    required: ['summary', 'pros', 'cons'],
+  };
+
+  /**
+   * يلخّص تعليقات العملاء الحقيقية عن منتج: جملة عامة، وحتى 3 إيجابيات و3 سلبيات مذكورة فعلاً.
+   * المتوسط والعدد يحسبهما الكود، والنموذج لا يخترع آراء غير موجودة في التعليقات.
+   */
+  reviewDigest(
+    itemName: string,
+    reviews: { rating: number; comment: string }[],
+  ): Observable<{ summary: string; pros: string[]; cons: string[] }> {
+    const system = [
+      'You summarize real customer reviews of one event equipment item for a buyer who is about to pay.',
+      'summary: one or two short sentences on what people think overall (quality, condition, delivery, value).',
+      'pros: up to 3 short points that reviewers actually praised. cons: up to 3 short points they actually complained about; [] if none.',
+      'Use ONLY what the reviews say. Do not invent opinions, numbers or names.',
+      `Write in ${this.language.lang() === 'ar' ? 'Arabic' : 'English'}.`,
+    ].join('\n');
+    const user = [
+      `Item: ${itemName}`,
+      ...reviews.slice(0, 25).map((r) => `- (${r.rating}/5) ${r.comment.replace(/\s+/g, ' ').slice(0, 300)}`),
+    ].join('\n');
+    return this.ai
+      .ask<{ summary?: string; pros?: string[]; cons?: string[] }>(
+        system,
+        user,
+        AiFeaturesService.reviewDigestSchema,
+      )
+      .pipe(
+        map((raw) => ({
+          summary: typeof raw?.summary === 'string' ? raw.summary.trim() : '',
+          pros: (Array.isArray(raw?.pros) ? raw.pros : []).map(String).filter(Boolean).slice(0, 3),
+          cons: (Array.isArray(raw?.cons) ? raw.cons : []).map(String).filter(Boolean).slice(0, 3),
+        })),
+      );
+  }
+
+  // ===== تعبئة حقول الأدوات بالصوت =====
+  /**
+   * يحوّل ما قاله المستخدم إلى قيم حقول نموذج: لكل حقل قيمة أو null إن لم يذكره.
+   * الكود يتحقق من كل قيمة (رقم، تاريخ، خيار من القائمة) قبل وضعها في الحقل.
+   */
+  formFill(
+    text: string,
+    fields: VoiceFieldSpec[],
+    today: string = todayLocal(),
+  ): Observable<Record<string, string | number | boolean | null>> {
+    const properties: Record<string, object> = {};
+    for (const [i, f] of fields.entries()) {
+      properties[`f${i}`] =
+        f.kind === 'number'
+          ? { type: ['number', 'null'] }
+          : f.kind === 'boolean'
+            ? { type: ['boolean', 'null'] }
+            : f.options?.length
+              ? { type: ['string', 'null'], enum: [...f.options.map((o) => o.value), null] }
+              : { type: ['string', 'null'] };
+    }
+    const schema = { type: 'object', properties, required: Object.keys(properties) };
+    const weekday = new Date(`${today}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
+    const system = [
+      'You fill a web form from what the user said (Arabic or English, possibly spoken and informal).',
+      `Today is ${today} (${weekday}). Dates must be YYYY-MM-DD; resolve words like "next Friday" or "بعد أسبوعين" from today.`,
+      'For every field return the value the user gave or clearly implied, or null if they did not mention it. Never invent values.',
+      'Numbers: digits only, no units (convert words like "مية" or "fifty" to numbers). For a select field return one of the listed values exactly.',
+      'A long free-text field (textarea) may receive the user request rewritten clearly in their own language.',
+      'Fields (key | type | label | current value | allowed values):',
+      ...fields.map(
+        (f, i) =>
+          `f${i} | ${f.kind} | ${f.label}${f.current ? ` | current: ${f.current}` : ' | empty'}${
+            f.options?.length
+              ? ` | ${f.options.map((o) => `${o.value}=${o.label}`).join(', ')}`
+              : ''
+          }`,
+      ),
+    ].join('\n');
+    return this.ai
+      .ask<Record<string, unknown>>(system, text, schema)
+      .pipe(
+        map((raw) => {
+          const out = normalizeFormFill(raw, fields);
+          // تاريخ نسبي صريح («بعد أسبوع») يُحسب بالكود حين يكون في النموذج حقل تاريخ واحد.
+          const dates = fields.flatMap((f, i) => (f.kind === 'date' ? [i] : []));
+          const rel = dates.length === 1 ? resolveRelativeDate(text, today) : null;
+          if (rel) out[`f${dates[0]}`] = rel;
+          return out;
+        }),
+      );
   }
 
   // ===== (2) تحليل نية رسالة الحجز =====
@@ -273,6 +590,42 @@ export class AiFeaturesService {
     return this.ai
       .ask<{ mode?: string }>(system, message, AiFeaturesService.routeSchema)
       .pipe(map((raw) => (raw?.mode === 'support' ? 'support' : 'shop')));
+  }
+
+  static readonly chatRouteSchema = {
+    type: 'object',
+    properties: {
+      mode: { type: 'string', enum: ['shop', 'support', 'chat'] },
+      reply: { type: 'string' },
+    },
+    required: ['mode', 'reply'],
+  };
+
+  /**
+   * مثل assistantMode مع «chat»: تحية أو مجاملة أو سؤال عام عن المساعد نفسه.
+   * reply يُستعمل فقط في chat: جملة أو جملتان ودّيتان تعيدان الحديث إلى الفعاليات.
+   */
+  assistantRoute(
+    message: string,
+  ): Observable<{ mode: 'shop' | 'support' | 'chat'; reply: string }> {
+    const system = [
+      'Classify a message sent to the assistant of an event equipment, services and venues marketplace.',
+      '"shop": the user is looking for products, equipment, services, venues or catering to buy, rent or book, or wants help preparing an event or party.',
+      '"support": the user asks about an existing order, rental or booking, its status, payment, delivery, cancellation, refund, deposit, late return, reviews, or how the platform works.',
+      '"chat": greetings, thanks, small talk, jokes, or general questions about you (who are you, what can you do).',
+      'reply: ONLY for "chat": one or two warm short sentences answering the user, then offer help with their event. Reply in the same language and dialect the user wrote in. For other modes reply = "".',
+    ].join('\n');
+    return this.ai
+      .ask<{ mode?: string; reply?: string }>(system, message, AiFeaturesService.chatRouteSchema)
+      .pipe(
+        map((raw) => ({
+          mode:
+            raw?.mode === 'support' || raw?.mode === 'chat'
+              ? raw.mode
+              : ('shop' as 'shop' | 'support' | 'chat'),
+          reply: typeof raw?.reply === 'string' ? raw.reply.trim() : '',
+        })),
+      );
   }
 
   static readonly supportSchema = {

@@ -21,6 +21,7 @@ export const ACCOUNT_TILES: Tile[] = [
   { link: '/me/bookings', icon: 'event_available', key: 'me.bookings' },
   { link: '/events', icon: 'celebration', key: 'nav.myEvents' },
   { link: '/me/rfqs', icon: 'request_quote', key: 'nav.myRfqs' },
+  { link: '/me/repeat', icon: 'replay', key: 'nav.repeatEvent' },
   { link: '/me/messages', icon: 'chat', key: 'me.messages' },
   { link: '/me/notifications', icon: 'notifications', key: 'me.notifications' },
   { link: '/ai', icon: 'auto_awesome', key: 'ai.hub.title' },

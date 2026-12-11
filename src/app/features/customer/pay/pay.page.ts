@@ -50,6 +50,7 @@ import {
  * يعيد قراءة الطلب، ويرفض الدفع إن انتهت المهلة حتى لو لم تتغير الحالة المخزّنة.
  * التأجير: العميل يوقّع العقد أولاً، وزر الدفع معطّل حتى يوقّع. [ملحق §7.1]
  */
+import { ShoppingCoachService } from '../../../core/services/shopping-coach.service';
 @Component({
   selector: 'app-pay-page',
   imports: [
@@ -278,8 +279,23 @@ export class PayPage implements OnInit {
     }
   });
 
+  private readonly coach = inject(ShoppingCoachService);
+
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => this.checkout?.destroy());
+    // توقف طويل عند الدفع: نوضح الرسوم والمهلة والخطوات المتبقية.
+    this.coach.watchIdle(this.destroyRef, () => {
+      const r = this.request();
+      if (!r || this.paying() || this.problem()) return null;
+      return {
+        stage: 'pay',
+        rows: this.rows(),
+        total: this.total(),
+        deadline: r.paymentDeadline,
+        needsSignature: this.needsSignature(),
+        missing: [],
+      };
+    });
     if (
       !['order', 'rental', 'booking'].includes(this.kind()) ||
       !['initial', 'due'].includes(this.purpose()) ||

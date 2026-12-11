@@ -6,7 +6,7 @@
   } @else if (loading()) {
     <div class="edit-loading" role="status">{{ 'common.loading' | translate }}</div>
   } @else {
-    <form class="staged-editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <form appVoiceFill class="staged-editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <header class="head">
         <h2>{{ (editing() ? 'listing.editProduct' : 'listing.addProduct') | translate }}</h2>
         <button
@@ -19,6 +19,7 @@
           <mat-icon>close</mat-icon>
         </button>
       </header>
+      <app-voice-fill />
 
       <div class="editor-layout">
         <nav class="editor-stages" [attr.aria-label]="'listing.editSections' | translate">

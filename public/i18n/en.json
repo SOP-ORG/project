@@ -2573,7 +2573,7 @@
         "deposit": "• Refundable deposit: {{a}} vs {{b}} JOD.",
         "next": "Which one do you prefer?"
       },
-      "noDiscount": "I don't have any discount information for these products, so I can't promise a discount.",
+      "noDiscount": "I can't approve discounts and I have no discount information for these products, so I can't promise one. The price shown is the company's price. If you want a price for the whole order, I can prepare a quote request and the companies reply with their own offer.",
       "objection": {
         "cheaper": "Let's bring the cost down: “{{name}}” at {{cost}} JOD saves {{save}} JOD compared with “{{current}}” for the same quantity and period.",
         "next": "If the quantity is flexible we can lower it too. What do you prefer?",
@@ -2613,7 +2613,9 @@
         "headphones": "headphones",
         "computing": "computers"
       },
-      "guestsUpdated": "Updated to {{n}} guests: one chair per guest, tables by capacity, the rest unchanged."
+      "guestsUpdated": "Updated to {{n}} guests: one chair per guest, tables by capacity, the rest unchanged.",
+      "outOfScope": "Sorry, “{{item}}” isn't something we supply. We offer equipment, venues, services and catering for events. I've noted your request for our team. If you'd like, tell me about your event and I'll arrange something else for it.",
+      "shortage": "Requested quantity: {{wanted}} ({{item}}). The largest quantity we have right now is {{max}}. These are the closest options: you can take what's available, or request a quote and our team will contact the companies for the rest."
     }
   },
   "biz": {
@@ -3731,7 +3733,7 @@
     "voiceOn": "Mute Riva",
     "voiceOff": "Unmute Riva",
     "thinking": "One moment, working out your request…",
-    "noVoice": "No English voice was found on this device, so speech may be silent. Install a text-to-speech voice in your system settings.",
+    "noVoice": "No English voice on this device, so replies are shown as text only.",
     "yes": "Yes",
     "no": "No",
     "filling": "Filling in the form…",
@@ -3760,7 +3762,13 @@
     "confirmStale": "That question is out of date (the page, account or time changed), so nothing was done. Ask again if you still want it.",
     "history": "Command history",
     "historyEmpty": "No commands in this session yet.",
-    "replay": "Read again"
+    "replay": "Read again",
+    "score": {
+      "what": "The supplier score is a number from 0 to 100 that customers see on your profile. It is built from three parts: customer ratings {{rating}}%, completion rate {{completion}}%, and few rejections {{acceptance}}%.",
+      "parts": "Rating: the average customer rating ÷ 5. Completion: completed requests ÷ requests that were settled (completed, rejected, cancelled or expired). Rejection: rejected requests ÷ all requests received.",
+      "levels": "Levels: excellent from {{excellent}}, good from {{good}}, fair from {{fair}}, and lower is low. «New» shows instead of a score when there are no ratings and fewer than {{min}} settled requests.",
+      "improve": "To improve it: answer requests before their deadline, reject only for a clear reason, finish the requests you accept, and invite customers to leave a rating after completion."
+    }
   },
   "market": {
     "title": "Market opportunities",

@@ -251,13 +251,23 @@ export function rankProducts(
  * الأدق = من يطابق أكبر عدد منها. البقية من النوع نفسه تُعرض كبدائل بعنوان صريح.
  * بلا مواصفات: كل المنتجات دقيقة.
  */
-export function exactMatchIds(products: Product[], keywords: string[]): Set<string> {
+export function exactMatchIds(products: Product[], keywords: string[], avoid: string[] = []): Set<string> {
+  // «مش أسود»: ما ذُكر فيه اللون المرفوض لا يُعدّ مطابقاً تاماً.
+  const clean = (ids: Set<string>) =>
+    avoid.length
+      ? new Set(
+          [...ids].filter((id) => {
+            const p = products.find((x) => x.id === id);
+            return !p || !wordMatches([p.name, p.description ?? '', ...(p.keywords ?? [])].join(' '), avoid);
+          }),
+        )
+      : ids;
   const attrs = keywords.filter((k) => !requestedTypes(k).size);
-  if (!attrs.length) return new Set(products.map((p) => p.id));
+  if (!attrs.length) return clean(new Set(products.map((p) => p.id)));
   // الوصف يحسب أيضاً: «تيفاني بإطار ذهبي ومقعد أبيض» يطابق «أبيض».
   const scores = products.map((p) => ({ id: p.id, n: wordMatches([p.name, p.description ?? '', ...(p.keywords ?? [])].join(' '), attrs) }));
   const best = Math.max(0, ...scores.map((x) => x.n));
-  return new Set(best > 0 ? scores.filter((x) => x.n === best).map((x) => x.id) : []);
+  return clean(new Set(best > 0 ? scores.filter((x) => x.n === best).map((x) => x.id) : []));
 }
 
 /** نوع بند (للعرض والاختبار). */

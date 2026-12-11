@@ -326,9 +326,37 @@ export function isNegatedAction(text: string): boolean {
 export function isViewRequest(text: string): boolean {
   const t = foldText(text);
   return (
-    /(?<!\p{L})(?:اعرض|اعرضي|وريني|ورجيني|فرجيني|شو|ايش|كم|افتح|افتحي|show|list|view|open|how many|what are)(?!\p{L})/u.test(t) &&
-    /(?:ال)?(?:مرفوض|مقبول|محذوف|معلق|منتظر)\S*|(?<![a-z])(?:rejected|accepted|approved|deleted|pending|waiting)(?![a-z])/u.test(t)
+    /(?<!\p{L})(?:اعرض\p{L}*|ورين\p{L}*|ورجين\p{L}*|فرجين\p{L}*|شو|ايش|كم|افتح\p{L}*|عرض فقط|show|list|view|open|how many|what are)(?!\p{L})/u.test(t) &&
+    /(?:ال)?(?:مرفوض|مقبول|محذوف|معلق|منتظر|ملغ[يا]|مكتمل|منتهي)\S*|(?<![a-z])(?:rejected|accepted|approved|deleted|pending|waiting|cancel+ed|completed|expired)(?![a-z])/u.test(t)
   );
+}
+
+/** سؤال عن معنى درجة المورّد وكيف تُحسب أو تتحسّن (لا أمر فتح صفحة). */
+export function isScoreQuestion(text: string): boolean {
+  const t = foldText(text);
+  const about =
+    /درجه (?:ال)?(?:مورد|مزود|شركه|جوده)|(?:supplier|vendor|seller|quality|provider) score|(?:supplier|provider) rating/u.test(t);
+  const asks = /(?<!\p{L})(?:شو|ايش|كيف|ليش|اشرح\p{L}*|وضح\p{L}*|يعني|معني|كم|what|how|why|explain|mean\p{L}*|improve)(?!\p{L})/u.test(t);
+  return about && asks;
+}
+
+/** الحالة المطلوبة في طلب العرض: «اعرض الطلبات المرفوضة» ← Rejected. */
+export function statusOfView(text: string): string | null {
+  const t = foldText(text);
+  const rules: [RegExp, string][] = [
+    [/(?:ال)?مرفوض|(?<![a-z])rejected(?![a-z])/u, 'Rejected'],
+    [/(?:ال)?ملغ(?:ي|ا|اة)|(?<![a-z])cancel+ed(?![a-z])/u, 'Cancelled'],
+    [/(?:ال)?منتهي(?:ه)?(?!\p{L})|(?<![a-z])expired(?![a-z])/u, 'Expired'],
+    [/(?:ال)?(?:مقبول|مؤكد)\S*|(?<![a-z])(?:accepted|approved|confirmed)(?![a-z])/u, 'Confirmed'],
+    [/(?:ال)?(?:معلق|منتظر)\S*|(?<![a-z])(?:pending|waiting)(?![a-z])/u, 'Pending'],
+    [/(?:ال)?مكتمل\S*|(?<![a-z])completed(?![a-z])/u, 'Completed'],
+  ];
+  return rules.find(([re]) => re.test(t))?.[1] ?? null;
+}
+
+/** صفحات الطلبات التي تقبل ?status=. */
+export function acceptsStatus(path: string): boolean {
+  return /\/(?:orders|rentals|bookings)(?:$|[/?])/.test(path);
 }
 
 export type TargetResolution<T> =

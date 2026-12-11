@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { map, Observable, throwError } from 'rxjs';
+import { map, Observable, of, throwError } from 'rxjs';
 import { Booking, Category, EventScheduleItem } from '../models';
 import { todayLocal } from '../utils/date.utils';
 import {
@@ -10,6 +10,7 @@ import {
 import { AvailabilityRequest, normalizeAvailabilityRequest } from '../utils/ai-availability.utils';
 import { COMPARE_FOCUSES, CompareCriteria, normalizeCriteria } from '../utils/ai-compare.utils';
 import {
+  forcedSupportTopics,
   normalizeTopics,
   SUPPORT_TOPICS,
   SupportConstants,
@@ -649,6 +650,8 @@ export class AiFeaturesService {
    * فالنص ثابت ومبني على ثوابت النظام (ai-support.utils). other = خارج المنصة أو غير مغطّى.
    */
   supportTopics(message: string): Observable<SupportTopic[]> {
+    const forced = forcedSupportTopics(message);
+    if (forced) return of(forced);
     const system = [
       'You classify a customer support question for an event equipment and services marketplace.',
       'Choose 1 or 2 topics that best match the question, from this list (topic: meaning):',

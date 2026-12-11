@@ -7,6 +7,8 @@
  */
 import { explicitPeriod, explicitTotalBudget, latinDigits, mentionsUnitPrice, rentOnly } from './ai-facts.utils';
 import { detectGuests, detectOccasion, detectStyle, EventStyle, Occasion } from './ai-plan.utils';
+import { ShoppingIntent } from './ai-shopping.utils';
+import { addDays } from './date.utils';
 import { isServiceType, ItemType, requestedTypes } from './item-types.utils';
 import { foldText } from './text.utils';
 
@@ -34,6 +36,12 @@ export interface SessionFacts {
   exclusions?: ItemType[];
   /** «بس هيك»، «بدون إضافات»: لا اقتراحات إضافية. */
   noUpsell?: boolean;
+  /** ألوان ذكرها العميل في آخر رسالة: مطلوبة أو مرفوضة («مش أسود، بدي أبيض»). */
+  colours?: { want: string[]; avoid: string[] };
+  /** للدور الحالي فقط، يُحلّ عند الدمج: «قصدي٣٠ مش٥٠» بلا اسم بند تصحّح بند الكمية الوحيد المعروف. */
+  untypedQuantity?: number;
+  /** للدور الحالي فقط: «خليه يومين» تمدّد المدة من تاريخ البداية المعروف. */
+  days?: number;
   /** أسئلة تخطّاها العميل («مش مهم»): لا تُعاد. */
   skipped?: PlanQuestion[];
 }
@@ -63,7 +71,7 @@ function expandConjunctions(t: string): string {
 /** المقطع بعد أداة نفي («بدون ديكور»، «ما بدي صوت»، «no decor») حتى أول فاصل. */
 function negatedSegments(t: string): string[] {
   const re =
-    /(?:بدون|بلا|من غير|مش بدي|ما بدي|ما بدنا|مش بحاجه|ما بحتاج|لا (?:نريد|اريد|بدي)|ما في داعي ل|no|without|skip(?: the)?|don'?t need|do not need|not need)\s+([^،,.;!؟?\n]+)/g;
+    /(?:بدون|بلا|من غير|مش بدي|ما بدي|ما بدنا|مش بحاجه|ما بحتاج|لا (?:نريد|اريد|بدي)|ما في داعي ل|مش|مو|ليس|no|without|skip(?: the)?|don'?t need|do not need|not need)\s+([^،,.;!؟?\n]+)/g;
   const out: string[] = [];
   for (const m of t.matchAll(re)) {
     // «بدون ما أشتري معدات» = تأجير فقط، ليس استثناء بند.
@@ -74,18 +82,42 @@ function negatedSegments(t: string): string[] {
   return out;
 }
 
-/** «100 كرسي»، «50 طاولة»: كمية لنوع بعينه (ليست عدد ضيوف). */
+/**
+ * «100 كرسي»، «50 طاولة»: كمية لنوع بعينه (ليست عدد ضيوف). «الكراسي 40» (النوع معرّفاً قبل الرقم)
+ * تُقرأ أيضاً، والرقم الذي يليه اسم معطوف («40 والطاولات») ليس كمية لذلك الاسم.
+ */
 function typeQuantities(t: string): Partial<Record<ItemType, number>> {
   const out: Partial<Record<ItemType, number>> = {};
+  const used = new Set<number>();
+  const put = (word: string, n: string): boolean => {
+    const types = [...requestedTypes(word)];
+    if (types.length !== 1 || isServiceType(types[0])) return false;
+    out[types[0]] = Number(n);
+    return true;
+  };
+  for (const m of t.matchAll(/(?<!\p{L})(ال\p{L}+)\s+(\d{1,5})(?!\d)/gu)) {
+    if (put(m[1], m[2])) used.add((m.index ?? 0) + m[0].length - m[2].length);
+  }
   for (const m of t.matchAll(/(\d{1,5})\s+(\p{L}+(?:\s+\p{L}+)?)/gu)) {
-    const types = [...requestedTypes(m[2].split(/\s+/)[0])];
-    if (types.length === 1 && !isServiceType(types[0])) out[types[0]] = Number(m[1]);
+    if (used.has(m.index ?? -1)) continue;
+    const first = m[2].split(/\s+/)[0];
+    if (/^و\p{L}{3,}/u.test(first)) continue;
+    put(first, m[1]);
   }
   return out;
 }
 
+/** آخر مدينة مذكورة بلا نفي: «مش عمان، قصدي إربد» = إربد. */
 function cityOf(t: string): string | undefined {
-  return CITIES.find(([, re]) => re.test(t))?.[0];
+  let best: { at: number; key: string } | undefined;
+  for (const [key, re] of CITIES) {
+    for (const m of t.matchAll(new RegExp(re.source, 'g'))) {
+      const at = m.index ?? 0;
+      if (NEGATION_BEFORE.test(t.slice(Math.max(0, at - 14), at))) continue;
+      if (!best || at >= best.at) best = { at, key };
+    }
+  }
+  return best?.key;
 }
 
 function venueOf(t: string): { venue?: Venue; home?: boolean } {
@@ -93,6 +125,20 @@ function venueOf(t: string): { venue?: Venue; home?: boolean } {
   if (/حديق|جنين|ساحه|خارجي|في الهواء|سطح|روف|outdoor|garden|backyard|yard|rooftop|terrace/.test(t)) return { venue: 'outdoor', home: home || undefined };
   if (/قاعه|صاله|داخلي|مغلق|indoor|inside|ballroom/.test(t)) return { venue: 'indoor', home: home || undefined };
   return home ? { home: true } : {};
+}
+
+const NEGATION_BEFORE = /(?:مش|مو|ما بدي|بدون|بلا|ليس|غير|not|no|without|non)\s*(?:لون\s*)?$/;
+
+/** ألوان الرسالة: ما سبقه نفي («مش أسود») مرفوض، وغيره مطلوب. */
+function coloursOf(t: string): SessionFacts['colours'] | undefined {
+  const want: string[] = [];
+  const avoid: string[] = [];
+  for (const m of t.matchAll(COLORS)) {
+    const before = t.slice(Math.max(0, (m.index ?? 0) - 14), m.index ?? 0);
+    const bucket = NEGATION_BEFORE.test(before) ? avoid : want;
+    if (!bucket.includes(m[0])) bucket.push(m[0]);
+  }
+  return want.length || avoid.length ? { want, avoid } : undefined;
 }
 
 export interface ExtractOptions {
@@ -107,7 +153,8 @@ export function extractFacts(text: string, today: string, opts: ExtractOptions =
   // «تخرج30» و«ميزانية200»: نفصل الرقم الملتصق بكلمة عربية حتى تُقرأ الوقائع كلها.
   const raw = latinDigits(text)
     .replace(/([\u0600-\u06FF])(\d)/g, '$1 $2')
-    .replace(/(\d)([\u0600-\u06FF])/g, '$1 $2');
+    .replace(/(\d)([\u0600-\u06FF])/g, '$1 $2')
+    .replace(/(\d)([A-Za-z]{3,})/g, '$1 $2');
   const t = foldText(raw).replace(/(\d),(\d{3})\b/g, '$1$2');
   const f: SessionFacts = {};
 
@@ -149,7 +196,7 @@ export function extractFacts(text: string, today: string, opts: ExtractOptions =
     f.end = period.end;
   }
 
-  if (rentOnly(raw) || /(?:بدون|من غير) ما (?:ا|ن)شتري|قصدي (?:تاجير|ايجار)|بدي (?:استاجر|اتاجر)|(?:تاجير|ايجار) مش شراء|(?<![a-z])rent(?:al)?(?![a-z]).{0,12}not (?:buy|purchase)/.test(t)) {
+  if (rentOnly(raw) || /(?:بدون|من غير) ما (?:ا|ن)شتري|قصدي (?:تاجير|ايجار)|بدي (?:استاجر|اتاجر)|(?:تاجير|ايجار) مش شراء|(?<![a-z])rent(?:al)?(?![a-z]).{0,12}not (?:buy|purchase)|(?<![a-z])(?:for|to) (?:rent|hire)(?![a-z])/.test(t)) {
     f.offer = 'rent';
   } else if (/قصدي شراء|بدي اشتري|بدنا نشتري|شراء مش (?:تاجير|ايجار)|(?<![a-z])buy(?![a-z]).{0,12}not rent/.test(t)) {
     f.offer = 'sale';
@@ -170,6 +217,22 @@ export function extractFacts(text: string, today: string, opts: ExtractOptions =
   const q = typeQuantities(positive);
   if (Object.keys(q).length) f.quantities = q;
 
+  if (!Object.keys(q).length && !f.guests) {
+    const m =
+      t.match(/(?:قصدي|اقصد|i meant|make it|change (?:it )?to)\s*(\d{1,5})(?!\d)\s*(?:مش|بدل|وليس|not|instead)/) ??
+      t.match(/(?<!\p{L})(?:خلي\p{L}*)\s*(?:العدد\s*)?(\d{1,5})(?!\d)/u);
+    if (m) f.untypedQuantity = Number(m[1]);
+  }
+  if (!period) {
+    const d = /(?<!\p{L})يومين(?!\p{L})|(?<![a-z])two days(?![a-z])/u.test(t)
+      ? 2
+      : Number(t.match(/(\d{1,3})\s*(?:ايام|days)(?![a-z\p{L}])/u)?.[1]);
+    if (d >= 2) f.days = d;
+  }
+
+  const colours = coloursOf(t);
+  if (colours) f.colours = colours;
+
   if (/بس هيك|بدون اضافات|بلا اضافات|لا تقترح|ما بدي اقتراحات|no upsell|nothing else|just (?:that|these)|only (?:that|these)/.test(t)) {
     f.noUpsell = true;
   }
@@ -184,7 +247,7 @@ export function mergeFacts(prev: SessionFacts, next: SessionFacts): SessionFacts
   const out: SessionFacts = { ...prev };
   for (const [k, v] of Object.entries(next) as [keyof SessionFacts, unknown][]) {
     if (v === undefined || v === null) continue;
-    if (k === 'needs' || k === 'exclusions' || k === 'quantities' || k === 'skipped') continue;
+    if (k === 'needs' || k === 'exclusions' || k === 'quantities' || k === 'skipped' || k === 'untypedQuantity' || k === 'days') continue;
     (out as Record<string, unknown>)[k] = v;
   }
   if (next.style) out.styleImplied = false;
@@ -194,6 +257,15 @@ export function mergeFacts(prev: SessionFacts, next: SessionFacts): SessionFacts
   out.needs = needs.length ? needs : undefined;
   out.exclusions = excl.size ? [...excl] : undefined;
   if (prev.quantities || next.quantities) out.quantities = { ...prev.quantities, ...next.quantities };
+  // تصحيح كمية بلا اسم بند: ينطبق على البند الوحيد المعروف (وإلا لا نخمّن).
+  if (next.untypedQuantity) {
+    const typed = Object.keys(prev.quantities ?? {}) as ItemType[];
+    const goods = (prev.needs ?? []).filter((x) => !isServiceType(x));
+    const target = typed.length === 1 ? typed[0] : !typed.length && goods.length === 1 ? goods[0] : undefined;
+    if (target) out.quantities = { ...out.quantities, [target]: next.untypedQuantity };
+  }
+  // «يومين»: المدة من تاريخ البداية المعروف.
+  if (next.days && !next.start && out.start) out.end = addDays(out.start, next.days - 1);
   if (prev.skipped || next.skipped) out.skipped = [...new Set([...(prev.skipped ?? []), ...(next.skipped ?? [])])];
   return out;
 }
@@ -239,6 +311,40 @@ export function plannedNeeds(f: SessionFacts, defaults: string[][]): string[][] 
   const asked = (f.needs ?? []).filter((x) => !isServiceType(x));
   if (asked.length) return asked.map((x) => TYPE_WORDS[x] ?? [x]);
   return defaults.filter((words) => ![...requestedTypes(words)].some((x) => excl.has(x)));
+}
+
+/**
+ * نية الخطة من الوقائع كلها: البنود المطلوبة أو الافتراضية للمناسبة، والكمية لكل بند بنوعه،
+ * والتاريخ والمدة والميزانية والتأجير. نفس الدالة تبني بطاقات الخطة كلما أعاد العميل صياغة طلبه.
+ */
+export function planIntent(f: SessionFacts, defaults: string[][]): ShoppingIntent {
+  const facts = withImpliedStyle(f);
+  return {
+    reply: '',
+    categoryIds: [],
+    keywords: [],
+    maxPrice: null,
+    offer: facts.offer ?? 'any',
+    quantity: facts.guests ?? null,
+    needs: plannedNeeds(facts, defaults),
+    style: facts.style,
+    startDate: facts.start,
+    endDate: facts.end,
+    totalBudget: facts.budget,
+    quantities: facts.quantities,
+  };
+}
+
+/**
+ * رسالة تعيد صياغة القائمة بعد خطة قائمة («بس ٣٠ كرسي و٤ طاولات وصوت، بدون مسرح»): تُعاد
+ * الخطة من الوقائع المدمجة، لا بحث جديد يجمع الكميات ويفقد التاريخ والمدينة والاستثناءات.
+ */
+export function wantsListRebuild(turn: SessionFacts, before: SessionFacts): boolean {
+  const known = !!(before.occasion || before.guests || before.start || before.budget || before.needs?.length);
+  if (!known) return false;
+  const goods = (turn.needs ?? []).filter((x) => !isServiceType(x));
+  const typedQuantities = Object.keys(turn.quantities ?? {}).length;
+  return !!turn.exclusions?.length || goods.length >= 2 || typedQuantities >= 2;
 }
 
 /** خدمات طلبها العميل صراحةً (مصور، ضيافة...). */
@@ -311,11 +417,15 @@ const COLORS =
 export function detectFollowUp(text: string): FollowUp | null {
   const t = foldText(latinDigits(text)).replace(/[؟?!.،,]+/g, ' ').trim();
   const words = t.split(/\s+/).filter(Boolean);
-  if (!words.length || words.length > 9) return null;
+  if (!words.length || words.length > 30) return null;
+  // السؤال عن الخصم أو الغلاء قد يأتي بجملة طويلة («إذا أخذت الكراسي والطاولات بتعمللي خصم؟ ما بدي يزيد المبلغ»).
   if (/خصم|تخفيض|تنزيل|عرض خاص|كوبون|discount|coupon|promo|deal/.test(t)) return { kind: 'discount' };
+  const long = words.length > 9;
   if (/غالي|غاليه|كثير عليي|سعره عالي|فوق ميزانيت|اغلى من|ما معي|too expensive|expensive|pricey|over (?:my )?budget|can'?t afford|cheaper option|في ارخص|اشي ارخص|ارخص شوي|بدي ارخص/.test(t)) {
     return { kind: 'objection' };
   }
+  if (long && !/قارن|الفرق|compare|difference/.test(t)) return null;
+  if (long && words.length > 14) return null;
   if (/قارن|شو الفرق|ما الفرق|الفرق بين|compare|difference|vs\b|versus/.test(t)) return { kind: 'compare' };
   if (/(?<!\p{L})(?:الارخص|ارخص واحد|اقل سعر|the cheapest|cheapest)(?!\p{L})/u.test(t)) return { kind: 'cheapest' };
   if (/(?<!\p{L})(?:الافضل|احسن واحد|الاحسن|اعلى تقييم|the best|best one|top rated)(?!\p{L})/u.test(t)) return { kind: 'best' };
@@ -339,6 +449,19 @@ export function detectFollowUp(text: string): FollowUp | null {
 export function isSupportIssue(text: string): boolean {
   const t = foldText(text);
   return /شكوى|اشتكي|مشكله|متاخر|تاخر|ما وصل|ما اجا|لسا ما|مكسور|خربان|تالف|استرجاع|استرداد|ارجاع|رجعولي|فلوسي|الغاء (?:الطلب|طلبي|الحجز)|بدي الغي طلب|سيء|زعلان|complain|complaint|late|delay|didn'?t arrive|not arrived|broken|damaged|refund|return my|cancel my order|where is my order|وين طلبي/.test(t);
+}
+
+/**
+ * طلب لا يمكن لمنصة معدات وقاعات وخدمات مناسبات توفيره (طائرة، يخت…): جواب صادق بدل عرض
+ * منتجات من تصنيف قريب وتسميتها «مطابقة لطلبك». يرجع اسم الشيء كما كتبه العميل، أو null.
+ */
+export function outOfScopeItem(text: string): string | null {
+  const t = foldText(text);
+  const m = t.match(/طيار(?:ه|ات) خاص\S*|طائر(?:ه|ات)|هليكوبتر|مروحي(?:ه|ات)?|يخت|يخوت|private (?:jet|plane|helicopter)s?|helicopters?|yachts?|airplanes?|aeroplanes?/);
+  // الاسم كما كتبه العميل (foldText يبدّل الحروف لكنه يحفظ الأطوال)، لا الصيغة المبسّطة.
+  if (!m || m.index === undefined) return null;
+  const original = text.slice(m.index, m.index + m[0].length).trim();
+  return original.length === m[0].length ? original : m[0];
 }
 
 /** «إلغاء»، «خلص»، «وقف»، «بلاش»: يلغي العملية المعلّقة في المحادثة (لا حجزاً حقيقياً). */

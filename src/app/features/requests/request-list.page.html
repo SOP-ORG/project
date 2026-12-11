@@ -17,6 +17,9 @@
       <mat-button-toggle-group [value]="filter()" (change)="filter.set($event.value)">
         <mat-button-toggle value="open">{{ 'requests.open' | translate }}</mat-button-toggle>
         <mat-button-toggle value="all">{{ 'common.all' | translate }}</mat-button-toggle>
+        @if (statusFilter(); as st) {
+          <mat-button-toggle [value]="st">{{ 'status.' + st | translate }}</mat-button-toggle>
+        }
       </mat-button-toggle-group>
     }
   </header>

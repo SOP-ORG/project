@@ -122,6 +122,24 @@ export function normalizeTopics(raw: unknown): SupportTopic[] {
   return real.length ? real : ['other'];
 }
 
+/**
+ * «طلبي متأخر / ما وصل» سؤال عن حالة الطلب والتوصيل، لا عن غرامة إرجاع المعدات.
+ * النموذج المحلي كان يصنّفه lateReturn لأن كلمة «متأخر» تطابق وصفه، فيجيب بغرامة لا تخص العميل.
+ * قاعدة صريحة قبل النموذج: إن ذكر العميل طلبه/توصيله مع تأخير ولم يذكر إرجاعاً، فالموضع status + delivery.
+ */
+export function forcedSupportTopics(message: string): SupportTopic[] | null {
+  const t = message
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه');
+  const returning = /ارجاع|ارجعت|رجعت|ارجع|اعاده|return(?:ing|ed)? (?:the|my|it|them|items)|give back/.test(t);
+  const lateOrder =
+    /(?:طلب\S*|توصيل\S*|شحن\S*|بضاع\S*|اغراض\S*|معدات\S*|حجز\S*).{0,25}(?:متاخر|تاخر|اتاخر|لسا ما وصل|ما وصل|مو واصل|ما اجا|لسا ما اجا|ما استلمت)|(?:متاخر|تاخر|ما وصل|ما اجا).{0,25}(?:طلب|توصيل|شحن)|(?:my |the )?(?:order|delivery|package|booking)\b.{0,30}(?:late|delayed|hasn'?t (?:arrived|come)|not (?:arrived|here)|never arrived)|(?:late|delayed).{0,20}(?:order|delivery)|where is my (?:order|delivery)|وين طلبي/.test(t);
+  return lateOrder && !returning ? ['status', 'delivery'] : null;
+}
+
 /** روابط الجواب: مجموع روابط المواضع بلا تكرار، حتى 3. */
 export function linksFor(topics: SupportTopic[], max = 3): SupportLink[] {
   const keys = [...new Set(topics.flatMap((t) => TOPIC_LINKS[t]))].slice(0, max);

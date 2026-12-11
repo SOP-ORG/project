@@ -64,11 +64,14 @@ import {
   isCancelOp,
   isSkip,
   isSupportIssue,
+  outOfScopeItem,
   leadingGreeting,
   mergeFacts,
+  wantsListRebuild,
   nextQuestions,
   PlanQuestion,
   plannedNeeds,
+  planIntent,
   requestedServices,
   SessionFacts,
   TYPE_WORDS,
@@ -1497,6 +1500,8 @@ export class AiAssistantWidget {
   private facts: SessionFacts = {};
   /** وقائع الرسالة الحالية وحدها. */
   private turnFacts: SessionFacts = {};
+  /** الوقائع قبل رسالة هذا الدور: تفرّق إعادة صياغة القائمة عن طلب جديد تماماً. */
+  private factsBefore: SessionFacts = {};
   /** آخر قائمة عُرضت: «الثاني»، «الأرخص»، «غالي» تشير إليها. */
   private lastShown: { line: ChatLine; query: string; intent: ShoppingIntent } | null = null;
   /** «مرحبا، بدي…»: نرحّب في أول رد دون إسقاط الطلب. */
@@ -1789,6 +1794,7 @@ export class AiAssistantWidget {
           planning: planning || isUnsure(message),
           awaiting: planning ? (current!.asking?.[0] ?? null) : null,
         });
+    this.factsBefore = this.facts;
     if (!isSkip(message)) this.facts = mergeFacts(this.facts, this.turnFacts);
     this.greetNext = !att && leadingGreeting(message);
 
@@ -1899,7 +1905,25 @@ export class AiAssistantWidget {
         );
     }
     if (isUnsure(message)) return () => this.startPlan(message, lang);
+    const unsupported = outOfScopeItem(message);
+    if (unsupported) {
+      return () => {
+        this.demand.report({ query: message, missing: [unsupported], kind: 'missing', quantity: null });
+        return this.say(() => ({ text: this.tl('ai.sales.outOfScope', lang, { item: unsupported }) }), lang);
+      };
+    }
     // متابعة على آخر قائمة: «الثاني»، «الأرخص»، «خليهم خمسين»، «قصدي تأجير»، «نفسه بس أبيض»، «غالي».
+    // «غالي كثير، ما بدي مسرح، بس ٣٠ كرسي و٤ طاولات»: إعادة صياغة القائمة، فتُبنى الخطة من الوقائع
+    // المدمجة (كمية لكل بند، التاريخ والمدينة والاستثناءات باقية) لا بحثاً جديداً يجمع الكميات.
+    // (سؤال الخصم أو المقارنة يذكر البنود أيضاً، لكنه سؤال لا إعادة صياغة.)
+    const early = detectFollowUp(message);
+    if (
+      !isSupportIssue(message) &&
+      (!early || early.kind === 'objection') &&
+      wantsListRebuild(this.turnFacts, this.factsBefore)
+    ) {
+      return () => this.startPlan(message, lang);
+    }
     const fu = this.lastShown?.line.bundle && !isSupportIssue(message) ? detectFollowUp(message) : null;
     if (fu) return () => this.followUp(fu, message, lang);
     if (isCancelOp(message) && this.lastShown) {
@@ -1929,8 +1953,10 @@ export class AiAssistantWidget {
   private startPlan(seed: string, lang: Lang): Observable<unknown> {
     const f = this.facts;
     const prefix: string[] = [];
-    if (f.occasion) prefix.push(this.tl(`ai.plan.tone.${f.occasion}`, lang));
-    else prefix.push(this.tl('ai.plan.start', lang));
+    // التهنئة مرة واحدة: إعادة بناء القائمة بعد خطة قائمة لا تكرر «ألف مبروك».
+    if (f.occasion) {
+      if (!this.factsBefore.occasion) prefix.push(this.tl(`ai.plan.tone.${f.occasion}`, lang));
+    } else prefix.push(this.tl('ai.plan.start', lang));
     return this.planNext({ step: 'occasion', occasionText: seed || f.occasionText }, lang, prefix, true);
   }
 
@@ -2041,21 +2067,7 @@ export class AiAssistantWidget {
   private buildPlan(p: PlanState, lang: Lang, prefix: string[]): Observable<unknown> {
     const f = withImpliedStyle(this.facts);
     const occ = f.occasion ?? 'other';
-    const needs = plannedNeeds(f, OCCASION_NEEDS[occ]);
-    const intent: ShoppingIntent = {
-      reply: '',
-      categoryIds: [],
-      keywords: [],
-      maxPrice: null,
-      offer: f.offer ?? 'any',
-      quantity: f.guests ?? null,
-      needs,
-      style: f.style,
-      startDate: f.start,
-      endDate: f.end,
-      totalBudget: f.budget,
-      quantities: f.quantities,
-    };
+    const intent = planIntent(f, OCCASION_NEEDS[occ]);
     return this.loadCatalog().pipe(
       tap((catalog) =>
         this.present(f.occasionText || this.tl(`ai.plan.occasion.${occ}`, lang), intent, catalog, lang, {
@@ -2699,7 +2711,16 @@ export class AiAssistantWidget {
     }
 
     const bundle = products.length
-      ? new ChatBundle(products, intent, isBundle, exactMatchIds(products, intent.keywords))
+      ? new ChatBundle(
+          products,
+          intent,
+          isBundle,
+          exactMatchIds(
+            products,
+            [...intent.keywords, ...(this.turnFacts.colours?.want ?? []).filter((w) => !intent.keywords.some((k) => foldText(k) === w))],
+            this.turnFacts.colours?.avoid ?? [],
+          ),
+        )
       : undefined;
     if (bundle && plan?.date && plan.date >= bundle.minDate) bundle.setStart(plan.date);
 
@@ -2783,6 +2804,13 @@ export class AiAssistantWidget {
                   t,
                 )
               : '',
+        shortage
+          ? t('ai.sales.shortage', {
+              wanted: intent.quantity,
+              item: this.itemLabel(intent, lang),
+              max: Math.max(0, ...products.map((p) => p.totalQuantity - p.soldQuantity)),
+            })
+          : '',
         offer,
       ]
         .filter(Boolean)
@@ -2805,8 +2833,11 @@ export class AiAssistantWidget {
   private withSession(intent: ShoppingIntent): ShoppingIntent {
     const f = this.facts;
     const type = [...requestedTypes(intent.keywords)][0];
+    // لون ذكره العميل ولم يلتقطه النموذج («أسود»): يدخل البحث فلا يُوصف الذهبي بأنه مطابق.
+    const colourWords = (this.turnFacts.colours?.want ?? []).filter((w) => !intent.keywords.some((k) => foldText(k) === w));
     return {
       ...intent,
+      keywords: colourWords.length ? [...intent.keywords, ...colourWords] : intent.keywords,
       startDate: intent.startDate ?? f.start,
       endDate: intent.endDate ?? (intent.startDate ? intent.endDate : f.end),
       totalBudget: intent.totalBudget ?? f.budget,

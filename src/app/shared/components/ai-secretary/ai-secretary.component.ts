@@ -1,3 +1,5 @@
+import { QUALITY_WEIGHTS } from '../../../core/utils/stats.utils';
+import { LEVEL_THRESHOLDS, MIN_DECIDED_REQUESTS } from '../../../core/utils/supplier-score.utils';
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -33,6 +35,9 @@ import {
   isNegatedAction,
   orderSelector,
   isViewRequest,
+  isScoreQuestion,
+  statusOfView,
+  acceptsStatus,
   resolveTarget,
 } from '../../../core/utils/secretary.utils';
 import { SecretaryEntry, SecretaryHistoryComponent } from './secretary-history.component';
@@ -864,6 +869,34 @@ export class AiSecretaryComponent {
   protected readonly showHistory = signal(false);
   private pendingAsk: string | null = null;
   private entryId = 0;
+  private historyOwner: string | undefined;
+
+  private historyKey(id: string): string {
+    return `ai.secretary.history.${id}`;
+  }
+
+  /** السجل يبقى طوال الجلسة (تحديث الصفحة، تنقّل بين اللوحات) لنفس الحساب فقط. */
+  private loadHistory(id?: string): SecretaryEntry[] {
+    if (!id) return [];
+    try {
+      const v: unknown = JSON.parse(sessionStorage.getItem(this.historyKey(id)) ?? '[]');
+      return Array.isArray(v)
+        ? (v as SecretaryEntry[]).filter((e) => e && typeof e.id === 'number' && Array.isArray(e.replies)).slice(-8)
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private saveHistory(): void {
+    const id = this.auth.currentUser()?.id;
+    if (!id) return;
+    try {
+      sessionStorage.setItem(this.historyKey(id), JSON.stringify(this.history()));
+    } catch {
+      // التخزين ممتلئ أو ممنوع: السجل يبقى في الذاكرة فقط.
+    }
+  }
 
   private readonly msgs = signal<Msg[]>([]);
   /** الجملة المعروضة الآن (تتقدّم مع الصوت). */
@@ -914,9 +947,19 @@ export class AiSecretaryComponent {
     });
     // تبديل الحساب: لا سجل ولا تأكيد معلّق من حساب آخر.
     effect(() => {
-      this.auth.currentUser()?.id;
+      const id = this.auth.currentUser()?.id;
       untracked(() => {
-        this.history.set([]);
+        // خروج أو تبديل حساب: يُمسح سجل الحساب السابق من التخزين، ويُحمَّل سجل الحساب الجديد.
+        if (this.historyOwner && this.historyOwner !== id) {
+          try {
+            sessionStorage.removeItem(this.historyKey(this.historyOwner));
+          } catch {
+            // لا شيء
+          }
+        }
+        this.historyOwner = id;
+        this.history.set(this.loadHistory(id));
+        this.entryId = Math.max(0, ...this.history().map((e) => e.id));
         this.confirm.set(null);
         this.pendingAsk = null;
       });
@@ -1104,12 +1147,18 @@ export class AiSecretaryComponent {
       });
   }
 
+  /** «اعرض الطلبات المرفوضة»: تُفتح القائمة على تلك الحالة، لا على «المفتوحة». */
+  private withViewStatus(path: string, text: string): string {
+    const status = isViewRequest(text) && acceptsStatus(path) ? statusOfView(text) : null;
+    return status ? `${path}${path.includes('?') ? '&' : '?'}status=${status}` : path;
+  }
+
   private execute(d: Decision, text: string, user: User, role: SecretaryRole, links: { path: string; label: string }[]): void {
     // «اعرض الطلبات المرفوضة» طلب عرض: لا يتحوّل لرفض أو حذف أو حفظ مهما قرر النموذج.
     if ((d.action === 'delete' || d.action === 'accept' || d.action === 'reject' || d.action === 'save') && (isViewRequest(text) || isNegatedAction(text))) {
       const orders = links.find((l) => /order|booking|rfq/.test(l.path));
       if (orders && isViewRequest(text)) {
-        void this.router.navigateByUrl(orders.path);
+        void this.router.navigateByUrl(this.withViewStatus(orders.path, text));
         return this.say([{ key: 'secretary.opening', params: { page: orders.label }, tone: 'plain', icon: 'open_in_new' }]);
       }
       return this.say([{ key: 'secretary.noAction', tone: 'plain', icon: 'do_not_disturb_on' }]);
@@ -1121,7 +1170,7 @@ export class AiSecretaryComponent {
         const target = links.find((l) => l.path === d.path);
         if (!target) return this.say(line());
         this.say(line('info', 'open_in_new').length ? line('info', 'open_in_new') : [{ key: 'secretary.opening', params: { page: target.label }, tone: 'plain', icon: 'open_in_new' }]);
-        void this.router.navigateByUrl(target.path);
+        void this.router.navigateByUrl(this.withViewStatus(target.path, text));
         return;
       }
       case 'create': {
@@ -1283,6 +1332,18 @@ export class AiSecretaryComponent {
     });
   }
 
+  /** شرح درجة المورّد بالأوزان والمستويات الفعلية (stats.utils / supplier-score.utils). */
+  private explainScore(): void {
+    const pct = (x: number) => Math.round(x * 100);
+    const level = (l: string) => LEVEL_THRESHOLDS.find((x) => x.level === l)!.min;
+    this.say([
+      { key: 'secretary.score.what', params: { rating: pct(QUALITY_WEIGHTS.rating), completion: pct(QUALITY_WEIGHTS.completion), acceptance: pct(QUALITY_WEIGHTS.acceptance) }, tone: 'info', icon: 'insights' },
+      { key: 'secretary.score.parts', tone: 'plain', icon: 'functions' },
+      { key: 'secretary.score.levels', params: { excellent: level('excellent'), good: level('good'), fair: level('fair'), min: MIN_DECIDED_REQUESTS }, tone: 'plain', icon: 'military_tech' },
+      { key: 'secretary.score.improve', tone: 'info', icon: 'trending_up' },
+    ]);
+  }
+
   /** يفتح صفحة من قائمة الاختصارات. */
   protected go(path: string, label: string): void {
     void this.router.navigateByUrl(path);
@@ -1300,6 +1361,8 @@ export class AiSecretaryComponent {
     }
     // «لا تحذف»، «ما ترفض»: نفي، لا تنفيذ ولا سؤال تأكيد.
     if (isNegatedAction(text)) return this.say([{ key: 'secretary.noAction', tone: 'plain', icon: 'do_not_disturb_on' }]);
+    // درجة المورّد: شرح ثابت من صيغة الموقع نفسها، لا ردّ نموذج عام ولا تمهيد فارغ.
+    if (isScoreQuestion(text)) return this.explainScore();
     const cmd = matchCommand(text, this.links());
     // «أضف منتج جديد» تشبه «افتح المنتجات»، لكنها طلب تنفيذ: يقرره النموذج.
     if (!cmd || (cmd.kind === 'go' && ACTION_VERBS.test(foldText(text)))) return this.askAi(text);
@@ -1338,6 +1401,7 @@ export class AiSecretaryComponent {
       const time = new Date().toLocaleTimeString(this.language.lang() === 'ar' ? 'ar-JO' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
       this.history.update((h) => [...h.slice(-7), { id: ++this.entryId, ask: this.pendingAsk ?? undefined, replies, time }]);
       this.pendingAsk = null;
+      this.saveHistory();
     }
     clearInterval(this.stepTimer);
     this.expanded.set(true);

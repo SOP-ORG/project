@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { map, Observable, throwError } from 'rxjs';
+import { map, Observable, of, throwError } from 'rxjs';
 import { Booking, Category, EventScheduleItem } from '../models';
 import { todayLocal } from '../utils/date.utils';
 import {
@@ -10,6 +10,7 @@ import {
 import { AvailabilityRequest, normalizeAvailabilityRequest } from '../utils/ai-availability.utils';
 import { COMPARE_FOCUSES, CompareCriteria, normalizeCriteria } from '../utils/ai-compare.utils';
 import {
+  forcedSupportTopics,
   normalizeTopics,
   SUPPORT_TOPICS,
   SupportConstants,
@@ -122,13 +123,14 @@ export class AiFeaturesService {
       ...AiFeaturesService.shoppingRules,
       categoryList(categories),
       'keywords: short search words in BOTH English and Arabic when possible.',
-      'maxPrice: a number in JOD only if the user gave a budget per item, else null.',
+      'maxPrice: a number in JOD ONLY if the user gave a price per single item ("under 5 JOD a chair"). A total budget for the whole order ("my budget is 300", "ميزانيتي 300") is NOT maxPrice: use null.',
       'offer: "rent" if they want to rent, "sale" if they want to buy, otherwise "any".',
-      'quantity: how many items they need (or the number of guests for a whole event), or null.',
+      'quantity: how many items they need (or the number of guests for a whole event), or null. Arabic digits (١٠٠) are numbers too.',
       'needs: ONLY when the user wants to prepare a whole event or party (birthday, wedding, graduation, conference...) without naming one single item:',
       'list 3-7 typical equipment items that event needs, each as {"en": one English word, "ar": one Arabic word}',
       '(for example chairs, tables, lighting, sound system, decoration, tent, stage). Otherwise needs = [].',
       'reply: one short friendly sentence in your own words saying what you will search for (do not repeat the user message). Reply in the same language the user wrote in.',
+      'In reply NEVER claim that something is available, in stock or free on a date, and never state or promise prices, totals or delivery costs: the system checks and shows them.',
       'Example: "I need 100 gold chairs to rent under 5 JOD a day" ->',
       '{"categoryIds":[<id of Chairs>],"keywords":["chair","gold","كرسي","ذهبي"],"maxPrice":5,"offer":"rent","quantity":100,"needs":[],"reply":"..."}',
       'Example: "جهزلي حفلة عيد ميلاد ل 30 شخص" ->',
@@ -519,7 +521,7 @@ export class AiFeaturesService {
       imageBase64
         ? 'A product image is attached. Propose a concise name and visible attributes ONLY. Do not guess hidden damage, dimensions, material certification or specifications that cannot be verified. Seller notes take priority.'
         : 'name: keep the supplied product name.',
-      '- description: 2-4 clear sentences for customers (use, material, size, suitable events). Do not invent certifications, brands or numbers that are not in the notes.',
+      '- description: 2-4 clear sentences for customers (use, material, size, suitable events). Do not invent certifications, brands or numbers that are not in the notes. Mention each fact (such as the size) only once.',
       '- keywords: 5-10 short search words in BOTH Arabic and English.',
       '- categoryId: the best id from this list, or null if none fits (id: English / Arabic):',
       categoryList(categories),
@@ -648,6 +650,8 @@ export class AiFeaturesService {
    * فالنص ثابت ومبني على ثوابت النظام (ai-support.utils). other = خارج المنصة أو غير مغطّى.
    */
   supportTopics(message: string): Observable<SupportTopic[]> {
+    const forced = forcedSupportTopics(message);
+    if (forced) return of(forced);
     const system = [
       'You classify a customer support question for an event equipment and services marketplace.',
       'Choose 1 or 2 topics that best match the question, from this list (topic: meaning):',

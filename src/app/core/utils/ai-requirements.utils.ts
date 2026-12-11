@@ -4,6 +4,7 @@ export interface RequirementDraft {
   title: string;
   categoryId: string;
   quantity: number;
+  item?: EventRequirement['item'];
 }
 
 /** Append new needs only; preserve linked requests, quantities and existing progress. */
@@ -31,6 +32,7 @@ export function appendRequirements(
       categoryId: q.categoryId,
       quantity: Math.min(10000, Math.round(q.quantity)),
       status: 'Needed',
+      ...(q.item ? { item: q.item } : {}),
     });
   }
   return [...current, ...added];

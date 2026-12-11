@@ -36,4 +36,14 @@ describe('AI requirements transfer', () => {
       ),
     ).toEqual(result);
   });
+
+  it('carries the real catalog item suggested by the AI into the new requirement', () => {
+    const item = { type: 'service' as const, id: 's1', name: 'Photographer', image: 'x.jpg' };
+    const [added] = appendRequirements(
+      [],
+      [{ title: 'Photography', categoryId: 'photo', quantity: 1, item }],
+      () => 'n',
+    );
+    expect(added).toMatchObject({ status: 'Needed', item });
+  });
 });

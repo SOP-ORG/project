@@ -764,7 +764,23 @@
     "deliveryOnce": "One delivery fee for this company's purchases: {{fee}}",
     "splitNote": "Each company receives its own order, and each rental is sent separately.",
     "checkout": "Continue",
-    "deliveryAtCheckout": "You choose the delivery company and its fee at checkout."
+    "deliveryAtCheckout": "You choose the delivery company and its fee at checkout.",
+    "edit": {
+      "button": "Edit",
+      "title": "Edit cart item",
+      "loading": "Loading the latest availability…",
+      "unavailable": "This item is no longer available, so it can't be edited. You can remove it.",
+      "mode": "Buy or rent",
+      "start": "Start date",
+      "end": "End date",
+      "quantity": "Quantity",
+      "availableNow": "{{n}} available",
+      "badQuantity": "Enter a quantity of 1 or more.",
+      "badDates": "Choose the start and end dates.",
+      "tooEarly": "The start date must be from tomorrow.",
+      "afterAvailable": "This item isn't available after the owner's end date.",
+      "saved": "Cart item updated."
+    }
   },
   "checkout": {
     "title": "Review your order",
@@ -1066,7 +1082,6 @@
     "title": "Rental contract",
     "item": "Equipment",
     "period": "Period",
-    "earlyFee": "Early return fee",
     "lateFee": "Late fee",
     "perUnitDay": "per unit per day",
     "defaultTerms": "The renter returns the equipment in its condition on the agreed date. Any damage or delay is deducted from the deposit.",
@@ -1089,22 +1104,7 @@
     "conditionIn": "Condition at return",
     "notes": "Notes",
     "signStep": "Company signs the contract",
-    "earlyTitle": "Request early return",
-    "earlyHint": "Pick the return date. You pay until this date even if the company collects later.",
-    "returnDate": "Return date",
     "expectedRefund": "Expected refund",
-    "noSaving": "No saving on this date because of the weekly price.",
-    "depositNote": "The deposit is added after the equipment check.",
-    "requestEarly": "Early return",
-    "original": "Original cost",
-    "actual": "Cost of days used",
-    "unused": "Value of unused days",
-    "fee": "Early return fee",
-    "earlyRequested": "Early return requested.",
-    "rejectEarlyTitle": "Cancel the early return request?",
-    "rejectEarlyMessage": "Use this if the customer did not hand over the equipment by the requested date. The rental goes back to Delivered.",
-    "rejectEarly": "Cancel early return",
-    "earlyRejected": "Early return request cancelled.",
     "receive": "Receive return",
     "receiveTitle": "Receive return",
     "grade": {
@@ -1116,16 +1116,13 @@
     },
     "damageReason": "Reason for deduction",
     "settlement": "Deposit settlement",
-    "earlyUntil": "Early return: cost counted until {{date}}.",
     "toRefund": "Refund to customer",
     "amountDue": "Amount due from customer: {{amount}}",
     "damageDeduction": "Damage deduction",
     "lateFee": "Late fee",
-    "earlyRefund": "Early return refund",
     "depositRefunded": "Deposit refunded",
     "confirmReturn": "Confirm return",
     "returned": "Return received.",
-    "requestedOn": "Early return requested for {{date}}",
     "returnedOn": "Returned on {{date}}",
     "payDue": "Pay amount due",
     "payDueTitle": "Pay amount due",
@@ -1285,7 +1282,6 @@
     "weeklyHint": "Optional, less than 7 × daily",
     "deposit": "Deposit",
     "perUnit": "Per unit",
-    "earlyFee": "Early return fee",
     "deliveryFee": "Delivery fee",
     "saleRequired": "Enter a sale price for this offer type.",
     "dailyRequired": "Enter a daily price for this offer type.",
@@ -1554,7 +1550,8 @@
       "replace": "Replace current schedule",
       "discard": "Discard",
       "tooManyBreaks": "Breaks sit between sessions, so there can be at most one fewer break than sessions."
-    }
+    },
+    "suggestedItem": "Suggested from the catalog:"
   },
   "rfq": {
     "quoteCount": "Quotes received",
@@ -1706,14 +1703,15 @@
     "errors": {
       "unavailable": "The AI service is unavailable. Make sure Ollama is running on this machine.",
       "badResponse": "The model did not return a usable answer. Please try again.",
-      "failed": "The request could not be completed. Please try again."
+      "failed": "The request could not be completed. Please try again.",
+      "timeout": "The AI took too long to answer, so we stopped waiting. Your request is kept; try again."
     },
     "thinking": "Thinking...",
     "cancel": "Cancel",
     "retry": "Try again",
     "assistant": {
       "title": "Shopping assistant",
-      "welcome": "Welcome! I'm your event assistant. Type, talk 🎤, or send a photo or video of what you need, e.g. \"Plan a birthday party for 30 guests\" or \"100 gold chairs to rent\". I can also answer questions about your orders, payment and delivery.",
+      "welcome": "Welcome! Tell me about your event or what you're looking for, and I'll suggest real options from our catalog.",
       "placeholder": "Type, or tap the mic and talk...",
       "send": "Send",
       "cancelled": "Request cancelled.",
@@ -1730,8 +1728,8 @@
       },
       "found": "Here are the best matches for your request:",
       "pickIntro": "Pick what suits you and adjust the quantity, then add everything to the cart in one click.",
-      "bundleIntro": "I put together a full list for your event: adjust quantities or untick what you don't need, then tap \"Add all\".",
-      "sourcing": "I've passed your request to our team to prepare it for you. Meanwhile, here are some popular options you may like:",
+      "bundleIntro": "Here's the list: adjust quantities or remove what you don't need, then tap “Add all”.",
+      "sourcing": "I couldn't find that exact request among the current options.",
       "select": "Select {{name}}",
       "buy": "Buy",
       "rent": "Rent",
@@ -1756,10 +1754,10 @@
       "videoTooLarge": "The video is larger than 200 MB.",
       "mediaError": "I couldn't read that file. Try another photo or video.",
       "smalltalk": {
-        "greeting": "Hi there! 👋 How can I help you today? Pick an option below or tell me what your event needs.",
-        "howAreYou": "I'm doing great, thanks for asking! 😊 How can I help you today?",
-        "thanks": "You're welcome, happy to help! Anything else I can do for you?",
-        "bye": "Goodbye! Have a wonderful event 🎉"
+        "greeting": "Hi! What's the occasion, or what are you looking for?",
+        "howAreYou": "Doing well, thanks. How can I help today?",
+        "thanks": "You're welcome. Let me know if you need anything else.",
+        "bye": "Goodbye, and I hope the event goes well."
       },
       "quick": {
         "party": {
@@ -1784,7 +1782,29 @@
         "cart": {
           "label": "View cart"
         }
-      }
+      },
+      "retry": "Try again",
+      "stillWorking": "Still working on your request… ({{s}}s). You can cancel at any time.",
+      "altNote": "These are {{n}} alternatives for the same request, not a set to buy together. Pick one (or more if you want to split).",
+      "pickOne": "Pick an alternative to see its detailed cost.",
+      "dateAdjusted": "The date you mentioned can no longer be booked, so we set the nearest possible date ({{date}}). Change it if you like.",
+      "exactMatch": "Matches your request",
+      "similarMatch": "Similar alternative",
+      "rowCost": "Cost for {{n}}:",
+      "overBudget": "Above your budget",
+      "budgetFits": "Within your budget ({{budget}} JOD), before delivery.",
+      "budgetOver": "Above your budget ({{budget}} JOD) by {{over}} JOD, before delivery. Try a smaller quantity or a cheaper alternative.",
+      "availabilityNote": "Availability for the date is checked against real reservations when you add to the cart, not before.",
+      "cost": {
+        "rental": "Rental",
+        "purchase": "Purchase",
+        "setup": "Setup",
+        "deposit": "Refundable deposit (not counted in the budget)",
+        "delivery": "Delivery",
+        "deliveryUnknown": "Calculated at checkout by city"
+      },
+      "availabilityFailed": "We couldn't verify availability right now (reservations or orders didn't load), so nothing was added to your cart. Please try again shortly.",
+      "newChat": "New chat"
     },
     "chat": {
       "analyze": "Analyze my message",
@@ -1896,7 +1916,14 @@
       "planningOnly": "An estimate based on entered dimensions, not venue safety or accessibility certification. Verify actual exits, obstacles and dimensions on site.",
       "preferredStyle": "Preferred style",
       "designBudget": "Design budget (JOD, optional)",
-      "colors": "Colors"
+      "colors": "Colors",
+      "qty": {
+        "table": "{{n}} tables for {{guests}} guests ({{cap}} seats per table).",
+        "chair": "{{n}} chairs for {{guests}} guests (one each + 5% spare).",
+        "tableware": "{{n}} pieces for {{guests}} guests (+10% spare).",
+        "cloth": "{{n}} tablecloths for {{guests}} guests (one per 8-seat table).",
+        "climate": "{{n}} units for {{guests}} guests (about one per 25 people)."
+      }
     },
     "visual": {
       "intro": "Upload a photo of an item you like and we'll find similar products on the platform. The photo is not saved.",
@@ -2019,13 +2046,22 @@
       },
       "tile": {
         "lines": "Line items",
-        "total": "Total"
+        "total": "Payable"
       },
       "col": {
         "item": "Item",
         "amount": "Amount"
       },
-      "chart": "Amount breakdown"
+      "chart": "Amount breakdown",
+      "subtotal": "Stated subtotal",
+      "deposit": "Refundable deposit (separate from service cost)",
+      "payable": "Amount payable as stated",
+      "totalOkDeposit": "Items add up to {{sum}} (service cost), and the payable {{payable}} = services + refundable deposit {{deposit}}. The figures match.",
+      "cancelVerify": "The AI wording of the cancellation term contradicted the contract text, so it is hidden. Rely on the original text below.",
+      "evidence": "Text as written in the contract:",
+      "penalty": "Amount computed from the percentage in this clause: {{amount}} JOD. See the text above for whether it is a fee or a refund.",
+      "cancelUnverified": "This was read from an image, so it couldn't be checked against the text. Check the original contract.",
+      "cancelNotInText": "No cancellation clause was found in the contract text, so this may not be stated. Check the original contract."
     },
     "analyzer": {
       "intro": "Pick an event and we'll rate its readiness and risks and suggest next steps and sustainability ideas.",
@@ -2108,7 +2144,6 @@
         "deliveryNoAccept": "If no delivery company accepts within {{acceptHours}} hours, the order is cancelled and fully refunded. If the company that accepts has a lower fee than the one you paid, the difference is refunded.",
         "lateReturn": "Returning rented items late costs the late days × the daily price × the quantity. The deposit is refunded minus the late fee and any damage deduction.",
         "damageDeposit": "The deposit deduction depends on the condition on return: none 0%, minor {{minor}}%, moderate {{moderate}}%, severe {{severe}}%.",
-        "earlyReturn": "You can ask for an early return from the rental page. The unused days are refunded minus an early-return fee percentage set on the product.",
         "bookingChange": "To change a booking (extra hours, number of guests, date), message the provider from the booking page. If there is an extra amount, pay it within {{changeHours}} hours.",
         "completion": "A booking is marked \"Completed\" automatically {{days}} days after it ends, and other requests complete after delivery or return.",
         "reviews": "You can write a review only after the order, rental or booking is completed, once per item.",
@@ -2136,7 +2171,7 @@
         "none": "Not available",
         "noMatch": "No matching product"
       },
-      "fullText": "{{n}} offer(s) can cover the requested quantity ({{qty}}) alone. The cheapest is first in the table below.",
+      "fullText": "{{n}} offers cover the requested quantity ({{qty}}) on their own. The table shows exact matches first, then alternatives, cheapest first within each group.",
       "splitText": "No single company has enough, but the order can be fully covered by {{n}} companies using the cheapest split:",
       "partialText": "Only {{total}} of {{qty}} is available across all offers.",
       "noneText": "No quantity is available for this period.",
@@ -2150,7 +2185,9 @@
       "price": "Price",
       "available": "Available",
       "note": "Availability is calculated from stock minus the orders and rentals already holding units in the chosen period, not from the AI model.",
-      "loadFailed": "Could not load reservations and inventory. Availability cannot be confirmed. Reload the page."
+      "loadFailed": "Could not load reservations and inventory. Availability cannot be confirmed. Reload the page.",
+      "exact": "Exact match",
+      "similar": "Similar alternative"
     },
     "packageBuilder": {
       "title": "AI package builder",
@@ -2313,7 +2350,8 @@
       "local": "Local suppliers",
       "bookings": "Service bookings",
       "howScored": "Score: renting up to 50 points, fewer supplier deliveries up to 25, local suppliers up to 25. Cancelled and rejected requests are not counted.",
-      "ideas": "Ideas to cut waste"
+      "ideas": "Ideas to cut waste",
+      "noDataSummary": "This event has no orders, rentals or bookings yet, so its environmental impact can't be assessed now. The ideas below are suggestions to apply once you start ordering."
     },
     "voice": {
       "speak": "Talk",
@@ -2339,7 +2377,7 @@
       }
     },
     "hint": {
-      "bubble": "Hi there 👋 This page {{desc}}. Would you like more help?",
+      "bubble": "Hi there. This page {{desc}}. Would you like help?",
       "yes": "Yes, help me",
       "open": "Open chat",
       "page": {
@@ -2363,50 +2401,53 @@
         "eventNew": "starts planning your event step by step"
       },
       "helpText": "Of course! This page {{desc}}. Tell me or type what you need and I'll arrange everything step by step.",
-      "voiceFill": "🎤 Tip: tap “Fill by voice” at the top of the page and tell me your details — I'll fill in the fields for you."
+      "voiceFill": "Tip: tap “Fill by voice” at the top of the page and tell me your details — I'll fill in the fields for you."
     },
     "notify": {
       "open": "Open",
-      "RequestApproved": "Good news ✅ the company approved your request {{id}}! Pay before the deadline to lock it in.",
+      "RequestApproved": "Good news the company approved your request {{id}}! Pay before the deadline to lock it in.",
       "RequestRejected": "Sorry, your request {{id}} wasn't accepted ({{reason}}). No worries — I can find you an alternative right now.",
-      "PaymentDue": "⏰ Reminder: please pay for request {{id}} before the deadline.",
-      "PaymentReceived": "💳 We received your payment for {{id}}. Everything is on track.",
+      "PaymentDue": "Reminder: please pay for request {{id}} before the deadline.",
+      "PaymentReceived": "We received your payment for {{id}}. Everything is on track.",
       "Expired": "Your request {{id}} expired. If you still need it, tell me and I'll set it up again.",
-      "DeliveryAssigned": "🚚 A driver has been assigned to your order and will arrive at your chosen delivery time.",
-      "DeliveryPickedUp": "🚚 Your order is on its way! It usually arrives on the scheduled delivery day.",
-      "Delivered": "📦 Your order {{id}} has arrived. Have a wonderful event — and don't forget to rate it!",
-      "ReturnDue": "↩️ Reminder: the rented equipment is due back tomorrow.",
-      "NewQuote": "📨 You received a new quote on your request! Open it and compare offers.",
-      "RefundIssued": "💸 Your refund for {{id}} has been issued.",
-      "Completed": "🎉 Your request {{id}} is complete. Share a quick review with us.",
-      "NewMessage": "💬 You have a new message.",
-      "EventReminder": "📅 Reminder about your upcoming event. Is everything ready? I can help with the final details.",
-      "ChangeApplied": "✅ The change to your booking has been applied.",
-      "RfqSent": "📨 Your quote request “{{title}}” was sent; we're waiting for companies to reply.",
-      "SharedCartUpdated": "🛍️ {{name}} picked {{n}} items for you in your shared cart. Open your cart to add them and pay."
+      "DeliveryAssigned": "A driver has been assigned to your order and will arrive at your chosen delivery time.",
+      "DeliveryPickedUp": "Your order is out for delivery.",
+      "Delivered": "Your order {{id}} has arrived. Have a wonderful event — and don't forget to rate it!",
+      "ReturnDue": "Reminder: the rented equipment is due back tomorrow.",
+      "NewQuote": "You received a new quote on your request! Open it and compare offers.",
+      "RefundIssued": "Your refund for {{id}} has been issued.",
+      "Completed": "Your request {{id}} is complete. Share a quick review with us.",
+      "NewMessage": "You have a new message.",
+      "EventReminder": "Reminder about your upcoming event. Is everything ready? I can help with the final details.",
+      "ChangeApplied": "The change to your booking has been applied.",
+      "RfqSent": "Your quote request “{{title}}” was sent; we're waiting for companies to reply.",
+      "SharedCartUpdated": "{{name}} picked {{n}} items for you in your shared cart. Open your cart to add them and pay."
     },
     "plan": {
-      "start": "No worries, I'll arrange everything for you step by step 🌟",
+      "start": "Sure, let's plan it together.",
       "ask": {
-        "occasion": "First, what's the occasion?",
+        "occasion": "What's the occasion?",
         "guests": "Roughly how many guests?",
-        "style": "What's your priority: economy, elegant or luxury?",
-        "styleFuneral": "Would you like the arrangements simple and economical, elegant and neat, or premium?",
-        "details": "Last question: when is it, and what's your rough budget? (e.g. “next Friday, budget 1500 JOD”), or tap “Skip”."
+        "style": "What do you prefer: economy, elegant or luxury?",
+        "styleFuneral": "Would you like it simple and economical, neat and elegant, or a higher standard?",
+        "details": "Last question: when is it, and what's your rough budget? (e.g. “next Friday, budget 1500 JOD”), or tap “Skip”.",
+        "date": "When is the event? (The date affects rental price and availability.)",
+        "budget": "What's your rough budget for the whole order?",
+        "dateBudget": "When is the event, and what's your rough budget? (e.g. 25 December, budget 200 JOD), or “Skip”."
       },
-      "guestsAgain": "I didn't quite get the number 🙏 type a rough figure, like 50 or 120.",
-      "styleAgain": "Please pick a priority: economy, elegant or luxury.",
+      "guestsAgain": "I didn't catch the number. Type a rough figure, e.g. 50.",
+      "styleAgain": "Pick one: economy, elegant or luxury.",
       "skip": "Skip",
       "guestsChoice": "{{n}} guests",
       "occasionChoice": {
-        "wedding": "Wedding 💍",
-        "engagement": "Engagement 💐",
-        "birthday": "Birthday 🎂",
-        "graduation": "Graduation 🎓",
-        "newborn": "New baby 👶",
-        "corporate": "Corporate / opening 🏢",
-        "funeral": "Funeral / condolences",
-        "other": "Something else"
+        "wedding": "Wedding",
+        "engagement": "Engagement",
+        "birthday": "Birthday",
+        "graduation": "Graduation",
+        "newborn": "Newborn",
+        "corporate": "Conference or launch",
+        "funeral": "Condolences",
+        "other": "Other occasion"
       },
       "occasion": {
         "wedding": "wedding",
@@ -2419,19 +2460,19 @@
         "other": "event"
       },
       "tone": {
-        "wedding": "Congratulations! 💍 Wishing you a lifetime of happiness together.",
-        "engagement": "Congratulations on your engagement! 💐",
-        "birthday": "Happy birthday! 🎂 Let's make it a party to remember.",
-        "graduation": "Congratulations on graduating! 🎓 All that hard work paid off.",
-        "newborn": "Congratulations on your little one! 👶",
-        "corporate": "Great! Let's put together a professional event worthy of your company.",
-        "funeral": "Please accept our deepest condolences. May they rest in peace. Don't worry about a thing — we'll take care of the arrangements calmly and quickly.",
-        "other": "Great, let's get everything ready for you."
+        "wedding": "Congratulations!",
+        "engagement": "Congratulations on your engagement!",
+        "birthday": "Happy birthday!",
+        "graduation": "Congratulations on graduating!",
+        "newborn": "Congratulations on the new baby!",
+        "corporate": "Welcome, let's set it up professionally.",
+        "funeral": "Please accept our condolences. We'll keep the arrangements calm and simple.",
+        "other": "Sure, let's get it ready."
       },
       "styleChoice": {
-        "economy": "💰 Economy",
-        "elegant": "✨ Elegant",
-        "luxury": "👑 Luxury"
+        "economy": "Economy",
+        "elegant": "Elegant",
+        "luxury": "Luxury"
       },
       "style": {
         "economy": "Economy",
@@ -2439,28 +2480,26 @@
         "luxury": "Luxury"
       },
       "styleAck": {
-        "economy": "Smart choice 👌 I'll focus on the best value.",
-        "elegant": "Great taste ✨ I'll pick refined, elegant pieces.",
-        "luxury": "Absolutely 👑 I'll pick the most premium options available."
+        "economy": "Got it, I'll focus on best value.",
+        "elegant": "Got it, I'll pick neat, elegant pieces.",
+        "luxury": "Got it, I'll pick the highest standard available."
       },
-      "summary": "📋 Plan for your {{occasion}}\n• Guests: {{guests}}\n• Priority: {{style}}",
-      "dateLine": "• Date: {{date}}",
-      "withinBudget": "• Budget: {{budget}} JOD; the current equipment estimate is about {{total}} JOD ✅ within budget.",
-      "overBudget": "• Budget: {{budget}} JOD; the current equipment estimate is about {{total}} JOD. To save, tap “Change priority” and pick “Economy”.",
-      "listIntro": "🪑 Here's your essential equipment list (rental by default): adjust quantities, switch buy/rent, or untick what you don't need, then “Add all” in one tap.",
-      "servicesIntro": "🏛️ Below the list are services that fit your occasion (venues, catering, photography…) you can book directly.",
-      "nextSteps": "Next steps: 1) review the list and add it to your cart 2) book the services you like 3) or let me send a full package quote request to companies and providers.",
-      "missingOffer": "To make sure every detail is covered (like: {{items}}), shall I prepare a full package quote request for all companies and providers to send you their offers?",
+      "withinBudget": "Current estimate {{total}} JOD (rental and setup, excluding delivery and the refundable deposit), within your {{budget}} JOD budget.",
+      "overBudget": "Current estimate {{total}} JOD, above your {{budget}} JOD budget. We can lower quantities or pick cheaper options; say “too expensive” and I'll show the cheapest choices.",
+      "listIntro": "Here's a starting list from our catalog: review quantities, remove what you don't need, then “Add all”.",
+      "servicesIntro": "Below are services that suit the occasion, if you'd like.",
+      "nextSteps": "Want me to compare a cheaper option for any item?",
+      "missingOffer": "{{items}} isn't among the current options. Would you like me to prepare a quote request for companies and providers?",
       "rfqYes": "Yes, prepare a package quote request",
       "rfqNo": "No thanks",
       "restyle": "Change priority",
       "restart": "Start over",
-      "rfqReady": "I've prepared your request on the “Request a quote” page ✍️ Review it, then tap “Publish” or just tell me “OK” and I'll send it right away.",
+      "rfqReady": "I prepared the request on the “Request a quote” page. Review it, then tap “Publish” or tell me “OK”.",
       "rfqSendChoice": "OK, send it",
       "rfqEditChoice": "I'll edit it myself",
-      "rfqSent": "All done ✅ we've sent your request and are waiting for replies from companies and providers. You'll get a notification here on the site as soon as an offer arrives.",
+      "rfqSent": "Done, your request was sent to companies and providers. If any offer arrives you'll get a notification here on the site.",
       "viewRfq": "View request",
-      "rfqDeclined": "No problem 🌷 I'm here whenever you need anything.",
+      "rfqDeclined": "Sure, I'm here if you need anything.",
       "rfqLogin": "To send a package quote request you need to sign in as a customer first. Your plan is saved and I will pick up right where we left off.",
       "loginLink": "Sign in",
       "rfqPageNote": "The AI assistant prepared this request from your chat. Review it and tap “Publish”, or say “OK” in the chat.",
@@ -2473,12 +2512,12 @@
         "items": "Needed: {{items}}.",
         "outro": "Please send a complete offer (equipment, delivery and setup, and services if available). Thank you."
       },
-      "overBudgetEconomy": "• Budget: {{budget}} JOD; the current equipment estimate is about {{total}} JOD. To save: lower quantities, untick less important items, or rent instead of buying.",
-      "rfqResume": "Welcome back 👋 Your plan is saved. Shall I prepare the package quote request now?",
+      "overBudgetEconomy": "Current estimate {{total}} JOD, above your {{budget}} JOD budget. Say “too expensive” for the cheapest option per item, or lower quantities in the list.",
+      "rfqResume": "Welcome back. Your plan is saved; shall I prepare the quote request now?",
       "cancel": "Cancel",
-      "cancelled": "OK, planning stopped 👍 How else can I help?",
-      "rfqInvalid": "Some fields on the request page are missing or invalid ✍️ Check the ones marked in red, then tell me “OK” or tap “Publish”.",
-      "rfqFailed": "I couldn't send the request right now 🙏 Please try again shortly."
+      "cancelled": "OK, planning stopped. What would you like to do?",
+      "rfqInvalid": "Some fields on the request page need fixing (marked in red). Review them, then say “OK” or tap “Publish”.",
+      "rfqFailed": "I couldn't send the request right now. Please try again shortly."
     },
     "report": {
       "download": "Download report",
@@ -2487,6 +2526,96 @@
       "done": "Report downloaded",
       "failed": "Could not create the report. Please try again.",
       "idea": "AI suggestion"
+    },
+    "sales": {
+      "hello": "Hello and welcome.",
+      "noted": "Got it: {{facts}}.",
+      "planHead": "Starting plan for: {{facts}}",
+      "none": "I didn't find a matching offer for {{item}} among the current options.",
+      "noExact": "“{{words}}” isn't among the current {{item}} options, so here are the closest of the same type; the difference is in the specs.",
+      "recommend": "I recommend “{{name}}”: {{cost}} JOD for {{qty}}{{period}}, {{reason}}.",
+      "single": "Found “{{name}}”: {{cost}} JOD for {{qty}}{{period}}, {{reason}}.",
+      "forDays": " for {{n}} days",
+      "reason": {
+        "exactFits": "because it matches your request and fits your budget",
+        "exact": "because it matches your request",
+        "fits": "because it fits your budget",
+        "rated": "rated {{rating}} from {{count}} reviews",
+        "cheapest": "and it's the cheapest option",
+        "closest": "and it's the closest option to your request"
+      },
+      "cheaper": "To save: “{{name}}” at {{cost}} JOD, {{save}} JOD less {{tradeoff}}",
+      "tradeoff": {
+        "notExact": "but it doesn't fully match your specs.",
+        "lowerRating": "but rated lower ({{rating}})."
+      },
+      "overBudget": "Even the cheapest option is {{over}} JOD above your {{budget}} JOD budget. We could lower the quantity or look at a simpler type.",
+      "deposit": "It has a refundable deposit of {{deposit}} JOD, not counted in the budget.",
+      "next": {
+        "pick": "Pick the one that suits you from the list and I'll add it to the cart, or say “cheapest” or “compare”.",
+        "single": "If it suits you, add it to the cart from the list.",
+        "add": "If that's right, tap “Add selected”."
+      },
+      "picked": "Selected “{{name}}”: {{cost}} JOD for {{qty}}.",
+      "addPicked": "Add selected to cart",
+      "noSuchOption": "The list only has {{n}} options.",
+      "qtyUpdated": "Quantity updated to {{n}}.",
+      "recap": "Estimated total for the selection ({{n}}): {{total}} JOD, excluding delivery and deposit.",
+      "modeRent": "Switched {{n}} of {{total}} items to rental (items not offered for rent stayed as purchase).",
+      "modeBuy": "Switched {{n}} of {{total}} items to purchase (items not for sale stayed as rental).",
+      "compareOne": "There's only one option in the list, so nothing to compare.",
+      "compare": {
+        "head": "Difference between “{{a}}” and “{{b}}”:",
+        "price": "• “{{cheaper}}” is {{diff}} JOD cheaper for the requested quantity.",
+        "samePrice": "• About the same price ({{cost}} JOD).",
+        "exact": "• “{{name}}” matches your specs.",
+        "rating": "• “{{name}}” is rated higher ({{rating}}).",
+        "deposit": "• Refundable deposit: {{a}} vs {{b}} JOD.",
+        "next": "Which one do you prefer?"
+      },
+      "noDiscount": "I can't approve discounts and I have no discount information for these products, so I can't promise one. The price shown is the company's price. If you want a price for the whole order, I can prepare a quote request and the companies reply with their own offer.",
+      "objection": {
+        "cheaper": "Let's bring the cost down: “{{name}}” at {{cost}} JOD saves {{save}} JOD compared with “{{current}}” for the same quantity and period.",
+        "next": "If the quantity is flexible we can lower it too. What do you prefer?",
+        "none": "“{{name}}” is already the cheapest of its type among current options. We could lower the quantity or drop an optional item; what do you prefer?"
+      },
+      "stopped": "OK, stopped. Let me know if you need anything else.",
+      "facts": {
+        "guests": "{{n}} guests",
+        "range": "{{start}} to {{end}}",
+        "outdoor": "outdoor",
+        "indoor": "indoor",
+        "home": "at home",
+        "in": "in {{city}}",
+        "budget": "budget {{n}} JOD",
+        "rentOnly": "rental only",
+        "buy": "purchase",
+        "without": "without {{items}}",
+        "sep": ", "
+      },
+      "type": {
+        "chair": "chairs",
+        "table": "tables",
+        "sound": "sound system",
+        "lighting": "lighting",
+        "tent": "tent",
+        "stage": "stage",
+        "decor": "decor",
+        "backdrop": "photo backdrop",
+        "screen": "screen or projector",
+        "climate": "heating or cooling",
+        "tableware": "tableware",
+        "linen": "linens",
+        "photography": "photography",
+        "catering": "catering",
+        "music": "music",
+        "venue": "venue",
+        "headphones": "headphones",
+        "computing": "computers"
+      },
+      "guestsUpdated": "Updated to {{n}} guests: one chair per guest, tables by capacity, the rest unchanged.",
+      "outOfScope": "Sorry, “{{item}}” isn't something we supply. We offer equipment, venues, services and catering for events. I've noted your request for our team. If you'd like, tell me about your event and I'll arrange something else for it.",
+      "shortage": "Requested quantity: {{wanted}} ({{item}}). The largest quantity we have right now is {{max}}. These are the closest options: you can take what's available, or request a quote and our team will contact the companies for the rest."
     }
   },
   "biz": {
@@ -3180,7 +3309,6 @@
       "deliveryNoAccept": "What if no delivery company accepts my order?",
       "lateReturn": "What if I return rented equipment late?",
       "damageDeposit": "How much of the deposit is deducted for damage?",
-      "earlyReturn": "Can I return rented equipment early?",
       "bookingChange": "How do I change a booking?",
       "completion": "When is a request marked completed?",
       "reviews": "When can I write a review?",
@@ -3227,7 +3355,6 @@
     "weekly": "Weekly price",
     "monthly": "Monthly price",
     "lateFeePerDay": "Late fee per day",
-    "earlyFee": "Early return fee",
     "time": "Time",
     "tier": "Package",
     "menu": "Menu",
@@ -3606,7 +3733,7 @@
     "voiceOn": "Mute Riva",
     "voiceOff": "Unmute Riva",
     "thinking": "One moment, working out your request…",
-    "noVoice": "No English voice was found on this device, so speech may be silent. Install a text-to-speech voice in your system settings.",
+    "noVoice": "No English voice on this device, so replies are shown as text only.",
     "yes": "Yes",
     "no": "No",
     "filling": "Filling in the form…",
@@ -3614,7 +3741,7 @@
     "filled": "I filled in {{n}} fields from what you said. Review them, then tell me “save”.",
     "fillNothing": "I couldn't pull any details out of that. Try saying the name, price and details.",
     "noForm": "There's no form open on this page to fill. Try “add a new product”.",
-    "confirmSave": "Shall I save this form now?",
+    "confirmSave": "Save the form open on this page now?",
     "saved": "Done, I pressed save.",
     "cannotSave": "I couldn't save: some required fields are missing. Please review the form.",
     "confirmDelete": "Are you sure you want me to delete “{{name}}”? This can't be undone.",
@@ -3622,14 +3749,26 @@
     "deleteBusy": "I can't delete “{{name}}” because it has open requests. Finish those first.",
     "notFound": "I couldn't find “{{name}}” among your items.",
     "ambiguous": "There's more than one match: {{items}}. Tell me which one.",
-    "confirmAccept": "Accept “{{name}}”? (the oldest of {{n}} waiting)",
+    "confirmAccept": "Accept the request “{{name}}”?",
     "accepted": "Done, I accepted “{{name}}”.",
     "confirmReject": "Reject “{{name}}”? I'll let the requester know.",
     "rejected": "“{{name}}” was rejected.",
     "nothingPending": "Nothing is waiting for your decision right now.",
     "rejectReason": "Declined by the owner",
     "actionFailed": "I couldn't complete that. Please try again or do it from the page.",
-    "cancelled": "Okay, I didn't do anything."
+    "cancelled": "Okay, I didn't do anything.",
+    "noAction": "OK, I won't do anything.",
+    "whichOne": "There are {{n}} waiting requests. Which one do you mean? For example: {{items}}",
+    "confirmStale": "That question is out of date (the page, account or time changed), so nothing was done. Ask again if you still want it.",
+    "history": "Command history",
+    "historyEmpty": "No commands in this session yet.",
+    "replay": "Read again",
+    "score": {
+      "what": "The supplier score is a number from 0 to 100 that customers see on your profile. It is built from three parts: customer ratings {{rating}}%, completion rate {{completion}}%, and few rejections {{acceptance}}%.",
+      "parts": "Rating: the average customer rating ÷ 5. Completion: completed requests ÷ requests that were settled (completed, rejected, cancelled or expired). Rejection: rejected requests ÷ all requests received.",
+      "levels": "Levels: excellent from {{excellent}}, good from {{good}}, fair from {{fair}}, and lower is low. «New» shows instead of a score when there are no ratings and fewer than {{min}} settled requests.",
+      "improve": "To improve it: answer requests before their deadline, reject only for a clear reason, finish the requests you accept, and invite customers to leave a rating after completion."
+    }
   },
   "market": {
     "title": "Market opportunities",

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Product, ServiceItem } from '../models';
-import { normalizeBudgetLines, planBudget, planBudgetDetailed } from './ai-budget.utils';
+import {
+  matchCatalogLines,
+  normalizeBudgetLines,
+  planBudget,
+  planBudgetDetailed,
+} from './ai-budget.utils';
 
 function product(p: Partial<Product>): Product {
   return {
@@ -15,7 +20,6 @@ function product(p: Partial<Product>): Product {
     dailyPrice: 2,
     deposit: 0,
     deliveryFee: 0,
-    earlyReturnFeePercent: 0,
     totalQuantity: 500,
     soldQuantity: 0,
     condition: 'New',
@@ -206,5 +210,24 @@ describe('ai-budget.utils', () => {
       expect(plan.unmatched.map((l) => l.item)).toEqual(['Unicorn']);
       expect(plan.lines.map((l) => [l.item, l.amount])).toEqual([['Chairs', 200]]);
     });
+  });
+
+  it('matchCatalogLines keeps only lines with real items and reports the rest', () => {
+    const lines = normalizeBudgetLines([
+      { item: 'Chairs', keywords: ['chair'], weight: 1, quantity: 600, rent: true },
+      { item: 'Sound', keywords: ['sound'], weight: 1, quantity: 1, rent: true },
+      { item: 'Fireworks', keywords: ['fireworks'], weight: 1, quantity: 1, rent: true },
+    ]);
+    const products = [
+      product({ id: 'chair', name: 'Gold chair', totalQuantity: 100 }),
+      product({ id: 'spk', categoryId: 'sound', name: 'Speaker' }),
+    ];
+    const { matched, unmatched } = matchCatalogLines(lines, products, CATS, [], { guests: 50 });
+    // 600 كرسي مطلوب والمتاح 100: يبقى البند لأن المنتج موجود
+    expect(matched.map((m) => [m.line.item, m.options[0].product.id])).toEqual([
+      ['Chairs', 'chair'],
+      ['Sound', 'spk'],
+    ]);
+    expect(unmatched.map((l) => l.item)).toEqual(['Fireworks']);
   });
 });

@@ -27,7 +27,6 @@ const product = (over: Partial<Product>): Product =>
     dailyPrice: 10,
     deposit: 0,
     deliveryCompanyIds: ['d'],
-    earlyReturnFeePercent: 0,
     totalQuantity: 100,
     soldQuantity: 0,
     condition: 'Excellent',

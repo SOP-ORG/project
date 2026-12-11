@@ -213,6 +213,9 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
                       <tr>
                         <td>
                           <a [routerLink]="['/products', o.product.id]">{{ o.product.name }}</a>
+                          <span class="match" [class.exact]="o.exact">{{
+                            (o.exact ? 'ai.availability.exact' : 'ai.availability.similar') | translate
+                          }}</span>
                         </td>
                         <td>{{ ownerName(o.product.companyId) }}</td>
                         <td>
@@ -247,6 +250,19 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
   `,
   styleUrl: './ai-tool.scss',
   styles: `
+    .match {
+      display: inline-block;
+      margin-inline-start: 6px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: var(--fs-xs, 0.75rem);
+      background: var(--surface-2, rgba(127, 127, 127, 0.12));
+      color: var(--muted);
+    }
+    .match.exact {
+      background: var(--success-soft, #e7f6ec);
+      color: var(--success, #1b7f3b);
+    }
     .ask {
       flex: 1;
       min-width: 240px;

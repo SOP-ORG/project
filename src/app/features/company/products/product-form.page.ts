@@ -195,7 +195,6 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
         'rentRows',
         'lateFeePerDay',
         'deposit',
-        'earlyReturnFeePercent',
       ],
       errors: [
         'saleRequired',
@@ -256,10 +255,6 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
       deliverySize: new FormControl<DeliverySize>('medium', { nonNullable: true }),
       needsSetup: new FormControl(false, { nonNullable: true }),
       setupFee: new FormControl<number | null>(null, [Validators.max(100000)]),
-      earlyReturnFeePercent: new FormControl(20, {
-        nonNullable: true,
-        validators: [Validators.required, Validators.min(0), Validators.max(100)],
-      }),
       totalQuantity: new FormControl(1, {
         nonNullable: true,
         validators: [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)],
@@ -640,7 +635,6 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
       deliveryCompanyIds: v.deliveryCompanyIds,
       deliverySize: v.deliverySize,
       setupFee: v.needsSetup ? Number(v.setupFee) : 0,
-      earlyReturnFeePercent: Number(v.earlyReturnFeePercent),
       totalQuantity: Number(v.totalQuantity),
       condition: v.condition,
       specifications: v.specifications

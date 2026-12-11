@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -52,7 +52,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
           (dragleave)="dragging.set(false)"
           (drop)="drop($event)"
         >
-          <input type="file" accept="image/*" (change)="pick($event)" class="file-input" />
+          <input type="file" accept="image/*" [disabled]="busy()" (change)="pick($event)" class="file-input" />
           <mat-icon>image_search</mat-icon>
           @if (image()) {
             {{ 'ai.visual.change' | translate }}
@@ -66,11 +66,15 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
             <mat-spinner diameter="20" />{{ 'ai.room.analyzing' | translate }}
             <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
           </span>
+        } @else if (image() && !intent()) {
+          <button mat-stroked-button type="button" (click)="retry()">
+            <mat-icon>refresh</mat-icon>{{ 'ai.assistant.retry' | translate }}
+          </button>
         }
       </div>
 
       @if (error()) {
-        <p class="error">{{ error()! | translate }}</p>
+        <p class="error" role="alert">{{ error()! | translate }}</p>
       }
 
       @if (image(); as src) {
@@ -153,6 +157,14 @@ export class VisualSearchPage {
   protected readonly results = signal<Product[]>([]);
   private catalog: Catalog<Product> | null = null;
   private running?: Subscription;
+  private readVersion = 0;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.readVersion++;
+      this.running?.unsubscribe();
+    });
+  }
 
   protected readonly dragging = signal(false);
 
@@ -172,6 +184,9 @@ export class VisualSearchPage {
   }
 
   private async pickFile(file: File): Promise<void> {
+    this.running?.unsubscribe();
+    const version = ++this.readVersion;
+    this.busy.set(false);
     this.error.set(null);
     this.intent.set(null);
     this.results.set([]);
@@ -179,14 +194,29 @@ export class VisualSearchPage {
       this.error.set('ai.room.notImage');
       return;
     }
+    this.busy.set(true);
     let src: string;
     try {
       src = await loadAndDownscale(file, 768);
     } catch {
+      if (version !== this.readVersion) return;
+      this.busy.set(false);
       this.error.set('ai.room.notImage');
       return;
     }
+    if (version !== this.readVersion) return;
     this.image.set(src);
+    this.analyzeImage(src);
+  }
+
+  protected retry(): void {
+    const src = this.image();
+    if (src && !this.busy()) this.analyzeImage(src);
+  }
+
+  private analyzeImage(src: string): void {
+    this.running?.unsubscribe();
+    this.error.set(null);
     this.busy.set(true);
     this.running = this.loadCatalog()
       .pipe(
@@ -219,6 +249,7 @@ export class VisualSearchPage {
   }
 
   protected cancel(): void {
+    this.readVersion++;
     this.running?.unsubscribe();
     this.busy.set(false);
   }

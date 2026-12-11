@@ -11,7 +11,6 @@ const snap = (s: Partial<RentalPricingSnapshot>): RentalPricingSnapshot => ({
   dailyPrice: 0,
   weeklyPrice: 0,
   deposit: 0,
-  earlyReturnFeePercent: 0,
   ...s,
 });
 
@@ -40,12 +39,11 @@ describe('rental price units', () => {
   });
 
   it('snapshots monthly and late fee only when the product has them', () => {
-    const base = { deposit: 5, earlyReturnFeePercent: 20 } as Product;
+    const base = { deposit: 5 } as Product;
     expect(pricingSnapshotOf({ ...base, dailyPrice: 4 })).toEqual({
       dailyPrice: 4,
       weeklyPrice: 28,
       deposit: 5,
-      earlyReturnFeePercent: 20,
     });
     expect(pricingSnapshotOf({ ...base, monthlyPrice: 90, lateFeePerDay: 7 })).toMatchObject({
       dailyPrice: 0,

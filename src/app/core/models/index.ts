@@ -15,6 +15,7 @@ export type RequestStatus =
   | 'AwaitingPayment'
   | 'Confirmed'
   | 'Delivered'
+  // بقايا طلبات إرجاع مبكر قديمة: الميزة أُلغيت، وتُعامل كتأجير مُسلَّم يُستلم إرجاعه عادياً.
   | 'EarlyReturnRequested'
   | 'Returned'
   | 'Completed'
@@ -134,7 +135,6 @@ export interface Product {
   setupFee?: number;
   /** حجم المنتج للتوصيل: يحدد أصغر مركبة تصلح له. غائب = medium. */
   deliverySize?: DeliverySize;
-  earlyReturnFeePercent: number;
   totalQuantity: number;
   soldQuantity: number;
   condition: 'New' | 'Excellent' | 'Good' | 'Fair';
@@ -236,7 +236,6 @@ export interface RentalPricingSnapshot {
   monthlyPrice?: number;
   lateFeePerDay?: number;
   deposit: number; // للوحدة
-  earlyReturnFeePercent: number;
 }
 
 export interface ConditionCheck {
@@ -274,9 +273,7 @@ export interface Rental extends RequestLinks {
   };
   conditionCheckOut?: ConditionCheck; // عند التسليم
   conditionCheckIn?: ConditionCheck; // عند الإرجاع
-  requestedReturnDate?: string;
   actualReturnDate?: string;
-  earlyReturnFee?: number;
   refundAmount?: number;
   depositRefunded?: number;
   rejectReason?: string;
@@ -341,6 +338,8 @@ export interface EventRequirement {
   categoryId: string;
   quantity: number;
   status: 'Needed' | 'Linked' | 'Done';
+  /** العنصر الحقيقي من الموقع الذي اقترحه الذكاء الاصطناعي لهذا الاحتياج (قبل الطلب والربط). */
+  item?: { type: 'product' | 'service' | 'venue' | 'catering'; id: string; name: string; image?: string };
   linkedType?: RequestKind;
   linkedId?: string;
 }

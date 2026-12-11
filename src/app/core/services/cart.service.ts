@@ -162,6 +162,29 @@ export class CartService {
     });
   }
 
+  /**
+   * يستبدل بنداً بنسخة معدّلة (كمية، تركيب، فترة تأجير، أو تحويل بين الشراء والتأجير) في مكانه.
+   * إن طابق الخيار الجديد بنداً آخر في السلة دُمجت الكميتان بدل تكرار البند. يرجع مفتاح البند الناتج.
+   */
+  replace(oldKey: string, item: NewCartItem): string {
+    const key = itemKey(item);
+    let result = oldKey;
+    this._items.update((items) => {
+      if (!items.some((i) => i.key === oldKey)) return items;
+      const twin = key !== oldKey ? items.find((i) => i.key === key) : undefined;
+      result = key;
+      if (twin) {
+        return items
+          .filter((i) => i.key !== oldKey)
+          .map((i) => (i.key === key ? { ...i, ...item, key, quantity: i.quantity + item.quantity } : i)) as CartItem[];
+      }
+      return items.map((i) => (i.key === oldKey ? ({ ...item, key } as CartItem) : i));
+    });
+    const edited = this._items().find((i) => i.key === result);
+    if (edited) this.quantityEdits$.next(edited);
+    return result;
+  }
+
   /** اختيار التركيب لبند شراء. التأجير يحمل التركيب دائماً. */
   setSetup(key: string, setup: boolean): void {
     this._items.update((items) =>

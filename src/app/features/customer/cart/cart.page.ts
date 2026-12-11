@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CartItem, cartItemTotal, CartService } from '../../../core/services/cart.service';
 import { calculateRentalCost } from '../../../core/services/pricing.service';
+import { CartItemEditorComponent } from './cart-item-editor.component';
 import { CartInsightsComponent } from '../../../shared/components/cart-insights/cart-insights.component';
 import { SharedCartPanelComponent } from '../../../shared/components/shared-cart/shared-cart-panel.component';
 import { SharedCartService } from '../../../core/services/shared-cart.service';
@@ -29,6 +30,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     EmptyStateComponent,
     SharedCartPanelComponent,
     CartInsightsComponent,
+    CartItemEditorComponent,
   ],
   template: `
     <section class="container page">
@@ -108,10 +110,20 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
                         </button>
                       </span>
                       <span class="amount">{{ total(i) | money }}</span>
+                      <button
+                        mat-button
+                        (click)="editing.set(editing() === i.key ? null : i.key)"
+                        [attr.aria-expanded]="editing() === i.key"
+                      >
+                        <mat-icon>edit</mat-icon>{{ 'cart.edit.button' | translate }}
+                      </button>
                       <button mat-button class="error" (click)="cart.remove(i.key)">
                         {{ 'common.remove' | translate }}
                       </button>
                     </div>
+                    @if (editing() === i.key) {
+                      <app-cart-item-editor [item]="i" (closed)="editing.set(null)" />
+                    }
                   </article>
                 }
                 <p class="muted note">{{ 'cart.deliveryAtCheckout' | translate }}</p>
@@ -138,6 +150,8 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 export class CartPage {
   protected readonly cart = inject(CartService);
   protected readonly shared = inject(SharedCartService);
+  /** مفتاح البند المفتوح للتعديل الآن. */
+  protected readonly editing = signal<string | null>(null);
 
   protected total(i: CartItem): number {
     return cartItemTotal(i);

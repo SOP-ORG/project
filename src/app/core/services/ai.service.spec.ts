@@ -3,12 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import {
   AiError,
   aiErrorKey,
   AiService,
+  DEFAULT_AI_TIMEOUT_MS,
   hasForeignScript,
   replyLanguage,
   declaredLanguage,
@@ -177,5 +178,45 @@ describe('reply language', () => {
   it('detects foreign scripts anywhere in the reply', () => {
     expect(hasForeignScript({ a: ['ok', { b: 'Цена' }] })).toBe(true);
     expect(hasForeignScript({ a: 'سعر مناسب', b: 'Good price', n: 4 })).toBe(false);
+  });
+});
+
+describe('AiService timeout and malformed output (QA 2026-12-11)', () => {
+  function setup() {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: LanguageService, useValue: { lang: signal('ar') } },
+      ],
+    });
+    return { ai: TestBed.inject(AiService), http: TestBed.inject(HttpTestingController) };
+  }
+
+  it('stops waiting after the timeout with a timeout error and clears busy', async () => {
+    vi.useFakeTimers();
+    try {
+      const { ai, http } = setup();
+      const p = firstValueFrom(ai.ask('s', 'u', { type: 'object' }));
+      const req = http.expectOne(environment.ollama.url);
+      expect(ai.busy()).toBe(true);
+      vi.advanceTimersByTime(environment.ollama.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS);
+      await expect(p).rejects.toMatchObject({ code: 'timeout' });
+      expect(req.cancelled).toBe(true);
+      expect(ai.busy()).toBe(false);
+      expect(aiErrorKey(new AiError('timeout'))).toBe('ai.errors.timeout');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rejects empty, malformed and wrong-shape replies as badResponse', async () => {
+    const { ai, http } = setup();
+    const schema = { type: 'object', properties: { notes: { type: 'array', items: { type: 'string' } } }, required: ['notes'] };
+    for (const content of ['', 'not json at all', '{"notes":"one"}']) {
+      const p = firstValueFrom(ai.ask('s', 'u', schema));
+      http.expectOne(environment.ollama.url).flush({ message: { content } });
+      await expect(p).rejects.toMatchObject({ code: 'badResponse' });
+    }
   });
 });

@@ -54,5 +54,7 @@ export interface AppEnvironment {
     url: string;
     textModel: string;
     visionModel: string;
+    /** أقصى انتظار لرد النموذج بالمللي ثانية (اختياري؛ الافتراضي 90 ثانية، والرؤية 150). */
+    timeoutMs?: number;
   };
 }

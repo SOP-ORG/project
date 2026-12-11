@@ -41,7 +41,6 @@ export const SUPPORT_TOPICS = [
   'deliveryNoAccept',
   'lateReturn',
   'damageDeposit',
-  'earlyReturn',
   'bookingChange',
   'completion',
   'reviews',
@@ -64,7 +63,6 @@ export const TOPIC_HINTS: Record<SupportTopic, string> = {
   deliveryNoAccept: 'what if no delivery company accepts, delivery fee refund',
   lateReturn: 'returning rented items late, late fee, how the deposit is returned',
   damageDeposit: 'damaged rented item, deposit deduction percentages',
-  earlyReturn: 'returning a rental earlier than planned, partial refund',
   bookingChange: 'change a booking: more hours, number of guests, date',
   completion: 'when a booking or order becomes completed (finished successfully)',
   reviews: 'when and how I can write a review or rating',
@@ -85,7 +83,6 @@ export const TOPIC_LINKS: Record<SupportTopic, readonly SupportLinkKey[]> = {
   deliveryNoAccept: ['orders'],
   lateReturn: ['rentals'],
   damageDeposit: ['rentals'],
-  earlyReturn: ['rentals'],
   bookingChange: ['bookings', 'messages'],
   completion: ['bookings', 'orders'],
   reviews: ['orders', 'rentals', 'bookings'],
@@ -123,6 +120,24 @@ export function normalizeTopics(raw: unknown): SupportTopic[] {
   const topics = [...new Set(list)].filter((t): t is SupportTopic => known.has(t));
   const real = topics.filter((t) => t !== 'other').slice(0, MAX_TOPICS);
   return real.length ? real : ['other'];
+}
+
+/**
+ * «طلبي متأخر / ما وصل» سؤال عن حالة الطلب والتوصيل، لا عن غرامة إرجاع المعدات.
+ * النموذج المحلي كان يصنّفه lateReturn لأن كلمة «متأخر» تطابق وصفه، فيجيب بغرامة لا تخص العميل.
+ * قاعدة صريحة قبل النموذج: إن ذكر العميل طلبه/توصيله مع تأخير ولم يذكر إرجاعاً، فالموضع status + delivery.
+ */
+export function forcedSupportTopics(message: string): SupportTopic[] | null {
+  const t = message
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه');
+  const returning = /ارجاع|ارجعت|رجعت|ارجع|اعاده|return(?:ing|ed)? (?:the|my|it|them|items)|give back/.test(t);
+  const lateOrder =
+    /(?:طلب\S*|توصيل\S*|شحن\S*|بضاع\S*|اغراض\S*|معدات\S*|حجز\S*).{0,25}(?:متاخر|تاخر|اتاخر|لسا ما وصل|ما وصل|مو واصل|ما اجا|لسا ما اجا|ما استلمت)|(?:متاخر|تاخر|ما وصل|ما اجا).{0,25}(?:طلب|توصيل|شحن)|(?:my |the )?(?:order|delivery|package|booking)\b.{0,30}(?:late|delayed|hasn'?t (?:arrived|come)|not (?:arrived|here)|never arrived)|(?:late|delayed).{0,20}(?:order|delivery)|where is my (?:order|delivery)|وين طلبي/.test(t);
+  return lateOrder && !returning ? ['status', 'delivery'] : null;
 }
 
 /** روابط الجواب: مجموع روابط المواضع بلا تكرار، حتى 3. */

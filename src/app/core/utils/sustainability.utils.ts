@@ -77,8 +77,21 @@ export function greenMetrics(
   };
 }
 
+/** هل يوجد ما يُقيَّم؟ بلا طلبات ولا إيجارات ولا حجوزات = لا حكم على الخطة. */
+export function hasGreenData(m: GreenMetrics): boolean {
+  return m.rentedUnits + m.boughtUnits + m.bookings > 0;
+}
+
 /** وصف المؤشرات للنموذج (أرقام دقيقة يعتمد عليها). */
 export function greenFacts(m: GreenMetrics): string {
+  if (!hasGreenData(m)) {
+    return [
+      'NO DATA: this event has no active orders, rentals or bookings yet, so its current plan CANNOT be assessed.',
+      'Do NOT say the plan is or is not environmentally friendly, and do not list its negatives or positives.',
+      'summary: say clearly that there is not enough data yet to assess the plan.',
+      'ideas: phrase them as conditional suggestions for when they start ordering ("when you order…, prefer…").',
+    ].join('\n');
+  }
   return [
     `Rented units: ${m.rentedUnits}. Bought units: ${m.boughtUnits}. Rent share: ${m.rentShare ?? 'n/a'}%.`,
     `Separate supplier deliveries: ${m.deliveries}.`,

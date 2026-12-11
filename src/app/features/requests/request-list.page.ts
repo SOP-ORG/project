@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
@@ -36,7 +36,6 @@ import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { openReviewDialog } from './review-dialog/review-dialog.component';
 import { DeliveryTrackerComponent } from '../../shared/components/delivery-tracker/delivery-tracker.component';
-import { openEarlyReturnDialog } from './rental-dialogs/early-return-dialog.component';
 import { openReturnDialog } from './rental-dialogs/return-dialog.component';
 
 import { Delivery } from '../../core/models';
@@ -49,7 +48,9 @@ import { CityNamePipe } from '../../shared/pipes/city-name.pipe';
 import { costLines } from './request-detail.utils';
 
 export type Perspective = 'customer' | 'owner';
-type Filter = 'open' | 'all';
+/** open | all، أو حالة بعينها (من الرابط ?status=Rejected، مثلاً من السكرتيرة). */
+type Filter = 'open' | 'all' | RequestStatus;
+const LIST_STATUSES: RequestStatus[] = ['Pending', 'AwaitingPayment', 'Confirmed', 'Delivered', 'Returned', 'Completed', 'Rejected', 'Expired', 'Cancelled'];
 
 /** عنصر معروض: الطلب + عنوانه (اسم المنتج أو الخدمة) + مهلة الدفع الافتراضية للموافقة. */
 interface Row {
@@ -106,6 +107,8 @@ export class RequestListPage implements OnInit {
   readonly perspective = input<Perspective>('customer');
   /** معرّف الطلب من المسار: وجوده يعني صفحة التفاصيل. */
   readonly id = input<string>();
+  /** ?status=Rejected يفتح القائمة على تلك الحالة بدل «المفتوحة». */
+  readonly status = input<string>();
 
   protected readonly detail = computed(() => !!this.id());
   /** الطرف الآخر في صفحة التفاصيل: الشركة أو المزوّد للعميل، والعميل للمالك. */
@@ -124,11 +127,22 @@ export class RequestListPage implements OnInit {
   protected readonly loaded = signal(false);
   protected readonly busyId = signal<string | null>(null);
   protected readonly filter = signal<Filter>('open');
+  /** حالة محددة مطلوبة من الرابط: يظهر مفتاحها بجانب «المفتوحة» و«الكل». */
+  protected readonly statusFilter = computed(() => {
+    const f = this.filter();
+    return f !== 'open' && f !== 'all' ? f : null;
+  });
 
   protected readonly visible = computed(() => {
     const id = this.id();
     if (id) return this.rows().filter((x) => x.r.id === id);
-    const list = this.filter() === 'open' ? this.rows().filter((x) => isOpen(x.r)) : this.rows();
+    const f = this.filter();
+    const list =
+      f === 'open'
+        ? this.rows().filter((x) => isOpen(x.r))
+        : f === 'all'
+          ? this.rows()
+          : this.rows().filter((x) => x.r.status === f);
     return [...list].sort((a, b) => b.r.createdAt.localeCompare(a.r.createdAt));
   });
   protected readonly deliveries = signal<Delivery[]>([]);
@@ -150,6 +164,11 @@ export class RequestListPage implements OnInit {
   protected readonly isOwner = computed(() => this.perspective() === 'owner');
 
   constructor() {
+    effect(() => {
+      const wanted = this.status();
+      const valid = LIST_STATUSES.find((x) => x === wanted);
+      this.filter.set(valid ?? 'open');
+    });
     // الطرف الآخر يغيّر الحالة (دفع العميل، تسليم العامل)، فنحدّثها دون تحديث الصفحة.
     liveRefresh(() => this.refresh());
   }
@@ -374,16 +393,6 @@ export class RequestListPage implements OnInit {
     return this.kind() === 'rental' && (x.amountDue ?? 0) > 0 && !x.duePaidAt;
   }
 
-  protected canRequestEarly(r: AnyRequest): boolean {
-    const x = r as Rental;
-    return (
-      !this.isOwner() &&
-      this.kind() === 'rental' &&
-      r.status === 'Delivered' &&
-      x.endDate > x.startDate
-    );
-  }
-
   protected canReceive(r: AnyRequest): boolean {
     return (
       this.isOwner() &&
@@ -416,26 +425,6 @@ export class RequestListPage implements OnInit {
 
   protected viewContract(row: Row): void {
     openContractDialog(this.dialog, row.r as Rental, row.title);
-  }
-
-  protected requestEarly(row: Row): void {
-    openEarlyReturnDialog(this.dialog, row.r as Rental).subscribe(
-      (date) =>
-        date &&
-        this.run(row, this.flow.requestEarlyReturn(row.r.id, date), 'rentalFlow.earlyRequested'),
-    );
-  }
-
-  protected rejectEarly(row: Row): void {
-    openConfirmDialog(this.dialog, {
-      title: 'rentalFlow.rejectEarlyTitle',
-      message: 'rentalFlow.rejectEarlyMessage',
-      confirmText: 'rentalFlow.rejectEarly',
-      danger: true,
-    }).subscribe(
-      (ok) =>
-        ok && this.run(row, this.flow.rejectEarlyReturn(row.r.id), 'rentalFlow.earlyRejected'),
-    );
   }
 
   protected receive(row: Row): void {

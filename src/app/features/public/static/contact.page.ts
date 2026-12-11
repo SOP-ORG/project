@@ -85,7 +85,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
   {
     key: 'faq.group.rentals',
     icon: 'event_repeat',
-    items: [topic('lateReturn'), topic('damageDeposit'), topic('earlyReturn')],
+    items: [topic('lateReturn'), topic('damageDeposit')],
   },
   {
     key: 'faq.group.bookings',

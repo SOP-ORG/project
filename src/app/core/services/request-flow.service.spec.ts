@@ -251,7 +251,7 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
 
   // ---------- دورة التأجير [ملحق §7] ----------
 
-  const pricing = { dailyPrice: 2, weeklyPrice: 10, deposit: 5, earlyReturnFeePercent: 20 };
+  const pricing = { dailyPrice: 2, weeklyPrice: 10, deposit: 5 };
   const delivered: Rental = {
     ...rental,
     startDate: '2026-06-01',
@@ -297,18 +297,10 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
     expect((await result).status).toBe('Delivered');
   });
 
-  it('rejects an early return date on or after endDate [§7.2]', async () => {
-    const result = firstValueFrom(flow.requestEarlyReturn('r1', '2026-06-07', '2026-06-03'));
-    flushGet(`${api.rentals}/r1`, delivered);
-    await expect(result).rejects.toThrow('INVALID_DATE');
-    http.expectNone({ method: 'PUT' });
-  });
-
-  it('settles an early return from requestedReturnDate, not the late pickup day [§7.2]', async () => {
+  it('settles a legacy early-return rental as a normal return with no refund of unused days', async () => {
     const early: Rental = {
       ...delivered,
       status: 'EarlyReturnRequested',
-      requestedReturnDate: '2026-06-04',
     };
     const result = firstValueFrom(
       flow.receiveReturn('r1', { grade: 'none', reason: '', notes: '', images: [] }, '2026-06-06'),
@@ -316,12 +308,10 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
     flushGet(`${api.rentals}/r1`, early);
     flushGet(`${api.rentals}/r1`, early);
     const put = http.expectOne({ method: 'PUT', url: `${api.rentals}/r1` });
-    // مثال الدليل: الأصلية 100، الفعلية 80، الرسم 4، الاسترداد 16 + التأمين كاملاً
+    // الميزة أُلغيت: لا استرداد لأيام غير مستخدمة، والتأمين يُسترد كاملاً
     expect(put.request.body).toMatchObject({
       status: 'Returned',
       actualReturnDate: '2026-06-06',
-      earlyReturnFee: 4,
-      refundAmount: 16,
       lateFee: 0,
       depositRefunded: 50,
       amountDue: 0,
@@ -329,7 +319,7 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
     put.flush(put.request.body);
     const notes = http.match({ method: 'POST', url: api.notifications });
     expect(notes.map((n) => n.request.body.type)).toEqual(['Returned', 'RefundIssued']);
-    expect(notes[1].request.body.params.amount).toBe('66');
+    expect(notes[1].request.body.params.amount).toBe('50');
     notes.forEach((n) => n.flush({}));
     await result;
   });

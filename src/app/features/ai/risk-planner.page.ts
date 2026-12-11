@@ -1,3 +1,4 @@
+import { daysInclusive, todayLocal } from '../../core/utils/date.utils';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
 import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
@@ -228,6 +229,8 @@ export class RiskPlannerPage implements OnInit {
         context,
         risks.map(riskFact),
         risks.map((r) => r.id),
+        // تاريخ الحدث والأيام المتبقية صريحة: النموذج كان يكتب «اليوم التالي» لحدث بعد يومين.
+        { eventDate: e.date, daysLeft: e.date >= todayLocal() ? daysInclusive(todayLocal(), e.date) - 1 : null },
       )
       .subscribe({
         next: (p) => this.plans.set(p),

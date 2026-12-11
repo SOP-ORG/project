@@ -268,3 +268,24 @@ section {
     grid-row: 2;
   }
 }
+
+.suggested {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.suggested mat-icon {
+  inline-size: 16px;
+  block-size: 16px;
+  font-size: 16px;
+  color: var(--primary);
+}
+
+.suggested a {
+  color: var(--primary);
+  font-weight: 600;
+}

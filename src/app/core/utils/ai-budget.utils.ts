@@ -1,6 +1,7 @@
 import { Category, Product, ServiceItem } from '../models';
 import { inferCategoryIds, rankProducts, referencePrice } from './ai-shopping.utils';
 import { foldText } from './text.utils';
+import { itemTypeOf, onlyServiceTypes, requestedTypes, typeFits } from './item-types.utils';
 import { allocateProportionally, roundMoney } from './money.utils';
 
 /** بند من رد النموذج: وزن نسبي فقط، بلا مبالغ. */
@@ -137,6 +138,37 @@ export function planBudgetDetailed(
   };
 }
 
+export interface CatalogMatch {
+  line: BudgetLineRaw;
+  rent: boolean;
+  /** خيارات حقيقية من الموقع، الأرخص أولاً (منتجات وخدمات وقاعات وتموين). */
+  options: BudgetAlternative[];
+}
+
+/**
+ * يطابق كل بند مع ما هو موجود فعلاً في الموقع. البند بلا أي خيار حقيقي يُرجَع في unmatched
+ * ولا يُعرض للعميل. المخزون الأقل من الكمية لا يُسقط البند: يكفي أن يوجد المنتج.
+ */
+export function matchCatalogLines(
+  lines: BudgetLineRaw[],
+  products: Product[],
+  categories: Pick<Category, 'id' | 'nameAr' | 'nameEn'>[],
+  services: ServiceItem[] = [],
+  context: { guests?: number; hours?: number; days?: number } = {},
+): { matched: CatalogMatch[]; unmatched: BudgetLineRaw[] } {
+  const matched: CatalogMatch[] = [];
+  const unmatched: BudgetLineRaw[] = [];
+  for (const line of lines) {
+    const found = findOptions({ ...line, quantity: 1 }, products, categories, services, {
+      guests: context.guests || line.quantity,
+      ...context,
+    });
+    if (found.eligible.length) matched.push({ line, rent: found.rent, options: found.eligible });
+    else unmatched.push(line);
+  }
+  return { matched, unmatched };
+}
+
 type Option = BudgetAlternative;
 type Found = { eligible: Option[]; rent: boolean };
 
@@ -151,7 +183,9 @@ function findOptions(
   const own = isService
     ? serviceOptions(line, line.itemType as ServiceItem['type'], categories, services, context)
     : productOptions(line, products, categories, context);
-  if (line.itemType === 'service') {
+  // خدمة يقدّمها شخص (مصوّر، تموين، فرقة): لا تُستبدل بمعدات (خلفية تصوير ليست مصوّراً).
+  const personService = onlyServiceTypes(requestedTypes([line.item, ...line.keywords]));
+  if (line.itemType === 'service' && !personService) {
     // «صوت وإضاءة» قد تكون خدمة أو معدات: نعرض الاثنين معاً، الأرخص أولاً.
     const gear = productOptions(line, products, categories, context);
     if (gear.eligible.length)
@@ -189,11 +223,15 @@ function serviceOptions(
       (!s.maxGuests || guests <= s.maxGuests) &&
       (!s.minOrder || guests >= s.minOrder),
   );
-  const matched = pool.filter(
-    (s) =>
-      ids.includes(s.categoryId) ||
-      line.keywords.some((k) => foldText(`${s.name} ${s.description}`).includes(foldText(k))),
-  );
+  const wanted = requestedTypes([line.item, ...line.keywords]);
+  const matched = pool
+    .filter(
+      (s) =>
+        ids.includes(s.categoryId) ||
+        line.keywords.some((k) => foldText(`${s.name} ${s.description}`).includes(foldText(k))),
+    )
+    // نوع الخدمة من اسمها: «مصوّر» لا يقبل خدمة تنسيق ذُكر التصوير في وصفها.
+    .filter((s) => typeFits(itemTypeOf(s.name), wanted) !== false);
   // قاعة أو تموين: أي خيار مناسب لعدد الضيوف أفضل من لا شيء. الخدمات العامة لا تُخمَّن.
   const chosen = matched.length || strict || type === 'service' ? matched : pool;
   const eligible = chosen

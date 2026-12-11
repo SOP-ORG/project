@@ -30,11 +30,19 @@ const STAGES = ['reading', 'searching', 'reasoning', 'drafting'] as const;
     <p class="label" role="status" [class.ready]="finishing()">
       {{ 'ai.assistant.stages.' + stage() | translate }}
     </p>
+    <!-- انتظار طويل: كم مضى، وأن الإلغاء ممكن، بدل نص يتكرر بلا معنى. -->
+    @if (!finishing() && elapsed() >= 8) {
+      <p class="label slow">{{ 'ai.assistant.stillWorking' | translate: { s: elapsed() } }}</p>
+    }
   `,
   styles: `
     :host {
       display: grid;
       justify-items: center;
+    }
+    .slow {
+      font-size: var(--fs-xs, 0.75rem);
+      opacity: 0.8;
     }
     .stage {
       position: relative;
@@ -97,6 +105,8 @@ export class ThinkingOrbComponent {
 
   protected readonly stage = signal<string>(STAGES[0]);
   protected readonly finishing = signal(false);
+  /** ثوانٍ منذ بدء الانتظار. */
+  protected readonly elapsed = signal(0);
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private orb: ReturnType<typeof createOrb> = null;
@@ -116,8 +126,10 @@ export class ThinkingOrbComponent {
         this.orb?.animate({ build: 1, alpha: 1, spin: 0.9 }, this.still ? 1 : 900) ??
         Promise.resolve();
       let i = 0;
+      const startedAt = Date.now();
       timer = setInterval(() => {
         if (!this.finishing()) this.stage.set(STAGES[(i = (i + 1) % STAGES.length)]);
+        this.elapsed.set(Math.floor((Date.now() - startedAt) / 1000));
       }, 1250);
       this.ready.set(true);
     });

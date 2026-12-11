@@ -1,3 +1,5 @@
+import { QUALITY_WEIGHTS } from '../../../core/utils/stats.utils';
+import { LEVEL_THRESHOLDS, MIN_DECIDED_REQUESTS } from '../../../core/utils/supplier-score.utils';
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -28,7 +30,17 @@ import {
   pluralKey,
   workloadFrom,
   speechParts,
+  confirmStillValid,
+  ConfirmContext,
+  isNegatedAction,
+  orderSelector,
+  isViewRequest,
+  isScoreQuestion,
+  statusOfView,
+  acceptsStatus,
+  resolveTarget,
 } from '../../../core/utils/secretary.utils';
+import { SecretaryEntry, SecretaryHistoryComponent } from './secretary-history.component';
 import { todayLocal } from '../../../core/utils/date.utils';
 import { foldText } from '../../../core/utils/text.utils';
 import { SIDEBAR_ITEMS } from '../sidebar/sidebar.component';
@@ -94,7 +106,7 @@ interface Msg {
  */
 @Component({
   selector: 'app-ai-secretary',
-  imports: [FormsModule, MatIconModule, RouterLink, TranslatePipe],
+  imports: [FormsModule, MatIconModule, RouterLink, TranslatePipe, SecretaryHistoryComponent],
   template: `
     @if (role()) {
       <div class="dock">
@@ -103,6 +115,10 @@ interface Msg {
             <p dir="auto">{{ nudge() }}</p>
             <button type="button" class="link" (click)="dismissNudge()">{{ 'secretary.nudgeDismiss' | translate }}</button>
           </div>
+        }
+
+        @if (expanded() && showHistory()) {
+          <app-secretary-history [entries]="history()" (replay)="replay($event)" (closed)="showHistory.set(false)" />
         }
 
         @if (expanded() && (caption() || status())) {
@@ -196,6 +212,17 @@ interface Msg {
             <button
               type="button"
               class="ib"
+              [class.active]="showHistory()"
+              [attr.aria-pressed]="showHistory()"
+              (click)="showHistory.set(!showHistory())"
+              [attr.aria-label]="'secretary.history' | translate"
+              [title]="'secretary.history' | translate"
+            >
+              <mat-icon>history</mat-icon>
+            </button>
+            <button
+              type="button"
+              class="ib"
               [class.live]="speech.listening()"
               (click)="listen()"
               [attr.aria-label]="'secretary.listen' | translate"
@@ -272,9 +299,9 @@ interface Msg {
       display: block;
       border-radius: 58% 42% 54% 46% / 52% 58% 42% 48%;
       background:
-        radial-gradient(circle at 24% 22%, color-mix(in srgb, var(--brand-rose, #735373) 55%, #ffd5ea) 0, transparent 48%),
+        radial-gradient(circle at 24% 22%, color-mix(in srgb, var(--brand-rose) 55%, #ffd5ea) 0, transparent 48%),
         radial-gradient(circle at 80% 30%, var(--brand-silver, #c5c9ce) 0, transparent 50%),
-        linear-gradient(160deg, color-mix(in srgb, var(--brand-rose, #735373) 78%, #fff), var(--brand-rose, #735373) 55%, var(--brand-wine, #4c2030));
+        linear-gradient(160deg, color-mix(in srgb, var(--brand-rose) 78%, #fff), var(--brand-rose) 55%, var(--brand-wine, #4c2030));
       box-shadow:
         inset 9px 9px 18px rgba(255, 255, 255, 0.55),
         inset -12px -14px 24px color-mix(in srgb, var(--brand-wine, #4c2030) 60%, transparent),
@@ -316,7 +343,7 @@ interface Msg {
       block-size: 36px;
       z-index: 2;
       border-radius: 42% 42% 38% 38% / 34% 34% 50% 50%;
-      background: linear-gradient(170deg, color-mix(in srgb, var(--brand-rose, #735373) 80%, #fff), var(--brand-rose, #735373) 45%, var(--brand-wine, #4c2030));
+      background: linear-gradient(170deg, color-mix(in srgb, var(--brand-rose) 80%, #fff), var(--brand-rose) 45%, var(--brand-wine, #4c2030));
       box-shadow:
         inset 5px 5px 10px rgba(255, 255, 255, 0.35),
         inset -6px -8px 12px color-mix(in srgb, var(--brand-wine, #4c2030) 55%, transparent);
@@ -328,7 +355,7 @@ interface Msg {
       block-size: 30px;
       z-index: 1;
       border-radius: 11px;
-      background: linear-gradient(90deg, color-mix(in srgb, var(--brand-rose, #735373) 85%, #fff), var(--brand-rose, #735373));
+      background: linear-gradient(90deg, color-mix(in srgb, var(--brand-rose) 85%, #fff), var(--brand-rose));
       transform-origin: 50% 10%;
     }
     .arm.l {
@@ -348,7 +375,7 @@ interface Msg {
       block-size: 22px;
       z-index: 1;
       border-radius: 6px 6px 8px 8px;
-      background: linear-gradient(90deg, var(--brand-rose, #735373), var(--brand-wine, #4c2030));
+      background: linear-gradient(90deg, var(--brand-rose), var(--brand-wine, #4c2030));
     }
     .leg::after {
       content: '';
@@ -405,7 +432,7 @@ interface Msg {
       inline-size: 11px;
       block-size: 7px;
       border-radius: 50%;
-      background: color-mix(in srgb, #ff9db5 70%, var(--brand-rose, #735373));
+      background: color-mix(in srgb, #ff9db5 70%, var(--brand-rose));
       opacity: 0.55;
       filter: blur(1.5px);
     }
@@ -433,7 +460,7 @@ interface Msg {
       inline-size: 9px;
       block-size: 18px;
       border-radius: 6px;
-      background: linear-gradient(90deg, var(--brand-ink, #26232b), color-mix(in srgb, var(--brand-ink, #26232b) 70%, var(--brand-rose, #735373)));
+      background: linear-gradient(90deg, var(--brand-ink, #26232b), color-mix(in srgb, var(--brand-ink, #26232b) 70%, var(--brand-rose)));
       box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-silver, #c5c9ce) 70%, transparent);
     }
     .ear.l {
@@ -836,7 +863,40 @@ export class AiSecretaryComponent {
   protected readonly nudge = signal('');
   protected typed = '';
   /** عملية مؤثرة تنتظر «نعم/لا» من المستخدم قبل أن تُنفَّذ. */
-  protected readonly confirm = signal<{ run: () => Observable<unknown>; done: Msg; failBusy?: Msg } | null>(null);
+  protected readonly confirm = signal<{ run: () => Observable<unknown>; done: Msg; failBusy?: Msg; ctx: ConfirmContext } | null>(null);
+  /** سجل نصي لآخر الأوامر والردود (يُمسح مع تبديل الحساب). */
+  protected readonly history = signal<SecretaryEntry[]>([]);
+  protected readonly showHistory = signal(false);
+  private pendingAsk: string | null = null;
+  private entryId = 0;
+  private historyOwner: string | undefined;
+
+  private historyKey(id: string): string {
+    return `ai.secretary.history.${id}`;
+  }
+
+  /** السجل يبقى طوال الجلسة (تحديث الصفحة، تنقّل بين اللوحات) لنفس الحساب فقط. */
+  private loadHistory(id?: string): SecretaryEntry[] {
+    if (!id) return [];
+    try {
+      const v: unknown = JSON.parse(sessionStorage.getItem(this.historyKey(id)) ?? '[]');
+      return Array.isArray(v)
+        ? (v as SecretaryEntry[]).filter((e) => e && typeof e.id === 'number' && Array.isArray(e.replies)).slice(-8)
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private saveHistory(): void {
+    const id = this.auth.currentUser()?.id;
+    if (!id) return;
+    try {
+      sessionStorage.setItem(this.historyKey(id), JSON.stringify(this.history()));
+    } catch {
+      // التخزين ممتلئ أو ممنوع: السجل يبقى في الذاكرة فقط.
+    }
+  }
 
   private readonly msgs = signal<Msg[]>([]);
   /** الجملة المعروضة الآن (تتقدّم مع الصوت). */
@@ -883,6 +943,25 @@ export class AiSecretaryComponent {
         this.speech.stopSpeaking();
         clearInterval(this.stepTimer);
         this.nudge.set('');
+      });
+    });
+    // تبديل الحساب: لا سجل ولا تأكيد معلّق من حساب آخر.
+    effect(() => {
+      const id = this.auth.currentUser()?.id;
+      untracked(() => {
+        // خروج أو تبديل حساب: يُمسح سجل الحساب السابق من التخزين، ويُحمَّل سجل الحساب الجديد.
+        if (this.historyOwner && this.historyOwner !== id) {
+          try {
+            sessionStorage.removeItem(this.historyKey(this.historyOwner));
+          } catch {
+            // لا شيء
+          }
+        }
+        this.historyOwner = id;
+        this.history.set(this.loadHistory(id));
+        this.entryId = Math.max(0, ...this.history().map((e) => e.id));
+        this.confirm.set(null);
+        this.pendingAsk = null;
       });
     });
     // بعد تسجيل الدخول: تحديث «ما ينتظرك» بصمت، ثم كل 5 دقائق، وتحية نصية مرة واحدة في الجلسة.
@@ -1068,7 +1147,22 @@ export class AiSecretaryComponent {
       });
   }
 
+  /** «اعرض الطلبات المرفوضة»: تُفتح القائمة على تلك الحالة، لا على «المفتوحة». */
+  private withViewStatus(path: string, text: string): string {
+    const status = isViewRequest(text) && acceptsStatus(path) ? statusOfView(text) : null;
+    return status ? `${path}${path.includes('?') ? '&' : '?'}status=${status}` : path;
+  }
+
   private execute(d: Decision, text: string, user: User, role: SecretaryRole, links: { path: string; label: string }[]): void {
+    // «اعرض الطلبات المرفوضة» طلب عرض: لا يتحوّل لرفض أو حذف أو حفظ مهما قرر النموذج.
+    if ((d.action === 'delete' || d.action === 'accept' || d.action === 'reject' || d.action === 'save') && (isViewRequest(text) || isNegatedAction(text))) {
+      const orders = links.find((l) => /order|booking|rfq/.test(l.path));
+      if (orders && isViewRequest(text)) {
+        void this.router.navigateByUrl(this.withViewStatus(orders.path, text));
+        return this.say([{ key: 'secretary.opening', params: { page: orders.label }, tone: 'plain', icon: 'open_in_new' }]);
+      }
+      return this.say([{ key: 'secretary.noAction', tone: 'plain', icon: 'do_not_disturb_on' }]);
+    }
     const reply = (d.reply ?? '').trim();
     const line = (tone: Msg['tone'] = 'info', icon = 'support_agent'): Msg[] => (reply ? [{ text: reply, tone, icon }] : []);
     switch (d.action) {
@@ -1076,7 +1170,7 @@ export class AiSecretaryComponent {
         const target = links.find((l) => l.path === d.path);
         if (!target) return this.say(line());
         this.say(line('info', 'open_in_new').length ? line('info', 'open_in_new') : [{ key: 'secretary.opening', params: { page: target.label }, tone: 'plain', icon: 'open_in_new' }]);
-        void this.router.navigateByUrl(target.path);
+        void this.router.navigateByUrl(this.withViewStatus(target.path, text));
         return;
       }
       case 'create': {
@@ -1173,9 +1267,17 @@ export class AiSecretaryComponent {
       next: (list: PendingItem[]) => {
         this.status.set('');
         if (!list.length) return this.say([{ key: 'secretary.nothingPending', tone: 'plain', icon: 'task_alt' }]);
-        const named = target ? bestMatches(target, list) : [];
-        // بلا اسم، أو الاسم لم يطابق: الأقدم أولاً، ونذكر اسمه في السؤال ليتأكد المستخدم.
-        const item = named[0] ?? list[0];
+        // الهدف الدقيق فقط: بلا اسم وأكثر من طلب، أو اسم يطابق أكثر من واحد = سؤال توضيح.
+        const order = orderSelector(target);
+        const byDate = [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+        const r = order
+          ? ({ kind: 'one', item: order === 'oldest' ? byDate[0] : byDate[byDate.length - 1] } as const)
+          : resolveTarget(target, list);
+        if (r.kind === 'none') return this.say([{ key: 'secretary.notFound', params: { name: target ?? '' }, tone: 'plain', icon: 'search_off' }]);
+        if (r.kind !== 'one') {
+          return this.say([{ key: 'secretary.whichOne', params: { n: list.length, items: r.items.map((h) => h.name).join('، ') }, tone: 'info', icon: 'help_outline' }]);
+        }
+        const item = r.item;
         const reason = details?.trim() || this.t('secretary.rejectReason');
         this.askConfirm(
           {
@@ -1198,7 +1300,8 @@ export class AiSecretaryComponent {
   /** تعرض سؤال التأكيد (مكتوباً ومنطوقاً) وتنتظر «نعم/لا» بالأزرار أو بالصوت أو الكتابة. */
   private askConfirm(question: Msg, run: () => Observable<unknown>, done: Msg, failBusy?: Msg): void {
     this.say([question]);
-    this.confirm.set({ run, done, failBusy });
+    const ctx: ConfirmContext = { url: this.router.url, userId: this.auth.currentUser()?.id ?? '', at: Date.now() };
+    this.confirm.set({ run, done, failBusy, ctx });
   }
 
   protected answer(yes: boolean): void {
@@ -1206,6 +1309,10 @@ export class AiSecretaryComponent {
     this.confirm.set(null);
     if (!c) return;
     if (!yes) return this.say([{ key: 'secretary.cancelled', tone: 'plain', icon: 'undo' }]);
+    // «نعم» بعد تغيّر الصفحة أو الحساب أو بعد وقت طويل: الهدف قديم، لا ننفّذ.
+    if (!confirmStillValid(c.ctx, { url: this.router.url, userId: this.auth.currentUser()?.id ?? null, at: Date.now() })) {
+      return this.say([{ key: 'secretary.confirmStale', tone: 'urgent', icon: 'history_toggle_off' }]);
+    }
     this.status.set(this.t('secretary.working'));
     this.sub = c.run().subscribe({
       next: () => {
@@ -1225,6 +1332,18 @@ export class AiSecretaryComponent {
     });
   }
 
+  /** شرح درجة المورّد بالأوزان والمستويات الفعلية (stats.utils / supplier-score.utils). */
+  private explainScore(): void {
+    const pct = (x: number) => Math.round(x * 100);
+    const level = (l: string) => LEVEL_THRESHOLDS.find((x) => x.level === l)!.min;
+    this.say([
+      { key: 'secretary.score.what', params: { rating: pct(QUALITY_WEIGHTS.rating), completion: pct(QUALITY_WEIGHTS.completion), acceptance: pct(QUALITY_WEIGHTS.acceptance) }, tone: 'info', icon: 'insights' },
+      { key: 'secretary.score.parts', tone: 'plain', icon: 'functions' },
+      { key: 'secretary.score.levels', params: { excellent: level('excellent'), good: level('good'), fair: level('fair'), min: MIN_DECIDED_REQUESTS }, tone: 'plain', icon: 'military_tech' },
+      { key: 'secretary.score.improve', tone: 'info', icon: 'trending_up' },
+    ]);
+  }
+
   /** يفتح صفحة من قائمة الاختصارات. */
   protected go(path: string, label: string): void {
     void this.router.navigateByUrl(path);
@@ -1234,11 +1353,16 @@ export class AiSecretaryComponent {
   /** أمر مكتوب أو منطوق. */
   protected command(text: string): void {
     this.expanded.set(true);
+    this.pendingAsk = text.trim().slice(0, 200);
     if (this.confirm()) {
       const a = matchConfirm(text);
       if (a) return this.answer(a === 'yes');
       this.confirm.set(null); // كلام آخر يُلغي السؤال المعلّق
     }
+    // «لا تحذف»، «ما ترفض»: نفي، لا تنفيذ ولا سؤال تأكيد.
+    if (isNegatedAction(text)) return this.say([{ key: 'secretary.noAction', tone: 'plain', icon: 'do_not_disturb_on' }]);
+    // درجة المورّد: شرح ثابت من صيغة الموقع نفسها، لا ردّ نموذج عام ولا تمهيد فارغ.
+    if (isScoreQuestion(text)) return this.explainScore();
     const cmd = matchCommand(text, this.links());
     // «أضف منتج جديد» تشبه «افتح المنتجات»، لكنها طلب تنفيذ: يقرره النموذج.
     if (!cmd || (cmd.kind === 'go' && ACTION_VERBS.test(foldText(text)))) return this.askAi(text);
@@ -1266,7 +1390,19 @@ export class AiSecretaryComponent {
    * تعرض الجمل واحدة بعد الأخرى فوق الشخصية وتقرؤها بلغة الواجهة (وكل جملة بلغتها إن اختلطت).
    * بصوت: التعليق يتقدّم مع بدء كل جملة. مكتوم: يتقدّم كل بضع ثوانٍ لتتسع القراءة.
    */
-  private say(lines: Msg[]): void {
+  /** إعادة قراءة رد سابق من السجل: عرض ونطق فقط، بلا تنفيذ. */
+  protected replay(e: SecretaryEntry): void {
+    this.say(e.replies.map((text) => ({ text, tone: 'plain' as const, icon: 'replay' })), false);
+  }
+
+  private say(lines: Msg[], record = true): void {
+    if (record && lines.length) {
+      const replies = lines.map((l) => l.text ?? this.tl(l.key!, l.params));
+      const time = new Date().toLocaleTimeString(this.language.lang() === 'ar' ? 'ar-JO' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+      this.history.update((h) => [...h.slice(-7), { id: ++this.entryId, ask: this.pendingAsk ?? undefined, replies, time }]);
+      this.pendingAsk = null;
+      this.saveHistory();
+    }
     clearInterval(this.stepTimer);
     this.expanded.set(true);
     this.msgs.set(lines);

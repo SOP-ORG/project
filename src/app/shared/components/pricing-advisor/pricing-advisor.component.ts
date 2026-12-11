@@ -318,7 +318,6 @@ export class PricingAdvisorComponent {
         dailyPrice,
         weeklyPrice: this.weeklyPrice() ?? dailyPrice * 7,
         deposit: 0,
-        earlyReturnFeePercent: 0,
       },
       start,
       addDays(start, this.rentalDays - 1),

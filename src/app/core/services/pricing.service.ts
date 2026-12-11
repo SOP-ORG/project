@@ -30,7 +30,6 @@ export function pricingSnapshotOf(p: Product): RentalPricingSnapshot {
       ? { lateFeePerDay: p.lateFeePerDay }
       : {}),
     deposit: p.deposit,
-    earlyReturnFeePercent: p.earlyReturnFeePercent,
   };
 }
 
@@ -107,34 +106,6 @@ export function calculateRentalCost(
     setupFee,
     total: roundMoney(rentalCost + deposit + fee + setupFee),
   };
-}
-
-export interface EarlyReturnQuote {
-  original: number;
-  actual: number;
-  unused: number;
-  fee: number;
-  refund: number;
-}
-
-/**
- * الإرجاع المبكر: إعادة الحساب على الأيام الفعلية بنفس الدالة، يوم واحد على الأقل.
- * إن زادت تكلفة الأيام الفعلية عن الأصلية (السعر الأسبوعي) فكل القيم صفر. [الدليل §5 + ملحق §7.2]
- */
-export function calculateEarlyReturn(
-  pricing: RentalPricingSnapshot,
-  start: string,
-  end: string,
-  quantity: number,
-  returnDate: string,
-): EarlyReturnQuote {
-  const original = calculateRentalCost(pricing, start, end, quantity).rentalCost;
-  const until = returnDate < start ? start : returnDate > end ? end : returnDate;
-  const actual = calculateRentalCost(pricing, start, until, quantity).rentalCost;
-  if (actual >= original) return { original, actual: original, unused: 0, fee: 0, refund: 0 };
-  const unused = roundMoney(original - actual);
-  const fee = roundMoney(unused * (pricing.earlyReturnFeePercent / 100));
-  return { original, actual, unused, fee, refund: roundMoney(Math.max(0, unused - fee)) };
 }
 
 /** درجة الحالة عند الإرجاع ونسبة الخصم الثابتة من التأمين. [ملحق §7.4] */
@@ -250,7 +221,6 @@ export function calculateBookingCost(s: ServiceItem, choice: BookingChoice): Boo
 export class PricingService {
   readonly snapshotOf = pricingSnapshotOf;
   readonly rentalCost = calculateRentalCost;
-  readonly earlyReturn = calculateEarlyReturn;
   readonly lateFee = calculateLateFee;
   readonly settleDeposit = settleDeposit;
   readonly orderCost = calculateOrderCost;

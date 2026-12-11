@@ -39,18 +39,22 @@
         <div #sectionBody class="editor-body">
           <section class="editor-section" data-stage="0" [hidden]="activeStage() !== 0">
             <app-image-tools
+              (imageSelected)="productPhoto.set($event)"
               (conditionSuggested)="
                 form.controls.condition.setValue($event.condition!); form.markAsDirty()
               "
               (uploaded)="appendEnhancedImage($event)"
-            />
-            <app-seller-assistant
-              [name]="nameValue()"
-              [categories]="categories()"
-              [categoryId]="categoryValue()"
-              [productId]="id()"
-              (apply)="applyDraft($event)"
-            />
+            >
+              <app-seller-assistant
+                [embedded]="true"
+                [name]="nameValue()"
+                [categories]="categories()"
+                [categoryId]="categoryValue()"
+                [productId]="id()"
+                [photo]="productPhoto()"
+                (apply)="applyDraft($event)"
+              />
+            </app-image-tools>
 
             <fieldset>
               <legend>{{ 'listing.basics' | translate }}</legend>
@@ -184,20 +188,6 @@
                   <input matInput type="number" min="0" step="0.5" formControlName="deposit" />
                   <span matTextSuffix>JOD</span>
                   <mat-hint>{{ 'listing.perUnit' | translate }}</mat-hint>
-                </mat-form-field>
-                <mat-form-field appearance="outline">
-                  <mat-label>{{ 'listing.earlyFee' | translate }}</mat-label>
-                  <input
-                    matInput
-                    type="number"
-                    min="0"
-                    max="100"
-                    formControlName="earlyReturnFeePercent"
-                  />
-                  <span matTextSuffix>%</span>
-                  @if (form.controls.earlyReturnFeePercent.invalid) {
-                    <mat-error>{{ 'validation.percent' | translate }}</mat-error>
-                  }
                 </mat-form-field>
               }
               @if (form.touched || form.dirty) {

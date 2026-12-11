@@ -716,6 +716,8 @@
     "delivered": "Delivery recorded.",
     "completed": "Request completed.",
     "noneOpen": "No open requests.",
+    "rentalAvailable": "Stock check: {{available}} available for these dates; {{requested}} requested.",
+    "rentalUnavailable": "Not enough stock for these dates: {{available}} available; {{requested}} requested. Approval is disabled.",
     "none": "No requests yet.",
     "browse": "Browse"
   },

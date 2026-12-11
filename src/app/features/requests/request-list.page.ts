@@ -21,6 +21,7 @@ import {
 } from '../../core/services/api';
 import { AuthService } from '../../core/services/auth.service';
 import { BookingChangeService, pendingChange } from '../../core/services/booking-change.service';
+import { availableForPeriod } from '../../core/services/availability.service';
 import { chatLink } from '../../core/services/chat.service';
 import { RequestFlowService } from '../../core/services/request-flow.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -58,6 +59,8 @@ interface Row {
   defaultHours: number;
   /** رمز QR المنتج (للتأجير): يُمسح عند التسليم والإرجاع. */
   qrCode?: string;
+  /** Available stock for this rental's dates, checked when the company loads its request list. */
+  availableQuantity?: number;
 }
 
 /**
@@ -178,7 +181,7 @@ export class RequestListPage implements OnInit {
           this.ngOnInit();
           return;
         }
-        this.replace(list);
+        this.withTitles(kind, list).subscribe((rows) => this.rows.set(rows));
       });
   }
 
@@ -500,13 +503,17 @@ export class RequestListPage implements OnInit {
     action$.subscribe({
       next: (updated) => {
         this.replace([updated]);
+        this.refreshRentalAvailability();
         this.busyId.set(null);
         this.toast.success(successKey);
         // الإجراء على طلب من باقة يشمل كل طلباتها، فنعيد قراءتها كلها. [ملحق §9]
         if (updated.bundleId) {
           this.api(this.kind())
             .getAll({ bundleId: updated.bundleId }, { context: silentContext() })
-            .subscribe((list) => this.replace(list));
+            .subscribe((list) => {
+              this.replace(list);
+              this.refreshRentalAvailability();
+            });
         }
       },
       error: (err: unknown) => {
@@ -524,6 +531,13 @@ export class RequestListPage implements OnInit {
         const u = updated.find((r) => r.id === x.r.id);
         return u ? { ...x, r: u } : x;
       }),
+    );
+  }
+
+  private refreshRentalAvailability(): void {
+    if (!this.isOwner() || this.kind() !== 'rental') return;
+    this.withTitles('rental', this.rows().map((x) => x.r)).subscribe((rows) =>
+      this.rows.set(rows),
     );
   }
 
@@ -549,6 +563,48 @@ export class RequestListPage implements OnInit {
         list.map((r) => (kind === 'rental' ? (r as Rental).productId : (r as Booking).serviceId)),
       ),
     ];
+    if (kind === 'rental' && this.isOwner()) {
+      const lookups = ids
+        .map((id) => {
+          const rental = list.find((r) => (r as Rental).productId === id) as Rental;
+          return forkJoin({
+            product: this.productsApi.getById(id),
+            rentals: this.rentalsApi.getAll({ productId: id }),
+            orders: this.ordersApi.getAll({ companyId: rental.companyId }),
+          }).pipe(
+            map((data) => ({ id, ...data })),
+            catchError(() => of(null)),
+          );
+        });
+      return forkJoin(lookups).pipe(
+        map((found) => {
+          const byId = new Map(found.filter((f) => f !== null).map((f) => [f.id, f]));
+          return list.map((item) => {
+            const r = item as Rental;
+            const f = byId.get(r.productId);
+            return {
+              r: item,
+              title:
+                (this.isCompanyOwner() && f
+                  ? productDisplayName(f.product.name)
+                  : f?.product.name) ?? '—',
+              defaultHours: 24,
+              qrCode: f?.product.qrCode,
+              availableQuantity: f
+                ? availableForPeriod(
+                    f.product,
+                    f.rentals,
+                    f.orders,
+                    r.startDate,
+                    r.endDate,
+                    { excludeRentalId: r.id },
+                  )
+                : undefined,
+            };
+          });
+        }),
+      );
+    }
     const lookups = ids
       .map((id) =>
         kind === 'rental'

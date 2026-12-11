@@ -7,7 +7,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, of, Subscription } from 'rxjs';
 import { Category } from '../../../core/models';
 import { aiErrorKey, stripDataUrl } from '../../../core/services/ai.service';
-import { loadAndDownscale } from '../../ai/image-load';
 import { AiFeaturesService } from '../../../core/services/ai-features.service';
 import { ProductsApiService } from '../../../core/services/api';
 import { silentContext } from '../../../core/http/http-context';
@@ -30,39 +29,12 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     MoneyPipe,
   ],
   template: `
-    <section class="assist">
+    <section class="assist" [class.embedded]="embedded()">
       <header>
         <mat-icon>auto_awesome</mat-icon>
         <strong>{{ 'ai.seller.title' | translate }}</strong>
       </header>
       <p class="muted">{{ 'ai.seller.intro' | translate }}</p>
-      <label class="actions">
-        {{ 'ai.seller.photo' | translate }}
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          [disabled]="busy()"
-          (change)="pickPhoto($event)"
-        />
-      </label>
-      @if (photo(); as src) {
-        <div class="actions">
-          <img
-            [src]="src"
-            [alt]="'ai.seller.photo' | translate"
-            width="96"
-            height="72"
-            style="object-fit:contain"
-          /><button
-            mat-button
-            type="button"
-            (click)="photo.set(null); draft.set(null)"
-            [disabled]="busy()"
-          >
-            {{ 'common.remove' | translate }}
-          </button>
-        </div>
-      }
       <textarea
         rows="2"
         [(ngModel)]="notes"
@@ -160,6 +132,15 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
       border-radius: var(--radius);
       background: var(--primary-soft);
     }
+    .assist.embedded {
+      padding: 0;
+      margin-block: var(--space-4) 0;
+      border: 0;
+      border-block-start: 1px dashed var(--border);
+      border-radius: 0;
+      background: transparent;
+      padding-block-start: var(--space-4);
+    }
     header {
       display: flex;
       align-items: center;
@@ -218,11 +199,12 @@ export class SellerAssistantComponent {
   readonly categoryId = input<string>('');
   /** المنتج الجاري تعديله، حتى لا يدخل في حساب السعر. */
   readonly productId = input<string>();
+  readonly embedded = input(false);
+  /** Shared product photo selected in ImageToolsComponent. */
+  readonly photo = input<string | null>(null);
   readonly apply = output<SellerDraft>();
 
   protected notes = '';
-  protected readonly photo = signal<string | null>(null);
-  private photoVersion = 0;
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly draft = signal<SellerDraft | null>(null);
@@ -233,32 +215,7 @@ export class SellerAssistantComponent {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.running?.unsubscribe();
-      this.photoVersion++;
     });
-  }
-
-  protected async pickPhoto(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    const version = ++this.photoVersion;
-    this.photo.set(null);
-    this.draft.set(null);
-    this.error.set(null);
-    if (!file) return;
-    if (
-      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-      file.size > 5 * 1024 * 1024
-    ) {
-      this.error.set('ai.seller.badPhoto');
-      return;
-    }
-    try {
-      const image = await loadAndDownscale(file);
-      if (version === this.photoVersion) this.photo.set(image);
-    } catch {
-      if (version === this.photoVersion) this.error.set('ai.seller.badPhoto');
-    }
   }
 
   protected readonly categoryName = computed(() => {

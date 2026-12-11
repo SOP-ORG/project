@@ -135,6 +135,7 @@ import { loadAndDownscale } from '../../../features/ai/image-load';
           </button>
         </div>
       }
+      <ng-content />
     </section>
   `,
   styles: `
@@ -191,6 +192,7 @@ export class ImageToolsComponent {
   readonly inspectionOnly = input(false);
   readonly conditionSuggested = output<ConditionDraft>();
   readonly uploaded = output<string>();
+  readonly imageSelected = output<string | null>();
   protected readonly original = signal<string | null>(null);
   protected readonly preview = signal<string | null>(null);
   protected readonly check = signal<ConditionDraft | null>(null);
@@ -224,6 +226,7 @@ export class ImageToolsComponent {
     this.file = undefined;
     this.processed = undefined;
     this.original.set(null);
+    this.imageSelected.emit(null);
     this.check.set(null);
     this.error.set(null);
     this.brightness = 1;
@@ -242,6 +245,7 @@ export class ImageToolsComponent {
       if (version === this.version) {
         this.file = file;
         this.original.set(src);
+        this.imageSelected.emit(src);
       }
     } catch {
       this.error.set('ai.imageTools.badFile');

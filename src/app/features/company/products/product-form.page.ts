@@ -171,6 +171,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
   );
 
   protected readonly categories = signal<Category[]>([]);
+  protected readonly productPhoto = signal<string | null>(null);
   /** شركات التوصيل المعتمدة التي يختار منها صاحب المنتج. */
   protected readonly deliveryCompanies = signal<User[]>([]);
   protected readonly notFound = signal(false);

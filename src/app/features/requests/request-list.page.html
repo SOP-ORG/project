@@ -80,6 +80,35 @@
                 {{ asRental(row.r).endDate | localDate }} · {{ 'catalog.quantity' | translate }}:
                 {{ asRental(row.r).quantity }}
               </p>
+              @if (
+                isCompanyOwner() &&
+                row.r.status === 'Pending' &&
+                row.availableQuantity !== undefined
+              ) {
+                @if (row.availableQuantity < asRental(row.r).quantity) {
+                  <p class="danger">
+                    {{
+                      'requests.rentalUnavailable'
+                        | translate
+                          : {
+                              available: row.availableQuantity,
+                              requested: asRental(row.r).quantity,
+                            }
+                    }}
+                  </p>
+                } @else {
+                  <p class="muted small">
+                    {{
+                      'requests.rentalAvailable'
+                        | translate
+                          : {
+                              available: row.availableQuantity,
+                              requested: asRental(row.r).quantity,
+                            }
+                    }}
+                  </p>
+                }
+              }
             }
             @case ('booking') {
               <p class="muted">
@@ -197,7 +226,16 @@
               </a>
             }
             @if (isOwner() && row.r.status === 'Pending') {
-              <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="approve(row)">
+              <button
+                mat-flat-button
+                [disabled]="
+                  busyId() === row.r.id ||
+                  (kind() === 'rental' &&
+                    row.availableQuantity !== undefined &&
+                    row.availableQuantity < asRental(row.r).quantity)
+                "
+                (click)="approve(row)"
+              >
                 {{ 'requests.approve' | translate }}
               </button>
               <button

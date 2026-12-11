@@ -716,6 +716,8 @@
     "delivered": "سُجّل التسليم.",
     "completed": "اكتمل الطلب.",
     "noneOpen": "لا توجد طلبات مفتوحة.",
+    "rentalAvailable": "فحص المخزون: {{available}} قطعة متاحة بهذه التواريخ، والطلب {{requested}}.",
+    "rentalUnavailable": "الكمية غير كافية بهذه التواريخ: المتاح {{available}} والطلب {{requested}}. الموافقة معطلة.",
     "none": "لا توجد طلبات بعد.",
     "browse": "تصفّح"
   },

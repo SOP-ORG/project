@@ -10,7 +10,6 @@ import {
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -40,6 +39,8 @@ import {
 import { silentContext } from '../../../core/http/http-context';
 import { MoneyPipe } from '../../pipes/money.pipe';
 import { rentDisplay } from '../../../core/utils/rent-price.utils';
+import { AssistantAvatarComponent } from './assistant-avatar.component';
+import { ThinkingOrbComponent } from './thinking-orb.component';
 
 interface ChatLine {
   from: 'user' | 'assistant';
@@ -65,17 +66,18 @@ interface ChatLine {
     RouterLink,
     MatButtonModule,
     MatIconModule,
-    MatProgressSpinnerModule,
     MatTooltipModule,
     TranslatePipe,
     MoneyPipe,
+    AssistantAvatarComponent,
+    ThinkingOrbComponent,
   ],
   template: `
     @if (visible()) {
       @if (open()) {
         <section class="panel" role="dialog" [attr.aria-label]="'ai.assistant.title' | translate">
           <header>
-            <mat-icon>smart_toy</mat-icon>
+            <app-assistant-avatar />
             <strong>{{ 'ai.assistant.title' | translate }}</strong>
             <button
               mat-icon-button
@@ -87,7 +89,7 @@ interface ChatLine {
           </header>
 
           <div class="log" #log>
-            @for (line of lines(); track $index) {
+            @for (line of shownLines(); track $index) {
               <div class="line" [class.user]="line.from === 'user'">
                 <p class="bubble" [class.error]="line.key?.startsWith('ai.errors')">
                   {{ line.key ? (line.key | translate) : line.text }}
@@ -166,44 +168,55 @@ interface ChatLine {
                 }
               </div>
             }
-            @if (busy()) {
-              <div class="line">
-                <p class="bubble thinking">
-                  <mat-spinner diameter="16" />
-                  {{ 'ai.thinking' | translate }}
-                  <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
-                </p>
+            @if (orb() !== 'off') {
+              <div class="orb">
+                <app-thinking-orb [done]="orb() === 'done'" (finished)="reveal()" />
+                @if (busy()) {
+                  <button mat-button type="button" (click)="cancel()">
+                    {{ 'ai.cancel' | translate }}
+                  </button>
+                }
               </div>
             }
           </div>
 
           <form class="input" (ngSubmit)="send()">
-            <input
-              name="msg"
-              [(ngModel)]="draft"
-              [placeholder]="'ai.assistant.placeholder' | translate"
-              [disabled]="busy()"
-              autocomplete="off"
-            />
-            <button
-              mat-icon-button
-              type="submit"
-              [disabled]="busy() || !draft.trim()"
-              [attr.aria-label]="'ai.assistant.send' | translate"
-            >
-              <mat-icon class="flip">send</mat-icon>
-            </button>
+            <div class="prompt">
+              <mat-icon class="spark" aria-hidden="true">auto_awesome</mat-icon>
+              <input
+                name="msg"
+                [(ngModel)]="draft"
+                [placeholder]="'ai.assistant.placeholder' | translate"
+                [attr.aria-label]="'ai.assistant.placeholder' | translate"
+                [disabled]="busy()"
+                autocomplete="off"
+              />
+              <button
+                class="send"
+                type="submit"
+                [class.ready]="!!draft.trim()"
+                [disabled]="busy() || !draft.trim()"
+                [attr.aria-label]="'ai.assistant.send' | translate"
+              >
+                <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+              </button>
+            </div>
           </form>
         </section>
       }
       <button
+        type="button"
         class="fab"
-        mat-fab
+        [class.is-open]="open()"
         (click)="toggle()"
         [matTooltip]="'ai.assistant.title' | translate"
         [attr.aria-label]="'ai.assistant.title' | translate"
       >
-        <mat-icon>{{ open() ? 'close' : 'smart_toy' }}</mat-icon>
+        @if (open()) {
+          <mat-icon>close</mat-icon>
+        } @else {
+          <app-assistant-avatar />
+        }
       </button>
     }
   `,
@@ -213,14 +226,50 @@ interface ChatLine {
       inset-block-end: 20px;
       inset-inline-end: 20px;
       z-index: 900;
+      width: 76px;
+      height: 76px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      cursor: pointer;
+      filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.45));
+      transition: transform 0.2s ease;
+    }
+    .fab:hover {
+      transform: scale(1.08);
+    }
+    .fab:focus-visible {
+      outline: 3px solid var(--primary);
+      outline-offset: 3px;
+    }
+    .fab.is-open {
+      background: var(--surface);
+      color: var(--primary);
+      border: 1px solid var(--border);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .fab {
+        transition: none;
+      }
+    }
+    @media (max-width: 760px) {
+      .fab {
+        inset-block-end: 10px;
+        inset-inline-end: 10px;
+        width: 56px;
+        height: 56px;
+      }
     }
     .panel {
       position: fixed;
-      inset-block-end: 88px;
+      inset-block-end: 104px;
       inset-inline-end: 20px;
       z-index: 900;
       width: min(380px, calc(100vw - 40px));
-      height: min(560px, calc(100vh - 120px));
+      height: min(560px, calc(100vh - 136px));
       display: flex;
       flex-direction: column;
       border: 1px solid var(--border);
@@ -240,8 +289,10 @@ interface ChatLine {
     header strong {
       flex: 1;
     }
-    header mat-icon {
-      color: var(--primary);
+    header app-assistant-avatar {
+      width: 32px;
+      height: 32px;
+      flex: none;
     }
     .log {
       flex: 1;
@@ -275,10 +326,25 @@ interface ChatLine {
       background: var(--danger-soft);
       color: var(--danger);
     }
-    .thinking {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
+    .orb {
+      display: grid;
+      justify-items: center;
+      gap: var(--space-1);
+    }
+    .line {
+      animation: reveal 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes reveal {
+      from {
+        opacity: 0;
+        translate: 0 6px;
+        filter: blur(4px);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .line {
+        animation: none;
+      }
     }
     .links {
       display: flex;
@@ -333,20 +399,110 @@ interface ChatLine {
       color: var(--muted);
     }
     .input {
-      display: flex;
-      gap: var(--space-1);
-      padding: var(--space-2);
-      border-block-start: 1px solid var(--border);
+      padding: var(--space-3);
     }
-    .input input {
+    .prompt {
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      height: 52px;
+      padding-inline: 16px 5px;
+      border-radius: 999px;
+    }
+    /* هالة تدور حول الحقل بألوان الهوية */
+    .prompt::before {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      z-index: -2;
+      border-radius: inherit;
+      background: conic-gradient(
+        from var(--aurora, 0deg),
+        var(--brand-wine),
+        var(--brand-rose),
+        var(--brand-silver),
+        var(--brand-rose),
+        var(--brand-wine)
+      );
+      filter: blur(8px);
+      opacity: 0.45;
+      animation: aurora 6s linear infinite;
+      transition: opacity 0.4s ease;
+    }
+    /* تعبئة الحقل فوق الهالة، فيظهر التوهج حول الحافة فقط */
+    .prompt::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border: 1px solid var(--border);
+      border-radius: inherit;
+      background: var(--surface-solid);
+    }
+    .prompt:focus-within::before {
+      opacity: 0.95;
+    }
+    @property --aurora {
+      syntax: '<angle>';
+      inherits: false;
+      initial-value: 0deg;
+    }
+    @keyframes aurora {
+      to {
+        --aurora: 360deg;
+      }
+    }
+    .spark {
+      flex: none;
+      color: var(--muted);
+    }
+    .prompt input {
       flex: 1;
       min-width: 0;
-      padding: var(--space-2) var(--space-3);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      background: var(--surface);
+      height: 100%;
+      border: 0;
+      outline: 0;
+      background: transparent;
       color: var(--text);
       font: inherit;
+    }
+    .send {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: var(--neutral-soft);
+      color: var(--muted);
+      cursor: pointer;
+      transition:
+        background-color 0.2s,
+        color 0.2s,
+        scale 0.2s;
+    }
+    .send.ready:enabled {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .send:disabled {
+      cursor: default;
+    }
+    .send:active:enabled {
+      scale: 0.92;
+    }
+    .send:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .prompt::before {
+        animation: none;
+      }
     }
   `,
 })
@@ -369,6 +525,12 @@ export class AiAssistantWidget {
     { from: 'assistant', text: '', key: 'ai.assistant.welcome' },
   ]);
   protected draft = '';
+  protected readonly orb = signal<'off' | 'working' | 'done'>('off');
+  /** ردود وصلت والكرة ما زالت تعمل: تُعرض بعد انتهاء حركتها. */
+  private readonly holdFrom = signal(0);
+  protected readonly shownLines = computed(() =>
+    this.orb() === 'off' ? this.lines() : this.lines().slice(0, this.holdFrom()),
+  );
 
   /** للزوار والعملاء فقط. */
   protected readonly visible = computed(() => {
@@ -394,17 +556,24 @@ export class AiAssistantWidget {
     const message = this.draft.trim();
     if (!message || this.busy()) return;
     this.draft = '';
+    this.orb.set('off');
     this.push({ from: 'user', text: message });
+    this.holdFrom.set(this.lines().length);
+    this.orb.set('working');
     this.busy.set(true);
     this.running = this.features
       .assistantMode(message)
       .pipe(switchMap((mode) => (mode === 'support' ? this.support(message) : this.shop(message))))
       .subscribe({
         error: (err) => {
+          this.orb.set('off');
           this.push({ from: 'assistant', text: '', key: aiErrorKey(err) });
           this.busy.set(false);
         },
-        complete: () => this.busy.set(false),
+        complete: () => {
+          this.busy.set(false);
+          this.orb.set('done');
+        },
       });
   }
 
@@ -499,6 +668,7 @@ export class AiAssistantWidget {
   protected cancel(): void {
     this.running?.unsubscribe();
     this.busy.set(false);
+    this.orb.set('off');
     this.push({ from: 'assistant', text: '', key: 'ai.assistant.cancelled' });
   }
 
@@ -545,8 +715,17 @@ export class AiAssistantWidget {
     );
   }
 
+  protected reveal(): void {
+    this.orb.set('off');
+    this.scrollToEnd();
+  }
+
   private push(line: ChatLine): void {
     this.lines.update((l) => [...l, line]);
+    this.scrollToEnd();
+  }
+
+  private scrollToEnd(): void {
     queueMicrotask(() => {
       const el = this.logEl()?.nativeElement;
       if (el) el.scrollTop = el.scrollHeight;

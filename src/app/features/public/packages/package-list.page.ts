@@ -1,8 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
+import { CurrencyService } from '../../../core/services/currency.service';
+import { RATES_FROM_JOD } from '../../../core/utils/currency.utils';
 import { MarketCardComponent } from '../../../shared/components/market-card/market-card.component';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { EventType, Package, User } from '../../../core/models';
@@ -19,6 +22,7 @@ type KindFilter = 'all' | 'Company' | 'ServiceProvider';
   imports: [
     MatButtonToggleModule,
     MatSelectModule,
+    MatIconModule,
     TranslatePipe,
     MarketCardComponent,
     EmptyStateComponent,
@@ -40,6 +44,16 @@ export class PackageListPage {
   ];
   protected readonly kind = signal<KindFilter>('all');
   protected readonly eventType = signal<string>('');
+  protected readonly currency = inject(CurrencyService);
+  protected readonly sorts = ['newest', 'priceAsc', 'priceDesc'] as const;
+  protected readonly sort = signal<(typeof this.sorts)[number]>('newest');
+  protected readonly ownerId = signal('');
+  protected readonly guests = signal<number | null>(null);
+  protected readonly minPrice = signal<number | null>(null);
+  protected readonly maxPrice = signal<number | null>(null);
+  protected readonly offerTypes = ['sale', 'rent'] as const;
+  /** بيع أو تأجير؛ فارغة = الكل. */
+  protected readonly offers = signal<string[]>([]);
 
   protected readonly data = toSignal(
     forkJoin({ list: this.packages.active(), owners: this.catalog.approvedOwners() }).pipe(
@@ -49,13 +63,75 @@ export class PackageListPage {
     ),
   );
 
-  protected readonly visible = computed(() =>
-    (this.data()?.list ?? []).filter(
+  /** أصحاب الباقات المعروضة، مرتبين بالاسم. */
+  protected readonly providers = computed(() => {
+    const d = this.data();
+    if (!d) return [];
+    return [...new Set(d.list.map((p) => p.ownerId))]
+      .map((id) => ({ id, name: this.ownerName(d.owners, id) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  });
+
+  protected readonly visible = computed(() => {
+    // الأسعار تُدخل بالعملة المعروضة وتُحفظ بالدينار.
+    const rate = RATES_FROM_JOD[this.currency.currency()];
+    const min = this.minPrice();
+    const max = this.maxPrice();
+    const guests = this.guests();
+    const offers = this.offers();
+    const list = (this.data()?.list ?? []).filter(
       (p) =>
         (this.kind() === 'all' || p.ownerRole === this.kind()) &&
-        (!this.eventType() || p.eventType === this.eventType()),
-    ),
+        (!this.eventType() || p.eventType === this.eventType()) &&
+        (!this.ownerId() || p.ownerId === this.ownerId()) &&
+        (min == null || p.price * rate >= min) &&
+        (max == null || p.price * rate <= max) &&
+        (!guests || !p.attendees || p.attendees >= guests) &&
+        (!offers.length || offers.includes(p.offerType ?? '')),
+    );
+    return list.sort((a, b) =>
+      this.sort() === 'priceAsc'
+        ? a.price - b.price
+        : this.sort() === 'priceDesc'
+          ? b.price - a.price
+          : b.createdAt.localeCompare(a.createdAt),
+    );
+  });
+
+  protected readonly hasFilters = computed(
+    () =>
+      this.kind() !== 'all' ||
+      !!this.eventType() ||
+      !!this.ownerId() ||
+      this.guests() != null ||
+      this.minPrice() != null ||
+      this.maxPrice() != null ||
+      this.offers().length > 0 ||
+      this.sort() !== 'newest',
   );
+
+  protected resetFilters(): void {
+    this.kind.set('all');
+    this.eventType.set('');
+    this.ownerId.set('');
+    this.guests.set(null);
+    this.minPrice.set(null);
+    this.maxPrice.set(null);
+    this.offers.set([]);
+    this.sort.set('newest');
+  }
+
+  protected toggleOffer(value: string): void {
+    this.offers.update((list) =>
+      list.includes(value) ? list.filter((v) => v !== value) : [...list, value],
+    );
+  }
+
+  /** حقل رقمي فارغ أو غير صالح = بلا حد. */
+  protected toNumber(raw: string): number | null {
+    const n = Number(raw);
+    return raw !== '' && Number.isFinite(n) && n >= 0 ? n : null;
+  }
 
   protected ownerName(owners: Map<string, User>, id: string): string {
     const owner = owners.get(id);

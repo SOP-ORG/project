@@ -6,7 +6,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { LanguageService } from '../../../core/services/language.service';
-import { ThemeService } from '../../../core/services/theme.service';
+export { ThemeToggleComponent } from '../theme-toggle/theme-toggle.component';
 
 /** مبدّل اللغة: يقلب بين العربية والإنجليزية. */
 @Component({
@@ -56,19 +56,4 @@ export class LanguageSwitcherComponent {
 })
 export class CurrencySwitcherComponent {
   protected readonly currency = inject(CurrencyService);
-}
-
-/** مبدّل الوضع المضيء والداكن. */
-@Component({
-  selector: 'app-theme-toggle',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule, TranslatePipe],
-  template: `
-    @let label = (theme.theme() === 'dark' ? 'settings.light' : 'settings.dark') | translate;
-    <button mat-icon-button (click)="theme.toggle()" [matTooltip]="label" [attr.aria-label]="label">
-      <mat-icon>{{ theme.theme() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
-    </button>
-  `,
-})
-export class ThemeToggleComponent {
-  protected readonly theme = inject(ThemeService);
 }

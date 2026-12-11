@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { LanguageService } from './language.service';
+import { SuccessToastComponent } from '../../shared/components/success-toast/success-toast.component';
 
 type ToastKind = 'success' | 'error' | 'info';
 
@@ -13,7 +14,16 @@ export class ToastService {
   private readonly language = inject(LanguageService);
 
   success(key: string, params?: Record<string, unknown>): void {
-    this.show('success', key, params);
+    // النجاح بطاقة واضحة أعلى الشاشة، لا شريطاً صغيراً في أسفلها.
+    const duration = 4000;
+    this.snackBar.openFromComponent(SuccessToastComponent, {
+      data: { message: this.translate.instant(key, params), duration },
+      duration,
+      direction: this.language.dir(),
+      panelClass: 'toast-card',
+      horizontalPosition: 'center',
+      verticalPosition: 'top',
+    });
   }
 
   error(key: string, params?: Record<string, unknown>): void {

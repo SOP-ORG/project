@@ -28,6 +28,7 @@ import {
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 import { MarketCardComponent } from '../../../shared/components/market-card/market-card.component';
+import { EquipmentProductCardComponent } from '../../../shared/components/equipment-product-card/equipment-product-card.component';
 import { CityNamePipe } from '../../../shared/pipes/city-name.pipe';
 import { priceUnitKey } from '../catalog/service-list.page';
 
@@ -55,6 +56,7 @@ interface SearchData {
     CityNamePipe,
     EmptyStateComponent,
     MarketCardComponent,
+    EquipmentProductCardComponent,
   ],
   templateUrl: './search.page.html',
   styleUrls: ['../market-list.scss', './search.page.scss'],

@@ -115,6 +115,8 @@ input {
   width: 100%;
   min-width: 0;
   padding: 0;
+  padding-inline-start: 2px;
+  text-overflow: ellipsis;
   border: 0;
   outline: 0;
   background: transparent;
@@ -376,5 +378,154 @@ input[type='date'] {
   :is(.market-grid, .equipment-grid) {
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
+  }
+}
+
+// شاشات واسعة: الفلاتر عمود ثابت في بداية الصفحة (يسار بالإنجليزية، يمين بالعربية)
+// كمتاجر التسوق، والنتائج بجانبه.
+@media (min-width: 1001px) {
+  :is(.market-page, .equipment-page) {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    // الصف المرن الأخير يستوعب طول عمود الفلاتر حتى لا تتباعد عناصر النتائج.
+    grid-template-rows: repeat(8, auto) 1fr;
+    column-gap: 24px;
+    align-items: start;
+    align-content: start;
+    max-width: 1480px;
+    // العمود على اليسار في اللغتين: الشبكة LTR، والعناصر تحتفظ باتجاه اللغة.
+    direction: ltr;
+
+    &:dir(rtl) > * {
+      direction: rtl;
+    }
+
+    > * {
+      grid-column: 2;
+      min-width: 0;
+    }
+
+    > header {
+      grid-column: 1 / -1;
+    }
+
+    > .filter-panel {
+      grid-column: 1;
+      grid-row: 2 / span 9;
+      position: sticky;
+      inset-block-start: 96px;
+      max-height: calc(100dvh - 112px);
+      overflow-y: auto;
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      margin: 0;
+    }
+
+    .filter-panel > *,
+    .filter-panel .filter-fields,
+    .filter-panel .filter-bottom,
+    .filter-panel .filter-summary {
+      flex: 0 0 auto;
+      flex-direction: column;
+      align-items: stretch;
+      min-width: 0;
+      margin-inline: 0;
+    }
+
+    .filter-panel .select-control,
+    .filter-panel .search-control {
+      flex: 0 0 auto;
+      width: 100%;
+    }
+
+    .filter-panel .more-filters {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .filter-panel mat-button-toggle-group {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    :is(.market-grid, .equipment-grid) {
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 20px;
+    }
+  }
+}
+
+.filter-group {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.filter-group legend {
+  margin-block-end: 8px;
+  padding: 0;
+  font-weight: 700;
+  font-size: 14px;
+}
+.pick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pick-chips button {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pick-chips button[aria-pressed='true'] {
+  border-color: var(--brand-rose);
+  background: var(--brand-rose);
+  color: var(--brand-white);
+}
+.pick-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.pick-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--brand-rose);
+}
+.pick-chips button:focus-visible,
+.pick-check input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+// العمود الجانبي (شاشات واسعة): كل الفلاتر ظاهرة دون زر «المزيد».
+@media (min-width: 1001px) {
+  .filter-panel.all-visible .more-toggle {
+    display: none;
+  }
+  .filter-panel.all-visible .filter-summary {
+    padding-block-start: 12px;
+    border-block-start: 1px solid var(--border);
+  }
+}
+@media (max-width: 1000px) {
+  .all-visible .more-filters.closed {
+    display: none;
+  }
+  .filter-group {
+    grid-column: 1 / -1;
   }
 }

@@ -6,8 +6,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CompareService } from '../../../core/services/compare.service';
-import { CompareToggleComponent } from '../../../shared/components/compare-toggle/compare-toggle.component';
-import { MarketCardComponent } from '../../../shared/components/market-card/market-card.component';
+import { EquipmentProductCardComponent } from '../../../shared/components/equipment-product-card/equipment-product-card.component';
 import { Product } from '../../../core/models';
 import { Catalog, CatalogService, matchesText } from '../../../core/services/catalog.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -44,8 +43,7 @@ const PAGE_SIZE = 12;
     TranslatePipe,
     CategoryNamePipe,
     EmptyStateComponent,
-    MarketCardComponent,
-    CompareToggleComponent,
+    EquipmentProductCardComponent,
     RouterLink,
     CityNamePipe,
     MatIconModule,
@@ -74,7 +72,15 @@ export class ProductListPage {
   protected readonly sort = signal<Sort>('newest');
   /** يعود لأول صفحة كلما تغيّر فلتر، فتظهر النتائج الجديدة من البداية. */
   protected readonly limit = linkedSignal({
-    source: () => [this.text(), this.categoryId(), this.offer(), this.sort(), this.extra()],
+    source: () => [
+      this.text(),
+      this.categoryId(),
+      this.offer(),
+      this.sort(),
+      this.extra(),
+      this.condition(),
+      ...this.toggles.map((t) => t.on()),
+    ],
     computation: () => PAGE_SIZE,
   });
   protected readonly pageSize = PAGE_SIZE;
@@ -87,6 +93,17 @@ export class ProductListPage {
   protected readonly companyId = signal('');
   protected readonly minRating = signal(0);
   protected readonly date = signal('');
+  protected readonly conditions: Product['condition'][] = ['New', 'Excellent', 'Good', 'Fair'];
+  /** حالات المنتج المختارة؛ فارغة = كل الحالات. */
+  protected readonly condition = signal<Product['condition'][]>([]);
+  protected readonly toggles = [
+    { id: 'inStock', on: signal(false), keep: (p: Product) => !isOutOfStock(p) },
+    { id: 'noSetup', on: signal(false), keep: (p: Product) => !p.setupFee },
+    { id: 'noDeposit', on: signal(false), keep: (p: Product) => !p.deposit },
+  ];
+  private readonly pickedCount = computed(
+    () => this.condition().length + this.toggles.filter((t) => t.on()).length,
+  );
   protected readonly ratings = [4.5, 4, 3];
   protected readonly extra = computed<ProductFilters>(() => ({
     // المدخل بالعملة المعروضة، والأسعار المحفوظة بالدينار.
@@ -97,7 +114,9 @@ export class ProductListPage {
     minRating: this.minRating(),
     date: this.date(),
   }));
-  protected readonly extraCount = computed(() => activeFilterCount(this.extra()));
+  protected readonly extraCount = computed(
+    () => activeFilterCount(this.extra()) + this.pickedCount(),
+  );
   /** لوحة «فلاتر أكثر» مفتوحة؟ تُفتح تلقائياً إن وُجد فلتر مفعّل. */
   protected readonly showMore = signal(false);
 
@@ -141,7 +160,9 @@ export class ProductListPage {
         matchesText(this.text(), p.name, p.description, p.keywords) &&
         (!this.categoryId() || p.categoryId === this.categoryId()) &&
         (offer === 'all' || p.offerType === offer || p.offerType === 'both') &&
-        matchesProductFilters(p, extra, c.owners.get(p.companyId)?.business?.city),
+        matchesProductFilters(p, extra, c.owners.get(p.companyId)?.business?.city) &&
+        (!this.condition().length || this.condition().includes(p.condition)) &&
+        this.toggles.every((t) => !t.on() || t.keep(p)),
     );
     const sorters: Record<Sort, (a: Product, b: Product) => number> = {
       newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
@@ -177,6 +198,14 @@ export class ProductListPage {
     this.companyId.set('');
     this.minRating.set(0);
     this.date.set('');
+    this.condition.set([]);
+    this.toggles.forEach((t) => t.on.set(false));
+  }
+
+  protected toggleCondition(value: Product['condition']): void {
+    this.condition.update((list) =>
+      list.includes(value) ? list.filter((v) => v !== value) : [...list, value],
+    );
   }
 
   private toJod(v: number | null): number | null {

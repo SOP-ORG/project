@@ -1,0 +1,191 @@
+.truck {
+  position: absolute;
+  left: 14em;
+  bottom: 12.2em;
+  width: 22em;
+  // The photograph extends below the cargo box; scale around the tyre contact line.
+  transform-origin: 50% calc(100% + 11em);
+}
+.truck::before {
+  content: '';
+  position: absolute;
+  left: 1em;
+  right: 1em;
+  bottom: -11.3em;
+  height: 0.7em;
+  background: radial-gradient(ellipse, var(--scene-shadow), transparent 70%);
+}
+.cab {
+  position: relative;
+  height: 25em;
+  perspective: 80em;
+}
+// Image coordinates align the rectangular cargo opening with the two CSS door planes.
+.vehicle-shell {
+  position: absolute;
+  left: -4.8em;
+  top: -1.94em;
+  width: 31.67em;
+  height: 37.96em;
+  z-index: 0;
+  overflow: visible;
+}
+.interior {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 0.2em;
+  padding: 0 0.7em 1.1em;
+  overflow: hidden;
+}
+.interior::before {
+  content: '';
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  top: 0.65em;
+  height: 0.14em;
+  border-radius: 0.04em;
+  background: var(--brand-marble);
+  box-shadow: 0 0.4em 1.8em var(--scene-gold-light);
+  opacity: 0;
+}
+.open .interior::before {
+  opacity: 0.65;
+}
+.stored {
+  flex-shrink: 1;
+  min-width: 0;
+  height: auto;
+  opacity: 1;
+  z-index: 1;
+}
+.stored.is-out {
+  opacity: 0;
+}
+.door {
+  position: absolute;
+  top: 0;
+  width: 11em;
+  height: 100%;
+  transform-style: preserve-3d;
+  z-index: 2;
+}
+.door.left {
+  left: 0;
+  transform-origin: 0 50%;
+}
+.door.right {
+  right: 0;
+  transform-origin: 100% 50%;
+}
+.open .door.left {
+  transform: rotateY(-112deg);
+}
+.open .door.right {
+  transform: rotateY(112deg);
+}
+.front,
+.back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  overflow: hidden;
+}
+.front {
+  background: linear-gradient(
+    100deg,
+    var(--brand-silver-hover),
+    var(--brand-marble) 24%,
+    var(--brand-marble) 75%,
+    var(--brand-silver)
+  );
+  border: 0.08em solid var(--scene-metal);
+  box-shadow: inset 0 0 0 0.12em var(--brand-silver-hover);
+}
+.back {
+  background: linear-gradient(95deg, var(--brand-silver), var(--field-border));
+  transform: rotateY(180deg);
+}
+.door-title {
+  position: absolute;
+  top: 8.5em;
+  left: 0;
+  width: 22em;
+  text-align: center;
+  color: var(--brand-wine);
+}
+.right .door-title {
+  left: -11em;
+}
+.door-title b {
+  display: block;
+  font-size: 2.8em;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.door-title small {
+  display: block;
+  margin-top: 0.7em;
+  font-size: 0.65em;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+.door-title[dir='rtl'],
+.door-title[dir='rtl'] small {
+  letter-spacing: normal;
+}
+.wine-stripe {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2.6em;
+  height: 0.38em;
+  background: var(--brand-wine);
+}
+.handle {
+  position: absolute;
+  top: 0.8em;
+  width: 0.16em;
+  height: 23em;
+  background: linear-gradient(90deg, var(--field-border), var(--brand-marble), var(--scene-metal));
+  border-radius: 0.03em;
+  box-shadow: 0.1em 0.05em 0.08em var(--scene-shadow);
+}
+.left .handle {
+  right: 0.7em;
+}
+.right .handle {
+  left: 0.7em;
+}
+.tail-light {
+  position: absolute;
+  bottom: -6.25em;
+  width: 2.8em;
+  height: 1.55em;
+  border-radius: 0.12em;
+  z-index: 3;
+}
+.tail-light.left {
+  left: 0.1em;
+}
+.tail-light.right {
+  right: 0.1em;
+}
+.reverse-light {
+  position: absolute;
+  bottom: -6.2em;
+  width: 1.05em;
+  height: 1.5em;
+  border-radius: 0.08em;
+  z-index: 3;
+}
+.reverse-light.left {
+  left: 3.05em;
+}
+.reverse-light.right {
+  right: 3.1em;
+}

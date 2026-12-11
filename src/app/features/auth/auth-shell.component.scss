@@ -1,6 +1,7 @@
 :host {
   display: block;
-  padding-inline: clamp(12px, 2.4vw, 40px);
+  min-block-size: 100dvh;
+  padding: 0;
   background: radial-gradient(
     ellipse at 12% 100%,
     color-mix(in srgb, var(--accent) 18%, var(--bg)),
@@ -11,9 +12,15 @@
 .spread {
   display: grid;
   grid-template: 'form scene' auto / minmax(0, 1.08fr) minmax(0, 1fr);
-  gap: clamp(12px, 1.5vw, 24px);
-  max-width: 1420px;
-  margin-inline: auto;
+  gap: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  overflow: clip;
+  background: var(--surface);
 }
 
 .spread:dir(rtl) {
@@ -25,9 +32,8 @@
   grid-area: form;
   min-inline-size: 0;
   box-sizing: border-box;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  border: 0;
+  background: transparent;
 }
 
 .form-content {
@@ -46,8 +52,10 @@
   overflow: hidden;
   min-inline-size: 0;
   padding: 0;
-  border-radius: var(--radius-lg);
   background: var(--photo-shade);
+}
+.showcase.has-scene {
+  display: block;
 }
 
 .venue {
@@ -67,7 +75,7 @@
   min-inline-size: 0;
   box-sizing: border-box;
   padding: clamp(18px, 2.35vw, 36px);
-  color: #fdfdfa;
+  color: var(--brand-white);
 }
 
 .caption::before {
@@ -100,7 +108,7 @@
 .caption p {
   max-width: 56ch;
   margin: 8px 0 12px;
-  color: color-mix(in srgb, #fdfdfa 86%, transparent);
+  color: color-mix(in srgb, var(--brand-white) 86%, transparent);
   font-size: 0.94rem;
   line-height: 1.55;
 }
@@ -111,7 +119,7 @@
   gap: 6px 14px;
   margin: 0;
   padding: 10px 0 0;
-  border-block-start: 1px solid color-mix(in srgb, #fdfdfa 30%, transparent);
+  border-block-start: 1px solid color-mix(in srgb, var(--brand-white) 30%, transparent);
   list-style: none;
 }
 
@@ -138,18 +146,54 @@
   margin-block-start: 12px;
 }
 
+// Let the image reach into the empty space beside the form, with eased opacity.
+:host(.register-shell) .showcase {
+  --join-width: clamp(240px, 22vw, 400px);
+  --image-overlap: clamp(80px, 10vw, 192px);
+  margin-left: calc(-1 * var(--image-overlap));
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    rgb(0 0 0 / 0.025) calc(var(--join-width) * 0.12),
+    rgb(0 0 0 / 0.12) calc(var(--join-width) * 0.3),
+    rgb(0 0 0 / 0.38) calc(var(--join-width) * 0.52),
+    rgb(0 0 0 / 0.72) calc(var(--join-width) * 0.74),
+    rgb(0 0 0 / 0.94) calc(var(--join-width) * 0.9),
+    #000 var(--join-width)
+  );
+}
+
+:host(.register-shell) .caption {
+  padding-left: calc(var(--join-width) + 24px);
+}
+
+:host(.register-shell) .caption h2 {
+  font-size: clamp(22px, min(2.25vw, 5dvh), 36px);
+  line-height: 1.25;
+}
+
+:host(.register-shell) .form-pane {
+  position: relative;
+  z-index: 1;
+}
+
 @media (min-width: 861px) {
+  .spread.with-scene,
+  .spread.with-scene:dir(rtl) {
+    grid-template-areas: 'form scene';
+    grid-template-columns: minmax(360px, 0.85fr) minmax(0, 1.25fr);
+  }
+
   :host {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
     box-sizing: border-box;
     block-size: 100dvh;
   }
 
   .masthead,
-  .spread,
-  .legal {
-    width: min(100%, 1420px);
+  .spread {
+    width: 100%;
   }
 
   .spread {
@@ -176,12 +220,28 @@
 @media (max-width: 860px) {
   .spread,
   .spread:dir(rtl) {
-    max-width: 620px;
     grid-template: 'form' auto 'scene' auto / minmax(0, 1fr);
   }
 
   .showcase {
     min-block-size: clamp(330px, 85vw, 445px);
+  }
+
+  :host(.register-shell) .showcase {
+    --join-width: 112px;
+    margin-left: 0;
+    margin-top: -12px;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(0 0 0 / 0.12) 24px,
+      rgb(0 0 0 / 0.62) 68px,
+      #000 var(--join-width)
+    );
+  }
+
+  :host(.register-shell) .caption {
+    padding-left: clamp(18px, 2.35vw, 36px);
   }
 }
 
@@ -201,4 +261,28 @@
       opacity: 0.75;
     }
   }
+}
+
+.brand {
+  position: relative;
+}
+.brand::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--on-plate);
+  mask: url('/images/rattiva-logo.png') center / contain no-repeat;
+}
+.brand img {
+  opacity: 0;
+}
+:host-context(.dark) .brand {
+  background: transparent;
+  border-color: transparent;
+}
+:host-context(.dark) .brand:hover {
+  border-color: transparent;
+}
+:host-context(.dark) .brand::after {
+  background: var(--brand-white);
 }

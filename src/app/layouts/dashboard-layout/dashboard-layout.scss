@@ -27,7 +27,8 @@
 
 .sidebar-tools,
 .drawer-menu {
-  border: 1px solid var(--glass-edge, var(--border));
+  // حافة الزجاج بيضاء في الوضع الفاتح فتختفي، لذا نستخدم لون الحدود كإطار الروابط فوقه.
+  border: 1px solid var(--border);
   background: var(--glass-frost, var(--surface));
   backdrop-filter: var(--glass-blur, blur(22px));
 }
@@ -58,7 +59,25 @@
 }
 
 .sidebar-actions > * {
+  display: grid;
+  place-items: center;
   min-inline-size: 0;
+  block-size: 40px;
+}
+
+/* ستة أزرار من مكوّنات مختلفة: مقاس واحد ومركز واحد. */
+.sidebar-actions ::ng-deep :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+}
+
+.sidebar-actions ::ng-deep :is(a, button) mat-icon {
+  margin: 0;
 }
 
 .drawer-menu {
@@ -99,4 +118,15 @@
   .dashboard-shell {
     --dashboard-rail-motion: 0s;
   }
+}
+
+// صفحات اللوحة تملأ المساحة: بعضها يحدّ عرضه ويتمركز (ويُشارك أنماطه مع صفحات العميل)،
+// فنلغي الحدّ داخل اللوحة فقط، على الصفحة وغلافها المباشر.
+.content ::ng-deep > router-outlet ~ *,
+.content ::ng-deep > router-outlet ~ * > .page {
+  inline-size: 100%;
+  max-inline-size: none !important;
+  max-width: none !important;
+  margin-inline: 0 !important;
+  box-sizing: border-box;
 }

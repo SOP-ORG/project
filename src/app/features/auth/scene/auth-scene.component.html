@@ -1,0 +1,101 @@
+<app-scene-symbols [prefix]="prefix" />
+<div #sceneViewport class="scene" [class.motion-ready]="motionReady()">
+  <div class="world" [style.transform]="framing().cameraTransform">
+    <div class="stage" [class.open]="state().doorsOpen" [class.spot]="state().spotlight">
+      <div class="beam"></div>
+      <div
+        class="truck"
+        [class.reversing]="reversing()"
+        [class.braking]="braking()"
+        [style.transform]="framing().truckTransform"
+        [style.opacity]="state().opacity"
+      >
+        <div class="cab" [class.bouncing]="bouncing()">
+          <svg
+            class="vehicle-shell"
+            viewBox="0 0 1182 1330"
+            preserveAspectRatio="none"
+            focusable="false"
+          >
+            <image href="images/auth-scene/truck-rear-v1.webp" width="1182" height="1330" />
+          </svg>
+          <div class="interior">
+            @for (piece of pieces(); track $index) {
+              <svg
+                class="stored"
+                [class.is-out]="$index < displayedUnloaded()"
+                [attr.viewBox]="piece.viewBox"
+                [style.width]="piece.widthEm * 0.8 + 'em'"
+                [style.transition-delay]="
+                  ($index < displayedUnloaded() ? 0.7 + $index * 0.55 : 0.8 + $index * 0.25) + 's'
+                "
+                focusable="false"
+              >
+                <use [attr.href]="'#' + prefix + '-' + piece.id" />
+              </svg>
+            }
+          </div>
+          @for (side of ['left', 'right']; track side) {
+            <div class="door" [class.left]="side === 'left'" [class.right]="side === 'right'">
+              <div class="front">
+                <div class="door-title" [attr.dir]="'authScene.direction' | translate">
+                  <b>{{ 'authScene.brand' | translate }}</b><small>{{
+                    'authScene.truckSubtitle' | translate
+                  }}</small>
+                </div>
+                <span class="wine-stripe"></span><span class="handle"></span>
+                <span class="hinge top"></span><span class="hinge middle"></span
+                ><span class="hinge bottom"></span>
+              </div>
+              <div class="back"></div>
+            </div>
+          }
+          <div class="tail-light left"></div>
+          <div class="tail-light right"></div>
+          <div class="reverse-light left"></div>
+          <div class="reverse-light right"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="cargo-yard">
+    @for (piece of pieces(); track $index) {
+      <div
+        class="equipment"
+        [class.is-out]="$index < displayedUnloaded()"
+        [attr.data-cargo]="piece.kind"
+        [style.left.px]="piece.left"
+        [style.top.px]="piece.top"
+        [style.width.px]="piece.width"
+        [style.height.px]="piece.height"
+        [style.z-index]="piece.depth"
+        [style.--dx]="piece.dx + 'px'"
+        [style.--dy]="piece.dy + 'px'"
+        [style.--source-scale]="piece.sourceScale"
+        [style.--drop-delay]="
+          ($index < displayedUnloaded() ? 0.8 + $index * 0.55 : 0.1 + $index * 0.25) + 's'
+        "
+        [style.--fade-delay]="
+          ($index < displayedUnloaded() ? 0.7 + $index * 0.55 : 0.85 + $index * 0.25) + 's'
+        "
+        [style.--shadow-delay]="
+          ($index < displayedUnloaded() ? 1.45 + $index * 0.55 : $index * 0.25) + 's'
+        "
+        [style.transition-delay]="
+          (state().doorsOpen && $index < displayedUnloaded()
+            ? 0.7 + $index * 0.55
+            : $index * 0.25) + 's'
+        "
+      >
+        <span class="equipment-shadow"></span>
+        <div class="equipment-travel">
+          <div class="equipment-drop">
+            <svg [attr.viewBox]="piece.viewBox" focusable="false">
+              <use [attr.href]="'#' + prefix + '-' + piece.id" />
+            </svg>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+</div>

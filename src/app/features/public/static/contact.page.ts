@@ -1,10 +1,16 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { Component, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SUPPORT_CONSTANTS } from '../../../core/services/ai-features.service';
@@ -13,6 +19,7 @@ import { LanguageService } from '../../../core/services/language.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { supportParams } from '../../../core/utils/ai-support.utils';
 import { CONTACT_EMAIL } from '../../../core/utils/contact';
+import { drawLetter, fly } from './paper-plane';
 
 /**
  * بريد التواصل. عنوان مؤقت (نطاق .example محجوز للأمثلة): يغيّره الفريق إلى البريد الحقيقي.
@@ -112,9 +119,7 @@ export function normalizeSearch(s: string): string {
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
-    MatFormFieldModule,
     MatIconModule,
-    MatInputModule,
     TranslatePipe,
   ],
   templateUrl: './contact.page.html',
@@ -151,6 +156,21 @@ export class ContactPage {
 
   protected readonly query = signal('');
 
+  /** مراحل الرسالة: كتابة ← تنطوي وتطير ← طارت. */
+  protected readonly phase = signal<'write' | 'flying' | 'sent'>('write');
+  protected readonly today = computed(() =>
+    new Intl.DateTimeFormat(this.language.lang() === 'ar' ? 'ar' : 'en', {
+      dateStyle: 'medium',
+    }).format(new Date()),
+  );
+
+  private readonly letter = viewChild<ElementRef<HTMLElement>>('letter');
+  private stopFlight?: () => void;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.stopFlight?.());
+  }
+
   /** المجموعات بعد البحث؛ تُعاد عند تغيّر اللغة لأن البحث في النص المترجم. */
   protected readonly groups = computed(() => {
     this.language.lang();
@@ -176,11 +196,52 @@ export class ContactPage {
       this.form.markAllAsTouched();
       return;
     }
+    if (this.phase() !== 'write') return;
     const { name, email, subject, message } = this.form.getRawValue();
-    window.location.href = mailtoLink(
-      this.email,
-      subject.trim(),
-      contactBody(name, email, message),
+    const link = mailtoLink(this.email, subject.trim(), contactBody(name, email, message));
+    const finish = () => {
+      this.phase.set('sent');
+      window.location.href = link;
+    };
+    const sheet = this.letter()?.nativeElement;
+    // بلا حركة: تفضيل المستخدم تقليلها، أو متصفح لا يستطيع رسمها.
+    if (!sheet || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      finish();
+      return;
+    }
+    const rect = sheet.getBoundingClientRect();
+    const rtl = this.language.dir() === 'rtl';
+    const texture = document.createElement('canvas');
+    const t = (key: string) => this.translate.instant(key) as string;
+    const drawn = drawLetter(
+      texture,
+      rect.width,
+      rect.height,
+      Math.min(2, window.devicePixelRatio || 1),
+      {
+        to: `${t('contact.to')} · ${t('contact.team')}`,
+        date: this.today(),
+        dear: t('contact.dear'),
+        stamp: t('contact.stamp'),
+        subject: subject.trim(),
+        message: message.trim(),
+        name: name.trim(),
+        email: email.trim(),
+        rtl,
+      },
+      getComputedStyle(sheet).getPropertyValue('--brand-wine').trim() || '#4c2030',
     );
+    if (!drawn) {
+      finish();
+      return;
+    }
+    this.phase.set('flying');
+    this.stopFlight = fly(rect, texture, finish, rtl ? -1 : 1);
+  }
+
+  protected writeAnother(): void {
+    this.form.controls.subject.reset();
+    this.form.controls.message.reset();
+    this.phase.set('write');
   }
 }

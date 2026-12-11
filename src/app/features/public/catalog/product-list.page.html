@@ -14,7 +14,7 @@
     </div>
   </header>
 
-  <div class="filter-panel">
+  <div class="filter-panel all-visible">
     <div class="filter-fields">
       <label class="search-control">
         <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -103,28 +103,8 @@
           <span class="count">{{ extraCount() }}</span>
         }
       </button>
-      <div class="filter-summary">
-        @if (catalog()) {
-          <p class="result-count" aria-live="polite">
-            {{
-              'equipmentDesign.showing'
-                | translate: { shown: visible().length, total: filtered().length }
-            }}
-          </p>
-        }
-        <button
-          class="reset-filters"
-          type="button"
-          [disabled]="!hasFilters()"
-          (click)="resetFilters()"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
-          {{ 'equipmentDesign.resetFilters' | translate }}
-        </button>
-      </div>
     </div>
-    @if (showMore()) {
-      <div class="more-filters" id="more-filters">
+      <div class="more-filters" id="more-filters" [class.closed]="!showMore()">
         <div class="select-control price-field">
           <mat-icon aria-hidden="true">payments</mat-icon>
           <div class="select-copy">
@@ -201,8 +181,45 @@
             <input type="date" [(ngModel)]="date" />
           </span>
         </label>
+        <fieldset class="filter-group">
+          <legend>{{ 'filters.condition' | translate }}</legend>
+          <div class="pick-chips">
+            @for (c of conditions; track c) {
+              <button type="button" [attr.aria-pressed]="condition().includes(c)" (click)="toggleCondition(c)">
+                {{ 'condition.' + c | translate }}
+              </button>
+            }
+          </div>
+        </fieldset>
+        <fieldset class="filter-group">
+          <legend>{{ 'filters.options' | translate }}</legend>
+          @for (t of toggles; track t.id) {
+            <label class="pick-check">
+              <input type="checkbox" [checked]="t.on()" (change)="t.on.set($any($event.target).checked)" />
+              <span>{{ 'filters.' + t.id | translate }}</span>
+            </label>
+          }
+        </fieldset>
       </div>
-    }
+    <div class="filter-summary">
+      @if (catalog()) {
+        <p class="result-count" aria-live="polite">
+          {{
+            'equipmentDesign.showing'
+              | translate: { shown: visible().length, total: filtered().length }
+          }}
+        </p>
+      }
+      <button
+        class="reset-filters"
+        type="button"
+        [disabled]="!hasFilters()"
+        (click)="resetFilters()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
+        {{ 'equipmentDesign.resetFilters' | translate }}
+      </button>
+    </div>
   </div>
 
   @if (compare.ids().length) {
@@ -220,28 +237,11 @@
   @if (catalog()) {
     <div class="equipment-grid">
       @for (p of visible(); track p.id) {
-        <div class="cmp-cell">
-          <app-market-card
-            [link]="['/products', p.id]"
-            [title]="p.name"
-            [subtitle]="ownerName(p.companyId)"
-            [image]="p.images[0]"
-            [description]="p.description"
-            [prices]="pricesOf(p)"
-            [badge]="'offer.' + p.offerType"
-            [rating]="p.ratingAvg"
-            [ratingCount]="p.ratingCount"
-            priceMode="product"
-            [outOfStock]="outOfStock(p)"
-            [facts]="[
-              ('marketDesign.condition' | translate) +
-                ': ' +
-                ('condition.' + p.condition | translate),
-              'catalog.inStock' | translate: { n: stockOf(p) },
-            ]"
-          />
-          <app-compare-toggle [productId]="p.id" />
-        </div>
+        <app-equipment-product-card
+          [product]="p"
+          [merchant]="ownerName(p.companyId)"
+          [preferredOffer]="offer()"
+        />
       } @empty {
         <div class="empty-results">
           <app-empty-state icon="search_off" message="catalog.noResults" />

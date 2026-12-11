@@ -1,4 +1,11 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import {
+  computed,
+  EnvironmentInjector,
+  inject,
+  Injectable,
+  runInInjectionContext,
+  signal,
+} from '@angular/core';
 import {
   Auth,
   authState,
@@ -6,12 +13,14 @@ import {
   deleteUser,
   EmailAuthProvider,
   reauthenticateWithCredential,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
 } from '@angular/fire/auth';
 import { Router } from '@angular/router';
 import {
   catchError,
+  defer,
   from,
   map,
   Observable,
@@ -63,6 +72,7 @@ export interface RegisterInput {
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
+  private readonly injector = inject(EnvironmentInjector);
   private readonly auth = inject(Auth);
   private readonly usersApi = inject(UsersApiService);
   private readonly router = inject(Router);
@@ -111,6 +121,22 @@ export class AuthService {
     return from(signInWithEmailAndPassword(this.auth, email, password)).pipe(
       switchMap((cred) => this.fetchUser(cred.user.uid)),
       tap((user) => this.setUser(user)),
+    );
+  }
+
+  /** Firebase's hosted email action completes the reset; never expose account existence. */
+  sendPasswordReset(email: string, language: 'ar' | 'en'): Observable<void> {
+    return defer(() =>
+      runInInjectionContext(this.injector, () => {
+        this.auth.languageCode = language;
+        return sendPasswordResetEmail(this.auth, email.trim());
+      }),
+    ).pipe(
+      catchError((err: unknown) =>
+        (err as { code?: string })?.code === 'auth/user-not-found'
+          ? of(undefined)
+          : throwError(() => err),
+      ),
     );
   }
 

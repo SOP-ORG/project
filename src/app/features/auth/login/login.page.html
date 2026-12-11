@@ -1,20 +1,28 @@
 <app-auth-shell>
+  <app-auth-scene authScene [state]="sceneState()" />
   <section class="auth-form" aria-labelledby="auth-title">
     <header class="form-heading">
       <h1 id="auth-title">{{ 'auth.loginTitle' | translate }}</h1>
       <p>{{ 'authDesign.loginHint' | translate }}</p>
     </header>
 
-    <mat-tab-group #methods mat-stretch-tabs animationDuration="0ms">
-      <mat-tab>
-        <ng-template mat-tab-label
-          ><mat-icon>mail</mat-icon>{{ 'authDesign.emailMethod' | translate }}</ng-template
-        >
-        <form
-          class="tab email-panel"
-          [formGroup]="form"
-          (ngSubmit)="feedbackTab.set(0); loginWithEmail()"
-        >
+    <mat-tab-group
+      #methods
+      mat-stretch-tabs
+      animationDuration="0ms"
+      (selectedIndexChange)="method.set($event)"
+    >
+      <mat-tab [disabled]="busy()">
+        <ng-template mat-tab-label>
+          <span class="method-label">
+            <svg class="method-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="m4 7 8 6 8-6" />
+            </svg>
+            <span>{{ 'authDesign.emailMethod' | translate }}</span>
+          </span>
+        </ng-template>
+        <form class="tab email-panel" [formGroup]="form" (ngSubmit)="loginWithEmail()">
           <div class="field">
             <label for="login-email">{{ 'auth.email' | translate }}</label>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -25,6 +33,8 @@
                 dir="ltr"
                 formControlName="email"
                 autocomplete="email"
+                (focus)="emailFocused.set(true)"
+                (blur)="emailFocused.set(false)"
               />
               @if (form.controls.email.invalid && form.controls.email.touched) {
                 <mat-error>{{ 'validation.email' | translate }}</mat-error>
@@ -32,7 +42,10 @@
             </mat-form-field>
           </div>
           <div class="field">
-            <label for="login-password">{{ 'auth.password' | translate }}</label>
+            <div class="password-label">
+              <label for="login-password">{{ 'auth.password' | translate }}</label>
+              <a routerLink="/forgot-password">{{ 'passwordRecovery.link' | translate }}</a>
+            </div>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <input
                 #loginPassword
@@ -41,6 +54,8 @@
                 type="password"
                 formControlName="password"
                 autocomplete="current-password"
+                (focus)="passwordFocused.set(true)"
+                (blur)="passwordFocused.set(false)"
               />
               <app-password-visibility matIconSuffix [field]="loginPassword" />
               @if (form.controls.password.invalid && form.controls.password.touched) {
@@ -54,10 +69,18 @@
         </form>
       </mat-tab>
 
-      <mat-tab>
-        <ng-template mat-tab-label
-          ><mat-icon>face</mat-icon>{{ 'authDesign.faceMethod' | translate }}</ng-template
-        >
+      <mat-tab [disabled]="busy()">
+        <ng-template mat-tab-label>
+          <span class="method-label">
+            <svg class="method-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path
+                d="M4 9V6a2 2 0 0 1 2-2h3m6 0h3a2 2 0 0 1 2 2v3m0 6v3a2 2 0 0 1-2 2h-3m-6 0H6a2 2 0 0 1-2-2v-3"
+              />
+              <path d="M9 10h.01M15 10h.01M12 10v3l-1 1h2M9 16c2 1.5 4 1.5 6 0" />
+            </svg>
+            <span>{{ 'authDesign.faceMethod' | translate }}</span>
+          </span>
+        </ng-template>
         <div class="tab face-panel">
           <p class="muted">{{ 'auth.faceHint' | translate }}</p>
           <div class="field">
@@ -79,7 +102,7 @@
           @if (faceEmail.valid) {
             <div class="camera-panel" [attr.aria-busy]="busy()">
               <span class="camera-state">{{ 'authDesign.cameraActive' | translate }}</span>
-              <app-camera-capture (captured)="feedbackTab.set(1); loginWithFace($event)" />
+              <app-camera-capture (captured)="loginWithFace($event)" />
             </div>
           }
         </div>
@@ -89,7 +112,12 @@
     @if (feedbackTab() === methods.selectedIndex) {
       @if (busy()) {
         <div class="status" role="status">
-          <mat-spinner diameter="18" /> {{ 'auth.checking' | translate }}
+          @if (succeeded()) {
+            <mat-icon aria-hidden="true">check_circle</mat-icon
+            >{{ 'authScene.step.delivered' | translate }}
+          } @else {
+            <mat-spinner diameter="18" /> {{ 'auth.checking' | translate }}
+          }
         </div>
       }
       @if (error(); as e) {
@@ -100,8 +128,13 @@
     }
 
     <p class="switch">
-      {{ 'auth.noAccount' | translate }}
-      <a routerLink="/register">{{ 'auth.createAccount' | translate }}</a>
+      <span>{{ 'auth.noAccount' | translate }}</span>
+      <a class="register-link" routerLink="/register">
+        <span>{{ 'auth.createAccount' | translate }}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 12h15m-5-5 5 5-5 5" />
+        </svg>
+      </a>
     </p>
   </section>
 </app-auth-shell>

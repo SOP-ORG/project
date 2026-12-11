@@ -16,6 +16,7 @@ export const COMPANY_ROUTES: Routes = [
     pathMatch: 'full',
     loadComponent: () => import('../owner/business-home.page').then((m) => m.BusinessHomePage),
   },
+  { path: 'ai', loadComponent: () => import('../owner/ai-tools.page').then((m) => m.AiToolsPage) },
   {
     path: 'profile',
     canDeactivate: [unsavedChangesGuard],

@@ -1,5 +1,6 @@
 import { Category, Product, Review, ServiceItem, User } from '../../../core/models';
 import { isOutOfStock } from '../../../core/services/availability.service';
+import { rentDisplay } from '../../../core/utils/rent-price.utils';
 import { SupplierScore } from '../../../core/utils/supplier-score.utils';
 
 /**
@@ -9,6 +10,32 @@ import { SupplierScore } from '../../../core/utils/supplier-score.utils';
 
 const newestFirst = <T extends { createdAt: string }>(a: T, b: T) =>
   b.createdAt.localeCompare(a.createdAt);
+
+export type HomeOfferKind = 'all' | 'sale' | 'rent';
+
+/** Actual listings, not promotional discounts. Catalog already filters approved owners. */
+export function featuredProductOffers(
+  products: Product[],
+  kind: HomeOfferKind = 'all',
+  limit = 3,
+): Product[] {
+  const positive = (amount: number | undefined) =>
+    typeof amount === 'number' && Number.isFinite(amount) && amount > 0;
+  return products
+    .filter((p) => {
+      if (isOutOfStock(p) || !['sale', 'rent', 'both'].includes(p.offerType)) return false;
+      const rent = rentDisplay(p);
+      if (p.offerType !== 'rent' && !positive(p.salePrice)) return false;
+      if (p.offerType !== 'sale' && !positive(rent?.amount)) return false;
+      return kind === 'all' || p.offerType === kind || p.offerType === 'both';
+    })
+    .sort(
+      (a, b) =>
+        (kind === 'all' ? Number(b.offerType === 'both') - Number(a.offerType === 'both') : 0) ||
+        newestFirst(a, b),
+    )
+    .slice(0, limit);
+}
 
 /** تصنيفات المعدات التي فيها منتجات، الأكثر منتجات أولاً. */
 export function categoriesWithCounts(

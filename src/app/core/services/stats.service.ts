@@ -42,6 +42,7 @@ export function businessNames(users: User[]): Map<string, string> {
 }
 
 export interface BusinessOverview {
+  requests: KindedRequest[];
   stats: BusinessStats;
   revenueMonthly: { month: string; total: number }[];
   quality: number;
@@ -51,6 +52,11 @@ export interface BusinessOverview {
 }
 
 export interface PlatformOverview {
+  requests: KindedRequest[];
+  businessNames: Map<string, string>;
+  /** تواريخ إنشاء الحسابات، لرسم الاتجاه الشهري. */
+  userDates: string[];
+  businessDates: string[];
   users: number;
   pendingBusinesses: number;
   totalRequests: number;
@@ -193,6 +199,7 @@ export class StatsService {
     const names = new Map(items.map((i) => [i.id, i.name]));
     const itemRows = requests.flatMap((req) => this.itemRows(req, names));
     return {
+      requests,
       stats,
       revenueMonthly: revenueByMonth(requests),
       quality,
@@ -252,6 +259,10 @@ export class StatsService {
           return { id, name: names.get(id) ?? id, count: 1 };
         });
         return {
+          requests,
+          businessNames: names,
+          userDates: users.map((u) => u.createdAt),
+          businessDates: users.filter((u) => u.business).map((u) => u.createdAt),
           users: users.length,
           pendingBusinesses: users.filter((u) => u.business && u.status === 'Pending').length,
           totalRequests: requests.length,

@@ -138,20 +138,7 @@
         @switch (h.kind) {
           @case ('product') {
             @if (product(h.id); as p) {
-              <app-market-card
-                [link]="['/products', p.id]"
-                [title]="p.name"
-                [subtitle]="ownerName(p.companyId)"
-                [image]="p.images[0]"
-                [description]="p.description"
-                [prices]="productPrices(p)"
-                [badge]="'search.kind_product'"
-                [tags]="['offer.' + p.offerType | translate]"
-                [rating]="p.ratingAvg"
-                [ratingCount]="p.ratingCount"
-                [outOfStock]="outOfStock(p)"
-                priceMode="product"
-              />
+              <app-equipment-product-card [product]="p" [merchant]="ownerName(p.companyId)" />
             }
           }
           @case ('company') {

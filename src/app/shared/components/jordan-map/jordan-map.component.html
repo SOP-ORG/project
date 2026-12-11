@@ -1,0 +1,88 @@
+<section class="jordan-map" [attr.aria-label]="'footer.map.title' | translate">
+  <div class="map-heading">
+    <span>{{ 'footer.map.title' | translate }}</span><span class="map-description">{{
+      'footer.map.description' | translate
+    }}</span>
+  </div>
+  <div
+    #viewport
+    class="map-viewport"
+    tabindex="0"
+    role="group"
+    [attr.aria-label]="
+      (state() === 'ready' ? 'footer.map.keyboard' : 'footer.map.title') | translate
+    "
+    (keydown)="onKey($event)"
+  >
+    <div class="fallback-map" [class.is-hidden]="state() === 'ready'" aria-hidden="true">
+      <mat-icon>location_city</mat-icon><span>{{ 'footer.map.capital' | translate }}</span>
+    </div>
+    @for (city of cities; track city.name) {
+      <span class="city-label" data-city [class.is-hidden]="state() !== 'ready'">{{
+        'footer.map.capital' | translate
+      }}</span>
+    }
+  </div>
+  <div class="map-controls">
+    <button
+      class="rotate-control"
+      type="button"
+      [disabled]="state() !== 'ready'"
+      (click)="rotate(-1)"
+      [attr.aria-label]="'footer.map.rotateLeft' | translate"
+    >
+      <mat-icon aria-hidden="true">rotate_left</mat-icon>
+    </button>
+    <button
+      type="button"
+      [disabled]="state() !== 'ready'"
+      (click)="zoom(0.88)"
+      [attr.aria-label]="'footer.map.zoomIn' | translate"
+    >
+      <mat-icon aria-hidden="true">add</mat-icon>
+    </button>
+    <button
+      type="button"
+      [disabled]="state() !== 'ready'"
+      (click)="zoom(1.12)"
+      [attr.aria-label]="'footer.map.zoomOut' | translate"
+    >
+      <mat-icon aria-hidden="true">remove</mat-icon>
+    </button>
+    <button
+      type="button"
+      [disabled]="state() !== 'ready'"
+      (click)="reset()"
+      [attr.aria-label]="'footer.map.reset' | translate"
+    >
+      <mat-icon aria-hidden="true">restart_alt</mat-icon>
+    </button>
+  </div>
+  <div class="map-meta">
+    @if (state() === 'loading') {
+      <span role="status">{{ 'footer.map.loading' | translate }}</span>
+    }
+    @if (state() === 'fallback') {
+      <button class="retry" type="button" (click)="retry()">
+        {{ 'footer.map.retry' | translate }}
+      </button>
+    }
+    <a
+      href="https://www.openstreetmap.org/#map=15/31.95197/35.93135"
+      target="_blank"
+      rel="noopener noreferrer"
+      >{{ 'footer.map.openMap' | translate }}</a
+    >
+  </div>
+  <div class="map-attribution">
+    <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> ·
+    <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a>
+    ·
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"
+      >OpenStreetMap</a
+    >
+  </div>
+  @if (state() === 'fallback') {
+    <p class="fallback-note" role="status">{{ 'footer.map.fallback' | translate }}</p>
+  }
+</section>

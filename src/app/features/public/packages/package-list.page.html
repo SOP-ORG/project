@@ -9,7 +9,7 @@
       <p>{{ 'packages.subtitle' | translate }}</p>
     </div>
   </header>
-  <div class="filter-panel">
+  <div class="filter-panel all-visible">
     <mat-button-toggle-group
       [value]="kind()"
       (change)="kind.set($event.value)"
@@ -34,11 +34,70 @@
         </mat-select>
       </div>
     </div>
-    @if (data()) {
-      <p class="result-count" aria-live="polite">
-        {{ 'catalog.resultCount' | translate: { n: visible().length } }}
-      </p>
-    }
+    <div class="more-filters">
+      <div class="select-control">
+        <mat-icon aria-hidden="true">sort</mat-icon>
+        <div class="select-copy">
+          <span class="control-label">{{ 'catalog.sort' | translate }}</span>
+          <mat-select [value]="sort()" (valueChange)="sort.set($event)" [aria-label]="'catalog.sort' | translate">
+            @for (o of sorts; track o) {
+              <mat-option [value]="o">{{ 'catalog.sort_' + o | translate }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
+      <div class="select-control">
+        <mat-icon aria-hidden="true">storefront</mat-icon>
+        <div class="select-copy">
+          <span class="control-label">{{ 'filters.provider' | translate }}</span>
+          <mat-select [value]="ownerId()" (valueChange)="ownerId.set($event)" [aria-label]="'filters.provider' | translate">
+            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+            @for (p of providers(); track p.id) {
+              <mat-option [value]="p.id">{{ p.name }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
+      <div class="select-control">
+        <mat-icon aria-hidden="true">payments</mat-icon>
+        <div class="select-copy">
+          <span class="control-label" id="pkg-price">{{ 'catalog.priceRange' | translate: { currency: currency.currency() } }}</span>
+          <div class="range" role="group" aria-labelledby="pkg-price">
+            <input type="number" min="0" dir="ltr" [value]="minPrice() ?? ''" [placeholder]="'catalog.min' | translate" [attr.aria-label]="'catalog.minPrice' | translate" (input)="minPrice.set(toNumber($any($event.target).value))" />
+            <span aria-hidden="true">–</span>
+            <input type="number" min="0" dir="ltr" [value]="maxPrice() ?? ''" [placeholder]="'catalog.max' | translate" [attr.aria-label]="'catalog.maxPrice' | translate" (input)="maxPrice.set(toNumber($any($event.target).value))" />
+          </div>
+        </div>
+      </div>
+      <label class="select-control">
+        <mat-icon aria-hidden="true">groups</mat-icon>
+        <span class="select-copy">
+          <span class="control-label">{{ 'filters.guests' | translate }}</span>
+          <input type="number" min="1" dir="ltr" [value]="guests() ?? ''" (input)="guests.set(toNumber($any($event.target).value))" />
+        </span>
+      </label>
+      <fieldset class="filter-group">
+        <legend>{{ 'filters.offerType' | translate }}</legend>
+        <div class="pick-chips">
+          @for (o of offerTypes; track o) {
+            <button type="button" [attr.aria-pressed]="offers().includes(o)" (click)="toggleOffer(o)">
+              {{ 'offer.' + o | translate }}
+            </button>
+          }
+        </div>
+      </fieldset>
+    </div>
+    <div class="filter-summary">
+      @if (data()) {
+        <p class="result-count" aria-live="polite">
+          {{ 'catalog.resultCount' | translate: { n: visible().length } }}
+        </p>
+      }
+      <button class="reset-filters" type="button" [disabled]="!hasFilters()" (click)="resetFilters()">
+        <mat-icon aria-hidden="true">restart_alt</mat-icon>
+        {{ 'equipmentDesign.resetFilters' | translate }}
+      </button>
+    </div>
   </div>
   @if (data(); as d) {
     <div class="market-grid">

@@ -5,6 +5,7 @@ import {
   categoriesWithCounts,
   featuredReviews,
   featuredSuppliers,
+  featuredProductOffers,
   mostRequested,
   productsFor,
   topServices,
@@ -24,6 +25,40 @@ const product = (id: string, over: Partial<Product> = {}): Product =>
   }) as Product;
 
 describe('home sections', () => {
+  it('features only in-stock offers with valid prices, without changing the source', () => {
+    const list = [
+      product('1', { salePrice: 20 }),
+      product('2', { salePrice: 50, soldQuantity: 10 }),
+      product('3', { salePrice: -3 }),
+      product('4', { salePrice: Infinity }),
+      product('5', { offerType: 'both', salePrice: 30, dailyPrice: 2 }),
+    ];
+    expect(featuredProductOffers(list).map((p) => p.id)).toEqual(['5', '1']);
+    expect(list.map((p) => p.id)).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  it('filters sale and rental offers including both, and respects the limit', () => {
+    const list = [
+      product('1', { salePrice: 20 }),
+      product('2', { offerType: 'rent', dailyPrice: 3 }),
+      product('3', { offerType: 'both', salePrice: 30, dailyPrice: 2 }),
+    ];
+    expect(featuredProductOffers(list, 'sale').map((p) => p.id)).toEqual(['3', '1']);
+    expect(featuredProductOffers(list, 'rent').map((p) => p.id)).toEqual(['3', '2']);
+    expect(featuredProductOffers(list, 'all', 1).map((p) => p.id)).toEqual(['3']);
+  });
+
+  it('accepts weekly rental prices and rejects partially priced or missing offers', () => {
+    const list = [
+      product('1', { offerType: 'rent', weeklyPrice: 40 }),
+      product('2', { offerType: 'both', salePrice: 50 }),
+      product('3', { offerType: 'rent' }),
+      product('4', { offerType: 'rent', dailyPrice: NaN }),
+    ];
+    expect(featuredProductOffers(list).map((p) => p.id)).toEqual(['1']);
+    expect(featuredProductOffers([])).toEqual([]);
+  });
+
   it('lists product categories that have products, busiest first', () => {
     const cats = [
       { id: 'c1', appliesTo: 'product' },

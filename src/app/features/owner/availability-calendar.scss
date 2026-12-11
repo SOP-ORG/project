@@ -176,9 +176,6 @@ app-availability-calendar-page {
 }
 
 app-availability-calendar-page {
-  --heat-base: #f4eeeb;
-  --heat-ink: #241710;
-
   &:dir(rtl) .heat-legend {
     direction: rtl;
   }
@@ -248,7 +245,7 @@ app-availability-calendar-page {
 
   .month-today {
     padding-inline: 10px;
-    font-size: .83rem !important;
+    font-size: 0.83rem !important;
   }
 
   .month-controls mat-icon:dir(rtl) {
@@ -260,7 +257,7 @@ app-availability-calendar-page {
     grid-template-columns: repeat(7, minmax(0, 1fr));
     grid-template-rows: auto;
     grid-auto-rows: minmax(0, 1fr);
-    gap: clamp(3px, .6vw, 8px);
+    gap: clamp(3px, 0.6vw, 8px);
     min-block-size: 0;
     block-size: clamp(220px, 62dvh, 520px);
   }
@@ -271,7 +268,7 @@ app-availability-calendar-page {
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--muted);
-    font-size: clamp(.64rem, 1.15vw, .87rem);
+    font-size: clamp(0.64rem, 1.15vw, 0.87rem);
     font-weight: 600;
   }
 
@@ -283,14 +280,14 @@ app-availability-calendar-page {
     min-inline-size: 0;
     padding: 0;
     border-radius: clamp(8px, 1.4vw, 16px);
-    background: color-mix(in srgb, var(--accent) var(--rental-heat, 0%), var(--heat-base));
+    background: color-mix(in srgb, var(--heat-fill) var(--rental-heat, 0%), var(--heat-base));
     color: var(--heat-ink);
   }
 
   .month-day:not(.has-rentals) {
     background: color-mix(in srgb, var(--primary-soft) 42%, var(--surface));
     color: var(--text);
-    font-size: clamp(.85rem, 1.5vw, 1.15rem);
+    font-size: clamp(0.85rem, 1.5vw, 1.15rem);
     font-weight: 700;
   }
 
@@ -322,7 +319,7 @@ app-availability-calendar-page {
     inline-size: 13px;
     block-size: 13px;
     border-radius: 4px;
-    background: color-mix(in srgb, var(--accent) var(--rental-heat), var(--heat-base));
+    background: color-mix(in srgb, var(--heat-fill) var(--rental-heat), var(--heat-base));
   }
 
   .day-panel {
@@ -389,7 +386,7 @@ app-availability-calendar-page {
 
   .day-event span {
     color: var(--muted);
-    font-size: .8rem;
+    font-size: 0.8rem;
   }
 
   @media (max-width: 720px) {
@@ -407,7 +404,41 @@ app-availability-calendar-page {
     .day-panel > mat-icon {
       display: none;
     }
+  }
+}
 
+// أدوات التنقل والعنوان في صف واحد أعلى التقويم، والأحداث شارات ملوّنة حسب حالتها.
+app-availability-calendar-page {
+  .calendar-month-heading {
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 6px 10px;
+  }
 
+  .calendar-month-heading button {
+    min-block-size: 36px;
+    padding-inline: 12px;
+  }
+
+  .ev-confirmed,
+  .ev-tentative {
+    margin-block-end: 3px;
+    padding: 3px 6px;
+    border: 0;
+    border-inline-start: 3px solid var(--brand-rose);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--brand-rose) 16%, var(--surface));
+    color: var(--text);
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .ev-tentative {
+    border-inline-start: 3px dashed var(--warning);
+    background: var(--warning-soft);
+  }
+
+  .ev-preview {
+    cursor: default;
   }
 }

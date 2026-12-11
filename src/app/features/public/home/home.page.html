@@ -1,54 +1,23 @@
-<section class="hero">
-  <div class="container hero-grid">
-    <div class="copy">
-      <span class="eyebrow">{{ 'home.eyebrow' | translate }}</span>
-      <h1>{{ 'home.title' | translate }}</h1>
-      <p class="lead">{{ 'home.subtitle' | translate }}</p>
-      <form class="search" role="search" (ngSubmit)="search()">
-        <mat-icon aria-hidden="true">search</mat-icon>
-        <input
-          name="q"
-          type="search"
-          [(ngModel)]="query"
-          [placeholder]="'home.searchPlaceholder' | translate"
-          [attr.aria-label]="'home.searchPlaceholder' | translate"
-        />
-        <button mat-flat-button type="submit">{{ 'home.search' | translate }}</button>
-      </form>
-      <div class="actions">
-        <a mat-stroked-button routerLink="/products">{{ 'home.browseProducts' | translate }}</a>
-        <a mat-stroked-button routerLink="/services">{{ 'home.browseServices' | translate }}</a>
-      </div>
-    </div>
-    <aside class="event-card" aria-hidden="true">
-      <span class="chip">{{ 'home.cardChip' | translate }}</span>
-      <h2>{{ 'home.cardTitle' | translate }}</h2>
-      <p><mat-icon>event</mat-icon>{{ 'home.cardDate' | translate }}</p>
-      <p><mat-icon>location_on</mat-icon>{{ 'home.cardPlace' | translate }}</p>
-      <div class="bar"><span></span></div>
-      <small>{{ 'home.cardBudget' | translate }}</small>
-    </aside>
-  </div>
-
-  <!-- نظرة على المنصّة -->
-  <div class="container">
-    <ul class="overview" [attr.aria-label]="'home.overviewTitle' | translate">
-      @if (overview(); as stats) {
-        @for (s of stats; track s.key) {
-          <li>
-            <mat-icon aria-hidden="true">{{ s.icon }}</mat-icon>
-            <b>{{ s.n }}</b>
-            <span>{{ 'home.stat_' + s.key | translate }}</span>
-          </li>
-        }
-      } @else {
-        @for (n of [1, 2, 3, 4]; track n) {
-          <li class="skeleton" aria-hidden="true"></li>
-        }
+<app-home-search />
+<app-event-build-hero />
+<!-- نظرة على المنصّة -->
+<div class="container">
+  <ul class="overview" [attr.aria-label]="'home.overviewTitle' | translate">
+    @if (overview(); as stats) {
+      @for (s of stats; track s.key) {
+        <li>
+          <mat-icon aria-hidden="true">{{ s.icon }}</mat-icon>
+          <b>{{ s.n }}</b>
+          <span>{{ 'home.stat_' + s.key | translate }}</span>
+        </li>
       }
-    </ul>
-  </div>
-</section>
+    } @else {
+      @for (n of [1, 2, 3, 4]; track n) {
+        <li class="skeleton" aria-hidden="true"></li>
+      }
+    }
+  </ul>
+</div>
 
 <!-- ما نقدّمه + تصنيفات المعدات -->
 <section class="container block">
@@ -99,19 +68,15 @@
       }
     </div>
   } @else if (offerProducts().length) {
-    <div class="grid">
-      @for (p of offerProducts(); track p.id) {
-        <app-market-card
-          [link]="['/products', p.id]"
-          [title]="p.name"
-          [subtitle]="ownerName(p.companyId)"
-          [image]="p.images[0]"
-          priceMode="product"
-          [prices]="productPrices(p)"
-          [rating]="p.ratingAvg"
-          [ratingCount]="p.ratingCount"
-          [badge]="'offer.' + p.offerType"
-          [outOfStock]="outOfStock(p)"
+    <div
+      class="grid"
+      style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr))"
+    >
+      @for (product of offerProducts(); track product.id) {
+        <app-equipment-product-card
+          [product]="product"
+          [merchant]="ownerName(product.companyId)"
+          [preferredOffer]="offer()"
         />
       }
     </div>
@@ -132,16 +97,10 @@
         @for (p of popular(); track p.id; let i = $index) {
           <li>
             <span class="rank" aria-hidden="true">{{ i + 1 }}</span>
-            <app-market-card
-              [link]="['/products', p.id]"
-              [title]="p.name"
-              [subtitle]="ownerName(p.companyId)"
-              [image]="p.images[0]"
-              priceMode="product"
-              [prices]="productPrices(p)"
-              [rating]="p.ratingAvg"
-              [ratingCount]="p.ratingCount"
-              [outOfStock]="outOfStock(p)"
+            <app-equipment-product-card
+              [product]="p"
+              [merchant]="ownerName(p.companyId)"
+              [showBadge]="false"
             />
           </li>
         }
@@ -200,6 +159,8 @@
     <p class="muted">{{ 'catalog.noResults' | translate }}</p>
   }
 </section>
+
+<app-home-offers [products]="products()" [owners]="owners()" [failed]="productsFailed()" />
 
 <!-- الباقات -->
 @if (packages()?.length) {

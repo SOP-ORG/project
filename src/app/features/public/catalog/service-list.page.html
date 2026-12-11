@@ -9,7 +9,7 @@
       <p>{{ 'catalog.' + type() + 'Subtitle' | translate }}</p>
     </div>
   </header>
-  <div class="filter-panel">
+  <div class="filter-panel all-visible">
     <div class="filter-fields">
       <label class="search-control"
         ><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -56,25 +56,8 @@
           <span class="count">{{ extraCount() }}</span>
         }
       </button>
-      <div class="filter-summary">
-        @if (catalog()) {
-          <p class="result-count" aria-live="polite">
-            {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
-          </p>
-        }
-        <button
-          class="reset-filters"
-          type="button"
-          [disabled]="!hasFilters()"
-          (click)="resetFilters()"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
-          {{ 'equipmentDesign.resetFilters' | translate }}
-        </button>
-      </div>
     </div>
-    @if (showMore()) {
-      <div class="more-filters" id="more-filters">
+      <div class="more-filters" id="more-filters" [class.closed]="!showMore()">
         <div class="select-control">
           <mat-icon aria-hidden="true">location_on</mat-icon>
           <div class="select-copy">
@@ -161,8 +144,77 @@
             />
           </span>
         </label>
+        <div class="select-control">
+          <mat-icon aria-hidden="true">sort</mat-icon>
+          <div class="select-copy">
+            <span class="control-label">{{ 'catalog.sort' | translate }}</span>
+            <mat-select [(ngModel)]="sort" [aria-label]="'catalog.sort' | translate">
+              @for (o of sorts; track o) {
+                <mat-option [value]="o">{{ 'catalog.sort_' + o | translate }}</mat-option>
+              }
+            </mat-select>
+          </div>
+        </div>
+        <div class="select-control">
+          <mat-icon aria-hidden="true">storefront</mat-icon>
+          <div class="select-copy">
+            <span class="control-label">{{ 'filters.provider' | translate }}</span>
+            <mat-select [(ngModel)]="providerId" [aria-label]="'filters.provider' | translate">
+              <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+              @for (p of providers(); track p.id) {
+                <mat-option [value]="p.id">{{ p.name }}</mat-option>
+              }
+            </mat-select>
+          </div>
+        </div>
+        <div class="select-control">
+          <mat-icon aria-hidden="true">star</mat-icon>
+          <div class="select-copy">
+            <span class="control-label">{{ 'catalog.rating' | translate }}</span>
+            <mat-select [(ngModel)]="minRating" [aria-label]="'catalog.rating' | translate">
+              <mat-option [value]="0">{{ 'common.all' | translate }}</mat-option>
+              @for (r of ratings; track r) {
+                <mat-option [value]="r">{{ 'catalog.ratingAtLeast' | translate: { n: r } }}</mat-option>
+              }
+            </mat-select>
+          </div>
+        </div>
+        <fieldset class="filter-group">
+          <legend>{{ 'filters.pricing' | translate }}</legend>
+          <div class="pick-chips">
+            @for (m of pricingModels; track m) {
+              <button type="button" [attr.aria-pressed]="pricing().includes(m)" (click)="togglePricing(m)">
+                {{ 'filters.' + m | translate }}
+              </button>
+            }
+          </div>
+        </fieldset>
+        <fieldset class="filter-group">
+          <legend>{{ 'filters.options' | translate }}</legend>
+          @for (t of toggles; track t.id) {
+            <label class="pick-check">
+              <input type="checkbox" [checked]="t.on()" (change)="t.on.set($any($event.target).checked)" />
+              <span>{{ 'filters.' + t.id | translate }}</span>
+            </label>
+          }
+        </fieldset>
       </div>
-    }
+      <div class="filter-summary">
+        @if (catalog()) {
+          <p class="result-count" aria-live="polite">
+            {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
+          </p>
+        }
+        <button
+          class="reset-filters"
+          type="button"
+          [disabled]="!hasFilters()"
+          (click)="resetFilters()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
+          {{ 'equipmentDesign.resetFilters' | translate }}
+        </button>
+      </div>
   </div>
   @if (catalog()) {
     <div class="market-grid">

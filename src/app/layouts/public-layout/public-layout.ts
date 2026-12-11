@@ -9,13 +9,13 @@ import { PublicNavbarComponent } from '../../shared/components/public-navbar/pub
   selector: 'app-public-layout',
   imports: [RouterOutlet, PublicNavbarComponent, FooterComponent, AiAssistantWidget],
   template: `
-    @if (!login() && !register()) {
+    @if (!login() && !register() && !recovery()) {
       <app-public-navbar />
     }
     <main class="content">
       <router-outlet />
     </main>
-    @if (!login() && !register()) {
+    @if (!login() && !register() && !recovery()) {
       <app-footer />
       <app-ai-assistant />
     }
@@ -41,4 +41,5 @@ export class PublicLayout {
   } as const;
   protected readonly login = isActive('/login', this.router, this.match);
   protected readonly register = isActive('/register', this.router, this.match);
+  protected readonly recovery = isActive('/forgot-password', this.router, this.match);
 }

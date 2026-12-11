@@ -92,6 +92,8 @@ export class CameraCaptureComponent implements OnDestroy {
 
   private readonly video = viewChild.required<ElementRef<HTMLVideoElement>>('video');
   protected readonly streaming = signal(false);
+  /** Read-only camera lifecycle for decorative consumers; no image data is exposed. */
+  readonly active = this.streaming.asReadonly();
   protected readonly photo = signal<string | null>(null);
   protected readonly error = signal<'denied' | 'unavailable' | null>(null);
   private stream: MediaStream | null = null;

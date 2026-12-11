@@ -1,0 +1,71 @@
+.cargo-yard {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.equipment {
+  position: absolute;
+  transition-property: none;
+}
+.equipment-travel,
+.equipment-drop,
+.equipment svg {
+  width: 100%;
+  height: 100%;
+}
+.equipment-travel {
+  transform: translateX(var(--dx));
+  transition: transform 1.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition-delay: inherit;
+}
+.equipment-drop {
+  transform: translateY(var(--dy)) scale(var(--source-scale));
+  transform-origin: 50% 100%;
+  opacity: 0;
+  transition:
+    transform 1.05s cubic-bezier(0.4, 0, 0.65, 1),
+    opacity 0.3s ease;
+  transition-delay: var(--drop-delay), var(--fade-delay);
+}
+.equipment.is-out .equipment-travel {
+  transform: translateX(0);
+}
+.equipment.is-out .equipment-drop {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+}
+.equipment svg {
+  display: block;
+  filter: drop-shadow(1px 2px 1px var(--scene-shadow));
+}
+.equipment-shadow {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -4px;
+  height: 9px;
+  background: radial-gradient(ellipse, var(--scene-shadow), transparent 70%);
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease;
+  transition-delay: var(--shadow-delay);
+}
+.equipment.is-out .equipment-shadow {
+  opacity: 0.7;
+  transform: scale(1);
+}
+.scene:not(.motion-ready) .equipment-travel,
+.scene:not(.motion-ready) .equipment-drop,
+.scene:not(.motion-ready) .equipment-shadow {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .equipment-travel,
+  .equipment-drop,
+  .equipment-shadow {
+    transition: none;
+  }
+}

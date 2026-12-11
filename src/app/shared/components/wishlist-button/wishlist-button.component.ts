@@ -21,10 +21,13 @@ import { inWishlist } from '../../../core/utils/account.utils';
     @if (visible()) {
       <button
         mat-icon-button
+        class="like-toggle"
         type="button"
         (click)="toggle()"
-        [disabled]="busy()"
+        [attr.aria-busy]="busy()"
         [class.on]="active()"
+        [class.like-pop]="popped()"
+        [class.like-drop]="dropped()"
         [matTooltip]="(active() ? 'me.wishlistRemove' : 'me.wishlistAdd') | translate"
         [attr.aria-label]="(active() ? 'me.wishlistRemove' : 'me.wishlistAdd') | translate"
         [attr.aria-pressed]="active()"
@@ -36,6 +39,7 @@ import { inWishlist } from '../../../core/utils/account.utils';
   styles: `
     .on mat-icon {
       color: var(--danger);
+      font-variation-settings: 'FILL' 1;
     }
   `,
 })
@@ -49,15 +53,22 @@ export class WishlistButtonComponent {
   readonly itemId = input.required<string>();
 
   protected readonly busy = signal(false);
+  /** تُشغَّل الحركة عند إضافة المستخدم فقط، لا عند تحميل صفحة فيها قلب مملوء. */
+  protected readonly popped = signal(false);
+  protected readonly dropped = signal(false);
+  /** الحالة المتوقعة حتى يرد الخادم، فيستجيب القلب فور الضغط. */
+  private readonly expected = signal<boolean | null>(null);
   protected readonly visible = computed(() => {
     const role = this.auth.currentUser()?.role;
     return !role || role === 'Customer';
   });
-  protected readonly active = computed(() =>
-    inWishlist(this.auth.currentUser()?.wishlist, {
-      itemType: this.itemType(),
-      itemId: this.itemId(),
-    }),
+  protected readonly active = computed(
+    () =>
+      this.expected() ??
+      inWishlist(this.auth.currentUser()?.wishlist, {
+        itemType: this.itemType(),
+        itemId: this.itemId(),
+      }),
   );
 
   protected toggle(): void {
@@ -66,17 +77,25 @@ export class WishlistButtonComponent {
       void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
       return;
     }
+    if (this.busy()) return;
     const wasActive = this.active();
     this.busy.set(true);
+    this.expected.set(!wasActive);
+    this.popped.set(!wasActive);
+    this.dropped.set(wasActive);
     this.account
       .toggleWishlist(user, { itemType: this.itemType(), itemId: this.itemId() })
       .subscribe({
         next: () => {
           this.busy.set(false);
+          this.expected.set(null);
           this.toast.success(wasActive ? 'me.wishlistRemoved' : 'me.wishlistAdded');
         },
         error: () => {
           this.busy.set(false);
+          this.expected.set(null);
+          this.popped.set(false);
+          this.dropped.set(false);
           this.toast.error('errors.generic');
         },
       });

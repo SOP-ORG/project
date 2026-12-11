@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assemble — Sign in / Create account</title>
+<meta name="claude:search" content="Editorial login and registration pages for an event equipment marketplace. An ivory studio scene shows a branded delivery truck seen from behind; its doors swing open and equipment (chair, table, speaker, stage light) is unloaded or packed as the form is completed. Burgundy, gold and ivory palette with large serif headlines.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ivory:#f6f0e2;--wall:#ece2cd;--ink:#241b17;--mute:#7a6c60;--burg:#6d1f2f;--gold:#b0914a;--line:#cfc2a8;--err:#a3262a;--ok:#4d5a2c;--floor:#c9bba0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--ivory:#1c1613;--wall:#2a221c;--ink:#f3eadb;--mute:#b5a794;--line:#4c4034;--err:#ff8f8f;--ok:#bfcf90;--floor:#3a3128}}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--ivory);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:hidden}
+.app{min-height:100vh;display:grid;grid-template-columns:minmax(360px,.85fr) 1.25fr}
+.form{padding:36px clamp(24px,5vw,72px);display:flex;flex-direction:column;position:relative;z-index:3}
+.logo{font:600 15px Inter;letter-spacing:.32em;text-transform:uppercase;color:var(--burg)}
+.logo i{color:var(--gold);font-style:normal}
+.mid{margin:auto 0;padding:28px 0;max-width:420px;width:100%}
+.eyebrow{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:14px}
+h1{font:500 clamp(42px,5.2vw,76px)/.95 'Cormorant Garamond',Georgia,serif;margin:0 0 14px;letter-spacing:-.01em}
+h1 em{color:var(--burg);font-style:italic}
+.sub{color:var(--mute);margin:0 0 26px;max-width:36ch}
+.fld{position:relative;margin:0 0 6px;padding-top:6px}
+.fld input{width:100%;height:50px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;font-size:16px;padding:16px 36px 0 0;border-radius:0;outline:0}
+.fld label{position:absolute;left:0;top:22px;color:var(--mute);pointer-events:none;transition:all .25s;transform-origin:left}
+.fld input:focus~label,.fld input:not(:placeholder-shown)~label{top:6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--burg)}
+.fld::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:100%;background:var(--burg);transform:scaleX(0);transform-origin:left;transition:transform .4s}
+.fld:focus-within::after{transform:none}
+.fld input:focus-visible{outline:0}
+.fld .ck{position:absolute;right:2px;top:26px;opacity:0;color:var(--ok);font-size:16px;transform:scale(.4);transition:.3s}
+.fld.ok .ck{opacity:1;transform:none}
+.fld .eye{position:absolute;right:0;top:20px;background:none;border:0;color:var(--mute);font:12px Inter;cursor:pointer;padding:4px}
+.fld:has(.eye) input{padding-right:50px}
+.fld [aria-invalid=true]{border-color:var(--err)}
+.err{color:var(--err);font-size:12.5px;min-height:18px}
+a:focus-visible,button:focus-visible,.pill:focus-within{outline:2px solid var(--gold);outline-offset:3px}
+.pills{display:flex;gap:6px;margin:6px 0 10px;flex-wrap:wrap}
+.pill{position:relative;font-size:13px;border:1px solid var(--line);border-radius:99px;padding:7px 14px;cursor:pointer;transition:.25s}
+.pill input{position:absolute;opacity:0}
+.pill:has(input:checked){background:var(--burg);border-color:var(--burg);color:#fff}
+.row{display:flex;justify-content:space-between;font-size:13px;margin:10px 0 18px;align-items:center}
+.row label{display:flex;gap:7px;align-items:center}
+.lnk{color:var(--burg);text-decoration:underline;text-underline-offset:4px;cursor:pointer;background:none;border:0;font:inherit;padding:0}
+.btn{position:relative;overflow:hidden;width:100%;height:54px;border:1px solid var(--burg);background:var(--burg);color:#fff;font:600 13px Inter;letter-spacing:.18em;text-transform:uppercase;cursor:pointer;border-radius:2px;transition:color .3s}
+.btn::before{content:"";position:absolute;inset:0;background:var(--gold);transform:translateX(-101%);transition:transform .45s}
+.btn:hover::before,.btn:focus-visible::before{transform:none}
+.btn span{position:relative}
+.btn[aria-busy=true]{opacity:.7}
+.alert{color:var(--err);font-size:14px;margin-top:12px;min-height:20px}
+.alt{margin-top:14px;color:var(--mute);font-size:14px}
+.note{font-size:11.5px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px;margin-top:22px}
+.done{color:var(--ok);font-size:17px}
+.scene{position:relative;overflow:hidden;background:linear-gradient(105deg,var(--wall),var(--ivory) 70%)}
+.stage{position:absolute;left:50%;bottom:0;width:50em;height:40em;margin-left:-25em;font-size:clamp(9px,1.45vw,21px);transform-origin:50% 100%}
+.win{position:absolute;top:2em;left:4em;width:12em;height:20em;display:grid;grid-template:1fr 1fr/1fr 1fr;gap:.35em;background:#8e7f69;padding:.35em;opacity:.85}
+.win i{background:linear-gradient(#fff6dc,#f3dca4)}
+.beam{position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,236,190,.55),rgba(255,236,190,0) 60%);clip-path:polygon(8% 4%,30% 4%,100% 90%,48% 100%);opacity:.5;transition:opacity 1.5s;animation:br 7s ease-in-out infinite alternate}
+.spot .beam{opacity:.95}
+@keyframes br{to{filter:brightness(.88)}}
+.floor{position:absolute;left:-30%;right:-30%;bottom:0;height:11em;background:linear-gradient(var(--floor),color-mix(in srgb,var(--floor) 70%,#000));border-top:1px solid rgba(0,0,0,.15)}
+.truck{position:absolute;left:11em;bottom:8em;width:28em;transform-origin:50% 100%;transform:translateY(var(--ty,0em)) scale(var(--sc,1));opacity:var(--op,1);transition:transform 2.4s cubic-bezier(.3,.05,.2,1),opacity 1s}
+.cab{position:relative;height:24em;perspective:80em}
+.roof{position:absolute;left:-.6em;right:-.6em;top:-1.6em;height:2.2em;border-radius:1.2em 1.2em .3em .3em;background:linear-gradient(#f9f4e6,#cfc4ac);box-shadow:0 .4em 1em rgba(0,0,0,.2)}
+.int{position:absolute;inset:0;background:linear-gradient(#3b2d24,#1c1410);box-shadow:inset 0 0 2em #000;display:flex;align-items:flex-end;justify-content:space-around;padding:0 3em 1.8em;overflow:hidden}
+.int::before{content:"";position:absolute;left:0;right:0;top:0;height:3em;background:linear-gradient(#ffe9b0,transparent);opacity:0;transition:opacity 1s}
+.open .int::before{opacity:.8}
+.cg{width:4.2em;opacity:1;transition:opacity .4s}
+.out0 .cg0,.out1 .cg1,.out2 .cg2,.out3 .cg3{opacity:0}
+.door{position:absolute;top:0;width:14em;height:100%;transition:transform 1.6s cubic-bezier(.5,0,.2,1);transform-style:preserve-3d}
+.dl{left:0;transform-origin:0 50%}.dr{right:0;transform-origin:100% 50%}
+.open .dl{transform:rotateY(-112deg)}.open .dr{transform:rotateY(112deg)}
+.face,.back{position:absolute;inset:0;backface-visibility:hidden;overflow:hidden}
+.face{background:linear-gradient(100deg,#fbf6ea,#e7dcc3 80%,#f4ecd9);border:1px solid #bfb294;box-shadow:inset 0 0 0 .25em rgba(176,145,74,.25)}
+.dr .face{background:linear-gradient(80deg,#f4ecd9,#e7dcc3 20%,#fbf6ea)}
+.back{background:linear-gradient(#9a9588,#6a665d);transform:rotateY(180deg)}
+.face b{position:absolute;top:7.5em;left:0;width:28em;text-align:center;font:600 4.4em/1 'Cormorant Garamond',Georgia,serif;color:var(--burg)}
+.dr .face b{left:-14em}
+.face small{position:absolute;top:13em;left:0;width:28em;text-align:center;font:500 .8em Inter;letter-spacing:.5em;color:var(--gold)}
+.dr .face small{left:-14em}
+.face u{position:absolute;left:0;right:0;bottom:3em;height:1.2em;background:var(--burg)}
+.face s{position:absolute;top:11.5em;left:0;right:0;height:1px;background:var(--gold);opacity:.7}
+.hnd{position:absolute;top:11em;width:.4em;height:3em;background:#8e8576;border-radius:.2em}.dl .hnd{right:.8em}.dr .hnd{left:.8em}
+.bump{position:absolute;left:-.4em;right:-.4em;bottom:-1.8em;height:2em;background:linear-gradient(#4b4b50,#1c1c1f);border-radius:.3em;z-index:2}
+.bump i{position:absolute;left:50%;top:.3em;width:5em;height:1.2em;margin-left:-2.5em;background:#f1ecdf;border-radius:.2em}
+.tl{position:absolute;bottom:-.6em;width:1.6em;height:4em;border-radius:.3em;background:#7e1219;z-index:3;transition:.4s}
+.tl.l{left:-.7em}.tl.r{right:-.7em}
+.brk .tl{background:#ff3b30;box-shadow:0 0 1.4em #ff3b30}
+.rv{position:absolute;bottom:3.8em;width:1.4em;height:1.1em;background:#ddd;border-radius:.2em;z-index:3;transition:.4s}.rv.l{left:-.6em}.rv.r{right:-.6em}
+.on .rv{background:#fff;box-shadow:0 0 1.8em 3px #fff8d8}
+.tire{position:absolute;bottom:-4.6em;width:3.6em;height:5.2em;background:linear-gradient(90deg,#0d0d0e,#2b2b2e 50%,#0d0d0e);border-radius:.8em .8em .4em .4em;z-index:1}.tire.l{left:1.6em}.tire.r{right:1.6em}
+.gshadow{position:absolute;left:-2em;right:-2em;bottom:-5.4em;height:3em;background:radial-gradient(ellipse,rgba(0,0,0,.45),transparent 68%);z-index:0}
+.cab.settle{animation:st .6s}@keyframes st{35%{transform:translateY(.35em)}65%{transform:translateY(-.1em)}}
+.it{position:absolute;left:calc(var(--l)*1em);bottom:calc(var(--b)*1em);width:calc(var(--w)*1em);height:auto;z-index:5;transform-origin:50% 100%;opacity:0;transform:translate(calc(var(--dx)*1em),calc(var(--dy)*1em)) scale(.3);transition:transform 1.5s cubic-bezier(.3,.1,.2,1),opacity .3s;transition-delay:var(--d,0s);filter:drop-shadow(0 .5em .3em rgba(0,0,0,.28))}
+.it.out{opacity:1;transform:none}
+.it.pre{transition:none}
+.status{position:absolute;left:3.2em;bottom:1.4em;font:500 .85em Inter;letter-spacing:.2em;text-transform:uppercase;color:var(--mute);z-index:6;display:flex;gap:.9em;align-items:center}
+.status i{width:2.2em;height:2px;background:var(--line);position:relative;overflow:hidden}
+.status i::after{content:"";position:absolute;inset:0;background:var(--burg);transform:scaleX(var(--p,0));transform-origin:left;transition:transform .8s}
+#wipe{position:fixed;inset:0;background:var(--burg);color:#f3dfa8;z-index:20;display:grid;place-items:center;font:500 clamp(40px,8vw,110px) 'Cormorant Garamond',serif;font-style:italic;transform:translateX(101%);pointer-events:none;transition:transform .5s cubic-bezier(.7,0,.3,1)}
+#wipe.in{transform:none}#wipe.out{transform:translateX(-101%)}
+@media(max-width:880px){.app{display:flex;flex-direction:column-reverse}.scene{height:58vw;min-height:240px}.stage{font-size:min(1.9vw,9.5px);margin-left:-25em}.form{padding:24px 22px 40px}h1{font-size:42px}.status{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:0s!important;animation:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="bu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a3348"/><stop offset="1" stop-color="#561624"/></linearGradient>
+<linearGradient id="go" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3c985"/><stop offset="1" stop-color="#8d6f2f"/></linearGradient>
+<linearGradient id="bk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b2b30"/><stop offset=".5" stop-color="#4a4a52"/><stop offset="1" stop-color="#1b1b1f"/></linearGradient>
+<linearGradient id="lin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9d0bb"/><stop offset=".45" stop-color="#fffdf6"/><stop offset="1" stop-color="#cfc5ae"/></linearGradient>
+<radialGradient id="co"><stop offset="0" stop-color="#555"/><stop offset=".6" stop-color="#26262a"/><stop offset="1" stop-color="#111"/></radialGradient>
+<symbol id="ch" viewBox="0 0 80 112"><path d="M14 66L9 109M66 66L71 109M30 72L28 106M50 72L52 106" stroke="url(#go)" stroke-width="4.5" stroke-linecap="round"/><rect x="12" y="3" width="56" height="58" rx="13" fill="url(#go)"/><rect x="17" y="8" width="46" height="48" rx="9" fill="url(#bu)"/><path d="M24 14q16-5 32 0" stroke="#fff" stroke-opacity=".3" stroke-width="2" fill="none"/><rect x="6" y="62" width="68" height="17" rx="7" fill="url(#bu)"/><rect x="6" y="75" width="68" height="4" rx="2" fill="url(#go)"/></symbol>
+<symbol id="tb" viewBox="0 0 160 112"><ellipse cx="80" cy="104" rx="60" ry="6" fill="#000" opacity=".2"/><path d="M5 32Q9 96 24 102Q80 112 136 102Q151 96 155 32Q80 56 5 32Z" fill="url(#lin)"/><path d="M26 44V100M50 50V106M80 52V108M110 50V106M134 44V100" stroke="#b9ae96" stroke-width="1.2" opacity=".7"/><ellipse cx="80" cy="30" rx="76" ry="19" fill="#fffdf6"/><ellipse cx="80" cy="30" rx="76" ry="19" fill="none" stroke="#d4c9b0"/><circle cx="80" cy="28" r="9" fill="url(#go)"/></symbol>
+<symbol id="sp" viewBox="0 0 80 132"><rect x="8" y="3" width="64" height="98" rx="7" fill="url(#bk)"/><circle cx="40" cy="38" r="23" fill="url(#co)" stroke="#6b6b73" stroke-width="2"/><circle cx="40" cy="38" r="9" fill="#0d0d0f"/><circle cx="40" cy="80" r="10" fill="url(#co)" stroke="#6b6b73" stroke-width="2"/><rect x="30" y="-1" width="20" height="5" rx="2.5" fill="#8a8a92"/><rect x="2" y="101" width="76" height="6" rx="2" fill="#2a2a2e"/><path d="M10 107L6 124M70 107L74 124" stroke="#2a2a2e" stroke-width="4"/><circle cx="8" cy="124" r="7" fill="#161618"/><circle cx="72" cy="124" r="7" fill="#161618"/><circle cx="8" cy="124" r="2.5" fill="#999"/><circle cx="72" cy="124" r="2.5" fill="#999"/><text x="40" y="96" text-anchor="middle" font-size="7" fill="#b0914a" font-family="Inter" letter-spacing="2">ASSEMBLE</text></symbol>
+<symbol id="lt" viewBox="0 0 80 140"><path d="M40 52L8 138M40 52L72 138M40 52V138" stroke="#222" stroke-width="3.5"/><rect x="36" y="50" width="8" height="30" fill="#8a8a92"/><g transform="rotate(-18 40 30)"><rect x="14" y="8" width="52" height="40" rx="9" fill="url(#bk)"/><circle cx="40" cy="28" r="14" fill="#f5ecc8"/><circle cx="40" cy="28" r="14" fill="none" stroke="#888" stroke-width="2.5"/><circle cx="40" cy="28" r="7" fill="#fff"/></g></symbol>
+</defs></svg>
+<div id="wipe" aria-hidden="true">Assemble</div>
+<div class="app">
+<section class="form"><div class="logo">Assem<i>b</i>le</div><div class="mid" id="panel"></div></section>
+<section class="scene"><div class="stage" id="stage">
+<div class="win"><i></i><i></i><i></i><i></i></div><div class="beam"></div><div class="floor"></div>
+<div class="truck" id="truck"><div class="gshadow"></div><div class="tire l"></div><div class="tire r"></div>
+<div class="cab" id="cab"><div class="roof"></div><div class="int" id="int"></div>
+<div class="door dl"><div class="face"><b>Assemble</b><small>EVENT EQUIPMENT</small><s></s><u></u><span class="hnd"></span></div><div class="back"></div></div>
+<div class="door dr"><div class="face"><b>Assemble</b><small>EVENT EQUIPMENT</small><s></s><u></u><span class="hnd"></span></div><div class="back"></div></div>
+<div class="bump"><i></i></div><div class="tl l"></div><div class="tl r"></div><div class="rv l"></div><div class="rv r"></div></div></div>
+<div id="items"></div>
+<div class="status" id="status" aria-live="polite"><span id="stt"></span><i id="bar"></i></div>
+</div></section></div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s),re=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SET={customer:['ch','tb','sp','lt'],company:['sp','lt','ch','tb'],provider:['lt','sp','tb','ch']};
+// [viewBox w,h, left, bottom, width(em)]
+const SH={ch:[80,112],tb:[160,112],sp:[80,132],lt:[80,140]};
+const POS=[[4,2,9],[14,0,8],[25,0,15],[41,2,7]];
+const stage=$('#stage'),truck=$('#truck'),cab=$('#cab');
+let st={},busy=false,mv=0,page='login';
+function build(type){
+ const s=SET[type];$('#int').innerHTML=s.map((n,i)=>`<svg class="cg cg${i}" viewBox="0 0 ${SH[n][0]} ${SH[n][1]}"><use href="#${n}"/></svg>`).join('');
+ $('#items').innerHTML=s.map((n,i)=>{const [l,b,w]=POS[i];const dx=25+(i-1.5)*2.4-(l+w/2),dy=-(9-b);
+  return `<svg class="it" data-i="${i}" viewBox="0 0 ${SH[n][0]} ${SH[n][1]}" style="--l:${l};--b:${b};--w:${w};--dx:${dx};--dy:${dy}"><use href="#${n}"/></svg>`}).join('')}
+const MSG=['Truck waiting','Truck on its way','Arrived','Doors open','Unloading','Setup ready','Delivered'];
+function render(){
+ const c=stage.classList;c.toggle('open',!!st.open);c.toggle('spot',!!st.spot);
+ truck.classList.toggle('on',!!st.rev);truck.classList.toggle('brk',!!st.brk);
+ truck.style.setProperty('--sc',st.sc);truck.style.setProperty('--ty',st.ty+'em');truck.style.setProperty('--op',st.op??1);
+ document.querySelectorAll('.it').forEach((e,i)=>{const o=i<st.out;
+  e.style.setProperty('--d',(st.open&&o?(.7+i*.55):(o?0:i*.25))+'s');e.classList.toggle('out',o);
+  $('#int').parentElement.classList.toggle('out'+i,o)});
+ $('#stt').textContent=MSG[st.msg||0];$('#status').style.setProperty('--p',(st.msg||0)/6);
+ if(Math.abs(st.sc-mv)>.01){clearTimeout(render.t);render.t=setTimeout(()=>{cab.classList.remove('settle');void cab.offsetWidth;cab.classList.add('settle');st.rev=false;if(!st.done)st.brk=st.sc>=1;render()},2450);mv=st.sc}
+}
+const setInvalid=(el,m,id)=>{el.setAttribute('aria-invalid',!!m);$('#'+id).textContent=m||''};
+const ck=(el,ok)=>el.closest('.fld').classList.toggle('ok',ok);
+const fld=(id,label,type,ac,extra='')=>`<div class="fld"><input id="${id}" type="${type}" autocomplete="${ac}" placeholder=" " aria-describedby="${id}e" ${extra}><label for="${id}">${label}</label>${type==='password'&&id==='pw'&&page==='login'?'<button type="button" class="eye" id="eye" aria-label="Show password">Show</button>':'<span class="ck" aria-hidden="true">✓</span>'}</div><div class="err" id="${id}e"></div>`;
+function login(){
+ page='login';
+ $('#panel').innerHTML=`<div class="eyebrow">Welcome back</div><h1>Everything you need, <em>delivered.</em></h1><p class="sub">Sign in to rent, buy and book equipment for any event.</p>
+ <form id="f" novalidate>${fld('em','Email','email','username')}${fld('pw','Password','password','current-password')}
+ <div class="row"><label><input type="checkbox"> Remember me</label><button type="button" class="lnk" id="fg">Forgot password?</button></div>
+ <button class="btn" id="go" type="submit"><span>Sign in</span></button><div class="alert" role="alert" id="al"></div></form>
+ <p class="alt">New to Assemble? <a class="lnk" href="#register" data-nav>Create an account</a></p>
+ <p class="note">Prototype · authentication is simulated (any valid email + password <b>demo1234</b>). Connect <code>fakeAuth()</code> to your real auth service.</p>`;
+ build('customer');st={sc:.42,ty:-5,open:false,out:0,msg:0,done:false};mv=st.sc;render();
+ const em=$('#em'),pw=$('#pw');let pf=false;
+ const u=()=>{if(st.done)return;const v=em.value.trim(),ok=re.test(v),p=pw.value.length>0;ck(em,ok);ck(pw,p&&!$('#eye'));
+  const prog=ok?1:v.includes('@')?.75:v?.45:document.activeElement===em?.18:0;
+  const sc=.42+.58*prog;if(sc!==st.sc)st.rev=sc>st.sc;
+  st.sc=sc;st.ty=-5*(1-prog);st.open=ok&&(pf||p);st.out=ok&&p?4:0;st.spot=ok&&p;
+  st.msg=ok&&p?5:ok&&st.open?3:ok?2:prog>0?1:0;if(ok&&p)st.msg=4;st.brk=prog===1&&!st.rev;
+  render();if(ok&&p&&st.out)setTimeout(()=>{if(!st.done&&st.out){st.msg=5;render()}},3000)};
+ ['input','change','focus'].forEach(e=>{em.addEventListener(e,u);pw.addEventListener(e,u)});
+ pw.addEventListener('focus',()=>{pf=true;u()});pw.addEventListener('blur',()=>{pf=false;u()});
+ $('#eye').onclick=e=>{const s=pw.type==='password';pw.type=s?'text':'password';e.target.textContent=s?'Hide':'Show';e.target.setAttribute('aria-label',s?'Hide password':'Show password')};
+ $('#fg').onclick=()=>$('#al').textContent='Link this to your existing forgot-password route.';
+ setTimeout(u,500);setTimeout(u,1600);
+ $('#f').onsubmit=async e=>{e.preventDefault();if(busy)return;const v=em.value.trim();
+  setInvalid(em,re.test(v)?'':'Enter a valid email address.','eme');setInvalid(pw,pw.value?'':'Enter your password.','pwe');
+  if(!re.test(v))return em.focus();if(!pw.value)return pw.focus();
+  busy=true;$('#go').setAttribute('aria-busy',true);$('#go').firstChild.textContent='Checking…';$('#al').textContent='';
+  const r=await fakeAuth(v,pw.value);busy=false;$('#go').removeAttribute('aria-busy');$('#go').firstChild.textContent='Sign in';
+  if(!r.ok){$('#al').textContent='That email and password don’t match. Please try again.';return}
+  st.done=true;st.out=4;st.open=false;st.spot=true;st.msg=6;st.brk=false;render();
+  setTimeout(()=>{st.rev=false;st.sc=.3;st.ty=-8;st.op=0;render()},1900);
+  $('#panel').innerHTML=`<div class="eyebrow">Delivered</div><h1>You’re <em>in.</em></h1><p class="done" role="status">Everything is set. Taking you to your dashboard…</p><p class="note">Prototype · redirect to your authenticated route here.</p>`;}}
+function register(){
+ page='reg';
+ $('#panel').innerHTML=`<div class="eyebrow">New account</div><h1>Your next event <em>starts here.</em></h1><p class="sub">Tell us a little and we’ll get everything moving.</p>
+ <form id="f" novalidate><fieldset style="border:0;margin:0;padding:0"><legend class="sr" style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)">I am a</legend><div class="pills"><label class="pill"><input type="radio" name="t" value="customer" checked>Customer</label><label class="pill"><input type="radio" name="t" value="company">Equipment company</label><label class="pill"><input type="radio" name="t" value="provider">Service provider</label></div></fieldset>
+ ${fld('nm','Full name','text','name')}${fld('em','Email','email','email')}${fld('ph','Phone','tel','tel')}${fld('pw','Password (8+ characters)','password','new-password')}${fld('pc','Confirm password','password','new-password')}
+ <button class="btn" id="go" type="submit" style="margin-top:8px"><span>Create account</span></button><div class="alert" role="alert" id="al"></div></form>
+ <p class="alt">Already registered? <a class="lnk" href="#login" data-nav>Sign in</a></p>
+ <p class="note">Prototype · registration is simulated. Connect <code>fakeReg()</code> to your role-based sign-up API.</p>`;
+ build('customer');st={sc:1,ty:0,open:true,out:4,msg:3,done:false};mv=1;render();
+ const g=i=>$('#'+i),C=()=>[g('nm').value.trim().length>1,re.test(g('em').value.trim()),g('ph').value.replace(/\D/g,'').length>=7,g('pw').value.length>=8,g('pc').value&&g('pc').value===g('pw').value];
+ const ids=['nm','em','ph','pw','pc'];
+ const u=()=>{if(st.done)return;const t=document.querySelector('[name=t]:checked').value;if(t!==st.type){st.type=t;build(t)}
+  const c=C(),n=c.filter(Boolean).length;c.forEach((o,i)=>ck(g(ids[i]),!!o));
+  st.out=4-Math.round(n*4/5);st.open=n<5;st.spot=n===5;st.brk=n===5;st.msg=n===5?5:n?4:3;render()};
+ $('#f').addEventListener('input',u);$('#f').addEventListener('change',u);setTimeout(u,500);setTimeout(u,1600);
+ $('#f').onsubmit=async e=>{e.preventDefault();if(busy)return;const c=C(),m=['Enter your full name.','Enter a valid email address.','Enter a valid phone number.','Use at least 8 characters.','Passwords must match.'];
+  c.forEach((o,i)=>setInvalid(g(ids[i]),o?'':m[i],ids[i]+'e'));const i=c.findIndex(x=>!x);if(i>-1)return g(ids[i]).focus();
+  busy=true;$('#go').setAttribute('aria-busy',true);const r=await fakeReg(st.type);busy=false;
+  if(!r.ok){$('#go').removeAttribute('aria-busy');$('#al').textContent='We couldn’t create your account. Please try again.';return}
+  st.done=true;st.open=false;st.out=0;st.rev=false;st.brk=false;st.msg=6;render();
+  setTimeout(()=>{st.sc=.3;st.ty=-8;st.op=0;render()},1900);
+  const msg=st.type==='customer'?'We’ve sent a verification link to your email. Confirm it to start planning.':'Your account is pending administrator approval. We’ll email you as soon as it’s active.';
+  $('#panel').innerHTML=`<div class="eyebrow">All packed</div><h1>Thank <em>you.</em></h1><p class="done" role="status">${msg}</p><p class="alt"><a class="lnk" href="#login" data-nav>Back to sign in</a></p>`;}}
+// SIMULATED backends — replace with real services
+const fakeAuth=(e,p)=>new Promise(r=>setTimeout(()=>r({ok:p==='demo1234'}),600));
+const fakeReg=t=>new Promise(r=>setTimeout(()=>r({ok:true}),600));
+const route=()=>location.hash==='#register'?register():login();
+let nav=false;
+document.addEventListener('click',e=>{const a=e.target.closest('[data-nav]');if(!a)return;e.preventDefault();if(nav)return;nav=true;const w=$('#wipe');w.className='in';
+ setTimeout(()=>{location.hash=a.getAttribute('href');route();w.className='out';setTimeout(()=>{w.className='';nav=false},550)},520)});
+window.addEventListener('hashchange',()=>{if(!nav)route()});route();
+})();
+</script>
+</body>
+</html>

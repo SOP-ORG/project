@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "src/app/shared/components/camera-capture/camera-capture.component.ts"
+        ],
+        "createdAt": "2026-12-10T19:29:09.920Z",
+        "reason": "agent reviewed: the only image uses Angular [src]=p inside @if(photo(); as p), where p is the captured JPEG data URL. Regex scanner cannot extract this dynamic source. No other rule or file is suppressed."
+      }
+    ]
+  }
+}

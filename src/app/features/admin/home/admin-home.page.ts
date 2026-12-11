@@ -3,14 +3,31 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PlatformOverview, StatsService } from '../../../core/services/stats.service';
+import { businessStats, isPaid, netAmount, StatusBucket } from '../../../core/utils/stats.utils';
 import {
   ChartCardComponent,
   ChartSeries,
 } from '../../../shared/components/chart-card/chart-card.component';
 import { KitHeroComponent } from '../../../shared/admin-kit';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
-import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
+import {
+  ChartStatComponent,
+  StatPoint,
+  weekly,
+} from '../../../shared/components/chart-stat/chart-stat.component';
+import { LanguageService } from '../../../core/services/language.service';
+import { RequestExplorerComponent } from '../../../shared/components/request-explorer/request-explorer.component';
+import { QuickAccessComponent } from '../../../shared/components/quick-access/quick-access.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+
+const BUCKETS: StatusBucket[] = [
+  'pending',
+  'active',
+  'completed',
+  'rejected',
+  'expired',
+  'cancelled',
+];
 
 /** رئيسية الأدمن. [الدليل: AdminHomePage، الصفحة 51] قراءة فقط. */
 @Component({
@@ -20,10 +37,12 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     MatIconModule,
     TranslatePipe,
     MoneyPipe,
-    StatCardComponent,
+    ChartStatComponent,
     ChartCardComponent,
     EmptyStateComponent,
     KitHeroComponent,
+    RequestExplorerComponent,
+    QuickAccessComponent,
   ],
   template: `
     <app-kit-hero
@@ -36,45 +55,36 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
       </a>
     </app-kit-hero>
 
+    <app-quick-access role="Admin" />
+
     @if (overview(); as o) {
       <div class="stats">
-        <app-stat-card
-          icon="group"
-          color="var(--primary)"
-          [label]="'reports.users' | translate"
+        <app-chart-stat
+          label="reports.users"
+          link="/admin/users"
           [value]="o.users"
+          [points]="userPoints()"
         />
-        <a class="stat-link" [class.attn]="o.pendingBusinesses > 0" routerLink="/admin/businesses">
-          <app-stat-card
-            icon="store"
-            color="var(--accent)"
-            [label]="'reports.pendingBusinesses' | translate"
-            [value]="o.pendingBusinesses"
-          />
-        </a>
-        <app-stat-card
-          icon="receipt_long"
-          color="var(--info)"
-          [label]="'reports.totalRequests' | translate"
+        <app-chart-stat
+          label="reports.pendingBusinesses"
+          link="/admin/businesses"
+          [value]="o.pendingBusinesses"
+          [points]="businessPoints()"
+        />
+        <app-chart-stat
+          label="reports.totalRequests"
           [value]="o.totalRequests"
+          [points]="requestPoints()"
         />
-        <app-stat-card
-          icon="payments"
-          color="var(--success)"
-          [label]="'reports.revenue' | translate"
+        <app-chart-stat
+          label="reports.revenue"
           [value]="o.revenue | money"
+          [points]="revenuePoints()"
         />
       </div>
 
       @if (o.totalRequests) {
         <div class="charts">
-          <app-chart-card
-            [title]="'reports.revenueMonthly' | translate"
-            type="line"
-            [showLegend]="false"
-            [labels]="monthLabels()"
-            [series]="revenueSeries()"
-          />
           <app-chart-card
             [title]="'reports.topBusinesses' | translate"
             type="bar"
@@ -82,7 +92,14 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
             [labels]="bizLabels()"
             [series]="bizSeries()"
           />
+          <app-chart-card
+            [title]="'reports.requestsByStatus' | translate"
+            type="doughnut"
+            [labels]="statusLabels()"
+            [series]="statusSeries()"
+          />
         </div>
+        <app-request-explorer [requests]="o.requests" [owners]="o.businessNames" />
       } @else {
         <app-empty-state icon="insights" message="reports.noData" />
       }
@@ -124,25 +141,19 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
       background: var(--accent);
       transform: translateY(-2px);
     }
+    /* شريط واحد، والفواصل من خلفية الإطار. */
     .stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 16px;
-    }
-    .stat-link {
-      display: block;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+      gap: 1px;
+      overflow: hidden;
+      border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      color: inherit;
-      text-decoration: none;
-    }
-    /* انتظار موافقة: لفت انتباه بالبرتقالي فقط عند وجود طلبات معلّقة */
-    .stat-link.attn {
-      outline: 2px solid var(--accent);
-      outline-offset: -2px;
+      background: var(--border);
     }
     .charts {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       gap: 16px;
     }
     @media (min-width: 1100px) {
@@ -155,19 +166,12 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 export class AdminHomePage implements OnInit {
   private readonly stats = inject(StatsService);
   private readonly translate = inject(TranslateService);
+  private readonly language = inject(LanguageService);
+  private readonly money = new MoneyPipe();
 
   protected readonly overview = signal<PlatformOverview | null>(null);
   protected readonly failed = signal(false);
 
-  protected readonly monthLabels = computed(
-    () => this.overview()?.revenueMonthly.map((m) => m.month) ?? [],
-  );
-  protected readonly revenueSeries = computed<ChartSeries[]>(() => [
-    {
-      label: this.translate.instant('reports.revenue'),
-      data: this.overview()?.revenueMonthly.map((m) => m.total) ?? [],
-    },
-  ]);
   protected readonly bizLabels = computed(
     () => this.overview()?.topBusinesses.map((b) => b.name) ?? [],
   );
@@ -177,6 +181,56 @@ export class AdminHomePage implements OnInit {
       data: this.overview()?.topBusinesses.map((b) => b.count) ?? [],
     },
   ]);
+
+  protected readonly statusLabels = computed(() =>
+    BUCKETS.map((b) => this.translate.instant(`reports.bucket.${b}`)),
+  );
+  protected readonly statusSeries = computed<ChartSeries[]>(() => {
+    const byBucket = businessStats(this.overview()?.requests ?? []).byBucket;
+    return [
+      {
+        label: this.translate.instant('reports.requestsByStatus'),
+        data: BUCKETS.map((b) => byBucket[b]),
+      },
+    ];
+  });
+
+  protected readonly userPoints = computed(() => this.datePoints(this.overview()?.userDates));
+  protected readonly businessPoints = computed(() =>
+    this.datePoints(this.overview()?.businessDates),
+  );
+  protected readonly requestPoints = computed(() =>
+    this.datePoints(this.overview()?.requests.map((x) => x.r.createdAt)),
+  );
+  protected readonly revenuePoints = computed(() =>
+    this.weekPoints(
+      (this.overview()?.requests ?? [])
+        .filter((x) => isPaid(x.r))
+        .map((x) => ({ when: x.r.paidAt ?? x.r.createdAt, amount: netAmount(x) })),
+      (total) => this.money.transform(total),
+    ),
+  );
+
+  /** عدد ما أُنشئ في كل أسبوع. */
+  private datePoints(dates: string[] = []): StatPoint[] {
+    return this.weekPoints(dates.map((when) => ({ when, amount: 1 })));
+  }
+
+  /** آخر 12 أسبوعاً، وكل عمود معنون بتاريخ بدايته. */
+  private weekPoints(
+    items: { when: string; amount: number }[],
+    format?: (total: number) => string,
+  ): StatPoint[] {
+    const day = new Intl.DateTimeFormat(this.language.locale(), {
+      month: 'short',
+      day: 'numeric',
+    });
+    return weekly(items).map(({ start, total }) => ({
+      label: day.format(start),
+      value: total,
+      display: format?.(total),
+    }));
+  }
 
   ngOnInit(): void {
     this.stats.platformOverview().subscribe({

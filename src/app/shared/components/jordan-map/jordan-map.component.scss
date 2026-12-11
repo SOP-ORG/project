@@ -1,0 +1,222 @@
+:host {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+.jordan-map {
+  position: relative;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  color: var(--text);
+}
+.map-heading,
+.map-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.map-heading {
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.map-description {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.map-viewport {
+  position: relative;
+  height: 168px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  cursor: grab;
+}
+.map-viewport:active {
+  cursor: grabbing;
+}
+.map-viewport:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
+.fallback-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.fallback-map path {
+  fill: var(--primary);
+  stroke: var(--brand-silver);
+  stroke-width: 0.6;
+}
+.is-hidden {
+  visibility: hidden;
+}
+.city-label {
+  position: absolute;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.map-controls {
+  display: flex;
+  position: absolute;
+  inset-inline-end: 12px;
+  bottom: 36px;
+  gap: 2px;
+}
+.map-controls button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-solid);
+  color: var(--primary);
+  cursor: pointer;
+}
+.map-controls button:hover:not(:disabled) {
+  background: var(--primary-soft);
+}
+.map-controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+.map-meta {
+  padding-block-start: 6px;
+  font-size: 0.625rem;
+  min-height: 20px;
+  color: var(--muted);
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.retry {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.fallback-note {
+  font-size: 0.6875rem;
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+@media (max-width: 560px) {
+  .map-controls .rotate-control {
+    display: none;
+  }
+  .jordan-map {
+    padding: 10px;
+  }
+  .map-description {
+    display: none;
+  }
+  .map-viewport {
+    height: 148px;
+  }
+  .map-controls {
+    inset-inline-end: 6px;
+    bottom: 32px;
+    gap: 0;
+  }
+  .map-controls button {
+    width: 44px;
+    height: 44px;
+  }
+  .map-meta {
+    font-size: 0.5625rem;
+  }
+}
+
+:host(.on-wine) {
+  --text: var(--brand-white);
+  --muted: var(--hero-secondary);
+  --primary: var(--brand-white);
+  --surface-solid: var(--footer-ink, var(--brand-wine));
+  --border: rgb(255 255 255 / 0.3);
+  --primary-soft: rgb(255 255 255 / 0.08);
+  --focus-color: var(--brand-silver);
+}
+:host(.on-wine) .jordan-map {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+:host(.on-wine) .map-heading {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+:host(.on-wine) .map-description {
+  font-size: 0.625rem;
+}
+:host(.on-wine) .map-viewport {
+  height: 190px;
+}
+:host(.on-wine) .map-controls {
+  inset-inline-end: 0;
+  bottom: 28px;
+}
+:host(.on-wine) .map-meta {
+  font-size: 0.5625rem;
+}
+:host(.on-wine) .city-label {
+  background: var(--brand-wine);
+  color: var(--brand-white);
+}
+@media (max-width: 560px) {
+  :host(.on-wine) .map-viewport {
+    height: 150px;
+  }
+}
+
+.fallback-map {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.fallback-map mat-icon {
+  width: 28px;
+  height: 28px;
+  font-size: 28px;
+}
+.map-attribution {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.6;
+  text-align: start;
+  margin-top: 2px;
+}
+.map-controls,
+:host(.on-wine) .map-controls {
+  bottom: 52px;
+}

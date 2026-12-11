@@ -114,10 +114,10 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     .search input { inline-size:100%; min-inline-size:0; border:0; outline:0; color:var(--text); background:transparent; font:inherit; }
     .search input::placeholder { color:var(--muted); text-overflow:ellipsis; }
     .result-count { margin:0 0 10px; color:var(--muted); font-size:.875rem; }
-    .service-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+    .service-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:12px; }
     .service-grid app-empty-state { grid-column:1 / -1; }
     .service { display:flex; flex-direction:column; gap:8px; min-inline-size:0; padding:8px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
-    .preview { position:relative; display:block; aspect-ratio:3 / 2; border-radius:var(--radius-sm); background:var(--neutral-soft); overflow:hidden; }
+    .preview { position:relative; display:block; aspect-ratio:16 / 10; border-radius:var(--radius-sm); background:var(--neutral-soft); overflow:hidden; }
     .preview img { display:block; inline-size:100%; block-size:100%; object-fit:cover; }
     .type-badge { position:absolute; inset-block-end:6px; inset-inline-start:6px; padding:3px 6px; border-radius:999px; background:var(--surface); color:var(--muted); font-size:.7rem; }
     .info { display:grid; gap:4px; padding-inline:5px; overflow-wrap:anywhere; }
@@ -136,9 +136,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     .pagination button { min-inline-size:42px; }
     .page-numbers { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; }
     .page-button.active { background:var(--accent-soft); color:var(--accent-ink); font-weight:700; }
-    @media (max-width: 760px) { .service-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     @media (max-width: 480px) {
-      .service-grid { grid-template-columns:minmax(0,1fr); }
       .pagination { gap:4px; }
       .pagination > button { min-inline-size:0; padding-inline:10px; }
       .tools { align-items:stretch; }
@@ -157,7 +155,7 @@ export class ManageServicesPage implements OnInit {
   protected readonly busyId = signal<string | null>(null);
   protected readonly q = signal('');
   protected readonly currentPage = signal(1);
-  private readonly pageSize = 3;
+  private readonly pageSize = 12;
 
   protected readonly visible = computed(() => {
     const q = this.q().trim().toLowerCase();

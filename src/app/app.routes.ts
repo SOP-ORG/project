@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { isDevMode } from '@angular/core';
 import { authGuard, roleGuard, statusGuard } from './core/guards/auth.guards';
 import { DashboardLayout } from './layouts/dashboard-layout/dashboard-layout';
 import { PublicLayout } from './layouts/public-layout/public-layout';
@@ -10,6 +11,17 @@ import { PublicLayout } from './layouts/public-layout/public-layout';
 const dashboardGuards = [authGuard, statusGuard, roleGuard];
 
 export const routes: Routes = [
+  ...(isDevMode()
+    ? [
+        {
+          path: '__preview/auth-truck',
+          loadComponent: () =>
+            import('./features/auth/scene/auth-scene.preview').then(
+              (m) => m.AuthScenePreviewComponent,
+            ),
+        },
+      ]
+    : []),
   {
     path: 'company',
     component: DashboardLayout,

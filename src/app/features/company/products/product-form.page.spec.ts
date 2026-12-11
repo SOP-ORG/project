@@ -1,3 +1,5 @@
+import { FormControl, FormGroup } from '@angular/forms';
+import { availableRangeValidator as rangeCheck } from './product-form.page';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
@@ -133,5 +135,20 @@ describe('product editor save before closing', () => {
     page['rentRows'].at(0).controls.price.setValue(15);
     page['form'].controls.lateFeePerDay.setValue(0);
     expect(page['form'].valid).toBe(true);
+  });
+});
+
+describe('availability date years', () => {
+  const check = (availableFrom: string, availableTo: string) =>
+    rangeCheck(
+      new FormGroup({
+        availableFrom: new FormControl(availableFrom),
+        availableTo: new FormControl(availableTo),
+      }),
+    );
+
+  it('rejects a five-digit year that a text comparison would accept', () => {
+    expect(check('20206-02-22', '2027-02-24')).toEqual({ availableRange: true });
+    expect(check('2026-02-22', '2027-02-24')).toBeNull();
   });
 });

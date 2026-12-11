@@ -18,7 +18,7 @@
     "photos": "Product photos",
     "photo": "Product photo {{n}}",
     "loading": "Loading product details…",
-    "unavailable": "This product is unavailable. Return to the shelf to choose another.",
+    "unavailable": "This product is unavailable. Close these options and choose another product.",
     "noReviews": "No reviews yet",
     "mode": "Purchase type",
     "less": "Decrease quantity",
@@ -29,19 +29,6 @@
     "title": "Find what your event needs",
     "hint": "Equipment, venues, services, catering and companies.",
     "placeholder": "Try chairs, lighting or a company name"
-  },
-  "homeOffers": {
-    "title": "Offers for your next occasion",
-    "subtitle": "Explore equipment for sale and rent, with prices listed by the companies.",
-    "browse": "Browse all equipment",
-    "filter": "Offer type",
-    "all": "All offers",
-    "sale": "For sale",
-    "rent": "For rent",
-    "loading": "Loading offers…",
-    "empty": "No available offers of this type right now. Browse the equipment catalog for more options.",
-    "failed": "We couldn’t load the offers. Open the equipment catalog to try again.",
-    "note": "Prices shown are for equipment. Rental availability, delivery, setup and deposits are confirmed when you choose your dates and request details."
   },
   "passwordRecovery": {
     "link": "Forgot password?",
@@ -240,8 +227,8 @@
   "reports": {
     "from": "From",
     "to": "To",
-    "excel": "Excel",
-    "pdf": "PDF",
+    "excel": "Download Excel",
+    "pdf": "Download PDF",
     "revenue": "Revenue",
     "revenueMonthly": "Monthly revenue",
     "requestsByStatus": "Requests by status",
@@ -328,11 +315,6 @@
     "ctaText": "Join as a company, provider or delivery company and start receiving orders.",
     "ctaButton": "Register now",
     "adminSubtitle": "A quick summary of platform activity",
-    "overviewTitle": "The platform at a glance",
-    "stat_products": "Equipment items",
-    "stat_venues": "Venues",
-    "stat_services": "Services and catering",
-    "stat_businesses": "Approved companies",
     "equipmentCategories": "Equipment categories",
     "productsTitle": "Equipment for sale and rent",
     "seeAll": "See all",
@@ -347,6 +329,9 @@
     "featuredText": "The highest supplier scores from reviews, completed requests and acceptance.",
     "reviewsTitle": "What customers say",
     "reviewsText": "Recent reviews from customers whose requests were completed.",
+    "showcaseTitle": "Pieces people are talking about",
+    "showcaseText": "Styled tables, banquets and florals. Find everything you see, and read what people say.",
+    "showcaseDemo": "Sample comments shown for illustration.",
     "aiEyebrow": "Smart planning",
     "aiTitle": "Plan faster with AI tools",
     "aiButton": "Open AI tools",
@@ -425,6 +410,19 @@
         "packages": "Packages",
         "quote": "Request a quote"
       }
+    },
+    "videos": {
+      "title": "Moments from real events",
+      "text": "Scroll to watch short clips of tables, stages and details come together.",
+      "open": "Open clip",
+      "close": "Close",
+      "prev": "Previous",
+      "next": "Next",
+      "visit": "Browse equipment"
+    },
+    "carousel": {
+      "prev": "Previous",
+      "next": "Next"
     }
   },
   "notFound": {
@@ -765,6 +763,7 @@
     "splitNote": "Each company receives its own order, and each rental is sent separately.",
     "checkout": "Continue",
     "deliveryAtCheckout": "You choose the delivery company and its fee at checkout.",
+    "loginFirst": "Log in to add this to your cart.",
     "edit": {
       "button": "Edit",
       "title": "Edit cart item",
@@ -992,6 +991,14 @@
       "title": "Delivery tomorrow",
       "body": "Rental #{{id}} starts tomorrow. Get the equipment ready to deliver."
     },
+    "TeamMessage": {
+      "title": "Team message",
+      "body": "New message in the \"{{name}}\" chat."
+    },
+    "ScheduleChanged": {
+      "title": "Event schedule changed",
+      "body": "The schedule of \"{{name}}\" was updated."
+    },
     "EventReminder": {
       "title": "Event coming up",
       "body": "{{name}} is in {{days}} day(s). Check what is still missing."
@@ -1040,7 +1047,8 @@
     "DeliveryAvailable": {
       "title": "Delivery job available",
       "body": "A new delivery job fits your vehicle. The first to accept gets it.",
-      "body_pickup": "An equipment pickup job fits your vehicle. The first to accept gets it."
+      "body_pickup": "An equipment pickup job fits your vehicle. The first to accept gets it.",
+      "body_delivery": "A new delivery job fits your vehicle. The first to accept gets it."
     },
     "AccountRejected": {
       "title": "Your account request was rejected",
@@ -1410,6 +1418,16 @@
     "Other": "Other"
   },
   "events": {
+    "efficiency": "Booking efficiency",
+    "issues": "Operational issues",
+    "noIssues": "No issues recorded.",
+    "lessons": "Lessons learned",
+    "lessonsHint": "What worked? What would you change next time?",
+    "issue": {
+      "failed": "Request failed",
+      "late": "Late return",
+      "damage": "Damage"
+    },
     "title": "My events",
     "new": "New event",
     "edit": "Edit event",
@@ -1437,7 +1455,11 @@
       "Viewer": "Viewer"
     },
     "roleLabel": "Role",
+    "chatEmpty": "No messages yet.",
+    "chatMessage": "Message the team",
+    "chatSend": "Send",
     "tab": {
+      "chat": "Chat",
       "requirements": "Requirements",
       "team": "Tasks & team",
       "schedule": "Schedule",
@@ -1996,7 +2018,14 @@
       "pros": "Pros",
       "cons": "Cons",
       "tips": "Tips for your case",
-      "discuss": "Discuss the analysis in chat"
+      "discuss": "Discuss the analysis in chat",
+      "city": "Delivery city",
+      "noCity": "Not set",
+      "extras": "Extras per use (JOD)",
+      "pickCity": "Choose your city to include the delivery fee.",
+      "noDelivery": "No delivery to your city for this item, so the fee is not included.",
+      "feesIncluded": "Counted each time: delivery, then setup",
+      "invalid": "Enter valid numbers: quantity, uses, days and years at least 1, extras zero or more."
     },
     "contract": {
       "intro": "Upload your contract or quote (PDF, Word, image or text) and we will pull out the line items, hidden costs and risks, and check the total. The file is read on your device and never stored.",
@@ -2187,7 +2216,9 @@
       "note": "Availability is calculated from stock minus the orders and rentals already holding units in the chosen period, not from the AI model.",
       "loadFailed": "Could not load reservations and inventory. Availability cannot be confirmed. Reload the page.",
       "exact": "Exact match",
-      "similar": "Similar alternative"
+      "similar": "Similar alternative",
+      "explain": "Explain",
+      "addSplit": "Add this split to cart"
     },
     "packageBuilder": {
       "title": "AI package builder",
@@ -2841,6 +2872,7 @@
     "bookings": "Bookings",
     "messages": "Messages",
     "notifications": "Notifications",
+    "personalInfo": "Personal information",
     "fullName": "Full name",
     "phone": "Phone number",
     "phoneInvalid": "Enter a valid phone number.",
@@ -2855,7 +2887,11 @@
     "wishlistRemove": "Remove from wishlist",
     "wishlistAdded": "Added to your wishlist.",
     "wishlistRemoved": "Removed from your wishlist.",
-    "reviews": "My reviews"
+    "reviews": "My reviews",
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "passwordChanged": "Password changed"
   },
   "bizProfile": {
     "title": "Business profile",
@@ -2900,7 +2936,8 @@
       "product": "Product",
       "service": "Service",
       "package": "Package",
-      "business": "Business"
+      "business": "Business",
+      "unknown": "Incomplete record"
     },
     "subtitle": "Review ratings and comments and remove abusive ones",
     "avgRating": "Average rating",
@@ -3169,7 +3206,16 @@
       "inStock": "Its stock ({{stock}}) covers the requested quantity.",
       "mostStock": "The most available among the offers.",
       "lowestDeposit": "Lowest deposit required ({{deposit}})."
-    }
+    },
+    "city": "Delivery city",
+    "noCity": "Not set",
+    "startDate": "Rental start date",
+    "deliveryFee": "Delivery fee",
+    "notServed": "Does not reach your city",
+    "total": "Total (without deposit)",
+    "contextFailed": "Delivery fees and availability could not be loaded, so the comparison leaves them out.",
+    "outOfPeriod": "Not available for these dates",
+    "explain": "Explain"
   },
   "adminProducts": {
     "search": "Search products or businesses...",
@@ -3334,7 +3380,8 @@
     "completedCount": "{{n}} completed",
     "receivedCount": "of {{n}} requests",
     "noData": "No data yet",
-    "how": "Out of 100: 50% customer reviews of the supplier and its items, 30% requests completed out of those finished, and 20% requests not rejected. Shown after the first review or 3 finished requests.",
+    "onTime": "On-time delivery",
+    "how": "Out of 100: 50% customer reviews of the supplier and its items, 30% requests completed out of those finished, and 20% requests not rejected. Shown after the first review or 3 finished requests. When there are rental deliveries, on-time delivery counts for one fifth of the score.",
     "sortScore": "Top score",
     "sortName": "Name"
   },
@@ -3599,6 +3646,7 @@
     "rating": "{{avg}} out of 5, {{n}} reviews"
   },
   "secretary": {
+    "ouch": "Ouch!",
     "name": "Riva, your AI secretary",
     "title": "Riva",
     "role": "Your AI secretary",

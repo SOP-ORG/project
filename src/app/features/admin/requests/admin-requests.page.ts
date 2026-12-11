@@ -122,7 +122,7 @@ const BUCKET_TONE: Record<StatusBucket, string> = {
               </span>
             </span>
             <span class="kit-cell total" role="cell">{{ r.total | money }}</span>
-            <span class="kit-cell" role="cell" dir="ltr">{{ r.date }}</span>
+            <span class="kit-cell" role="cell"><bdi dir="ltr">{{ r.date }}</bdi></span>
           </div>
         } @empty {
           <app-empty-state icon="receipt_long" />

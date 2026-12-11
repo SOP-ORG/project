@@ -14,6 +14,8 @@ import { TranslatePipe } from '@ngx-translate/core';
   styles: `
     :host {
       display: grid;
+      /* داخل شبكة بطاقات يمتد على كل الأعمدة فيبقى في منتصف الصفحة */
+      grid-column: 1 / -1;
       justify-items: center;
       gap: var(--space-2);
       padding: var(--space-12) var(--space-4);

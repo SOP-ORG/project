@@ -394,6 +394,7 @@ export class ProductDetailsPage {
    */
   private ensureCustomer(): boolean {
     if (this.auth.isLoggedIn() || this.sharedCartSession.guest()) return true;
+    this.toast.info('cart.loginFirst');
     void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
     return false;
   }

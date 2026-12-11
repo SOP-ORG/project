@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
+import { AuthService } from './auth.service';
 import { blockHtml, footerHtml, headerHtml, ReportDoc, safeFileName } from '../utils/report.utils';
 
 const PAGE_W = 210;
@@ -15,6 +16,8 @@ const RENDER_W = 794;
  */
 @Injectable({ providedIn: 'root' })
 export class ReportService {
+  private readonly injector = inject(Injector);
+
   async downloadPdf(doc: ReportDoc): Promise<void> {
     const pdf = await this.buildPdf(doc);
     pdf.save(`${safeFileName(doc.fileName)}.pdf`);
@@ -22,7 +25,7 @@ export class ReportService {
 
   /** يبني ملف PDF دون حفظه (للاختبار ولأي استخدام آخر). */
   async buildPdf(doc: ReportDoc): Promise<import('jspdf').jsPDF> {
-    const [{ jsPDF }, html2canvas] = await Promise.all([
+    const [{ jsPDF, GState }, html2canvas] = await Promise.all([
       import('jspdf'),
       import('html2canvas').then((m) => m.default),
     ]);
@@ -66,10 +69,42 @@ export class ReportService {
         pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, y, imgW, scaleMm);
         y += scaleMm + GAP;
       }
+      // علامة مائية باسم الشركة فوق كل صفحة. تُرسم على canvas لا بخط jsPDF، فيصحّ الاسم العربي.
+      const mark = this.watermarkPng(this.companyName());
+      for (let i = 1; i <= pdf.getNumberOfPages(); i++) {
+        pdf.setPage(i);
+        pdf.addImage(mark, 'PNG', 0, 0, PAGE_W, PAGE_H);
+      }
       return pdf;
     } finally {
       host.remove();
     }
+  }
+
+  /** اسم شركة الحساب الحالي؛ يُحلّ عند الحاجة فلا يلزم AuthService لبناء الخدمة. */
+  private companyName(): string {
+    try {
+      return this.injector.get(AuthService).currentUser()?.business?.name?.trim() || 'Rattiva';
+    } catch {
+      return 'Rattiva';
+    }
+  }
+
+  /** صفحة A4 شفافة عليها الاسم مائلاً بلون خافت. */
+  private watermarkPng(text: string): string {
+    const c = document.createElement('canvas');
+    c.width = 794;
+    c.height = 1123;
+    const g = c.getContext('2d')!;
+    g.translate(c.width / 2, c.height / 2);
+    g.rotate(-Math.PI / 4);
+    g.fillStyle = 'rgba(76,32,48,0.12)';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const size = Math.min(130, 1000 / text.length);
+    g.font = `700 ${size}px Tahoma, Arial, sans-serif`;
+    g.fillText(text, 0, 0);
+    return c.toDataURL('image/png');
   }
 
   private imagesReady(host: HTMLElement): Promise<void> {

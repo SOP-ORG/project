@@ -12,6 +12,8 @@ import { AuthService } from '../../../core/services/auth.service';
 import { AiService } from '../../../core/services/ai.service';
 import { CREATE_PAGES, OwnedItem, PendingItem, SecretaryActionsService } from '../../../core/services/secretary-actions.service';
 import { VoiceFillService } from '../voice-fill/voice-fill.service';
+import { SecretaryAvatarComponent } from './secretary-avatar.component';
+import { SecretaryDragDirective } from './secretary-drag.directive';
 import { LanguageService } from '../../../core/services/language.service';
 import { NotificationFeedService } from '../../../core/services/notification-feed.service';
 import { RfqService } from '../../../core/services/rfq.service';
@@ -106,7 +108,7 @@ interface Msg {
  */
 @Component({
   selector: 'app-ai-secretary',
-  imports: [FormsModule, MatIconModule, RouterLink, TranslatePipe, SecretaryHistoryComponent],
+  imports: [SecretaryAvatarComponent, SecretaryDragDirective, FormsModule, MatIconModule, RouterLink, TranslatePipe, SecretaryHistoryComponent],
   template: `
     @if (role()) {
       <div class="dock">
@@ -152,6 +154,7 @@ interface Msg {
         <button
           type="button"
           class="char"
+          appSecretaryDrag
           [class.talking]="speech.speaking()"
           [class.listening]="speech.listening()"
           (click)="toggle()"
@@ -159,25 +162,7 @@ interface Msg {
           [attr.aria-label]="'secretary.name' | translate"
           [title]="'secretary.name' | translate"
         >
-          <span class="fig" aria-hidden="true">
-            <span class="arm l"></span>
-            <span class="arm r"></span>
-            <span class="leg l"></span>
-            <span class="leg r"></span>
-            <span class="torso"></span>
-            <span class="blob">
-              <span class="eyes"><i></i><i></i></span>
-              <span class="mouth"></span>
-              <span class="cheek l"></span>
-              <span class="cheek r"></span>
-              <span class="shine"></span>
-            </span>
-            <span class="headset">
-              <i class="ear l"></i>
-              <i class="ear r"></i>
-              <i class="boom"></i>
-            </span>
-          </span>
+          <app-secretary-avatar [talking]="speech.speaking()" [listening]="speech.listening()" [thinking]="busy()" [calling]="!!nudge() || (attention() > 0 && !expanded())" />
           @if (attention() > 0 && !expanded()) {
             <span class="badge">{{ attention() > 9 ? '9+' : attention() }}</span>
           }
@@ -285,268 +270,6 @@ interface Msg {
       cursor: pointer;
       animation: float 4s ease-in-out infinite;
     }
-    .fig {
-      position: absolute;
-      inset: 0;
-    }
-    .blob {
-      position: absolute;
-      inset-block-start: 0;
-      inset-inline-start: 9px;
-      inline-size: 66px;
-      block-size: 60px;
-      z-index: 3;
-      display: block;
-      border-radius: 58% 42% 54% 46% / 52% 58% 42% 48%;
-      background:
-        radial-gradient(circle at 24% 22%, color-mix(in srgb, var(--brand-rose) 55%, #ffd5ea) 0, transparent 48%),
-        radial-gradient(circle at 80% 30%, var(--brand-silver, #c5c9ce) 0, transparent 50%),
-        linear-gradient(160deg, color-mix(in srgb, var(--brand-rose) 78%, #fff), var(--brand-rose) 55%, var(--brand-wine, #4c2030));
-      box-shadow:
-        inset 9px 9px 18px rgba(255, 255, 255, 0.55),
-        inset -12px -14px 24px color-mix(in srgb, var(--brand-wine, #4c2030) 60%, transparent),
-        0 14px 18px -6px rgba(38, 35, 43, 0.4);
-      animation: morph 7s ease-in-out infinite;
-    }
-    .eyes {
-      position: absolute;
-      inset-block-start: 46%;
-      inset-inline: 0;
-      display: flex;
-      justify-content: center;
-      gap: 20px;
-      animation: blink 5s infinite;
-    }
-    .eyes i {
-      inline-size: 4px;
-      block-size: 11px;
-      border-radius: 4px;
-      box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
-      background: #fff;
-    }
-    .mouth {
-      position: absolute;
-      inset-block-start: 66%;
-      inset-inline-start: calc(50% - 8px);
-      inline-size: 16px;
-      block-size: 7px;
-      border-block-end: 3px solid #fff;
-      border-radius: 0 0 14px 14px;
-      transition: all 0.15s;
-    }
-    /* الجسم: صدر وذراعان ورجلان بتدرّج ألوان الموقع */
-    .torso {
-      position: absolute;
-      inset-block-start: 52px;
-      inset-inline-start: 23px;
-      inline-size: 38px;
-      block-size: 36px;
-      z-index: 2;
-      border-radius: 42% 42% 38% 38% / 34% 34% 50% 50%;
-      background: linear-gradient(170deg, color-mix(in srgb, var(--brand-rose) 80%, #fff), var(--brand-rose) 45%, var(--brand-wine, #4c2030));
-      box-shadow:
-        inset 5px 5px 10px rgba(255, 255, 255, 0.35),
-        inset -6px -8px 12px color-mix(in srgb, var(--brand-wine, #4c2030) 55%, transparent);
-    }
-    .arm {
-      position: absolute;
-      inset-block-start: 58px;
-      inline-size: 11px;
-      block-size: 30px;
-      z-index: 1;
-      border-radius: 11px;
-      background: linear-gradient(90deg, color-mix(in srgb, var(--brand-rose) 85%, #fff), var(--brand-rose));
-      transform-origin: 50% 10%;
-    }
-    .arm.l {
-      inset-inline-start: 14px;
-      transform: rotate(14deg);
-      animation: sway 4s ease-in-out infinite;
-    }
-    .arm.r {
-      inset-inline-start: 59px;
-      transform: rotate(-14deg);
-      animation: sway 4s ease-in-out infinite reverse;
-    }
-    .leg {
-      position: absolute;
-      inset-block-start: 82px;
-      inline-size: 13px;
-      block-size: 22px;
-      z-index: 1;
-      border-radius: 6px 6px 8px 8px;
-      background: linear-gradient(90deg, var(--brand-rose), var(--brand-wine, #4c2030));
-    }
-    .leg::after {
-      content: '';
-      position: absolute;
-      inset-block-end: -3px;
-      inline-size: 19px;
-      block-size: 9px;
-      border-radius: 50%;
-      background: var(--brand-wine, #4c2030);
-    }
-    .leg.l {
-      inset-inline-start: 27px;
-    }
-    .leg.l::after {
-      inset-inline-start: -5px;
-    }
-    .leg.r {
-      inset-inline-start: 44px;
-    }
-    .leg.r::after {
-      inset-inline-start: -1px;
-    }
-    .char.talking .arm.l {
-      animation: gesture 0.7s ease-in-out infinite;
-    }
-    .char.talking .arm.r {
-      animation: gesture 0.7s ease-in-out infinite reverse;
-    }
-    .char.talking .leg.l {
-      animation: step 0.7s ease-in-out infinite;
-    }
-    .char.talking .leg.r {
-      animation: step 0.7s ease-in-out infinite reverse;
-    }
-    .char.listening .arm.r {
-      animation: none;
-      transform: rotate(150deg);
-    }
-    /* لمسات مهنية: سماعة، لمعان، وجنتان، ياقة وبطاقة اسم، ظل أرضي */
-    .shine {
-      position: absolute;
-      inset-block-start: 7px;
-      inset-inline-start: 11px;
-      inline-size: 20px;
-      block-size: 10px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.5);
-      filter: blur(3px);
-      transform: rotate(-24deg);
-    }
-    .cheek {
-      position: absolute;
-      inset-block-start: 62%;
-      inline-size: 11px;
-      block-size: 7px;
-      border-radius: 50%;
-      background: color-mix(in srgb, #ff9db5 70%, var(--brand-rose));
-      opacity: 0.55;
-      filter: blur(1.5px);
-    }
-    .cheek.l {
-      inset-inline-start: 9px;
-    }
-    .cheek.r {
-      inset-inline-end: 9px;
-    }
-    .headset {
-      position: absolute;
-      inset-block-start: -3px;
-      inset-inline-start: 7px;
-      inline-size: 70px;
-      block-size: 44px;
-      z-index: 4;
-      pointer-events: none;
-      border: 3px solid var(--brand-ink, #26232b);
-      border-bottom: 0;
-      border-radius: 40px 40px 0 0;
-    }
-    .ear {
-      position: absolute;
-      inset-block-start: 27px;
-      inline-size: 9px;
-      block-size: 18px;
-      border-radius: 6px;
-      background: linear-gradient(90deg, var(--brand-ink, #26232b), color-mix(in srgb, var(--brand-ink, #26232b) 70%, var(--brand-rose)));
-      box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-silver, #c5c9ce) 70%, transparent);
-    }
-    .ear.l {
-      inset-inline-start: -8px;
-    }
-    .ear.r {
-      inset-inline-end: -8px;
-    }
-    .boom {
-      position: absolute;
-      inset-block-start: 40px;
-      inset-inline-start: -5px;
-      inline-size: 16px;
-      block-size: 14px;
-      border-inline-start: 3px solid var(--brand-ink, #26232b);
-      border-block-end: 3px solid var(--brand-ink, #26232b);
-      border-end-start-radius: 14px;
-    }
-    .boom::after {
-      content: '';
-      position: absolute;
-      inset-block-end: -5px;
-      inset-inline-end: -4px;
-      inline-size: 7px;
-      block-size: 7px;
-      border-radius: 50%;
-      background: var(--brand-silver, #c5c9ce);
-      box-shadow: 0 0 0 2px var(--brand-ink, #26232b);
-    }
-    .torso::before {
-      content: '';
-      position: absolute;
-      inset-block-start: 0;
-      inset-inline-start: 11px;
-      inline-size: 16px;
-      block-size: 15px;
-      background: var(--brand-marble, #fcfcfd);
-      clip-path: polygon(0 0, 100% 0, 50% 100%);
-    }
-    .torso::after {
-      content: '';
-      position: absolute;
-      inset-block-start: 20px;
-      inset-inline-start: 6px;
-      inline-size: 11px;
-      block-size: 7px;
-      border-radius: 2px;
-      background: var(--brand-silver, #c5c9ce);
-      box-shadow: inset 0 -2px 0 rgba(76, 32, 48, 0.35);
-    }
-    .arm::after {
-      content: '';
-      position: absolute;
-      inset-block-end: -4px;
-      inset-inline-start: -1px;
-      inline-size: 13px;
-      block-size: 13px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #fff, var(--brand-silver, #c5c9ce));
-    }
-    .fig::after {
-      content: '';
-      position: absolute;
-      inset-block-end: -4px;
-      inset-inline-start: 12px;
-      inline-size: 60px;
-      block-size: 9px;
-      border-radius: 50%;
-      background: radial-gradient(ellipse, rgba(38, 35, 43, 0.45), transparent 70%);
-      z-index: 0;
-    }
-    .char:hover .blob {
-      filter: brightness(1.05);
-    }
-    .char.talking .blob {
-      animation: morph 2.2s ease-in-out infinite, talk-squish 0.5s ease-in-out infinite;
-    }
-    .char.talking .mouth {
-      animation: mouth 0.32s ease-in-out infinite;
-    }
-    .char.listening .eyes i {
-      block-size: 13px;
-    }
-    .char.listening .blob {
-      animation: morph 2.6s ease-in-out infinite, talk-squish 1.2s ease-in-out infinite;
-    }
     .char:focus-visible,
     .ib:focus-visible,
     .orb:focus-visible {
@@ -574,28 +297,37 @@ interface Msg {
     .bar {
       display: flex;
       align-items: center;
-      gap: 4px;
-      padding: 6px 8px;
+      gap: 2px;
+      padding: 4px 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 99px;
-      background: #17151b;
-      box-shadow: 0 8px 24px rgba(38, 35, 43, 0.4);
+      background: rgba(23, 21, 27, 0.9);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 18px rgba(38, 35, 43, 0.35);
+      animation: pop 0.2s ease-out;
     }
     .sep {
       inline-size: 1px;
-      block-size: 24px;
+      block-size: 16px;
       background: rgba(255, 255, 255, 0.18);
     }
     .ib {
       display: grid;
       place-items: center;
-      inline-size: 40px;
-      block-size: 40px;
+      inline-size: 32px;
+      block-size: 32px;
       padding: 0;
       border: 0;
       border-radius: 50%;
       background: transparent;
       color: #fff;
       cursor: pointer;
+      transition: background 0.15s;
+    }
+    .ib mat-icon {
+      font-size: 18px;
+      inline-size: 18px;
+      block-size: 18px;
     }
     .ib:hover {
       background: rgba(255, 255, 255, 0.14);
@@ -612,15 +344,15 @@ interface Msg {
       cursor: default;
     }
     .orb {
-      inline-size: 44px;
-      block-size: 44px;
-      margin-inline: 4px;
+      inline-size: 30px;
+      block-size: 30px;
+      margin-inline: 3px;
       padding: 0;
       border: 0;
       border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #93c5fd, #3b82f6 55%, #1e40af);
+      background: radial-gradient(circle at 34% 26%, #fff 0 6%, #f0bfd0 20%, #a63a62 56%, #4c2030);
       cursor: pointer;
-      box-shadow: 0 0 14px rgba(59, 130, 246, 0.55);
+      box-shadow: 0 0 10px rgba(166, 58, 98, 0.55), inset 0 -3px 5px rgba(40, 8, 20, 0.4);
       transition: transform 0.15s;
     }
     .orb:hover {
@@ -741,65 +473,9 @@ interface Msg {
     .ask input::placeholder {
       color: rgba(255, 255, 255, 0.55);
     }
-    @keyframes sway {
-      50% {
-        transform: rotate(5deg);
-      }
-    }
-    @keyframes gesture {
-      0%,
-      100% {
-        transform: rotate(14deg);
-      }
-      50% {
-        transform: rotate(48deg);
-      }
-    }
-    @keyframes step {
-      50% {
-        transform: translateY(-3px);
-      }
-    }
     @keyframes float {
       50% {
         transform: translateY(-5px);
-      }
-    }
-    @keyframes morph {
-      0%,
-      100% {
-        border-radius: 58% 42% 54% 46% / 52% 58% 42% 48%;
-      }
-      33% {
-        border-radius: 46% 54% 44% 56% / 58% 46% 54% 42%;
-      }
-      66% {
-        border-radius: 52% 48% 60% 40% / 44% 56% 44% 56%;
-      }
-    }
-    @keyframes talk-squish {
-      50% {
-        transform: scale(1.04, 0.95);
-      }
-    }
-    @keyframes blink {
-      0%,
-      94%,
-      100% {
-        transform: scaleY(1);
-      }
-      97% {
-        transform: scaleY(0.12);
-      }
-    }
-    @keyframes mouth {
-      50% {
-        block-size: 10px;
-        inline-size: 12px;
-        inset-inline-start: calc(50% - 6px);
-        border-radius: 50%;
-        border: 0;
-        background: #fff;
       }
     }
     @keyframes pulse {
@@ -809,7 +485,7 @@ interface Msg {
     }
     @keyframes orb {
       50% {
-        box-shadow: 0 0 26px rgba(59, 130, 246, 0.95);
+        box-shadow: 0 0 26px rgba(194, 70, 116, 0.95);
         transform: scale(1.1);
       }
     }
@@ -821,15 +497,6 @@ interface Msg {
     }
     @media (prefers-reduced-motion: reduce) {
       .char,
-      .blob,
-      .arm,
-      .leg,
-      .char.talking .arm,
-      .char.talking .leg,
-      .char.talking .blob,
-      .char.listening .blob,
-      .char.talking .mouth,
-      .eyes,
       .orb.on,
       .ib.live,
       .bubble {
@@ -1127,6 +794,9 @@ export class AiSecretaryComponent {
       '- reply: anything else (questions, chat): answer briefly.',
       `Pages (path: name): ${links.map((l) => `${l.path}: ${l.label}`).join('; ')}`,
       'reply: one short friendly sentence in the user language saying what you are about to do (or the answer for reply). Never claim an action is finished.',
+      arabic
+        ? 'Arabic style: speak as Riva, a warm, gentle Jordanian woman assistant with a slightly playful, affectionate touch. Use everyday Jordanian wording naturally: شو، هلأ، بدك، إشي، احكيلي، هيني، نبلّش، أكيد، ولو. Use short relaxed sentences and natural pauses. An occasional يا قلبي is enough; do not put pet names in every reply or call yourself cute. Avoid exaggerated flirting, baby talk, forced slang, and stiff formal phrases (يرجى، بناءً على). Use correct grammar and number agreement (طلب واحد، طلبين، ٣ طلبات، ١٢ طلب). Do not repeat the same opening, use emojis, or say you are an AI model or a robot. Refer to yourself as female (جاهزة، فهمت عليك).'
+        : '',
       'Use null for fields that do not apply.',
     ]
       .filter(Boolean)

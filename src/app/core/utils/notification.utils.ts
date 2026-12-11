@@ -28,6 +28,8 @@ export const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   AccountRejected: 'cancel',
   NewBusinessPending: 'store',
   EventReminder: 'event',
+  ScheduleChanged: 'schedule',
+  TeamMessage: 'forum',
   DeliveryRequested: 'local_shipping',
   DeliveryAccepted: 'check_circle',
   DeliveryRejected: 'block',

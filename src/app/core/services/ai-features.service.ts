@@ -8,6 +8,7 @@ import {
   ScheduleRequest,
 } from '../utils/ai-schedule.utils';
 import { AvailabilityRequest, normalizeAvailabilityRequest } from '../utils/ai-availability.utils';
+import { normalizeArabicMonths, resolveWeekdays } from '../utils/ai-chat-dates.utils';
 import { COMPARE_FOCUSES, CompareCriteria, normalizeCriteria } from '../utils/ai-compare.utils';
 import {
   forcedSupportTopics,
@@ -116,7 +117,11 @@ export class AiFeaturesService {
     'Choose categoryIds ONLY from this list (id: English / Arabic):',
   ];
 
-  shoppingIntent(message: string, categories: Category[]): Observable<ShoppingIntent> {
+  shoppingIntent(
+    message: string,
+    categories: Category[],
+    previous: ShoppingIntent | null = null,
+  ): Observable<ShoppingIntent> {
     const system = [
       'You are a shopping assistant for an event equipment, services, venues and catering marketplace (sale, rental and booking).',
       'Extract search criteria from the user message. Do NOT invent products or prices.',
@@ -135,6 +140,10 @@ export class AiFeaturesService {
       '{"categoryIds":[<id of Chairs>],"keywords":["chair","gold","كرسي","ذهبي"],"maxPrice":5,"offer":"rent","quantity":100,"needs":[],"reply":"..."}',
       'Example: "جهزلي حفلة عيد ميلاد ل 30 شخص" ->',
       '{"categoryIds":[],"keywords":["party","حفلة"],"maxPrice":null,"offer":"any","quantity":30,"needs":[{"en":"chair","ar":"كرسي"},{"en":"table","ar":"طاولة"},{"en":"lighting","ar":"إضاءة"},{"en":"speaker","ar":"سماعات"},{"en":"balloon","ar":"بالون"}],"reply":"..."}',
+      previous
+        ? `Previous search in this conversation: ${JSON.stringify({ ...previous, reply: undefined })}. ` +
+          'If the new message refines it (cheaper, a different quantity, color, rent or buy), return the full updated criteria. If it asks for something unrelated, ignore the previous search. "Cheaper" means a maxPrice lower than before.'
+        : '',
     ].join('\n');
     return this.ai
       .ask<Partial<ShoppingIntent>>(system, message, AiFeaturesService.shoppingNeedsSchema)
@@ -468,7 +477,8 @@ export class AiFeaturesService {
       'Set every field that does not apply to null.',
       'The message may be in Arabic or English.',
     ].join('\n');
-    return this.ai.ask<RawChatIntent>(system, message, AiFeaturesService.chatIntentSchema).pipe(
+    const text = resolveWeekdays(normalizeArabicMonths(message), today);
+    return this.ai.ask<RawChatIntent>(system, text, AiFeaturesService.chatIntentSchema).pipe(
       map((raw) =>
         normalizeSuggestion(
           {
@@ -536,6 +546,7 @@ export class AiFeaturesService {
         user,
         AiFeaturesService.sellerSchema,
         imageBase64 ? [imageBase64] : undefined,
+        '',
       )
       .pipe(map((raw) => normalizeSellerDraft(raw, categories, name)));
   }
@@ -577,7 +588,7 @@ export class AiFeaturesService {
       ),
     ].join('\n');
     return this.ai
-      .ask<{ titles?: string[] }>(system, user, AiFeaturesService.scheduleSchema)
+      .ask<{ titles?: string[] }>(system, user, AiFeaturesService.scheduleSchema, undefined, '')
       .pipe(map((raw) => composeSchedule(slots, raw?.titles, lang)));
   }
 

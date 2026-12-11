@@ -1,0 +1,19 @@
+$kind: http-request
+name: Arabic MP3 through proxy
+order: 2000
+method: POST
+url: '{{base_url}}/api/tts'
+headers:
+  Content-Type: application/json
+  Origin: 'http://localhost:4200'
+body:
+  type: json
+  content: |-
+    {"text":"مرحبا! أنا ريفا، جاهزة أساعدك بترتيب يومك. شو رأيك نبلش؟","lang":"ar"}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 audio', () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Content-Type')).to.eql('audio/mpeg'); });
+      pm.test('Nonempty MP3', () => pm.expect(Number(pm.response.headers.get('Content-Length'))).to.be.above(1000));
+      pm.test('No browser cache', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));

@@ -63,7 +63,7 @@ describe('admin pages (kit design)', () => {
     expect(el.querySelectorAll('.kit-row:not(.head)').length).toBe(4);
   });
 
-  it('businesses: opens on pending and highlights them as needing action', () => {
+  it('businesses: opens on All and highlights pending ones as needing action', () => {
     const list = [
       user(1, { role: 'Company', status: 'Pending', business: { name: 'Acme', city: 'Amman' } }),
       user(2, { role: 'ServiceProvider', status: 'Approved', business: { name: 'Bee' } }),
@@ -72,12 +72,13 @@ describe('admin pages (kit design)', () => {
     const fixture = TestBed.createComponent(ManageBusinessesPage);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelectorAll('.kit-card').length).toBe(1);
-    expect(el.querySelector('.kit-card')?.classList.contains('kit-attn')).toBe(true);
-    expect(el.querySelector('.kit-card .kit-btn.primary')).not.toBeNull();
+    const cards = Array.from(el.querySelectorAll('.kit-card'));
+    expect(cards.length).toBe(2);
+    expect(cards.filter((c) => c.classList.contains('kit-attn')).length).toBe(1);
+    expect(el.querySelector('.kit-card.kit-attn .kit-btn.primary')).not.toBeNull();
   });
 
-  it('categories: counts per kind and lists the selected kind', () => {
+  it('categories: opens on All, counts per kind and lists the selection', () => {
     const cats = [
       { id: '1', nameAr: 'كراسي', nameEn: 'Chairs', appliesTo: 'product', icon: 'chair' },
       { id: '2', nameAr: 'قاعات', nameEn: 'Halls', appliesTo: 'venue', icon: '' },
@@ -91,7 +92,8 @@ describe('admin pages (kit design)', () => {
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelectorAll('.kpi').length).toBe(4);
-    expect(el.querySelectorAll('.kit-card').length).toBe(1);
+    // يفتح على «الكل» فيعرض التصنيفين معاً
+    expect(el.querySelectorAll('.kit-card').length).toBe(2);
     // تصنيف مستخدَم لا يُحذف
     expect(el.querySelector<HTMLButtonElement>('.kit-more.del')?.disabled).toBe(true);
   });

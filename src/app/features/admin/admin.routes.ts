@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { soon } from '../../shared/routing/coming-soon.route';
 
 const adminRequests = () =>
@@ -59,6 +60,11 @@ export const ADMIN_ROUTES: Routes = [
   {
     path: 'reports',
     loadComponent: () => import('./reports/admin-reports.page').then((m) => m.AdminReportsPage),
+  },
+  {
+    path: 'profile',
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('../account/profile.page').then((m) => m.ProfilePage),
   },
   soon('**', 1),
 ];

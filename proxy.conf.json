@@ -9,6 +9,11 @@
     "secure": false,
     "changeOrigin": false
   },
+  "/api/tts": {
+    "target": "http://127.0.0.1:3003",
+    "secure": false,
+    "changeOrigin": false
+  },
   "/facepp": {
     "target": "https://api-us.faceplusplus.com",
     "secure": true,

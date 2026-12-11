@@ -1,35 +1,9 @@
-<app-home-search />
-<app-event-build-hero />
-<!-- نظرة على المنصّة -->
-<div class="container">
-  <ul class="overview" [attr.aria-label]="'home.overviewTitle' | translate">
-    @if (overview(); as stats) {
-      @for (s of stats; track s.key) {
-        <li>
-          <mat-icon aria-hidden="true">{{ s.icon }}</mat-icon>
-          <b>{{ s.n }}</b>
-          <span>{{ 'home.stat_' + s.key | translate }}</span>
-        </li>
-      }
-    } @else {
-      @for (n of [1, 2, 3, 4]; track n) {
-        <li class="skeleton" aria-hidden="true"></li>
-      }
-    }
-  </ul>
-</div>
-
+<app-ensemble-hero />
 <!-- ما نقدّمه + تصنيفات المعدات -->
 <section class="container block">
   <h2>{{ 'home.categoriesTitle' | translate }}</h2>
-  <div class="cats">
-    @for (c of types; track c.key) {
-      <a class="cat" [routerLink]="c.link">
-        <mat-icon>{{ c.icon }}</mat-icon>
-        <b>{{ 'home.cat_' + c.key | translate }}</b>
-        <span class="muted">{{ 'home.cat_' + c.key + '_d' | translate }}</span>
-      </a>
-    }
+  <div class="bleed">
+    <app-parallax-carousel [items]="categoryItems" [label]="'home.categoriesTitle' | translate" />
   </div>
   @if (productCategories().length) {
     <h3 class="sub">{{ 'home.equipmentCategories' | translate }}</h3>
@@ -160,7 +134,14 @@
   }
 </section>
 
-<app-home-offers [products]="products()" [owners]="owners()" [failed]="productsFailed()" />
+<!-- لحظات من الفعاليات (فيديو يتحرك بالتمرير) -->
+<app-tile-reveal
+  [items]="moments"
+  [title]="'home.videos.title' | translate"
+  [text]="'home.videos.text' | translate"
+  [ctaLabel]="'home.videos.visit' | translate"
+  ctaLink="/products"
+/>
 
 <!-- الباقات -->
 @if (packages()?.length) {
@@ -220,35 +201,71 @@
   </section>
 }
 
-<!-- آراء العملاء -->
-@if (testimonials().length) {
-  <section class="band">
-    <div class="container block">
-      <div class="section-head">
-        <h2>{{ 'home.reviewsTitle' | translate }}</h2>
-        <p class="muted">{{ 'home.reviewsText' | translate }}</p>
-      </div>
-      <div class="reviews">
-        @for (t of testimonials(); track t.review.id) {
-          <figure class="review">
-            <app-star-rating [value]="t.review.rating" [readonly]="true" />
-            <blockquote>{{ t.review.comment }}</blockquote>
-            <figcaption>
-              @if (reviewLink(t.review); as link) {
-                <a [routerLink]="link">{{ t.name }}</a>
-              } @else {
-                <span>{{ t.name }}</span>
-              }
-              <span class="muted">
-                · {{ 'reviews.verified' | translate }} · {{ t.review.createdAt | localDate }}</span
-              >
-            </figcaption>
-          </figure>
+<!-- معرض المنتجات + جدار التعليقات -->
+<section class="band showcase">
+  <div class="container block">
+    <div class="section-head">
+      <h2>{{ 'home.showcaseTitle' | translate }}</h2>
+      <p class="muted">{{ 'home.showcaseText' | translate }}</p>
+      <a class="see-all" routerLink="/products"
+        >{{ 'home.seeAll' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+      >
+    </div>
+    @if (showcase().length) {
+      <ul
+        class="shots"
+        (mouseenter)="showcasePaused.set(true)"
+        (mouseleave)="showcasePaused.set(false)"
+        (focusin)="showcasePaused.set(true)"
+        (focusout)="showcasePaused.set(false)"
+      >
+        @for (p of showcase(); track p.id) {
+          <li>
+            <a class="shot" [routerLink]="p.link">
+              <img [src]="p.src" alt="" loading="lazy" decoding="async" draggable="false" />
+              <span class="shot-tag">{{ p.tag | translate }}</span>
+              <span class="shot-caption">
+                <b>{{ p.title }}</b>
+                <small>{{ p.sub }}</small>
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+    @if (showcasePages() > 1) {
+      <div class="shot-dots" role="group" [attr.aria-label]="'home.showcaseTitle' | translate">
+        @for (n of showcaseDots(); track $index) {
+          <button
+            type="button"
+            [class.on]="$index === showcasePage()"
+            [attr.aria-current]="$index === showcasePage() ? 'true' : null"
+            [attr.aria-label]="$index + 1"
+            (click)="goShowcase($index)"
+          ></button>
         }
       </div>
-    </div>
-  </section>
-}
+    }
+    <ul class="wall">
+      @for (c of wall(); track $index) {
+        <li class="note">
+          <p>“{{ c.text }}”</p>
+          <span class="who">
+            <i class="avatar" [attr.data-tone]="$index % 5" aria-hidden="true">{{
+              initial(c.handle)
+            }}</i>
+            @if (c.link) {
+              <a [routerLink]="c.link">&#64;{{ c.handle }}</a>
+            } @else {
+              <span>&#64;{{ c.handle }}</span>
+            }
+          </span>
+        </li>
+      }
+    </ul>
+    <p class="demo-note muted">{{ 'home.showcaseDemo' | translate }}</p>
+  </div>
+</section>
 
 <!-- الذكاء الاصطناعي -->
 <section class="container block">
@@ -314,33 +331,5 @@
       <p>{{ 'home.ctaText' | translate }}</p>
     </div>
     <a mat-flat-button class="gold" routerLink="/register">{{ 'home.ctaButton' | translate }}</a>
-  </div>
-</section>
-
-<!-- التواصل -->
-<section class="container block contact">
-  <h2>{{ 'home.contactTitle' | translate }}</h2>
-  <div class="contact-links">
-    <a routerLink="/contact">
-      <mat-icon aria-hidden="true">mail</mat-icon>
-      <span
-        ><b>{{ 'contact.title' | translate }}</b
-        ><small>{{ 'home.contactText' | translate }}</small></span
-      >
-    </a>
-    <a routerLink="/contact" fragment="faq">
-      <mat-icon aria-hidden="true">help</mat-icon>
-      <span
-        ><b>{{ 'faq.title' | translate }}</b
-        ><small>{{ 'faq.lead' | translate }}</small></span
-      >
-    </a>
-    <a [href]="'mailto:' + email">
-      <mat-icon aria-hidden="true">alternate_email</mat-icon>
-      <span
-        ><b>{{ 'contact.emailUs' | translate }}</b
-        ><small dir="ltr">{{ email }}</small></span
-      >
-    </a>
   </div>
 </section>

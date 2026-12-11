@@ -51,10 +51,13 @@ type Tab = 'reviews' | 'comments';
           @for (r of reviews(); track r.id) {
             <article class="kit-card kit-glass" [class.kit-attn]="r.rating <= 2">
               <header class="top">
-                <span class="stars" [attr.aria-label]="r.rating + ' / 5'">
-                  {{ '★'.repeat(r.rating) }}<span class="off">{{ '★'.repeat(5 - r.rating) }}</span>
+                <span class="stars" [attr.aria-label]="(r.rating || 0) + ' / 5'">
+                  {{ '★'.repeat(r.rating || 0)
+                  }}<span class="off">{{ '★'.repeat(5 - (r.rating || 0)) }}</span>
                 </span>
-                <span class="kit-pill">{{ 'moderation.target.' + r.targetType | translate }}</span>
+                <span class="kit-pill">{{
+                  'moderation.target.' + (r.targetType || 'unknown') | translate
+                }}</span>
               </header>
               <p class="text">{{ r.comment || '—' }}</p>
               <footer>
@@ -191,7 +194,11 @@ export class ModerationPage implements OnInit {
     this.language.lang();
     const t = (k: string) => this.translate.instant(k);
     const rs = this.reviews();
-    const avg = rs.length ? (rs.reduce((n, r) => n + r.rating, 0) / rs.length).toFixed(1) : '—';
+    // سجلات ناقصة بلا تقييم (بيانات تجريبية) تبقى قابلة للحذف ولا تدخل المتوسط.
+    const rated = rs.filter((r) => Number.isFinite(r.rating));
+    const avg = rated.length
+      ? (rated.reduce((n, r) => n + r.rating, 0) / rated.length).toFixed(1)
+      : '—';
     return [
       { label: t('moderation.reviews'), icon: 'reviews', tone: 'kit-t-accent', value: rs.length },
       {

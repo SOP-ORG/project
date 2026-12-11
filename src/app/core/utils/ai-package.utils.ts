@@ -14,8 +14,22 @@ export interface PackageDraft {
   price: number;
 }
 
+/** الميزانية إن كتبها المالك في تفضيلاته («بميزانية 300» أو «300 دينار»). */
+export function budgetFromNotes(notes: string): number | null {
+  const t = notes.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const m =
+    /(?:ميزاني[^\d\s]*|بحدود|budget(?: of)?)\s*(\d+(?:\.\d+)?)/i.exec(t) ??
+    /(\d+(?:\.\d+)?)\s*(?:دينار|د\.أ|jod|jd)/i.exec(t);
+  const n = m ? Number(m[1]) : 0;
+  return n > 0 ? n : null;
+}
+
 /** لا تُقبل عناصر خارج كتالوج المالك، ولا تؤخذ أي أسعار من النموذج. */
-export function normalizePackageDraft(raw: unknown, candidates: PackageCandidate[]): PackageDraft {
+export function normalizePackageDraft(
+  raw: unknown,
+  candidates: PackageCandidate[],
+  budget: number | null = null,
+): PackageDraft {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const allowed = new Map(
     candidates
@@ -31,13 +45,16 @@ export function normalizePackageDraft(raw: unknown, candidates: PackageCandidate
     const qty = Number(value.quantity);
     if (!c || seen.has(itemId) || !Number.isFinite(qty) || qty <= 0) continue;
     seen.add(itemId);
-    items.push({
-      ...c,
-      quantity:
-        c.itemType === 'service'
-          ? 1
-          : Math.min(Math.floor(c.quantityLimit), Math.max(1, Math.floor(qty))),
-    });
+    let quantity =
+      c.itemType === 'service'
+        ? 1
+        : Math.min(Math.floor(c.quantityLimit), Math.max(1, Math.floor(qty)));
+    if (budget !== null) {
+      const spent = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+      quantity = Math.min(quantity, Math.floor(roundMoney(budget - spent) / c.unitPrice));
+      if (quantity < 1) continue;
+    }
+    items.push({ ...c, quantity });
     if (items.length === 10) break;
   }
   return {

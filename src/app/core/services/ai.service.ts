@@ -83,6 +83,16 @@ export function hasForeignScript(value: unknown, allowed = ''): boolean {
   return foreignWords(value, allowed).length > 0;
 }
 
+/** هل في النص المعروض للمستخدم حرف عربي؟ الكلمات المفتاحية ثنائية اللغة فلا تُحسب. */
+export function hasArabic(value: unknown, depth = 0): boolean {
+  if (depth > 32) return false;
+  if (typeof value === 'string') return /[\u0600-\u06FF]/.test(value);
+  if (Array.isArray(value)) return value.some((v) => hasArabic(v, depth + 1));
+  if (value && typeof value === 'object')
+    return Object.entries(value).some(([k, v]) => !/keywords/i.test(k) && hasArabic(v, depth + 1));
+  return false;
+}
+
 /**
  * لغة الرد: لغة ما كتبه المستخدم بنفسه إن كان نصاً حراً (عربي أو لاتيني)،
  * وإلا لغة الموقع. البيانات المرسلة كـ JSON لا تحدد اللغة.
@@ -181,19 +191,44 @@ export class AiService {
    * وإلا لغة نص المستخدم، وإلا لغة الموقع.
    * إن ظهرت في الرد لغة أخرى (مثل الروسية) يعيد الطلب مرة واحدة بتشديد، ثم يرفض الرد.
    */
-  ask<T>(system: string, user: string, schema: object, images?: string[]): Observable<T> {
+  ask<T>(
+    system: string,
+    user: string,
+    schema: object,
+    images?: string[],
+    /** ما كتبه المستخدم بنفسه. الأدوات التي تركّب النص من بيانات تمرر '' فيُتبع لغة الموقع. */
+    typed: string = user,
+  ): Observable<T> {
     const lang =
       declaredLanguage(system) ??
-      replyLanguage(user, this.language.lang() === 'ar' ? 'ar' : 'en');
+      replyLanguage(typed, this.language.lang() === 'ar' ? 'ar' : 'en');
     const allowed = `${system}\n${user}`;
-    return this.send<T>(`${system}\n${languageRule(lang)}`, user, schema, images).pipe(
+    // نموذج الرؤية يتجاهل أحياناً تعليمة اللغة في system، فنكررها مع الصورة.
+    const prompt = images?.length ? `${user}\n${languageRule(lang)}` : user;
+    return this.send<T>(`${system}\n${languageRule(lang)}`, prompt, schema, images).pipe(
       switchMap((value) =>
         hasForeignScript(value, allowed)
-          ? this.send<T>(`${system}\n${languageRule(lang, true)}`, user, schema, images).pipe(
+          ? this.send<T>(`${system}\n${languageRule(lang, true)}`, prompt, schema, images).pipe(
               map((retry) => {
                 if (hasForeignScript(retry, allowed)) throw new AiError('badResponse');
                 return retry;
               }),
+            )
+          : of(value),
+      ),
+      // نموذج الرؤية قد يرد بالإنجليزية كاملاً: يترجمه النموذج النصي، وإن فشل نُبقي الرد كما هو.
+      switchMap((value) =>
+        images?.length && lang === 'ar' && !hasArabic(value)
+          ? this.send<T>(
+              [
+                'Translate every human-readable text value of this JSON into Arabic, including item and zone names.',
+                'Keep the structure, keys, enum values, IDs, numbers and any "keywords" arrays unchanged.',
+              ].join(' '),
+              JSON.stringify(value),
+              schema,
+            ).pipe(
+              map((translated) => (hasForeignScript(translated) ? value : translated)),
+              catchError(() => of(value)),
             )
           : of(value),
       ),

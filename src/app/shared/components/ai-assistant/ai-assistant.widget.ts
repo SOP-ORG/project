@@ -119,6 +119,10 @@ import {
   exactMatchIds,
   productType,
   rankServices,
+  mergeIntent,
+  wantsCheaper,
+  cheaperThan,
+  referencePrice,
   ShoppingIntent,
 } from '../../../core/utils/ai-shopping.utils';
 import {
@@ -1550,6 +1554,9 @@ export class AiAssistantWidget {
     null;
   private running?: Subscription;
   private listenSub?: Subscription;
+  /** آخر بحث تسوق في هذه المحادثة، ليُعدَّل بالرسالة التالية. */
+  private lastSearch: ShoppingIntent | null = null;
+  private lastPrices: number[] = [];
   constructor() {
     const subs = [
       this.router.events
@@ -2602,9 +2609,19 @@ export class AiAssistantWidget {
     return this.loadCatalog().pipe(
       switchMap((catalog) =>
         this.features
-          .shoppingIntent(ask, catalog.categories)
-          // التاريخ والمدة والميزانية الإجمالية كما كتبها العميل، لا كما فهمها النموذج.
-          .pipe(tap((intent) => this.present(message, applyExplicitFacts(intent, ask, todayLocal()), catalog, lang))),
+          .shoppingIntent(ask, catalog.categories, this.lastSearch)
+          .pipe(
+            tap((found) => {
+              // «أرخص» وغيرها تعدّل البحث السابق في نفس المحادثة بدل بحث جديد.
+              const cheaper = wantsCheaper(message) && this.lastSearch !== null;
+              const merged = mergeIntent(this.lastSearch, found);
+              const base = cheaper ? cheaperThan(merged, this.lastPrices) : merged;
+              // التاريخ والمدة والميزانية الإجمالية كما كتبها العميل، لا كما فهمها النموذج.
+              const intent = applyExplicitFacts(base, ask, todayLocal());
+              this.lastSearch = intent;
+              this.present(message, intent, catalog, lang, undefined, cheaper);
+            }),
+          ),
       ),
     );
   }
@@ -2640,6 +2657,7 @@ export class AiAssistantWidget {
     catalog: { items: Product[]; services: ServiceItem[]; categories: Category[] },
     lang: Lang,
     plan?: PlanState & { prefix: string[] },
+    cheaper = false,
   ): void {
     if (!plan) intent = this.withSession(intent);
     intent = { ...intent, style: intent.style ?? detectStyle(query) ?? undefined };
@@ -2684,6 +2702,15 @@ export class AiAssistantWidget {
           catalog.services,
           isBundle ? { ...intent, keywords: [...intent.keywords, ...needs.flat()] } : intent,
         );
+
+    const priceOf = (x: Product) => referencePrice(x, intent.offer) ?? Infinity;
+    // لا يوجد أرخص من المعروض: ليس نقصاً في المنصة، فلا بديل أغلى ولا بلاغ للأدمن.
+    if (cheaper && !products.length && !services.length) {
+      this.push({ from: 'assistant', text: intent.reply, key: 'ai.assistant.noMatch' });
+      return;
+    }
+    if (cheaper) products.sort((a, b) => priceOf(a) - priceOf(b));
+    if (products.length) this.lastPrices = products.map(priceOf).filter(Number.isFinite);
 
     // لا منتج يطابق ما طُلب: يُبلَّغ الأدمن حتى لو طابقت خدمة ما بشكل عام، ويرى العميل
     // أن فريقنا سيجهّز طلبه مع أقرب الخيارات، لا رسالة «غير موجود».

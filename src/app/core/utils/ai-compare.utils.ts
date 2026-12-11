@@ -1,5 +1,8 @@
-import { Product } from '../models';
+import { Order, Product, Rental, User } from '../models';
+import { availableForPeriod } from '../services/availability.service';
 import { calculateRentalCost, pricingSnapshotOf } from '../services/pricing.service';
+import { addDays, todayLocal } from './date.utils';
+import { deliveryQuote, JORDAN_CITIES } from './delivery.utils';
 import { roundMoney } from './money.utils';
 import { canRent } from './rent-price.utils';
 
@@ -27,6 +30,10 @@ export interface CompareCriteria {
   quantity: number;
   days: number;
   focus: CompareFocus;
+  /** مدينة التوصيل، أو فارغة: عندها لا يدخل رسم التوصيل في التكلفة. */
+  city: string;
+  /** أول يوم إيجار، أو فارغ: عندها يُعرض المخزون الحالي لا المتاح في الفترة. */
+  startDate: string;
 }
 
 export const DEFAULT_CRITERIA: CompareCriteria = {
@@ -34,6 +41,8 @@ export const DEFAULT_CRITERIA: CompareCriteria = {
   quantity: 1,
   days: 1,
   focus: 'balanced',
+  city: '',
+  startDate: '',
 };
 
 /** نظّف معيار العميل القادم من النموذج أو من الحقول. */
@@ -52,6 +61,17 @@ export function normalizeCriteria(
     focus: COMPARE_FOCUSES.includes(raw?.focus as CompareFocus)
       ? (raw?.focus as CompareFocus)
       : base.focus,
+    city:
+      raw?.city === '' || JORDAN_CITIES.includes(raw?.city as string)
+        ? String(raw?.city)
+        : base.city,
+    startDate:
+      raw?.startDate === ''
+        ? ''
+        : /^\d{4}-\d{2}-\d{2}$/.test(String(raw?.startDate)) &&
+            String(raw?.startDate) >= todayLocal()
+          ? String(raw?.startDate)
+          : base.startDate,
   };
 }
 
@@ -68,6 +88,13 @@ export interface CompareRow {
   stock: number;
   enough: boolean;
   setupFee: number;
+  /** رسم التوصيل للمدينة المختارة، أو null إن لم تُختر مدينة أو لا تُخدم. */
+  deliveryFee: number | null;
+  deliverable: boolean;
+  /** فترة الإيجار المطلوبة خارج فترة إتاحة المنتج. */
+  outOfPeriod: boolean;
+  /** التكلفة المرتَّبة: الوحدات + التركيب + التوصيل (بدون التأمين المسترد). */
+  total: number | null;
   score: number;
   rank: number | null;
   reasons: ReasonCode[];
@@ -108,23 +135,60 @@ function minOf(values: (number | null)[]): number | null {
   return v.length ? Math.min(...v) : null;
 }
 
-export function compareProducts(products: Product[], criteria: CompareCriteria): Comparison {
+/** بيانات من MockAPI تلزم لرسم التوصيل ولتوفر الفترة. */
+export interface CompareContext {
+  companies?: User[];
+  rentals?: Rental[];
+  orders?: Order[];
+}
+
+export function compareProducts(
+  products: Product[],
+  criteria: CompareCriteria,
+  context: CompareContext = {},
+): Comparison {
   const w = WEIGHTS[criteria.focus];
   const base = products.map((product) => {
     const cost = costOf(product, criteria);
     const deposit = criteria.mode === 'rent' ? roundMoney(product.deposit * criteria.quantity) : 0;
-    const stock = stockOf(product);
+    const { rentals, orders, companies } = context;
+    const stock =
+      criteria.mode === 'rent' && criteria.startDate && rentals && orders
+        ? availableForPeriod(
+            product,
+            rentals,
+            orders,
+            criteria.startDate,
+            addDays(criteria.startDate, criteria.days - 1),
+          )
+        : stockOf(product);
+    const outOfPeriod =
+      criteria.mode === 'rent' &&
+      !!criteria.startDate &&
+      ((!!product.availableFrom && criteria.startDate < product.availableFrom) ||
+        (!!product.availableTo &&
+          addDays(criteria.startDate, criteria.days - 1) > product.availableTo));
+    const quote =
+      criteria.city && companies
+        ? deliveryQuote(companies, product.deliveryCompanyIds ?? [], criteria.city)
+        : undefined;
+    const deliveryFee = quote?.fee ?? null;
+    const setupFee = roundMoney((product.setupFee ?? 0) * criteria.quantity);
     return {
       product,
       cost,
       deposit,
       stock,
       enough: stock >= criteria.quantity,
-      setupFee: roundMoney((product.setupFee ?? 0) * criteria.quantity),
+      setupFee,
+      deliveryFee,
+      deliverable: quote !== null,
+      outOfPeriod,
+      total: cost === null ? null : roundMoney(cost + setupFee + (deliveryFee ?? 0)),
     };
   });
   const comparable = base.filter((r) => r.cost !== null);
-  const minCost = minOf(comparable.map((r) => r.cost));
+  const minCost = minOf(comparable.map((r) => r.total));
   const minDeposit = minOf(comparable.map((r) => r.deposit));
   const maxRating = Math.max(0, ...comparable.map((r) => r.product.ratingAvg));
   const maxStock = Math.max(0, ...comparable.map((r) => r.stock));
@@ -133,7 +197,8 @@ export function compareProducts(products: Product[], criteria: CompareCriteria):
     if (r.cost === null) {
       return { ...r, comparable: false, score: 0, rank: null, reasons: [] };
     }
-    const costScore = r.cost > 0 && minCost !== null ? minCost / r.cost : 1;
+    const total = r.total ?? r.cost;
+    const costScore = total > 0 && minCost !== null ? minCost / total : 1;
     const ratingScore = r.product.ratingAvg / 5;
     const stockScore = r.enough ? 1 : Math.min(1, r.stock / criteria.quantity);
     const depositScore = r.deposit > 0 && minDeposit !== null ? minDeposit / r.deposit : 1;
@@ -148,7 +213,8 @@ export function compareProducts(products: Product[], criteria: CompareCriteria):
     const beats = (better: (o: (typeof comparable)[number]) => boolean) =>
       comparable.some((o) => o !== r && better(o));
     const reasons: ReasonCode[] = [];
-    if (r.cost === minCost && beats((o) => (o.cost ?? 0) > (r.cost ?? 0))) reasons.push('cheapest');
+    if (r.deliverable && total === minCost && beats((o) => (o.total ?? 0) > total))
+      reasons.push('cheapest');
     if (
       r.product.ratingAvg > 0 &&
       r.product.ratingAvg === maxRating &&
@@ -175,12 +241,15 @@ export function compareProducts(products: Product[], criteria: CompareCriteria):
     if (a.comparable !== b.comparable) return a.comparable ? -1 : 1;
     return (
       b.score - a.score ||
-      (a.cost ?? 0) - (b.cost ?? 0) ||
+      (a.total ?? 0) - (b.total ?? 0) ||
       b.product.ratingAvg - a.product.ratingAvg
     );
   });
   sorted.forEach((r, i) => (r.rank = r.comparable ? i + 1 : null));
   const best =
-    sorted.find((r) => r.comparable && r.enough) ?? sorted.find((r) => r.comparable) ?? null;
+    sorted.find((r) => r.comparable && r.enough && r.deliverable) ??
+    sorted.find((r) => r.comparable && r.deliverable) ??
+    sorted.find((r) => r.comparable) ??
+    null;
   return { rows: sorted, best };
 }

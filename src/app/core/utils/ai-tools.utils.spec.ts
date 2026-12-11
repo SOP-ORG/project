@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EventPlan, Product } from '../models';
 import {
   checkContractTotal,
+  classifyContractLine,
   eventMetrics,
   rentOrBuy,
   highlightSegments,
@@ -46,6 +47,20 @@ describe('ai-tools.utils', () => {
       years: 1,
     });
     expect(rentOnly).toMatchObject({ buyTotal: 0, breakEvenUses: null, cheaper: 'rent' });
+  });
+
+  it('rentOrBuy adds delivery, setup and extras once to buying and to every rental', () => {
+    const r = rentOrBuy(product({ setupFee: 3 }), {
+      quantity: 2,
+      usesPerYear: 2,
+      daysPerUse: 7,
+      years: 1,
+      deliveryFee: 10,
+      extras: 4,
+    });
+    expect(r.buyTotal).toBe(220); // 200 + 6 + 10 + 4
+    expect(r.rentPerUse).toBe(120); // 100 + 6 + 10 + 4
+    expect(r.rentTotal).toBe(240);
   });
 
   it('checkContractTotal flags a mismatch', () => {
@@ -186,5 +201,23 @@ describe('contractRisk', () => {
     expect(contractRisk({ ...none, difference: 0 }).level).toBe('low');
     expect(contractRisk({ ...none, difference: 120 }).level).toBe('medium');
     expect(contractRisk({ ...none, difference: -50, risks: ['x', 'y'] }).score).toBe(7);
+  });
+});
+
+describe('checkContractTotal with total and deposit rows', () => {
+  // التصنيف يتم عند الاستخراج (classifyContractLine) ثم يعتمد عليه الجمع
+  const line = (description: string, amount: number) => ({
+    description,
+    amount,
+    kind: classifyContractLine(description, undefined, amount),
+  });
+  it('ignores the total row and keeps the refundable deposit apart from the services', () => {
+    const lines = [line('إيجار 100 كرسي', 400), line('التوصيل', 25), line('التركيب', 30), line('التأمين', 100), line('المجموع', 455)];
+    expect(checkContractTotal(lines, 455)).toMatchObject({ sum: 455, deposit: 100, difference: 0 });
+    expect(checkContractTotal(lines, 600).difference).toBe(45); // 600 − (455 خدمات + 100 تأمين)
+  });
+  it('counts the deposit when the written total includes it', () => {
+    const lines = [line('Chairs', 400), line('Security deposit', 100), line('Total', 500)];
+    expect(checkContractTotal(lines, 500)).toMatchObject({ sum: 400, deposit: 100, difference: 0, includesDeposit: true });
   });
 });

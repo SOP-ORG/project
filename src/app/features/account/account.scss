@@ -106,3 +106,144 @@ form {
   align-items: center;
   gap: var(--space-4);
 }
+
+// ===== الملف الشخصي (pf-) =====
+.pf {
+  max-width: 1040px;
+  display: grid;
+  gap: var(--space-4);
+}
+.pf-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+.pf-avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--neutral-soft);
+  border: 3px solid var(--surface);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 8px 24px var(--glass-shadow, transparent);
+}
+.pf-id {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  min-width: 0;
+}
+.pf-id h1 {
+  margin: 0;
+}
+.pf-mail {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.pf-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.pf-side {
+  display: grid;
+  gap: var(--space-4);
+}
+.pf-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  margin: 0;
+}
+.pf-card h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 1.1rem;
+}
+.pf-card h2 mat-icon {
+  color: var(--accent);
+}
+.pf-card .row {
+  margin: 0;
+}
+.pf-photo {
+  display: grid;
+  gap: var(--space-2);
+}
+@media (max-width: 860px) {
+  .pf-grid {
+    grid-template-columns: 1fr;
+  }
+  .pf-hero {
+    flex-direction: column;
+    text-align: center;
+  }
+  .pf-id {
+    justify-items: center;
+  }
+}
+
+.pf-avatar-wrap {
+  position: relative;
+  flex: none;
+}
+.pf-avatar-btn {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.pf-avatar-btn:disabled {
+  cursor: default;
+}
+.pf-avatar-btn:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+// طبقة الكاميرا: شارة صغيرة دائماً، وتغطي الدائرة عند المرور
+.pf-avatar-cam {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(38, 35, 43, 0.5);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.pf-avatar-btn:hover .pf-avatar-cam,
+.pf-avatar-btn:focus-visible .pf-avatar-cam,
+.pf-avatar-btn:disabled .pf-avatar-cam {
+  opacity: 1;
+}
+.pf-avatar-del {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+.pf-avatar-del mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}

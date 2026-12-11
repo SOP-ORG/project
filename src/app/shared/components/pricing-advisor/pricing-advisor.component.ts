@@ -146,7 +146,13 @@ import { effectiveRentalEnd } from '../../../core/services/availability.service'
     @if (result(); as r) {
       <dl>
         <dt>{{ 'ai.pricing.market' | translate: { n: r.sampleCount } }}</dt>
-        <dd>{{ r.low | money }} — {{ r.high | money }}</dd>
+        <dd>
+          @if (r.sampleCount) {
+            {{ r.low | money }} — {{ r.high | money }}
+          } @else {
+            {{ 'ai.pricing.insufficient' | translate }}
+          }
+        </dd>
         <dt>{{ 'ai.pricing.history' | translate }}</dt>
         <dd>{{ r.historyCount }}</dd>
         <dt>{{ 'ai.pricing.recent' | translate }}</dt>

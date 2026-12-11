@@ -15,13 +15,17 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportDoc } from '../../core/utils/report.utils';
 import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
 import { catchError, of, Subscription } from 'rxjs';
-import { Category, Product } from '../../core/models';
+import { Category, Product, User } from '../../core/models';
+import { DeliveryService } from '../../core/services/delivery.service';
+import { deliveryQuote, JORDAN_CITIES } from '../../core/utils/delivery.utils';
+import { CityNamePipe } from '../../shared/pipes/city-name.pipe';
 import { aiErrorKey } from '../../core/services/ai.service';
 import { AiFeaturesService } from '../../core/services/ai-features.service';
 import { AiToolsService } from '../../core/services/ai-tools.service';
@@ -81,10 +85,12 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    MatSelectModule,
     TranslatePipe,
     MoneyPipe,
     ChartCardComponent,
     ReportDownloadComponent,
+    CityNamePipe,
   ],
   template: `
     <section class="container page" appVoiceFill>
@@ -202,6 +208,19 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
             <mat-label>{{ 'ai.rentOrBuy.years' | translate }}</mat-label>
             <input matInput type="number" min="1" [ngModel]="years()" (ngModelChange)="years.set(+$event)" />
           </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
+            <mat-label>{{ 'ai.rentOrBuy.city' | translate }}</mat-label>
+            <mat-select [ngModel]="city()" (ngModelChange)="city.set($event)">
+              <mat-option value="">{{ 'ai.rentOrBuy.noCity' | translate }}</mat-option>
+              @for (c of cities; track c) {
+                <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
+            <mat-label>{{ 'ai.rentOrBuy.extras' | translate }}</mat-label>
+            <input matInput type="number" min="0" [ngModel]="extras()" (ngModelChange)="extras.set(+$event)" />
+          </mat-form-field>
         </div>
 
         @if (result(); as r) {
@@ -239,6 +258,19 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
                 }
               </div>
             </div>
+
+            <p class="muted small">
+              @if (!city()) {
+                {{ 'ai.rentOrBuy.pickCity' | translate }}
+              } @else if (delivery() === null) {
+                {{ 'ai.rentOrBuy.noDelivery' | translate }}
+              } @else {
+                {{ 'ai.rentOrBuy.feesIncluded' | translate }}: {{ delivery()! | money }}
+                @if (p.setupFee) {
+                  + {{ p.setupFee * quantity() | money }}
+                }
+              }
+            </p>
 
             @if (r.cheaper) {
               <p class="highlight">
@@ -418,6 +450,8 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
               }
             </div>
           }
+        } @else {
+          <p class="error" role="alert">{{ 'ai.rentOrBuy.invalid' | translate }}</p>
         }
       }
     </section>
@@ -684,6 +718,7 @@ export class RentOrBuyPage implements OnInit {
   private readonly bridge = inject(AssistantBridgeService);
   private readonly translate = inject(TranslateService);
   private readonly language = inject(LanguageService);
+  private readonly deliveries = inject(DeliveryService);
 
   /** ?item= من صفحة المنتج: يُختار المنتج مباشرة. */
   readonly item = input<string>();
@@ -700,6 +735,16 @@ export class RentOrBuyPage implements OnInit {
   protected readonly usesPerYear = signal(4);
   protected readonly daysPerUse = signal(2);
   protected readonly years = signal(2);
+  protected readonly cities = JORDAN_CITIES;
+  protected readonly city = signal('');
+  protected readonly extras = signal(0);
+  private readonly companies = signal<User[]>([]);
+  /** رسم النقل للمدينة المختارة، أو null إن لم تُختر أو لا توصيل إليها. */
+  protected readonly delivery = computed(() => {
+    const p = this.product();
+    if (!p || !this.city()) return null;
+    return deliveryQuote(this.companies(), p.deliveryCompanyIds ?? [], this.city())?.fee ?? null;
+  });
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly analysis = signal<RentOrBuyAnalysis | null>(null);
@@ -711,12 +756,14 @@ export class RentOrBuyPage implements OnInit {
   );
   private readonly input = computed<RentOrBuyInput | null>(() => {
     const n = [this.quantity(), this.usesPerYear(), this.daysPerUse(), this.years()];
-    if (n.some((x) => !Number.isFinite(x) || x < 1)) return null;
+    if (n.some((x) => !Number.isFinite(x) || x < 1) || !(this.extras() >= 0)) return null;
     return {
       quantity: this.quantity(),
       usesPerYear: this.usesPerYear(),
       daysPerUse: this.daysPerUse(),
       years: this.years(),
+      deliveryFee: this.delivery() ?? 0,
+      extras: this.extras(),
     };
   });
   protected readonly result = computed<RentOrBuyResult | null>(() => {
@@ -827,6 +874,11 @@ export class RentOrBuyPage implements OnInit {
   }
 
   ngOnInit(): void {
+    // بلا شركات توصيل تبقى المقارنة، ويظهر أن رسم النقل غير محسوب.
+    this.deliveries.companies().subscribe({
+      next: (list) => this.companies.set(list),
+      error: () => this.companies.set([]),
+    });
     this.catalog.products().subscribe((c) => {
       this.categories = c.categories;
       this.products.set(c.items);
@@ -936,6 +988,7 @@ export class RentOrBuyPage implements OnInit {
         : '',
       t.savings ? `Difference between the two options: ${t.savings} JOD (${t.savingsPercent}%).` : '',
       `Cheaper over this period: ${r.cheaper}.`,
+      `Delivery, setup and extras are included in both totals (delivery per use: ${this.delivery() ?? 0}).`,
       ...t.years
         .slice(0, 5)
         .map((y) => `Year ${y.year}: rent ${y.rent} vs buy ${y.buy}.`),

@@ -374,6 +374,13 @@ export interface EventScheduleItem {
   speaker?: string;
 }
 
+export interface EventChatMessage {
+  senderId: string;
+  senderName: string;
+  text: string;
+  createdAt: string;
+}
+
 export interface EventPlan {
   id: string;
   customerId: string;
@@ -393,6 +400,10 @@ export interface EventPlan {
   tasks: EventTask[];
   team: EventTeamMember[];
   schedule: EventScheduleItem[];
+  /** الميزة 30: دروس مستفادة يكتبها فريق الفعالية. */
+  lessons?: string;
+  /** الميزة 26: محادثة فريق الفعالية. */
+  chat?: EventChatMessage[];
   createdAt: string;
 }
 
@@ -453,6 +464,8 @@ export type NotificationType =
   | 'NewQuote'
   | 'AccountApproved'
   | 'EventReminder'
+  | 'ScheduleChanged'
+  | 'TeamMessage'
   // [ملحق §12.2]
   | 'RequestCancelled'
   | 'Delivered'

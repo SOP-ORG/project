@@ -17,6 +17,7 @@ import {
   EventPlanningService,
   newLocalId,
   splitRequirement,
+  titleKey,
 } from '../../../core/services/event-planning.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { flowErrorKey } from '../../../core/utils/request.utils';
@@ -67,7 +68,7 @@ import { openLinkDialog } from './link-request-dialog.component';
               {{ categoryOf(q.categoryId) | categoryName }}
               @if (q.linkedId) {
                 · {{ 'events.kind.' + q.linkedType | translate }}:
-                {{ ctx.titleOf(q.linkedId) || '#' + q.linkedId }}
+                {{ ctx.titleOf(q.linkedType, q.linkedId) || '#' + q.linkedId }}
               }
             </p>
             @if (q.item && !q.linkedId) {
@@ -292,7 +293,7 @@ export class RequirementsTab implements OnInit {
                 title: q.title,
                 candidates: list.map((req) => ({
                   req,
-                  label: titles.get(req.r.id) ?? '#' + req.r.id,
+                  label: titles.get(titleKey(req.kind, req.r.id)) ?? '#' + req.r.id,
                 })),
               }),
             ),

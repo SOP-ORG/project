@@ -1,4 +1,5 @@
-import { Booking, Order, Product, Rental, Review, ServiceItem } from '../models';
+import { toLocalDateString } from './date.utils';
+import { Booking, Delivery, Order, Product, Rental, Review, ServiceItem } from '../models';
 import { BusinessStats, businessStats, KindedRequest, qualityScore } from './stats.utils';
 
 /**
@@ -20,6 +21,8 @@ export interface SupplierScore {
   acceptanceRate: number | null;
   completed: number;
   totalReceived: number;
+  /** التسليم في موعد بدء الإيجار. null = لا تسليمات تأجير بعد. */
+  onTimeRate: number | null;
 }
 
 /**
@@ -40,6 +43,7 @@ export function supplierScore(
   stats: BusinessStats,
   ratingAvg: number,
   ratingCount: number,
+  onTime: number | null = null,
 ): SupplierScore {
   const b = stats.byBucket;
   const decided = b.completed + b.rejected + b.cancelled + b.expired;
@@ -51,6 +55,7 @@ export function supplierScore(
     cancelled: b.cancelled,
     expired: b.expired,
     totalReceived: stats.total,
+    onTimeRate: onTime,
   });
   const isNew = ratingCount === 0 && decided < MIN_DECIDED_REQUESTS;
   return {
@@ -62,7 +67,29 @@ export function supplierScore(
     acceptanceRate: stats.total ? 1 - b.rejected / stats.total : null,
     completed: b.completed,
     totalReceived: stats.total,
+    onTimeRate: onTime,
   };
+}
+
+/** نسبة تسليمات التأجير التي وصلت يوم بدء الإيجار أو قبله. الشراء بلا موعد متفق عليه فلا يُحسب. */
+export function onTimeDeliveryRate(
+  requests: KindedRequest[],
+  deliveries: Delivery[],
+): number | null {
+  const due = new Map(
+    requests.filter((x) => x.kind === 'rental').map((x) => [x.r.id, (x.r as Rental).startDate]),
+  );
+  let total = 0;
+  let onTime = 0;
+  for (const d of deliveries) {
+    if (d.kind !== 'rental' || d.purpose !== 'delivery' || !d.deliveredAt) continue;
+    const dates = d.requestIds.flatMap((id) => due.get(id) ?? []);
+    if (!dates.length) continue;
+    total++;
+    // موعد التسليم المحلي، لا UTC.
+    if (toLocalDateString(new Date(d.deliveredAt)) <= dates.sort()[0]) onTime++;
+  }
+  return total ? onTime / total : null;
 }
 
 /**
@@ -96,6 +123,7 @@ export function supplierScores(
   reviews: Review[],
   itemOwner: Map<string, string>,
   now: Date = new Date(),
+  deliveries: Delivery[] = [],
 ): Map<string, SupplierScore> {
   const reqBy = new Map<string, KindedRequest[]>();
   for (const req of requests) {
@@ -116,7 +144,12 @@ export function supplierScores(
   for (const id of ownerIds) {
     const ratings = ratingsBy.get(id) ?? [];
     const avg = ratings.length ? ratings.reduce((s, x) => s + x, 0) / ratings.length : 0;
-    out.set(id, supplierScore(businessStats(reqBy.get(id) ?? [], now), avg, ratings.length));
+    const own = reqBy.get(id) ?? [];
+    const punctual = onTimeDeliveryRate(
+      own,
+      deliveries.filter((d) => d.ownerId === id),
+    );
+    out.set(id, supplierScore(businessStats(own, now), avg, ratings.length, punctual));
   }
   return out;
 }

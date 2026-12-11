@@ -257,6 +257,10 @@ export const PUBLIC_ROUTES: Routes = [
           import('../events/tabs/requirements.tab').then((m) => m.RequirementsTab),
       },
       {
+        path: 'chat',
+        loadComponent: () => import('../events/tabs/chat.tab').then((m) => m.ChatTab),
+      },
+      {
         path: 'team',
         loadComponent: () => import('../events/tabs/team.tab').then((m) => m.TeamTab),
       },

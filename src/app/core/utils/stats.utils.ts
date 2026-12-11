@@ -107,6 +107,7 @@ export function businessStats(requests: KindedRequest[], now: Date = new Date())
  *   score = 100 × (0.5 × rating/5 + 0.3 × completionRatio + 0.2 × (1 − rejectionRatio))
  * - completionRatio = Completed ÷ (الطلبات التي حُسم أمرها: Completed+Rejected+Cancelled+Expired)
  * - rejectionRatio  = Rejected ÷ (كل الطلبات المستلمة)
+ * - مع تسليمات تأجير لها موعد: 0.8 × السابق + 20 × نسبة التسليم في الموعد
  * حساب بلا طلبات وبلا تقييم = 0.
  */
 export interface QualityInput {
@@ -117,6 +118,8 @@ export interface QualityInput {
   cancelled: number;
   expired: number;
   totalReceived: number;
+  /** نسبة التسليم في الموعد. null = لا تسليمات لها موعد. */
+  onTimeRate?: number | null;
 }
 
 /** أوزان الدرجة: تُقرأ هنا من الحساب ومن شرح السكرتيرة معاً فلا يتباعدان. */
@@ -129,11 +132,13 @@ export function qualityScore(q: QualityInput): number {
   const completionRatio = decided > 0 ? q.completed / decided : 0;
   const rejectionRatio = q.totalReceived > 0 ? q.rejected / q.totalReceived : 0;
   const ratingPart = q.ratingCount > 0 ? q.ratingAvg / 5 : 0;
-  const score =
+  const base =
     100 *
     (QUALITY_WEIGHTS.rating * ratingPart +
       QUALITY_WEIGHTS.completion * completionRatio +
       QUALITY_WEIGHTS.acceptance * (1 - rejectionRatio));
+  // الالتزام بالموعد خُمس الدرجة متى وُجدت تسليمات، وإلا تبقى الصيغة كما هي.
+  const score = q.onTimeRate == null ? base : 0.8 * base + 20 * q.onTimeRate;
   return Math.round(Math.max(0, Math.min(100, score)));
 }
 

@@ -62,3 +62,17 @@ describe('ai-seller.utils', () => {
     ).toBeNull();
   });
 });
+
+describe('seller draft category', () => {
+  const cats = [
+    { id: 't', nameAr: 'خيام ومظلات', nameEn: 'Tents & Canopies' },
+    { id: 's', nameAr: 'صوت وإضاءة', nameEn: 'Sound & Lighting' },
+  ];
+  it('trusts the product name over a category the model got wrong', () => {
+    const draft = normalizeSellerDraft({ name: 'مكبر صوت متنقل', categoryId: 't' }, cats);
+    expect(draft.categoryId).toBe('s');
+  });
+  it('keeps the model choice when the name says nothing', () => {
+    expect(normalizeSellerDraft({ name: 'XJ-200', categoryId: 't' }, cats).categoryId).toBe('t');
+  });
+});

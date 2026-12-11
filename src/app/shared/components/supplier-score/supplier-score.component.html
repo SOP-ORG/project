@@ -84,6 +84,17 @@
             }
           </dd>
         </div>
+        @if (s.onTimeRate !== null) {
+          <div>
+            <dt>
+              <mat-icon aria-hidden="true">schedule</mat-icon
+              >{{ 'supplierScore.onTime' | translate }}
+            </dt>
+            <dd>
+              <b dir="ltr">{{ s.onTimeRate | percent }}</b>
+            </dd>
+          </div>
+        }
       </dl>
     }
     <p class="how muted">{{ 'supplierScore.how' | translate }}</p>

@@ -114,7 +114,7 @@ beforeEach(() => {
           add,
         },
       },
-      { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+      { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
     ],
   });
 });

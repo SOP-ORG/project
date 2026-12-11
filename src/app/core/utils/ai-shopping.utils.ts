@@ -132,6 +132,28 @@ export function normalizeIntent(
   };
 }
 
+/**
+ * ذاكرة المحادثة: رسالة تعدّل البحث السابق («أرخص»، «صاروا 80»، «ذهبي») ترث ما لم تذكره.
+ * إن ذكرت تصنيفاً جديداً لا علاقة له بالسابق فهي بحث جديد.
+ */
+export function mergeIntent(previous: ShoppingIntent | null, next: ShoppingIntent): ShoppingIntent {
+  if (!previous) return next;
+  const newTopic =
+    next.categoryIds.length > 0 &&
+    !next.categoryIds.some((id) => previous.categoryIds.includes(id));
+  if (newTopic) return next;
+  return {
+    reply: next.reply,
+    categoryIds: next.categoryIds.length ? next.categoryIds : previous.categoryIds,
+    keywords: [...new Set([...next.keywords, ...previous.keywords])].slice(0, 8),
+    maxPrice: next.maxPrice ?? previous.maxPrice,
+    offer: next.offer === 'any' ? previous.offer : next.offer,
+    quantity: next.quantity ?? previous.quantity,
+    needs: next.needs?.length ? next.needs : previous.needs,
+    style: next.style ?? previous.style,
+  };
+}
+
 /** Only real, matching service listings; displayed prices keep their actual pricing unit. */
 export function rankServices(
   services: ServiceItem[],
@@ -161,6 +183,20 @@ export function referencePrice(p: Product, offer: ShoppingIntent['offer']): numb
   if (offer === 'rent') return rentDailyRate(p);
   if (offer === 'sale') return p.salePrice ?? null;
   return p.salePrice ?? rentDailyRate(p);
+}
+
+const CHEAPER = /أرخص|ارخص|cheaper|less expensive|lower price/i;
+
+export function wantsCheaper(message: string): boolean {
+  return CHEAPER.test(message);
+}
+
+/**
+ * «أرخص» تُحسب في الكود لا في النموذج: سقف السعر تحت أغلى ما عُرض في الرد السابق.
+ */
+export function cheaperThan(intent: ShoppingIntent, shown: number[]): ShoppingIntent {
+  if (!shown.length) return intent;
+  return { ...intent, maxPrice: Math.round((Math.max(...shown) - 0.01) * 100) / 100 };
 }
 
 function offerMatches(p: Product, offer: ShoppingIntent['offer']): boolean {

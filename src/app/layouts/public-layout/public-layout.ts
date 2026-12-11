@@ -25,7 +25,9 @@ import { PublicNavbarComponent } from '../../shared/components/public-navbar/pub
     </main>
     @if (!login() && !register() && !recovery()) {
       <app-footer />
-      <app-ai-assistant />
+      @defer (on idle) {
+        <app-ai-assistant />
+      }
     }
   `,
   styles: `

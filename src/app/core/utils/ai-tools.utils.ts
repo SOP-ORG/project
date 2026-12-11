@@ -15,12 +15,16 @@ export interface RentOrBuyInput {
   daysPerUse: number;
   /** مدة المقارنة بالسنوات. */
   years: number;
+  /** رسم النقل في المرة الواحدة (حسب المدينة). */
+  deliveryFee?: number;
+  /** إضافات أخرى في المرة الواحدة يكتبها العميل (عمال، مستلزمات...). */
+  extras?: number;
 }
 
 export interface RentOrBuyResult {
-  /** تكلفة الشراء مرة واحدة (بلا توصيل). */
+  /** تكلفة الشراء: مرة واحدة، مع التوصيل والتركيب والإضافات. */
   buyTotal: number;
-  /** تكلفة الاستئجار لكل المرات (بلا التأمين المسترد). */
+  /** تكلفة الاستئجار لكل المرات مع رسوم كل مرة (بلا التأمين المسترد). */
   rentTotal: number;
   /** تكلفة استئجار مرة واحدة. */
   rentPerUse: number;
@@ -40,11 +44,19 @@ export function rentOrBuy(p: Product, input: RentOrBuyInput): RentOrBuyResult {
   const days = Math.max(1, Math.round(input.daysPerUse));
   const canBuy = p.offerType !== 'rent' && !!p.salePrice;
   const canRent = canRentProduct(p);
-  const buyTotal = canBuy ? roundMoney(p.salePrice! * quantity) : 0;
+  const fee = (v: number | undefined) => (Number.isFinite(v) && v! > 0 ? v! : 0);
+  const setup = fee(p.setupFee) * quantity;
+  const delivery = fee(input.deliveryFee);
+  const extras = fee(input.extras);
+  // الشراء: رسوم مرة واحدة. الإيجار: تتكرر في كل استخدام.
+  const buyTotal = canBuy ? roundMoney(p.salePrice! * quantity + setup + delivery + extras) : 0;
   const start = '2030-01-01';
   const rentPerUse = canRent
     ? calculateRentalCost(pricingSnapshotOf(p), start, addDays(start, days - 1), quantity)
-        .rentalCost
+        .rentalCost +
+      setup +
+      delivery +
+      extras
     : 0;
   const rentTotal = roundMoney(rentPerUse * totalUses);
   const breakEvenUses =

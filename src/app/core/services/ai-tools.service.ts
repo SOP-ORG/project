@@ -84,7 +84,13 @@ export class AiToolsService {
     ].join('\n');
     const user = `Event type: ${eventType || 'general event'}. Guests: ${guests ?? 'unknown'}.`;
     return this.ai
-      .ask<Parameters<typeof normalizeRoomPlan>[0]>(system, user, AiToolsService.roomSchema, images)
+      .ask<Parameters<typeof normalizeRoomPlan>[0]>(
+        system,
+        user,
+        AiToolsService.roomSchema,
+        images,
+        '',
+      )
       .pipe(map((raw) => normalizeRoomPlan(raw)));
   }
 
@@ -142,7 +148,13 @@ export class AiToolsService {
     ].join('\n');
     const user = `Event type: ${eventType || 'general event'}. Guests: ${guests}. Notes: ${notes || '(none)'}\nRespond in ${lang}.`;
     return this.ai
-      .ask<{ advice?: unknown; lines?: unknown[] }>(system, user, AiToolsService.budgetSchema)
+      .ask<{ advice?: unknown; lines?: unknown[] }>(
+        system,
+        user,
+        AiToolsService.budgetSchema,
+        undefined,
+        '',
+      )
       .pipe(
         map((raw) => ({
           advice: String(raw.advice ?? '').trim(),
@@ -246,6 +258,7 @@ export class AiToolsService {
         `Guests: ${guests}. Description: ${description}. Preferences: ${JSON.stringify(preferences ?? {})}`,
         AiToolsService.designerSchema,
         imageBase64 ? [imageBase64] : undefined,
+        '',
       )
       .pipe(
         map((raw) => ({
@@ -277,6 +290,7 @@ export class AiToolsService {
         'What is this item? Return the search criteria.',
         AiFeaturesService.shoppingSchema,
         [imageBase64],
+        '',
       )
       .pipe(map((raw) => normalizeIntent(raw, categories)));
   }
@@ -295,6 +309,26 @@ export class AiToolsService {
     },
     required: ['verdict', 'summary', 'buyPros', 'buyCons', 'rentPros', 'rentCons', 'tips'],
   };
+
+  static readonly adviceSchema = {
+    type: 'object',
+    properties: { advice: { type: 'string' } },
+    required: ['advice'],
+  };
+
+  /** شرح قصير لترتيب أو تقسيم حسبه الكود (المقارنة الذكية ومساعد التوفّر). */
+  explainResult(task: string, facts: string): Observable<string> {
+    const system = [
+      `You explain to an event organizer a result that the platform already computed: ${task}.`,
+      'Do NOT change, recompute or invent numbers, names or availability.',
+      'Money amounts are in Jordanian dinars. Never state a difference or a sum that is not in the facts.',
+      'Write 2-3 short sentences using only the facts given.',
+      this.features.langInstruction(),
+    ].join('\n');
+    return this.ai
+      .ask<{ advice?: unknown }>(system, facts, AiToolsService.adviceSchema, undefined, '')
+      .pipe(map((raw) => String(raw.advice ?? '').trim()));
+  }
 
   /**
    * تحليل مفصّل لنتيجة محسوبة سلفاً. الأرقام من الكود والنموذج يفسّرها فقط:
@@ -423,6 +457,7 @@ export class AiToolsService {
         text,
         AiToolsService.contractSchema,
         images,
+        '',
       )
       .pipe(
         map((raw): ContractAnalysis => ({
@@ -550,6 +585,8 @@ export class AiToolsService {
         system,
         user,
         AiToolsService.layoutSchema,
+        undefined,
+        '',
       )
       .pipe(
         map((raw) => ({
@@ -617,7 +654,7 @@ export class AiToolsService {
       ...(riskLines.length ? riskLines : ['none']),
     ].join('\n');
     const known = new Set(ids);
-    return this.ai.ask<Partial<RiskPlansRaw>>(system, user, AiToolsService.riskSchema).pipe(
+    return this.ai.ask<Partial<RiskPlansRaw>>(system, user, AiToolsService.riskSchema, undefined, '').pipe(
       map((raw) => {
         const plans = new Map<string, string[]>();
         for (const p of raw.plans ?? []) {
@@ -634,7 +671,8 @@ export class AiToolsService {
             risk: cleanRiskText(String(x?.risk ?? ''), when.eventDate, when.daysLeft),
             plan: cleanRiskText(String(x?.plan ?? ''), when.eventDate, when.daysLeft),
           }))
-          .filter((x) => x.risk && x.plan)
+          // لا توجد بيانات طقس حية، فلا نعرض «توقعات» يختلقها النموذج
+          .filter((x) => x.risk && x.plan && !/forecast|توقعات الطقس|النشرة الجوية/i.test(x.risk))
           .slice(0, 2);
         return { plans, extra };
       }),
@@ -677,7 +715,7 @@ export class AiToolsService {
         summary?: unknown;
         ideas?: { title?: unknown; detail?: unknown }[];
         greenKeywords?: unknown[];
-      }>(system, `${eventFacts}\n${metricFacts}`, AiToolsService.greenSchema)
+      }>(system, `${eventFacts}\n${metricFacts}`, AiToolsService.greenSchema, undefined, '')
       .pipe(
         map((raw) => ({
           summary: String(raw.summary ?? '').trim(),
@@ -720,20 +758,24 @@ export class AiToolsService {
       'Do not invent prices.',
       this.features.langInstruction(),
     ].join('\n');
-    return this.ai.ask<Partial<EventAnalysis>>(system, facts, AiToolsService.analyzerSchema).pipe(
-      map((raw) => ({
-        feasibility:
-          raw.feasibility === 'good' || raw.feasibility === 'critical' ? raw.feasibility : 'risky',
-        summary: String(raw.summary ?? '').trim(),
-        risks: (raw.risks ?? []).map(String).filter(Boolean).slice(0, 6),
-        suggestions: (raw.suggestions ?? []).map(String).filter(Boolean).slice(0, 6),
-        sustainability: (raw.sustainability ?? []).map(String).filter(Boolean).slice(0, 5),
-        greenKeywords: (raw.greenKeywords ?? [])
-          .map((k) => String(k).trim())
-          .filter((k) => k.length > 1)
-          .slice(0, 6),
-      })),
-    );
+    return this.ai
+      .ask<Partial<EventAnalysis>>(system, facts, AiToolsService.analyzerSchema, undefined, '')
+      .pipe(
+        map((raw) => ({
+          feasibility:
+            raw.feasibility === 'good' || raw.feasibility === 'critical'
+              ? raw.feasibility
+              : 'risky',
+          summary: String(raw.summary ?? '').trim(),
+          risks: (raw.risks ?? []).map(String).filter(Boolean).slice(0, 6),
+          suggestions: (raw.suggestions ?? []).map(String).filter(Boolean).slice(0, 6),
+          sustainability: (raw.sustainability ?? []).map(String).filter(Boolean).slice(0, 5),
+          greenKeywords: (raw.greenKeywords ?? [])
+            .map((k) => String(k).trim())
+            .filter((k) => k.length > 1)
+            .slice(0, 6),
+        })),
+      );
   }
 }
 

@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -70,9 +70,6 @@ const name = () =>
         [value]="kind()"
         (valueChange)="kind.set($any($event))"
       />
-      <button type="button" class="kit-btn primary add" (click)="addNew()">
-        <mat-icon>add</mat-icon>{{ 'categoriesAdmin.add' | translate }}
-      </button>
     </app-kit-toolbar>
 
     <form class="form kit-glass" [formGroup]="form" (ngSubmit)="save()" novalidate>
@@ -83,7 +80,7 @@ const name = () =>
       <div class="fields">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'categoriesAdmin.nameAr' | translate }}</mat-label>
-          <input #nameAr matInput formControlName="nameAr" dir="rtl" />
+          <input matInput formControlName="nameAr" dir="rtl" />
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'categoriesAdmin.nameEn' | translate }}</mat-label>
@@ -96,11 +93,6 @@ const name = () =>
               <mat-option [value]="k">{{ 'categoriesAdmin.kind.' + k | translate }}</mat-option>
             }
           </mat-select>
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>{{ 'categoriesAdmin.icon' | translate }}</mat-label>
-          <input matInput formControlName="icon" dir="ltr" placeholder="chair" />
-          <mat-icon matSuffix>{{ form.controls.icon.value || 'category' }}</mat-icon>
         </mat-form-field>
         <div class="actions">
           <button type="submit" class="kit-btn primary" [disabled]="form.invalid || busy()">
@@ -125,6 +117,11 @@ const name = () =>
             <div class="info">
               <h3>{{ c.nameAr }}</h3>
               <p class="en" dir="ltr">{{ c.nameEn }}</p>
+              @if (kind() === 'All') {
+                <span class="kit-pill">{{
+                  'categoriesAdmin.kind.' + c.appliesTo | translate
+                }}</span>
+              }
               <span class="kit-pill">
                 {{ 'categoriesAdmin.used' | translate: { n: usage().get(c.id) ?? 0 } }}
               </span>
@@ -185,9 +182,6 @@ const name = () =>
       display: flex;
       gap: 8px;
     }
-    .add {
-      order: 3;
-    }
     @media (max-width: 1100px) {
       .fields {
         grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -228,7 +222,7 @@ export class ManageCategoriesPage implements OnInit {
   private readonly toast = inject(ToastService);
 
   protected readonly kinds = KINDS;
-  protected readonly kind = signal<AppliesTo>('product');
+  protected readonly kind = signal<AppliesTo | 'All'>('All');
   protected readonly categories = signal<Category[]>([]);
   /** عدد العناصر في كل تصنيف. */
   protected readonly usage = signal(new Map<string, number>());
@@ -240,21 +234,12 @@ export class ManageCategoriesPage implements OnInit {
   private readonly language = inject(LanguageService);
 
   protected readonly q = signal('');
-  private readonly nameAr = viewChild<ElementRef<HTMLInputElement>>('nameAr');
 
   protected readonly visible = computed(() =>
     this.categories()
-      .filter((c) => c.appliesTo === this.kind())
+      .filter((c) => this.kind() === 'All' || c.appliesTo === this.kind())
       .filter((c) => matchesText(this.q(), c.nameAr, c.nameEn)),
   );
-
-  /** زر "إضافة": يفرّغ النموذج ويضع المؤشر في أول حقل. */
-  protected addNew(): void {
-    this.reset();
-    const input = this.nameAr()?.nativeElement;
-    input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    input?.focus({ preventScroll: true });
-  }
 
   private count(kind: AppliesTo): number {
     return this.categories().filter((c) => c.appliesTo === kind).length;
@@ -262,11 +247,19 @@ export class ManageCategoriesPage implements OnInit {
 
   protected readonly options = computed<KitOption[]>(() => {
     this.language.lang();
-    return this.kinds.map((k) => ({
-      value: k,
-      label: this.translate.instant('categoriesAdmin.kind.' + k),
-      badge: this.count(k),
-    }));
+    const all: KitOption = {
+      value: 'All',
+      label: this.translate.instant('common.all'),
+      badge: this.categories().length,
+    };
+    return [
+      all,
+      ...this.kinds.map((k) => ({
+        value: k,
+        label: this.translate.instant('categoriesAdmin.kind.' + k),
+        badge: this.count(k),
+      })),
+    ];
   });
 
   protected readonly kpis = computed<KitKpi[]>(() => {
@@ -289,10 +282,6 @@ export class ManageCategoriesPage implements OnInit {
     nameAr: name(),
     nameEn: name(),
     appliesTo: new FormControl<AppliesTo>('product', { nonNullable: true }),
-    icon: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.pattern(/^[a-z_0-9]*$/)],
-    }),
   });
 
   ngOnInit(): void {
@@ -317,13 +306,16 @@ export class ManageCategoriesPage implements OnInit {
       nameAr: c.nameAr,
       nameEn: c.nameEn,
       appliesTo: c.appliesTo,
-      icon: c.icon ?? '',
     });
   }
 
   protected reset(): void {
     this.editingId.set(null);
-    this.form.reset({ nameAr: '', nameEn: '', appliesTo: this.kind(), icon: '' });
+    this.form.reset({
+      nameAr: '',
+      nameEn: '',
+      appliesTo: this.kind() === 'All' ? 'product' : (this.kind() as AppliesTo),
+    });
   }
 
   protected save(): void {
@@ -333,8 +325,6 @@ export class ManageCategoriesPage implements OnInit {
       nameAr: v.nameAr.trim(),
       nameEn: v.nameEn.trim(),
       appliesTo: v.appliesTo,
-      // نص فارغ (لا undefined) حتى يمسح الأيقونة القديمة عند الدمج في patch
-      icon: v.icon.trim(),
     };
     const id = this.editingId();
     this.busy.set(true);
@@ -344,7 +334,7 @@ export class ManageCategoriesPage implements OnInit {
         this.categories.update((list) =>
           id ? list.map((c) => (c.id === saved.id ? saved : c)) : [...list, saved],
         );
-        this.kind.set(saved.appliesTo);
+        if (this.kind() !== 'All') this.kind.set(saved.appliesTo);
         this.busy.set(false);
         this.reset();
         this.toast.success('me.saved');

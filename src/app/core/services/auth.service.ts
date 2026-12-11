@@ -16,6 +16,7 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
+  updatePassword,
 } from '@angular/fire/auth';
 import { Router } from '@angular/router';
 import {
@@ -120,7 +121,51 @@ export class AuthService {
   signIn(email: string, password: string): Observable<User | null> {
     return from(signInWithEmailAndPassword(this.auth, email, password)).pipe(
       switchMap((cred) => this.fetchUser(cred.user.uid)),
+      switchMap((user) => this.syncPassword(user, password)),
       tap((user) => this.setUser(user)),
+    );
+  }
+
+  /**
+   * الدخول بالوجه يستخدم كلمة المرور المحفوظة في MockAPI. بعد استعادتها بالإيميل تبقى القديمة،
+   * فنحدّثها عند أول دخول ناجح بالكلمة الجديدة. فشل التحديث لا يمنع الدخول.
+   */
+  private syncPassword(user: User | null, password: string): Observable<User | null> {
+    if (!user?.password || user.password === password) return of(user);
+    return this.usersApi.patch(user.id, { password }).pipe(catchError(() => of(user)));
+  }
+
+  /**
+   * تغيير كلمة المرور في Firebase وMockAPI معاً. إن فشل حفظ MockAPI تُعاد القديمة في Firebase
+   * حتى لا يتعطل الدخول بالوجه.
+   */
+  changePassword(current: string, next: string): Observable<void> {
+    const identity = this.auth.currentUser;
+    const user = this.currentUser();
+    if (!user || !identity?.email || identity.uid !== user.firebaseUid)
+      return throwError(() => ({ code: 'auth/user-mismatch' }));
+    const inContext = <T>(run: () => Promise<T>) =>
+      defer(() => runInInjectionContext(this.injector, run));
+
+    return inContext(() =>
+      reauthenticateWithCredential(
+        identity,
+        EmailAuthProvider.credential(identity.email!, current),
+      ),
+    ).pipe(
+      switchMap(() => inContext(() => updatePassword(identity, next))),
+      switchMap(() =>
+        this.usersApi
+          .patch(user.id, { password: next })
+          .pipe(
+            catchError((error: unknown) =>
+              inContext(() => updatePassword(identity, current)).pipe(
+                switchMap(() => throwError(() => error)),
+              ),
+            ),
+          ),
+      ),
+      map((updated) => this.setUser(updated)),
     );
   }
 

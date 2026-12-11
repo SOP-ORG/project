@@ -32,6 +32,7 @@
                 type="email"
                 dir="ltr"
                 formControlName="email"
+                [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
                 autocomplete="email"
                 (focus)="emailFocused.set(true)"
                 (blur)="emailFocused.set(false)"
@@ -53,6 +54,9 @@
                 matInput
                 type="password"
                 formControlName="password"
+                [attr.aria-invalid]="
+                  form.controls.password.invalid && form.controls.password.touched
+                "
                 autocomplete="current-password"
                 (focus)="passwordFocused.set(true)"
                 (blur)="passwordFocused.set(false)"

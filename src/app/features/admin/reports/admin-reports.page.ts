@@ -16,9 +16,13 @@ import { TableColumn } from '../../../shared/components/data-table/data-table.co
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ReportViewComponent } from '../../../shared/components/report-view/report-view.component';
 
+const KIND_EN: Record<string, string> = { order: 'Order', rental: 'Rental', booking: 'Booking' };
+
 interface AdminRow extends Record<string, unknown> {
   id: string;
   kind: string;
+  /** التسمية الإنجليزية لعمود PDF الإنجليزي (خطوط jsPDF لا ترسم العربية). */
+  kindEn: string;
   business: string;
   status: string;
   total: number;
@@ -73,7 +77,7 @@ export class AdminReportsPage implements OnInit {
 
   protected readonly pdfColumns: ExportColumn<AdminRow>[] = [
     { key: 'id', header: '#' },
-    { key: 'kind', header: 'Type' },
+    { key: 'kindEn', header: 'Type' },
     { key: 'total', header: 'Amount (JOD)' },
     { key: 'date', header: 'Date' },
   ];
@@ -123,6 +127,7 @@ export class AdminReportsPage implements OnInit {
               return {
                 id: req.r.id,
                 kind: this.translate.instant(`events.kind.${req.kind}`),
+                kindEn: KIND_EN[req.kind] ?? req.kind,
                 business: names.get(owner) ?? owner,
                 status: this.translate.instant(`status.${effectiveStatus(req.r)}`),
                 total: netAmount(req),

@@ -36,10 +36,18 @@ export function normalizeSellerDraft(
   const words = [productName, ...keywords]
     .flatMap((w) => w.toLowerCase().split(/\s+/))
     .filter((w) => w.length > 2);
+  const chosen =
+    raw.categoryId != null && valid.has(String(raw.categoryId)) ? String(raw.categoryId) : null;
+  // اسم المنتج دليل أقوى من اختيار النموذج: إن دلّ على تصنيف آخر (مكبر صوت ← الصوت) فهو الصحيح.
+  const title = (productName.trim() || String(raw.name ?? '')).toLowerCase().split(/\s+/);
+  const byName = inferCategoryIds(
+    title.filter((w) => w.length > 2),
+    categories,
+  );
   const categoryId =
-    raw.categoryId != null && valid.has(String(raw.categoryId))
-      ? String(raw.categoryId)
-      : (inferCategoryIds(words, categories)[0] ?? null);
+    byName.length && !(chosen && byName.includes(chosen))
+      ? byName[0]
+      : (chosen ?? inferCategoryIds(words, categories)[0] ?? null);
   return {
     ...(typeof raw.name === 'string' && raw.name.trim()
       ? { name: raw.name.trim().slice(0, 100) }

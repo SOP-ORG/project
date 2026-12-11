@@ -201,7 +201,7 @@ export class ManageBusinessesPage {
   private readonly toast = inject(ToastService);
 
   protected readonly filters: Filter[] = ['Pending', 'Approved', 'Rejected', 'Suspended', 'All'];
-  protected readonly filter = signal<Filter>('Pending');
+  protected readonly filter = signal<Filter>('All');
   protected readonly users = signal<User[]>([]);
   protected readonly loaded = signal(false);
   protected readonly busyId = signal<string | null>(null);

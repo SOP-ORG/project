@@ -40,15 +40,17 @@ import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
           <p class="muted">{{ 'market.intro' | translate }}</p>
         </div>
         @if (list().length) {
-          <app-report-download [build]="buildReport" />
-          <button mat-flat-button type="button" (click)="analyze()" [disabled]="thinking()">
-            @if (thinking()) {
-              <mat-spinner diameter="18" />
-            } @else {
-              <mat-icon>auto_awesome</mat-icon>
-            }
-            {{ 'market.analyze' | translate }}
-          </button>
+          <div class="acts">
+            <button mat-flat-button type="button" (click)="analyze()" [disabled]="thinking()">
+              @if (thinking()) {
+                <mat-spinner diameter="18" />
+              } @else {
+                <mat-icon>auto_awesome</mat-icon>
+              }
+              {{ 'market.analyze' | translate }}
+            </button>
+            <app-report-download [build]="buildReport" />
+          </div>
         }
       </header>
 
@@ -113,6 +115,18 @@ import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
     </section>
   `,
   styles: `
+    /* المؤشر داخل الزر على نفس سطر النص لا فوقه */
+    .head button mat-spinner {
+      display: inline-block;
+      vertical-align: middle;
+      margin-inline-end: 8px;
+    }
+    .acts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
     .head {
       display: flex;
       flex-wrap: wrap;

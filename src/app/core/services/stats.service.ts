@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
-import { Booking, Order, Product, Rental, Review, ServiceItem, User } from '../models';
+import { Booking, Order, Product, Rental, Review, ServiceItem, User, Delivery } from '../models';
 import { silentContext } from '../http/http-context';
 import {
   BusinessStats,
@@ -13,6 +13,7 @@ import {
 import {
   itemCounts,
   isSupplierReview,
+  onTimeDeliveryRate,
   SupplierDirectory,
   requestOwner,
   SupplierScore,
@@ -21,6 +22,7 @@ import {
 } from '../utils/supplier-score.utils';
 import {
   BookingsApiService,
+  DeliveriesApiService,
   OrdersApiService,
   ProductsApiService,
   RentalsApiService,
@@ -79,20 +81,23 @@ export class StatsService {
   private readonly servicesApi = inject(ServicesApiService);
   private readonly reviewsApi = inject(ReviewsApiService);
   private readonly usersApi = inject(UsersApiService);
+  private readonly deliveriesApi = inject(DeliveriesApiService);
 
   /** درجة مورّد واحد لصفحته العامة. */
   supplierScoreOf(user: User): Observable<SupplierScore> {
     return forkJoin({
       items: this.businessItems(user),
       requests: this.businessRequests(user),
+      deliveries: this.businessDeliveries(user),
     }).pipe(
-      switchMap(({ items, requests }) =>
+      switchMap(({ items, requests, deliveries }) =>
         this.businessReviews(user, new Set(items.map((i) => i.id))).pipe(
           map((reviews) => {
             const avg = reviews.length
               ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
               : 0;
-            return supplierScore(businessStats(requests), avg, reviews.length);
+            const punctual = onTimeDeliveryRate(requests, deliveries);
+            return supplierScore(businessStats(requests), avg, reviews.length, punctual);
           }),
         ),
       ),
@@ -114,8 +119,9 @@ export class StatsService {
       reviews: all(this.reviewsApi.getAll(undefined, SILENT)),
       products: all(this.productsApi.getAll(undefined, SILENT)),
       services: all(this.servicesApi.getAll(undefined, SILENT)),
+      deliveries: all(this.deliveriesApi.getAll(undefined, SILENT)),
     }).pipe(
-      map(({ orders, rentals, bookings, reviews, products, services }) => {
+      map(({ orders, rentals, bookings, reviews, products, services, deliveries }) => {
         const requests: KindedRequest[] = [
           ...orders.map((r): KindedRequest => ({ kind: 'order', r })),
           ...rentals.map((r): KindedRequest => ({ kind: 'rental', r })),
@@ -126,7 +132,7 @@ export class StatsService {
           ...services.map((x) => [x.id, x.providerId] as [string, string]),
         ]);
         return {
-          scores: supplierScores(ownerIds, requests, reviews, itemOwner),
+          scores: supplierScores(ownerIds, requests, reviews, itemOwner, new Date(), deliveries),
           itemCounts: itemCounts(products, services),
         };
       }),
@@ -159,6 +165,16 @@ export class StatsService {
       : this.servicesApi.getAll({ providerId: user.id }, SILENT).pipe(catchError(() => of([])));
   }
 
+  /** تسليمات المورّد، لحساب الالتزام بالموعد. */
+  private businessDeliveries(user: User): Observable<Delivery[]> {
+    if (user.role !== 'Company') return of([]);
+    return this.deliveriesApi.getAll({ ownerId: user.id }, SILENT).pipe(
+      catchError(() => of([])),
+      // فلتر MockAPI جزئي، فنطابق المعرّف تماماً.
+      map((list) => list.filter((d) => d.ownerId === user.id)),
+    );
+  }
+
   /** تقييمات تخص عناصر العمل أو ملفه التجاري. */
   private businessReviews(user: User, itemIds: Set<string>): Observable<Review[]> {
     return this.reviewsApi.getAll(undefined, SILENT).pipe(
@@ -175,11 +191,12 @@ export class StatsService {
     return forkJoin({
       items: this.businessItems(user),
       requests: this.businessRequests(user),
+      deliveries: this.businessDeliveries(user),
     }).pipe(
-      switchMap(({ items, requests }) => {
+      switchMap(({ items, requests, deliveries }) => {
         const ids = new Set(items.map((i) => i.id));
         return this.businessReviews(user, ids).pipe(
-          map((reviews) => this.composeOverview(items, requests, reviews)),
+          map((reviews) => this.composeOverview(items, requests, reviews, deliveries)),
         );
       }),
     );
@@ -189,13 +206,15 @@ export class StatsService {
     items: (Product | ServiceItem)[],
     requests: KindedRequest[],
     reviews: Review[],
+    deliveries: Delivery[],
   ): BusinessOverview {
     const stats = businessStats(requests);
     const ratingCount = reviews.length;
     const ratingAvg =
       ratingCount > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / ratingCount : 0;
     // نفس الدالة التي تعرض الدرجة للعملاء، فلا يختلف الرقمان.
-    const quality = supplierScore(stats, ratingAvg, ratingCount).score;
+    const punctual = onTimeDeliveryRate(requests, deliveries);
+    const quality = supplierScore(stats, ratingAvg, ratingCount, punctual).score;
     const names = new Map(items.map((i) => [i.id, i.name]));
     const itemRows = requests.flatMap((req) => this.itemRows(req, names));
     return {

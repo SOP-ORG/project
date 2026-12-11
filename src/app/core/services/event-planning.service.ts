@@ -25,6 +25,7 @@ import {
   ServicesApiService,
   UsersApiService,
 } from './api';
+import { NotificationService } from './notification.service';
 
 // =====================================================================
 // تخطيط الفعاليات: الصلاحيات، حالة الاحتياجات، الميزانية، والتذكيرات. [الدليل: EventPlanningService + ملحق §11]
@@ -223,6 +224,24 @@ export function eventReminders(
   return out;
 }
 
+/** من يُبلَّغ بتغيير الجدول: المالك وأعضاء الفريق المسجلون، عدا من أجرى التغيير. */
+export function teamRecipients(
+  event: Pick<EventPlan, 'customerId' | 'team'>,
+  users: Pick<User, 'id' | 'email'>[],
+  actorId: string,
+): string[] {
+  const team = new Set(event.team.map((m) => m.email.trim().toLowerCase()));
+  const ids = users
+    .filter((u) => u.id === event.customerId || team.has(u.email.trim().toLowerCase()))
+    .map((u) => u.id);
+  return [...new Set(ids)].filter((id) => id !== actorId);
+}
+
+/** أرقام الشراء والتأجير والحجز موارد منفصلة وتتكرر، فالمفتاح بالنوع والرقم معاً. */
+export function titleKey(kind: RequestKind | undefined, id: string): string {
+  return `${kind}:${id}`;
+}
+
 export function newLocalId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 }
@@ -232,6 +251,7 @@ export function newLocalId(prefix: string): string {
 export class EventPlanningService {
   private readonly eventsApi = inject(EventsApiService);
   private readonly usersApi = inject(UsersApiService);
+  private readonly notifications = inject(NotificationService);
   private readonly ordersApi = inject(OrdersApiService);
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly bookingsApi = inject(BookingsApiService);
@@ -450,7 +470,7 @@ export class EventPlanningService {
         const s = new Map(services);
         return new Map(
           list.map(({ kind, r }) => [
-            r.id,
+            titleKey(kind, r.id),
             kind === 'order'
               ? (r as Order).items.map((i) => `${i.name} × ${i.quantity}`).join('، ')
               : kind === 'rental'
@@ -465,5 +485,30 @@ export class EventPlanningService {
   private api(kind: RequestKind): BaseApiService<AnyRequest> {
     const apis = { order: this.ordersApi, rental: this.rentalsApi, booking: this.bookingsApi };
     return apis[kind] as unknown as BaseApiService<AnyRequest>;
+  }
+
+  /** الميزتان 26 و28: تنبيه الفريق برسالة جديدة أو تغيير الجدول. فشل التنبيه لا يلغي الحفظ. */
+  notifyTeam(
+    event: EventPlan,
+    actorId: string,
+    type: 'ScheduleChanged' | 'TeamMessage',
+  ): Observable<unknown> {
+    const link = `/events/${event.id}/${type === 'TeamMessage' ? 'chat' : 'schedule'}`;
+    return this.usersApi.getAll(undefined, { context: silentContext() }).pipe(
+      map((users) => teamRecipients(event, users, actorId)),
+      switchMap((ids) =>
+        ids.length
+          ? forkJoin(ids.map((id) => this.notifications.send(id, type, link, { name: event.name })))
+          : of([]),
+      ),
+      catchError(() => of([])),
+    );
+  }
+
+  /** نسخة حديثة من الفعالية (لتحديث المحادثة دورياً). null = فشل مؤقت. */
+  refresh(id: string): Observable<EventPlan | null> {
+    return this.eventsApi
+      .getById(id, { context: silentContext() })
+      .pipe(catchError(() => of(null)));
   }
 }

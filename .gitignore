@@ -9,6 +9,8 @@
 # Node
 /node_modules
 /server/.env.local
+/server/.venv-tts/
+/server/__pycache__/
 /server/.data/
 /src/environments/environment.stripe-test.local.ts
 /src/environments/environment.stripe-primary.local.ts

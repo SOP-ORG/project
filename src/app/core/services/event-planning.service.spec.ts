@@ -24,6 +24,8 @@ import {
   EventPlanningService,
   EventRequest,
   eventReminders,
+  teamRecipients,
+  titleKey,
   eventRole,
   requirementStatusFor,
   splitRequirement,
@@ -259,5 +261,27 @@ describe('team invites over HTTP [ملحق §11.1]', () => {
     flushGet(api.users, [user({ id: 'u9', email: 'new@mail.com' })]);
     flushGet(`${api.events}/e1`, plan());
     await expect(done).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+  });
+});
+
+describe('teamRecipients', () => {
+  it('notifies the owner and registered team members, not the person who changed it', () => {
+    const users = [
+      { id: '1', email: 'owner@x.test' },
+      { id: '2', email: 'Editor@x.test' },
+      { id: '3', email: 'stranger@x.test' },
+    ];
+    const event = {
+      customerId: '1',
+      team: [{ email: 'editor@x.test', role: 'Editor' as const }],
+    };
+    expect(teamRecipients(event, users, '2')).toEqual(['1']);
+    expect(teamRecipients(event, users, '1')).toEqual(['2']);
+  });
+});
+
+describe('titleKey', () => {
+  it('keeps requests of different kinds apart when their ids repeat', () => {
+    expect(titleKey('order', '15')).not.toBe(titleKey('booking', '15'));
   });
 });

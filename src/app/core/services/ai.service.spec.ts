@@ -149,6 +149,33 @@ describe('AiService.ask', () => {
     expect(await p).toEqual({ text: 'Hello' });
   });
 
+  it('follows the site language when the tool built the prompt itself', async () => {
+    const { ai, http } = setup();
+    const ar = firstValueFrom(ai.ask('s', 'أحتاج كراسي', { type: 'object' }, undefined, ''));
+    const en = firstValueFrom(ai.ask('s', 'Event: Wedding', { type: 'object' }, undefined, ''));
+    const [a, b] = http.match(environment.ollama.url);
+    const rule = (r: typeof a) =>
+      /in (Arabic|English)/.exec(r.request.body.messages[0].content)?.[1];
+    expect(rule(a)).toBe(rule(b));
+    a.flush({ message: { content: '{}' } });
+    b.flush({ message: { content: '{}' } });
+    await Promise.all([ar, en]);
+  });
+
+  it('translates an all-English image reply when the site is Arabic', async () => {
+    const { ai, http } = setup();
+    const p = firstValueFrom(
+      ai.ask<{ text: string }>('s', 'أحتاج وصفاً', { type: 'object' }, ['img']),
+    );
+    http
+      .expectOne(environment.ollama.url)
+      .flush({ message: { content: '{"text":"Stage","keywords":["منصة"]}' } });
+    const translate = http.expectOne(environment.ollama.url);
+    expect(translate.request.body.model).toBe(environment.ollama.textModel);
+    translate.flush({ message: { content: '{"text":"منصة"}' } });
+    expect(await p).toEqual({ text: 'منصة' });
+  });
+
   it('rejects a reply that is still in a foreign script after the retry', async () => {
     const { ai, http } = setup();
     const p = firstValueFrom(ai.ask('s', 'أحتاج كراسي', { type: 'object' }));

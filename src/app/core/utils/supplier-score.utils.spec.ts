@@ -1,3 +1,4 @@
+import { onTimeDeliveryRate as onTimeRateOf } from './supplier-score.utils';
 import { describe, expect, it } from 'vitest';
 import { Booking, Order, Rental, Review } from '../models';
 import { businessStats, KindedRequest } from './stats.utils';
@@ -127,5 +128,25 @@ describe('supplier score [الميزة 29]', () => {
     expect(counts.get('c1')).toEqual({ products: 2, services: 0 });
     expect(counts.get('p1')).toEqual({ products: 0, services: 1 });
     expect(counts.get('none')).toBeUndefined();
+  });
+});
+
+describe('on-time delivery', () => {
+  const rental = { kind: 'rental' as const, r: { id: 'r1', startDate: '2026-12-10' } as never };
+  const delivery = (deliveredAt: string, purpose = 'delivery') =>
+    ({ kind: 'rental', purpose, deliveredAt, requestIds: ['r1'], ownerId: 'c' }) as never;
+
+  it('counts only outbound rental deliveries against the rental start date', () => {
+    expect(onTimeRateOf([rental], [])).toBeNull();
+    expect(
+      onTimeRateOf(
+        [rental],
+        [
+          delivery('2026-12-10T09:00:00'),
+          delivery('2026-12-12T09:00:00'),
+          delivery('2026-12-20T09:00:00', 'pickup'),
+        ],
+      ),
+    ).toBe(0.5);
   });
 });

@@ -302,11 +302,11 @@
               @if (rents()) {
                 <mat-form-field appearance="outline">
                   <mat-label>{{ 'listing.availableFrom' | translate }}</mat-label>
-                  <input matInput type="date" formControlName="availableFrom" />
+                  <input matInput type="date" max="2099-12-31" formControlName="availableFrom" />
                 </mat-form-field>
                 <mat-form-field appearance="outline">
                   <mat-label>{{ 'listing.availableTo' | translate }}</mat-label>
-                  <input matInput type="date" formControlName="availableTo" />
+                  <input matInput type="date" max="2099-12-31" formControlName="availableTo" />
                 </mat-form-field>
                 @if (form.hasError('availableRange')) {
                   <p class="error wide">{{ 'validation.dateRange' | translate }}</p>

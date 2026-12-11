@@ -66,6 +66,9 @@
                   id="register-fullName"
                   matInput
                   formControlName="fullName"
+                  [attr.aria-invalid]="
+                    account.controls.fullName.invalid && account.controls.fullName.touched
+                  "
                   autocomplete="name"
                 />
                 @if (account.controls.fullName.invalid) {
@@ -84,6 +87,9 @@
                     type="email"
                     dir="ltr"
                     formControlName="email"
+                    [attr.aria-invalid]="
+                      account.controls.email.invalid && account.controls.email.touched
+                    "
                     autocomplete="email"
                   />
                   @if (account.controls.email.invalid) {
@@ -100,6 +106,9 @@
                     type="tel"
                     dir="ltr"
                     formControlName="phone"
+                    [attr.aria-invalid]="
+                      account.controls.phone.invalid && account.controls.phone.touched
+                    "
                     autocomplete="tel-national"
                     placeholder="07XXXXXXXX"
                   />
@@ -119,6 +128,9 @@
                     matInput
                     type="password"
                     formControlName="password"
+                    [attr.aria-invalid]="
+                      account.controls.password.invalid && account.controls.password.touched
+                    "
                     autocomplete="new-password"
                   />
                   <app-password-visibility matIconSuffix [field]="registerPassword" />
@@ -139,6 +151,9 @@
                     matInput
                     type="password"
                     formControlName="confirm"
+                    [attr.aria-invalid]="
+                      account.controls.confirm.invalid && account.controls.confirm.touched
+                    "
                     autocomplete="new-password"
                   />
                   <app-password-visibility matIconSuffix [field]="registerConfirmPassword" />

@@ -191,7 +191,7 @@ export class BudgetTab {
     this.ctx.requests().map((x) => ({
       id: x.r.id,
       kind: x.kind,
-      title: this.ctx.titleOf(x.r.id),
+      title: this.ctx.titleOf(x.kind, x.r.id),
       status: x.r.status,
       failed: FAILED.includes(x.r.status),
       cost: spentOf(x),

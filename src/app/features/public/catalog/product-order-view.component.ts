@@ -1,3 +1,4 @@
+import { ToastService } from '../../../core/services/toast.service';
 import {
   Component,
   computed,
@@ -38,6 +39,7 @@ export class ProductOrderViewComponent extends ProductDetailsPage {
   protected readonly activeMode = computed(() => (this.canBuy() ? this.mode() : 'rent'));
   protected readonly added = signal(false);
   private readonly shelfRouter = inject(Router);
+  private readonly shelfToast = inject(ToastService);
   private readonly shelfCart = inject(CartService);
   private timer?: ReturnType<typeof setTimeout>;
 
@@ -70,6 +72,7 @@ export class ProductOrderViewComponent extends ProductDetailsPage {
   }
   private loginRequired(): boolean {
     if (this.auth.isLoggedIn() || this.sharedCartSession.guest()) return false;
+    this.shelfToast.info('cart.loginFirst');
     void this.shelfRouter.navigate(['/login'], {
       queryParams: { returnUrl: `/products/${this.id()}` },
     });

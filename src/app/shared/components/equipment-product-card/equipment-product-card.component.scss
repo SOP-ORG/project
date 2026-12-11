@@ -60,6 +60,12 @@
   box-sizing: border-box;
   cursor: pointer;
 }
+/* يوسّع منطقة اللمس إلى 44px دون تغيير شكل الزر */
+.compare-box::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
 .compare-box input {
   inline-size: 14px;
   block-size: 14px;

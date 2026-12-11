@@ -49,8 +49,8 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
             <mat-icon>celebration</mat-icon>{{ 'nav.myEvents' | translate }}
           </a>
         } @else {
-          <a mat-menu-item [routerLink]="home()">
-            <mat-icon>dashboard</mat-icon>{{ 'nav.dashboard' | translate }}
+          <a mat-menu-item [routerLink]="home() + '/profile'">
+            <mat-icon>person</mat-icon>{{ 'me.profile' | translate }}
           </a>
         }
         <button mat-menu-item (click)="logout()">

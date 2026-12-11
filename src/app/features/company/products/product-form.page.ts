@@ -655,5 +655,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
 export function availableRangeValidator(group: AbstractControl): ValidationErrors | null {
   const from = group.get('availableFrom')?.value;
   const to = group.get('availableTo')?.value;
-  return from && to && from > to ? { availableRange: true } : null;
+  // المتصفح يقبل سنة من 5 أو 6 خانات، والمقارنة النصية لا تكشفها.
+  const bad = [from, to].some((d) => d && !/^20\d{2}-\d{2}-\d{2}$/.test(d));
+  return bad || (from && to && from > to) ? { availableRange: true } : null;
 }

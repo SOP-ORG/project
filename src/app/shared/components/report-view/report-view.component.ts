@@ -115,9 +115,11 @@ export class ReportViewComponent<T extends Record<string, unknown>> {
   readonly dateKey = input<(keyof T & string) | null>(null);
   /** اسم ملف التصدير بدون امتداد. */
   readonly fileName = input('report');
-  /** عنوان وأعمدة PDF بالإنجليزية (خطوط jsPDF لا تشكّل العربية). اختياري. */
+  /** عنوان وأعمدة PDF للواجهة الإنجليزية. اختياري. */
   readonly pdfTitle = input('Report');
   readonly pdfColumns = input<ExportColumn<T>[] | null>(null);
+  /** نص العلامة المائية في PDF (اسم الشركة). فارغ = اسم المنصة. */
+  readonly watermark = input<string | null>(null);
 
   protected readonly from = signal('');
   protected readonly to = signal('');
@@ -145,11 +147,14 @@ export class ReportViewComponent<T extends Record<string, unknown>> {
   }
 
   protected exportPdf(): void {
+    // الواجهة العربية تصدّر الأعمدة والعنوان المترجمين كاملين.
+    const arabic = document.documentElement.dir === 'rtl';
     void this.exporter.toPdf(
       this.fileName(),
-      this.pdfTitle(),
-      this.pdfColumns() ?? this.excelColumns(),
+      arabic ? this.title() || this.pdfTitle() : this.pdfTitle(),
+      arabic ? this.excelColumns() : (this.pdfColumns() ?? this.excelColumns()),
       this.filteredRows(),
+      this.watermark(),
     );
   }
 }

@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportDoc } from '../../core/utils/report.utils';
 import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
@@ -13,6 +13,11 @@ import { forkJoin, Subscription } from 'rxjs';
 import { Order, Product, Rental } from '../../core/models';
 import { OrdersApiService, RentalsApiService } from '../../core/services/api';
 import { AiFeaturesService } from '../../core/services/ai-features.service';
+import { AiToolsService } from '../../core/services/ai-tools.service';
+import { AuthService } from '../../core/services/auth.service';
+import { CartService } from '../../core/services/cart.service';
+import { pricingSnapshotOf } from '../../core/services/pricing.service';
+import { ToastService } from '../../core/services/toast.service';
 import { aiErrorKey } from '../../core/services/ai.service';
 import { Catalog, CatalogService } from '../../core/services/catalog.service';
 import {
@@ -192,6 +197,21 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
               @case ('noMatch') {
                 <p>{{ 'ai.availability.noMatchText' | translate }}</p>
               }
+            }
+            @if (p.status === 'split' && canOrder()) {
+              <button mat-flat-button type="button" (click)="addSplit()">
+                <mat-icon>add_shopping_cart</mat-icon>{{ 'ai.availability.addSplit' | translate }}
+              </button>
+            }
+            @if (explaining()) {
+              <span class="busy"><mat-spinner diameter="16" />{{ 'ai.thinking' | translate }}</span>
+            } @else if (p.status !== 'noMatch') {
+              <button mat-stroked-button type="button" (click)="explain()">
+                <mat-icon>auto_awesome</mat-icon>{{ 'ai.availability.explain' | translate }}
+              </button>
+            }
+            @if (explanation()) {
+              <p>{{ explanation() }}</p>
             }
           </div>
 
@@ -388,6 +408,86 @@ export class AvailabilityPage implements OnInit {
       blocks,
     };
   };
+
+  private readonly tools = inject(AiToolsService);
+  private readonly cart = inject(CartService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  protected readonly explaining = signal(false);
+  private readonly explained = signal({ facts: '', text: '' });
+  private readonly facts = computed(() => {
+    const p = this.plan();
+    return JSON.stringify({
+      request: this.request(),
+      status: p?.status,
+      totalAvailable: p?.totalAvailable,
+      alternativeStart: p?.alternativeStart,
+      split: p?.split.map((a) => ({
+        name: a.product.name,
+        company: this.ownerName(a.product.companyId),
+        take: a.take,
+      })),
+    });
+  });
+  protected readonly explanation = computed(() =>
+    this.explained().facts === this.facts() ? this.explained().text : '',
+  );
+  /** الزائر يُحوَّل للدخول، وحسابات الأعمال تتصفح فقط. */
+  protected readonly canOrder = () => !this.auth.isLoggedIn() || this.auth.role() === 'Customer';
+
+  protected explain(): void {
+    const facts = this.facts();
+    this.explaining.set(true);
+    this.error.set(null);
+    this.tools
+      .explainResult('whether the requested quantity is available, and how to split it', facts)
+      .subscribe({
+        next: (text) => {
+          this.explained.set({ facts, text });
+          this.explaining.set(false);
+        },
+        error: (err: unknown) => {
+          this.error.set(aiErrorKey(err));
+          this.explaining.set(false);
+        },
+      });
+  }
+
+  /** يضيف التقسيمة المحسوبة للسلة. تكرار الضغط لا يضاعف الكمية. */
+  protected addSplit(): void {
+    const plan = this.plan();
+    const req = this.request();
+    if (!plan || plan.status !== 'split' || !req) return;
+    if (!this.auth.isLoggedIn()) {
+      this.toast.info('cart.loginFirst');
+      void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      return;
+    }
+    for (const { product: p, take } of plan.split) {
+      const base = {
+        productId: p.id,
+        companyId: p.companyId,
+        name: p.name,
+        image: p.images[0],
+        quantity: take,
+        deliveryCompanyIds: p.deliveryCompanyIds,
+        setupFee: p.setupFee ?? 0,
+      };
+      const key = req.mode === 'rent' ? `rent:${p.id}:${req.start}:${req.end}` : `buy:${p.id}`;
+      if (this.cart.items().some((i) => i.key === key)) this.cart.setQuantity(key, take);
+      else if (req.mode === 'rent')
+        this.cart.add({
+          ...base,
+          kind: 'rent',
+          startDate: req.start!,
+          endDate: req.end!,
+          pricing: pricingSnapshotOf(p),
+        });
+      else this.cart.add({ ...base, kind: 'buy', unitPrice: p.salePrice!, setup: false });
+    }
+    this.toast.success('cart.added');
+  }
 
   ngOnInit(): void {
     this.text = this.q()?.slice(0, 500) ?? '';

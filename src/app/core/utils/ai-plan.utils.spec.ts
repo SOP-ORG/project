@@ -8,7 +8,7 @@ import {
   rfqDescription,
 } from './ai-plan.utils';
 import { styleOrder } from './ai-shopping.utils';
-import { buildBriefing, matchCommand } from './secretary.utils';
+import { attentionCount, bestMatches, buildBriefing, matchCommand, matchConfirm, missingNames, openRfqCount, workloadFrom, pluralKey, requestTiming, speechParts, spokenText } from './secretary.utils';
 import { needLabel } from '../../shared/components/ai-assistant/ai-assistant.widget';
 import { ratingStats } from '../../shared/components/review-digest/review-digest.component';
 import { Product } from '../models';
@@ -113,6 +113,125 @@ describe('secretary', () => {
     expect(matchCommand('وديني على عروض الأسعار', links)).toEqual({ kind: 'go', path: '/company/rfqs' });
     expect(matchCommand('شو عندي اليوم؟', links)).toEqual({ kind: 'brief' });
     expect(matchCommand('blah', links)).toBeNull();
+  });
+
+  it('understands small talk and stop commands in both languages', () => {
+    expect(matchCommand('شكراً إلك', [])).toEqual({ kind: 'thanks' });
+    expect(matchCommand('Thank you', [])).toEqual({ kind: 'thanks' });
+    expect(matchCommand('اسكتي', [])).toEqual({ kind: 'stop' });
+    expect(matchCommand('stop', [])).toEqual({ kind: 'stop' });
+    expect(matchCommand('شو بتقدري تعملي', [])).toEqual({ kind: 'help' });
+    expect(matchCommand('مرحبا', [])).toEqual({ kind: 'hello' });
+    expect(matchCommand('what is new', [])).toEqual({ kind: 'brief' });
+  });
+
+  it('understands natural requests through page aliases', () => {
+    const pages = [
+      { path: '/company/orders', label: 'الطلبات', aliases: 'طلبات طلبيات مشتريات orders' },
+      { path: '/company/reports', label: 'التقارير', aliases: 'تقارير تقرير reports analytics' },
+    ];
+    expect(matchCommand('بدي أشوف تقريري الشهري', pages)).toEqual({ kind: 'go', path: '/company/reports' });
+    expect(matchCommand('show me my analytics', pages)).toEqual({ kind: 'go', path: '/company/reports' });
+  });
+
+  it('uses the right Arabic plural form instead of «1 طلبات»', () => {
+    expect(pluralKey('secretary.pending', 1, 'ar')).toBe('secretary.plural.pending.one');
+    expect(pluralKey('secretary.pending', 2, 'ar')).toBe('secretary.plural.pending.two');
+    expect(pluralKey('secretary.pending', 5, 'ar')).toBe('secretary.plural.pending.few');
+    expect(pluralKey('secretary.pending', 12, 'ar')).toBe('secretary.plural.pending.many');
+    expect(pluralKey('secretary.pending', 100, 'ar')).toBe('secretary.plural.pending.other');
+    expect(pluralKey('secretary.pending', 1, 'en')).toBe('secretary.plural.pending.one');
+    expect(pluralKey('secretary.pending', 3, 'en')).toBe('secretary.plural.pending.other');
+  });
+
+  it('puts what is late and urgent first, and counts what needs attention', () => {
+    const d = { role: 'Company' as const, name: 'A', hour: 10, pending: 3, active: 1, unread: 2, oldestPendingDays: 4, startsSoon: 2, endsSoon: 1, openRfqs: 1 };
+    const keys = buildBriefing(d).map((l) => l.key);
+    expect(keys.slice(0, 4)).toEqual(['secretary.greet.morning', 'secretary.pending', 'secretary.oldest', 'secretary.startsSoon']);
+    expect(keys.indexOf('secretary.active')).toBeGreaterThan(keys.indexOf('secretary.rfqs'));
+    expect(attentionCount(d)).toBe(6);
+  });
+
+  it('finds the oldest waiting request and what starts or ends soon', () => {
+    const now = new Date(2026, 11, 11, 10, 0);
+    const t = requestTiming(
+      [
+        { status: 'Pending', createdAt: '2026-12-07T09:00:00' },
+        { status: 'Pending', createdAt: '2026-12-10T09:00:00' },
+        { status: 'Confirmed', startDate: '2026-12-12', endDate: '2026-12-15' },
+        { status: 'Delivered', startDate: '2026-12-09', endDate: '2026-12-11' },
+        { status: 'Confirmed', date: '2026-12-20' },
+        { status: 'Completed', endDate: '2026-12-11' },
+      ],
+      now,
+    );
+    expect(t).toEqual({ oldestPendingDays: 4, startsSoon: 1, endsSoon: 1 });
+  });
+
+  it('reads yes and no answers to a confirmation question', () => {
+    expect(matchConfirm('نعم احذفه')).toBe('yes');
+    expect(matchConfirm('أكيد')).toBe('yes');
+    expect(matchConfirm('yes please')).toBe('yes');
+    expect(matchConfirm('لا الغي')).toBe('no');
+    expect(matchConfirm('cancel')).toBe('no');
+    expect(matchConfirm('شو عندي؟')).toBeNull();
+  });
+
+  it('finds the item the user named, and reports ties instead of guessing', () => {
+    const items = [
+      { id: '1', name: 'كرسي ذهبي' },
+      { id: '2', name: 'كرسي أبيض' },
+      { id: '3', name: 'طاولة مستديرة' },
+    ];
+    expect(bestMatches('الكرسي الذهبي', items).map((i) => i.id)).toEqual(['1']);
+    expect(bestMatches('كرسي', items).map((i) => i.id)).toEqual(['1', '2']);
+    expect(bestMatches('طاولة', items).map((i) => i.id)).toEqual(['3']);
+    expect(bestMatches('خيمة', items)).toEqual([]);
+  });
+
+  it('counts workload from the account requests exactly as the platform models them', () => {
+    const now = new Date(2026, 11, 11, 10, 0);
+    const r = (status: string, extra: Record<string, string> = {}) => ({ r: { status, ...extra } });
+    const w = workloadFrom(
+      [
+        r('Pending', { createdAt: '2026-12-09T08:00:00' }),
+        r('Pending', { createdAt: '2026-12-11T08:00:00' }),
+        r('AwaitingPayment'),
+        r('Confirmed', { startDate: '2026-12-11', endDate: '2026-12-14' }),
+        r('Delivered', { endDate: '2026-12-12' }),
+        r('Completed'),
+        r('Rejected'),
+        r('Expired'),
+      ],
+      now,
+    );
+    expect(w).toEqual({ pending: 2, active: 3, oldestPendingDays: 2, startsSoon: 1, endsSoon: 1 });
+  });
+
+  it('counts only open quote requests that are still before their deadline and not yet quoted', () => {
+    const rfqs = [
+      { status: 'Open', deadline: '2026-12-15', quotes: [] },
+      { status: 'Open', deadline: '2026-12-11', quotes: [] },
+      { status: 'Open', deadline: '2026-12-10', quotes: [] },
+      { status: 'Open', deadline: '2026-12-20', quotes: [{ businessId: 'me' }] },
+      { status: 'Closed', deadline: '2026-12-30', quotes: [] },
+      { status: 'Awarded', deadline: '2026-12-30', quotes: [] },
+    ];
+    expect(openRfqCount(rfqs, 'me', '2026-12-11')).toBe(2);
+  });
+
+  it('lists each missing item once, in the UI language', () => {
+    const params = ['balloon / بالون، screen / شاشة', 'Balloon / بالون', 'كوشة'];
+    expect(missingNames(params, 'ar')).toEqual(['بالون', 'شاشة', 'كوشة']);
+    expect(missingNames(params, 'en')).toEqual(['balloon', 'screen', 'كوشة']);
+    expect(missingNames([undefined, ''], 'ar')).toEqual([]);
+  });
+
+  it('speaks without emoji and reads each sentence in its own language', () => {
+    expect(spokenText('صباح الخير يا سارة ☀️')).toBe('صباح الخير يا سارة');
+    const parts = speechParts('Customers asked for items: كراسي ذهبية. Consider supplying them.', 'en');
+    expect(parts.map((p) => p.lang)).toEqual(['en', 'ar', 'en']);
+    expect(speechParts('عندك طلب واحد.', 'ar')).toEqual([{ text: 'عندك طلب واحد.', lang: 'ar' }]);
   });
 });
 

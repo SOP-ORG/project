@@ -69,6 +69,16 @@ export function replyLanguage(userText: string, siteLang: 'ar' | 'en'): 'ar' | '
   return arabic >= latin ? 'ar' : 'en';
 }
 
+/**
+ * أدوات الموقع تعلن لغة ردّها صراحةً بسطر «OUTPUT LANGUAGE: Arabic|English» (من langInstruction):
+ * لغة الواجهة. وإلا فلغة ما كتبه المستخدم (الدردشة). بدون هذا كان نص المستخدم الإنجليزي المولَّد
+ * من الأرقام والوقائع (مثل «Event type: ... Guests: ...») يجعل الرد إنجليزياً والواجهة عربية.
+ */
+export function declaredLanguage(system: string): 'ar' | 'en' | null {
+  const m = /OUTPUT LANGUAGE:\s*(Arabic|English)\b/.exec(system);
+  return m ? (m[1] === 'Arabic' ? 'ar' : 'en') : null;
+}
+
 /** قاعدة اللغة التي تُضاف لكل Prompt، وتتقدم على أي تعليمة لغة أخرى فيه. */
 export function languageRule(lang: 'ar' | 'en', strict = false): string {
   const name = lang === 'ar' ? 'Arabic' : 'English';
@@ -140,11 +150,14 @@ export class AiService {
   readonly busy = computed(() => this.pending() > 0);
 
   /**
-   * يرسل الطلب بقاعدة لغة واحدة لكل الأدوات: لغة نص المستخدم، وإلا لغة الموقع.
+   * يرسل الطلب بقاعدة لغة واحدة لكل الأدوات: اللغة المعلنة في الـ Prompt (لغة الواجهة)،
+   * وإلا لغة نص المستخدم، وإلا لغة الموقع.
    * إن ظهرت في الرد لغة أخرى (مثل الروسية) يعيد الطلب مرة واحدة بتشديد، ثم يرفض الرد.
    */
   ask<T>(system: string, user: string, schema: object, images?: string[]): Observable<T> {
-    const lang = replyLanguage(user, this.language.lang() === 'ar' ? 'ar' : 'en');
+    const lang =
+      declaredLanguage(system) ??
+      replyLanguage(user, this.language.lang() === 'ar' ? 'ar' : 'en');
     return this.send<T>(`${system}\n${languageRule(lang)}`, user, schema, images).pipe(
       switchMap((value) =>
         hasForeignScript(value)

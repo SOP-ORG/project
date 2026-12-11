@@ -31,6 +31,10 @@ export interface BudgetLine extends BudgetLineRaw {
   alternatives: BudgetAlternative[];
   /** يوجد منتج حقيقي يدخل في حصة البند. */
   fits: boolean;
+  /** إن لم يدخل شيء في الحصة: أقرب خيارين حقيقيين أعلى منها (الأرخص أولاً). */
+  stretch: BudgetAlternative[];
+  /** المبلغ المطلوب إضافته لحصة البند ليدخل أرخص خيار مقترح (0 إن دخل). */
+  gap: number;
 }
 
 /** ينظّف بنود النموذج: 10 بنود كحد أقصى، أوزان موجبة، كميات صحيحة. */
@@ -63,9 +67,16 @@ export function normalizeBudgetLines(raw: unknown[] | undefined): BudgetLineRaw[
     .filter((x) => x.weight > 0);
 }
 
+/** بند بلا أي خيار حقيقي في الكتالوج: لا يُعرض للعميل، ويُبلَّغ به الأدمن. */
+export interface BudgetPlan {
+  lines: BudgetLine[];
+  unmatched: BudgetLineRaw[];
+}
+
 /**
  * يوزّع الميزانية على البنود حسب الأوزان (المجموع = الميزانية بالضبط)، ويجد لكل بند
- * أرخص المنتجات الحقيقية التي تدخل في حصته. الكود يحسب كل المبالغ. [الدليل: القاعدة الذهبية]
+ * أرخص الخيارات الحقيقية التي تدخل في حصته. الكود يحسب كل المبالغ. [الدليل: القاعدة الذهبية]
+ * يرجع البنود التي لها خيارات فقط. انظر planBudgetDetailed لمعرفة البنود الناقصة.
  */
 export function planBudget(
   total: number,
@@ -75,70 +86,152 @@ export function planBudget(
   services: ServiceItem[] = [],
   context: { guests?: number; hours?: number; days?: number } = {},
 ): BudgetLine[] {
-  if (!lines.length || !Number.isFinite(total) || total <= 0) return [];
+  return planBudgetDetailed(total, lines, products, categories, services, context).lines;
+}
+
+/**
+ * البحث يمرّ بمراحل حتى لا يرى العميل «لا يوجد»:
+ * 1) مطابقة الكلمات والتصنيف في النوع نفسه. 2) قاعة/تموين: أي قاعة أو تموين مناسب للضيوف.
+ * 3) النوع الآخر (النموذج قد يصنّف الإضاءة كخدمة أو المصوّر كمنتج). 4) التأجير بدل الشراء أو العكس.
+ * الخيارات لا تتوقف على الحصة، فتُحسب أولاً ثم تُوزَّع الميزانية على البنود التي لها خيارات.
+ * ما فوق الحصة يُعرض كاقتراح مع المبلغ المطلوب إضافته.
+ */
+export function planBudgetDetailed(
+  total: number,
+  lines: BudgetLineRaw[],
+  products: Product[],
+  categories: Pick<Category, 'id' | 'nameAr' | 'nameEn'>[],
+  services: ServiceItem[] = [],
+  context: { guests?: number; hours?: number; days?: number } = {},
+): BudgetPlan {
+  if (!lines.length || !Number.isFinite(total) || total <= 0) return { lines: [], unmatched: [] };
+  const found = lines.map((line) => ({
+    line,
+    ...findOptions(line, products, categories, services, context),
+  }));
+  const kept = found.filter((f) => f.eligible.length);
+  const unmatched = found.filter((f) => !f.eligible.length).map((f) => f.line);
+  if (!kept.length) return { lines: [], unmatched };
   const amounts = allocateProportionally(
     roundMoney(total),
-    lines.map((l) => l.weight),
+    kept.map((f) => f.line.weight),
   );
-  return lines.map((line, i) => {
-    const amount = amounts[i];
-    if (line.itemType && line.itemType !== 'product') {
-      const ids = inferCategoryIds(line.keywords, categories);
-      const guests = Math.max(1, Math.round(context.guests || line.quantity));
-      const hours = Math.max(0.5, Math.min(24, context.hours || 4));
-      const eligible = services
-        .filter(
-          (s) =>
-            s.type === line.itemType &&
-            s.capacity > 0 &&
-            (!s.maxGuests || guests <= s.maxGuests) &&
-            (!s.minOrder || guests >= s.minOrder),
-        )
-        .filter(
-          (s) =>
-            ids.includes(s.categoryId) ||
-            line.keywords.some((k) => foldText(`${s.name} ${s.description}`).includes(foldText(k))),
-        )
-        .map((s) => {
-          const menuPrices = (s.menu ?? [])
-            .map((m) => m.pricePerPerson)
-            .filter((p) => Number.isFinite(p) && p > 0);
-          const unitPrice =
-            s.pricingModel === 'perPerson' && menuPrices.length
-              ? Math.min(...menuPrices)
-              : s.basePrice;
-          const multiplier =
-            s.pricingModel === 'perPerson' ? guests : s.pricingModel === 'perHour' ? hours : 1;
-          const root = { service: '/services', venue: '/venues', catering: '/catering' }[s.type];
-          return {
-            product: s,
-            unitPrice,
-            total: roundMoney(unitPrice * multiplier),
-            route: `${root}/${s.id}`,
-          };
-        })
-        .filter((a) => a.unitPrice > 0 && Number.isFinite(a.total))
-        .sort((a, b) => a.total - b.total);
-      const alternatives = eligible.filter((a) => a.total <= amount).slice(0, 3);
+  return {
+    unmatched,
+    lines: kept.map((f, i) => {
+      const amount = amounts[i];
+      const alternatives = f.eligible.filter((a) => a.total <= amount).slice(0, 3);
+      const cheapestOption = f.eligible[0];
+      const fits = alternatives.length > 0;
       return {
-        ...line,
+        ...f.line,
+        rent: f.rent,
         amount,
         alternatives,
-        cheapestOption: eligible[0],
-        fits: alternatives.length > 0,
+        cheapestOption,
+        fits,
+        stretch: fits ? [] : f.eligible.slice(0, 2),
+        gap: fits ? 0 : roundMoney(Math.max(0, cheapestOption.total - amount)),
       };
+    }),
+  };
+}
+
+type Option = BudgetAlternative;
+type Found = { eligible: Option[]; rent: boolean };
+
+function findOptions(
+  line: BudgetLineRaw,
+  products: Product[],
+  categories: Pick<Category, 'id' | 'nameAr' | 'nameEn'>[],
+  services: ServiceItem[],
+  context: { guests?: number; hours?: number; days?: number },
+): Found {
+  const isService = !!line.itemType && line.itemType !== 'product';
+  const own = isService
+    ? serviceOptions(line, line.itemType as ServiceItem['type'], categories, services, context)
+    : productOptions(line, products, categories, context);
+  if (line.itemType === 'service') {
+    // «صوت وإضاءة» قد تكون خدمة أو معدات: نعرض الاثنين معاً، الأرخص أولاً.
+    const gear = productOptions(line, products, categories, context);
+    if (gear.eligible.length)
+      return {
+        rent: own.rent,
+        eligible: [...own.eligible, ...gear.eligible].sort((x, y) => x.total - y.total),
+      };
+  }
+  if (own.eligible.length) return own;
+  // النموذج أخطأ بنوع البند: نبحث في النوع الآخر بالكلمات فقط.
+  if (!isService) {
+    for (const type of ['service', 'venue', 'catering'] as const) {
+      const asService = serviceOptions(line, type, categories, services, context, true);
+      if (asService.eligible.length) return asService;
     }
-    const offer = line.rent ? 'rent' : 'sale';
+  }
+  return own;
+}
+
+function serviceOptions(
+  line: BudgetLineRaw,
+  type: ServiceItem['type'],
+  categories: Pick<Category, 'id' | 'nameAr' | 'nameEn'>[],
+  services: ServiceItem[],
+  context: { guests?: number; hours?: number },
+  strict = false,
+): Found {
+  const ids = inferCategoryIds(line.keywords, categories);
+  const guests = Math.max(1, Math.round(context.guests || line.quantity));
+  const hours = Math.max(0.5, Math.min(24, context.hours || 4));
+  const pool = services.filter(
+    (s) =>
+      s.type === type &&
+      s.capacity > 0 &&
+      (!s.maxGuests || guests <= s.maxGuests) &&
+      (!s.minOrder || guests >= s.minOrder),
+  );
+  const matched = pool.filter(
+    (s) =>
+      ids.includes(s.categoryId) ||
+      line.keywords.some((k) => foldText(`${s.name} ${s.description}`).includes(foldText(k))),
+  );
+  // قاعة أو تموين: أي خيار مناسب لعدد الضيوف أفضل من لا شيء. الخدمات العامة لا تُخمَّن.
+  const chosen = matched.length || strict || type === 'service' ? matched : pool;
+  const eligible = chosen
+    .map((s) => {
+      const menuPrices = (s.menu ?? [])
+        .map((m) => m.pricePerPerson)
+        .filter((p) => Number.isFinite(p) && p > 0);
+      const unitPrice =
+        s.pricingModel === 'perPerson' && menuPrices.length ? Math.min(...menuPrices) : s.basePrice;
+      const multiplier =
+        s.pricingModel === 'perPerson' ? guests : s.pricingModel === 'perHour' ? hours : 1;
+      const root = { service: '/services', venue: '/venues', catering: '/catering' }[s.type];
+      return {
+        product: s,
+        unitPrice,
+        total: roundMoney(unitPrice * multiplier),
+        route: `${root}/${s.id}`,
+      };
+    })
+    .filter((a) => a.unitPrice > 0 && Number.isFinite(a.total))
+    .sort((a, b) => a.total - b.total);
+  return { eligible, rent: line.rent };
+}
+
+function productOptions(
+  line: BudgetLineRaw,
+  products: Product[],
+  categories: Pick<Category, 'id' | 'nameAr' | 'nameEn'>[],
+  context: { days?: number },
+): Found {
+  const days = Math.max(1, Math.min(365, Math.round(context.days || 1)));
+  const categoryIds = inferCategoryIds(line.keywords, categories);
+  // المطلوب أولاً (تأجير أو شراء)، ثم الآخر إن لم يوجد شيء.
+  for (const rent of [line.rent, !line.rent]) {
+    const offer = rent ? 'rent' : 'sale';
     const candidates = rankProducts(
       products,
-      {
-        reply: '',
-        keywords: line.keywords,
-        categoryIds: inferCategoryIds(line.keywords, categories),
-        maxPrice: null,
-        offer,
-        quantity: line.quantity,
-      },
+      { reply: '', keywords: line.keywords, categoryIds, maxPrice: null, offer, quantity: line.quantity },
       50,
       // التصنيف مستنتج من الكلمات: ما يطابق نصاً أولى (إضاءة لا تعرض سماعات).
       true,
@@ -146,15 +239,12 @@ export function planBudget(
     const eligible = candidates
       .map((product) => {
         const unitPrice = referencePrice(product, offer) ?? 0;
-        const days = Math.max(1, Math.min(365, Math.round(context.days || 1)));
         const rentalUnit =
           Math.floor(days / 7) * (product.weeklyPrice ?? unitPrice * 7) + (days % 7) * unitPrice;
         return {
           product,
           unitPrice,
-          total: roundMoney(
-            (line.rent ? rentalUnit + (product.setupFee ?? 0) : unitPrice) * line.quantity,
-          ),
+          total: roundMoney((rent ? rentalUnit + (product.setupFee ?? 0) : unitPrice) * line.quantity),
           route: `/products/${product.id}`,
         };
       })
@@ -165,13 +255,7 @@ export function planBudget(
           a.product.totalQuantity - a.product.soldQuantity >= line.quantity,
       )
       .sort((a, b) => a.total - b.total);
-    const alternatives = eligible.filter((a) => a.total <= amount).slice(0, 3);
-    return {
-      ...line,
-      amount,
-      alternatives,
-      cheapestOption: eligible[0],
-      fits: alternatives.length > 0,
-    };
-  });
+    if (eligible.length) return { eligible, rent };
+  }
+  return { eligible: [], rent: line.rent };
 }

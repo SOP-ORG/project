@@ -1832,19 +1832,23 @@
       "slider": "Drag to compare before and after",
       "download": "Download the after image",
       "videoTooBig": "The video is larger than 200 MB. Upload a shorter clip.",
-      "notVideo": "We could not read this video. Try another file or a photo."
+      "notVideo": "We could not read this video. Try another file or a photo.",
+      "col": {
+        "item": "Item",
+        "qty": "Qty",
+        "why": "Why",
+        "products": "Suggested products"
+      }
     },
     "budget": {
       "intro": "Split the budget across equipment, venues, catering and services, with real catalogue options based on guests and duration.",
       "total": "Budget (JOD)",
       "notes": "Notes (optional)",
       "plan": "Plan the budget",
-      "cheapest": "Total of matched options only",
-      "missing": "{{n}} item(s) have no match within their allocation",
+      "cheapest": "Total of suggested options",
       "split": "Budget split",
       "rent": "Rent",
       "buy": "Buy",
-      "noFit": "No suitable listing fits this allocation and quantity or guest count. Adjust the budget or requirements.",
       "disclaimer": "Catalogue estimates use duration and guest count and include rental setup fees where listed. Deposits and delivery are excluded. Date availability is not confirmed. Review the catering menu or service tier when booking.",
       "empty": "I couldn't suggest any items. Try another description.",
       "fromEvent": "Plan with AI",
@@ -1856,8 +1860,8 @@
       "rentalDays": "Rental days",
       "serviceHours": "Service hours",
       "estimatedCost": "Estimated cost",
-      "exceeded": "Known matching options cost {{cost}}, exceeding the budget by {{gap}}. Unmatched items may add further costs.",
-      "lowestKnown": "Lowest known option above this allocation"
+      "stretch": "Closest available options, about {{gap}} above this item's share. A slightly higher budget would cover them:",
+      "raise": "A budget of about {{cost}} would cover every suggestion ({{gap}} more than yours)."
     },
     "designer": {
       "intro": "Describe your event freely and we'll suggest a theme, colors, layout and a list of needs with real products from the platform.",
@@ -1891,7 +1895,8 @@
       "accessShortage": "Not all requested accessible spaces fit. Adjust the dimensions or layout.",
       "planningOnly": "An estimate based on entered dimensions, not venue safety or accessibility certification. Verify actual exits, obstacles and dimensions on site.",
       "preferredStyle": "Preferred style",
-      "designBudget": "Design budget (JOD, optional)"
+      "designBudget": "Design budget (JOD, optional)",
+      "colors": "Colors"
     },
     "visual": {
       "intro": "Upload a photo of an item you like and we'll find similar products on the platform. The photo is not saved.",
@@ -1899,7 +1904,9 @@
       "seen": "What we see in the photo",
       "results": "Similar products ({{n}})",
       "dropHint": "Drag and drop an image here, or click to choose. JPG or PNG.",
-      "change": "Choose another image"
+      "change": "Choose another image",
+      "toChat": "Continue in chat",
+      "keywords": "Search keywords"
     },
     "rentOrBuy": {
       "intro": "Compare the cost of buying with renting based on how often you use it. Numbers are computed exactly from the product's prices.",
@@ -1919,12 +1926,53 @@
         "equal": "The cost is about the same."
       },
       "breakEven": "Buying pays off after {{n}} uses.",
-      "explain": "Explain",
-      "open": "Product page"
+      "open": "Product page",
+      "searchTitle": "Find the product with AI",
+      "searchHint": "Type or say the product name or a description (for example: gold chairs for weddings) and we will pick from products that really exist on the platform.",
+      "searchPlaceholder": "e.g. wireless microphone, chairs, stage lighting",
+      "searchBtn": "Search",
+      "searching": "Searching the platform’s products…",
+      "results": "Matching products ({{n}}) — pick one to compare",
+      "noResults": "We couldn’t find a product with that description. Try another one, or continue the search with the assistant.",
+      "toChat": "Continue in chat",
+      "chatSearch": "Find me {{q}} and help me decide: buy or rent?",
+      "chatGeneric": "Help me decide whether to buy or rent equipment for my event.",
+      "chatProduct": "Help me decide: should I buy or rent {{name}}? I need {{qty}} unit(s), {{uses}} times a year, {{days}} days each time, for {{years}} years.",
+      "selected": "Selected product",
+      "paramsTitle": "Your usage",
+      "best": "Best value",
+      "mode": {
+        "both": "Buy & rent",
+        "sale": "Sale only",
+        "rent": "Rent only"
+      },
+      "m": {
+        "perUseBuy": "Cost per use if you buy",
+        "perUseRent": "Cost per use",
+        "savings": "Difference between the options",
+        "breakEven": "Break-even point",
+        "horizon": "Comparison period",
+        "usesUnit": "uses",
+        "years": "about {{n}} years"
+      },
+      "chartCumulative": "Cumulative cost by number of uses",
+      "chartTotals": "Total cost after {{n}} years",
+      "yearsTitle": "Year-by-year comparison",
+      "col": {
+        "year": "Year",
+        "uses": "Uses"
+      },
+      "analysisTitle": "AI analysis",
+      "analyze": "Analyze with AI",
+      "reanalyze": "Analyze again",
+      "analysisHint": "Press “Analyze” and the AI will explain the result in detail, with pros, cons and tips for your case.",
+      "pros": "Pros",
+      "cons": "Cons",
+      "tips": "Tips for your case",
+      "discuss": "Discuss the analysis in chat"
     },
     "contract": {
-      "intro": "Paste the text of a contract or quote, and we'll extract the items, hidden costs and risks, and check the total. The text is not saved.",
-      "placeholder": "Paste the text here…",
+      "intro": "Upload your contract or quote (PDF, Word, image or text) and we will pull out the line items, hidden costs and risks, and check the total. The file is read on your device and never stored.",
       "go": "Analyze",
       "summary": "Summary",
       "lines": "Items and amounts",
@@ -1939,8 +1987,45 @@
       "cancellation": "Cancellation and refund",
       "disclaimer": "Automated analysis to help you, not legal advice.",
       "quotePrice": "Total price: {{amount}} JOD",
-      "quoteMissing": "Could not load the quote. Paste its text manually.",
-      "markedText": "Text with highlights"
+      "quoteMissing": "Could not load the quote. Upload its file instead.",
+      "markedText": "Contract text with highlights",
+      "upload": "Click to choose a contract file",
+      "dropHint": "or drag and drop it here",
+      "formats": "PDF, Word (docx), image or text, up to 10 MB",
+      "reading": "Reading the file…",
+      "change": "Change file",
+      "remove": "Remove file",
+      "fromQuote": "Quote from the request",
+      "quoteMeta": "Ready to analyze",
+      "scanned": "Scanned file: the AI will read the pages as images.",
+      "truncated": "Long file: the first {{n}} of {{total}} characters will be analyzed.",
+      "pages": "{{n}} pages",
+      "chars": "{{n}} characters",
+      "file": {
+        "type": "Unsupported file type. Upload a PDF, Word (docx), image or text file.",
+        "size": "The file is larger than 10 MB.",
+        "empty": "We could not find any text in this file. Try a clearer image or another file.",
+        "read": "We could not read this file. Make sure it is not damaged or password protected."
+      },
+      "level": {
+        "low": "Low risk",
+        "medium": "Worth a review",
+        "high": "Needs attention"
+      },
+      "levelNote": {
+        "low": "We found nothing alarming, but still read the full contract before signing.",
+        "medium": "Some points are worth asking about before you sign.",
+        "high": "Several points need clarifying before you sign."
+      },
+      "tile": {
+        "lines": "Line items",
+        "total": "Total"
+      },
+      "col": {
+        "item": "Item",
+        "amount": "Amount"
+      },
+      "chart": "Amount breakdown"
     },
     "analyzer": {
       "intro": "Pick an event and we'll rate its readiness and risks and suggest next steps and sustainability ideas.",
@@ -1971,7 +2056,15 @@
       "taskAdded": "Added",
       "tasksSaved": "Tasks added to the event.",
       "greenProducts": "Products that support these ideas",
-      "usedPercent": "{{ n }}% used"
+      "usedPercent": "{{ n }}% used",
+      "hint": "Press Analyze to rate the readiness and risks of this event.",
+      "progress": "Progress",
+      "tile": {
+        "days": "Days left",
+        "budget": "Budget used",
+        "tasks": "Tasks done",
+        "requirements": "Requirements covered"
+      }
     },
     "entry": {
       "rentOrBuy": "Buy or rent? Compare costs",
@@ -2194,6 +2287,13 @@
         "service": "Service",
         "reception": "Reception",
         "other": "Booths"
+      },
+      "stats": {
+        "room": "Room size",
+        "guests": "Guests",
+        "seats": "Seats",
+        "tables": "Tables",
+        "plan": "Floor plan"
       }
     },
     "green": {
@@ -2379,6 +2479,14 @@
       "cancelled": "OK, planning stopped 👍 How else can I help?",
       "rfqInvalid": "Some fields on the request page are missing or invalid ✍️ Check the ones marked in red, then tell me “OK” or tap “Publish”.",
       "rfqFailed": "I couldn't send the request right now 🙏 Please try again shortly."
+    },
+    "report": {
+      "download": "Download report",
+      "footer": "Automated AI analysis for guidance only, not professional or legal advice.",
+      "generated": "Generated {{date}}",
+      "done": "Report downloaded",
+      "failed": "Could not create the report. Please try again.",
+      "idea": "AI suggestion"
     }
   },
   "biz": {
@@ -3198,7 +3306,9 @@
       "closed": "Doors closed",
       "stored": "Cargo inside",
       "unloaded": "Cargo outside"
-    }
+    },
+    "soundOn": "Turn truck sound on",
+    "soundOff": "Turn truck sound off"
   },
   "activity": {
     "viewAll": "View all",
@@ -3362,36 +3472,164 @@
     "rating": "{{avg}} out of 5, {{n}} reviews"
   },
   "secretary": {
-    "name": "AI secretary",
+    "name": "Riva, your AI secretary",
+    "title": "Riva",
+    "role": "Your AI secretary",
+    "state": {
+      "idle": "Ready to help",
+      "working": "Preparing your briefing…",
+      "speaking": "Speaking…",
+      "listening": "Listening…"
+    },
     "play": "Play briefing",
     "stop": "Stop",
     "listen": "Tap and say a command",
     "micOff": "Listening is turned off in your account settings",
     "micSetting": "Turn voice listening on/off for this account",
-    "micEnabled": "Listening is on 🎤 Tap the mic and say e.g. “open orders” or “what's new?”.",
+    "micEnabled": "Listening is on. Tap the mic and say e.g. “open orders” or “what's new?”.",
     "micDisabled": "Voice listening is off for this account.",
     "close": "Close",
     "go": "Go",
+    "openPage": "Open",
     "preparing": "One moment, preparing your briefing…",
-    "listening": "🎤 Listening…",
-    "error": "I couldn't gather the briefing right now; please try again shortly.",
-    "notUnderstood": "I didn't get “{{text}}”. Try “open orders” or “what's new?”.",
+    "listening": "Listening…",
+    "error": "I couldn't gather the briefing right now. Please try again shortly.",
+    "notUnderstood": "I didn't catch “{{text}}”. Try “open orders” or “what's new?”, or type “help”.",
     "opening": "Sure, opening {{page}}.",
+    "inputLabel": "Type a request for your secretary",
+    "inputPlaceholder": "Type a request, e.g. what's new?",
+    "send": "Send",
+    "chip": {
+      "brief": "Briefing",
+      "help": "What can you do?"
+    },
+    "nudge": "{{greet}} You have {{n}} things waiting. Tap me and I'll read you the briefing.",
+    "nudgeDismiss": "Later",
+    "thanks": "You're welcome, always happy to help.",
+    "hello": "Hello! I'm Riva, your secretary. Shall I read you the briefing?",
+    "help": "I can read you the briefing, open any page, add a product or service and fill it in from what you say, save the form, delete an item, and accept or reject a request. I always ask before deleting, accepting or rejecting. Try: “add a gold chair at 5” or “accept the oldest request”.",
     "greet": {
       "morning": "Good morning, {{name}} ☀️",
       "afternoon": "Good afternoon, {{name}}",
       "evening": "Good evening, {{name}} 🌙"
     },
+    "greetShort": {
+      "morning": "Good morning, {{name}}.",
+      "afternoon": "Good afternoon, {{name}}.",
+      "evening": "Good evening, {{name}}."
+    },
     "sinceMore": "Since your last briefing, {{n}} new requests arrived.",
     "sinceSame": "No new requests since your last briefing.",
     "pending": "You have {{n}} requests waiting for your decision (accept or reject).",
-    "active": "And {{n}} requests currently in progress.",
-    "rfqs": "There are {{n}} open quote requests you haven't quoted on yet — a chance for new customers.",
+    "oldest": "The oldest has been waiting {{n}} days, so let's start there.",
+    "startsSoon": "{{n}} requests start today or tomorrow.",
+    "endsSoon": "{{n}} rentals are due back today or tomorrow, so keep an eye on returns.",
+    "active": "And {{n}} requests are currently in progress.",
+    "rfqs": "There are {{n}} open quote requests you haven't quoted on yet: a chance for new customers.",
     "businesses": "{{n}} business accounts are waiting for your approval.",
     "missing": "Customers asked for things not available on the platform ({{n}}): {{items}}. Consider reaching out to companies to supply them.",
     "unread": "You also have {{n}} unread notifications.",
-    "outroWork": "Want to start with the most important one? Tap “Go” or tell me the page name.",
-    "outroFree": "All good, nothing urgent 👌"
+    "outroWork": "Shall we start with the most important one? Tap “Go” or tell me the page name.",
+    "outroFree": "All good, nothing urgent 👌",
+    "plural": {
+      "sinceMore": {
+        "one": "Since your last briefing, 1 new request arrived.",
+        "other": "Since your last briefing, {{n}} new requests arrived.",
+        "two": "Since your last briefing, {{n}} new requests arrived.",
+        "few": "Since your last briefing, {{n}} new requests arrived.",
+        "many": "Since your last briefing, {{n}} new requests arrived."
+      },
+      "pending": {
+        "one": "You have 1 request waiting for your decision (accept or reject).",
+        "other": "You have {{n}} requests waiting for your decision (accept or reject).",
+        "two": "You have {{n}} requests waiting for your decision (accept or reject).",
+        "few": "You have {{n}} requests waiting for your decision (accept or reject).",
+        "many": "You have {{n}} requests waiting for your decision (accept or reject)."
+      },
+      "oldest": {
+        "one": "The oldest has been waiting since yesterday, so let's start there.",
+        "other": "The oldest has been waiting {{n}} days, so let's start there.",
+        "two": "The oldest has been waiting {{n}} days, so let's start there.",
+        "few": "The oldest has been waiting {{n}} days, so let's start there.",
+        "many": "The oldest has been waiting {{n}} days, so let's start there."
+      },
+      "startsSoon": {
+        "one": "1 request starts today or tomorrow.",
+        "other": "{{n}} requests start today or tomorrow.",
+        "two": "{{n}} requests start today or tomorrow.",
+        "few": "{{n}} requests start today or tomorrow.",
+        "many": "{{n}} requests start today or tomorrow."
+      },
+      "endsSoon": {
+        "one": "1 rental is due back today or tomorrow, so keep an eye on the return.",
+        "other": "{{n}} rentals are due back today or tomorrow, so keep an eye on returns.",
+        "two": "{{n}} rentals are due back today or tomorrow, so keep an eye on returns.",
+        "few": "{{n}} rentals are due back today or tomorrow, so keep an eye on returns.",
+        "many": "{{n}} rentals are due back today or tomorrow, so keep an eye on returns."
+      },
+      "active": {
+        "one": "And 1 request is currently in progress.",
+        "other": "And {{n}} requests are currently in progress.",
+        "two": "And {{n}} requests are currently in progress.",
+        "few": "And {{n}} requests are currently in progress.",
+        "many": "And {{n}} requests are currently in progress."
+      },
+      "rfqs": {
+        "one": "There is 1 open quote request you haven't quoted on yet: a chance for a new customer.",
+        "other": "There are {{n}} open quote requests you haven't quoted on yet: a chance for new customers.",
+        "two": "There are {{n}} open quote requests you haven't quoted on yet: a chance for new customers.",
+        "few": "There are {{n}} open quote requests you haven't quoted on yet: a chance for new customers.",
+        "many": "There are {{n}} open quote requests you haven't quoted on yet: a chance for new customers."
+      },
+      "businesses": {
+        "one": "1 business account is waiting for your approval.",
+        "other": "{{n}} business accounts are waiting for your approval.",
+        "two": "{{n}} business accounts are waiting for your approval.",
+        "few": "{{n}} business accounts are waiting for your approval.",
+        "many": "{{n}} business accounts are waiting for your approval."
+      },
+      "missing": {
+        "one": "Customers asked for something not available on the platform: {{items}}. Consider reaching out to companies to supply it.",
+        "other": "Customers asked for things not available on the platform ({{n}}): {{items}}. Consider reaching out to companies to supply them.",
+        "two": "Customers asked for things not available on the platform ({{n}}): {{items}}. Consider reaching out to companies to supply them.",
+        "few": "Customers asked for things not available on the platform ({{n}}): {{items}}. Consider reaching out to companies to supply them.",
+        "many": "Customers asked for things not available on the platform ({{n}}): {{items}}. Consider reaching out to companies to supply them."
+      },
+      "unread": {
+        "one": "You also have 1 unread notification.",
+        "other": "You also have {{n}} unread notifications.",
+        "two": "You also have {{n}} unread notifications.",
+        "few": "You also have {{n}} unread notifications.",
+        "many": "You also have {{n}} unread notifications."
+      }
+    },
+    "voiceOn": "Mute Riva",
+    "voiceOff": "Unmute Riva",
+    "thinking": "One moment, working out your request…",
+    "noVoice": "No English voice was found on this device, so speech may be silent. Install a text-to-speech voice in your system settings.",
+    "yes": "Yes",
+    "no": "No",
+    "filling": "Filling in the form…",
+    "working": "Working on it…",
+    "filled": "I filled in {{n}} fields from what you said. Review them, then tell me “save”.",
+    "fillNothing": "I couldn't pull any details out of that. Try saying the name, price and details.",
+    "noForm": "There's no form open on this page to fill. Try “add a new product”.",
+    "confirmSave": "Shall I save this form now?",
+    "saved": "Done, I pressed save.",
+    "cannotSave": "I couldn't save: some required fields are missing. Please review the form.",
+    "confirmDelete": "Are you sure you want me to delete “{{name}}”? This can't be undone.",
+    "deleted": "“{{name}}” was deleted.",
+    "deleteBusy": "I can't delete “{{name}}” because it has open requests. Finish those first.",
+    "notFound": "I couldn't find “{{name}}” among your items.",
+    "ambiguous": "There's more than one match: {{items}}. Tell me which one.",
+    "confirmAccept": "Accept “{{name}}”? (the oldest of {{n}} waiting)",
+    "accepted": "Done, I accepted “{{name}}”.",
+    "confirmReject": "Reject “{{name}}”? I'll let the requester know.",
+    "rejected": "“{{name}}” was rejected.",
+    "nothingPending": "Nothing is waiting for your decision right now.",
+    "rejectReason": "Declined by the owner",
+    "actionFailed": "I couldn't complete that. Please try again or do it from the page.",
+    "cancelled": "Okay, I didn't do anything."
   },
   "market": {
     "title": "Market opportunities",

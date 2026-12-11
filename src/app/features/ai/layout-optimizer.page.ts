@@ -10,6 +10,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ReportDoc } from '../../core/utils/report.utils';
+import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
 import { Subscription } from 'rxjs';
 import { EventType } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
@@ -51,6 +53,7 @@ const TYPES: EventType[] = [
     MatProgressSpinnerModule,
     MatSelectModule,
     TranslatePipe,
+    ReportDownloadComponent,
     FloorPlanComponent,
   ],
   templateUrl: './layout-optimizer.page.html',
@@ -115,6 +118,44 @@ export class LayoutOptimizerPage {
       accessiblePlaces: places,
     });
   });
+
+  /** تقرير PDF: الأرقام المحسوبة، صورة المخطط الحالية، ونصائح الذكاء الاصطناعي إن وُجدت. */
+  protected readonly buildReport = async (): Promise<ReportDoc | null> => {
+    const p = this.plan();
+    if (!p) return null;
+    const t = (k: string, o?: Record<string, unknown>) => this.i18n.instant(k, o) as string;
+    const blocks: ReportDoc['blocks'] = [
+      {
+        type: 'stats',
+        items: [
+          { label: t('ai.layout.stats.room'), value: `${p.width} × ${p.length} m` },
+          { label: t('ai.layout.stats.guests'), value: String(this.guestCount()) },
+          { label: t('ai.layout.stats.seats'), value: String(p.seats), tone: p.seats >= this.guestCount() ? 'good' : 'bad' },
+          { label: t('ai.layout.stats.tables'), value: `${p.tables.length} / ${p.tablesNeeded}` },
+        ],
+      },
+    ];
+    const a = this.advice();
+    if (this.usingAi() && a?.summary) blocks.push({ type: 'text', text: a.summary });
+    const el = document.querySelector('app-floor-plan') as HTMLElement | null;
+    if (el) {
+      try {
+        const html2canvas = (await import('html2canvas')).default;
+        const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false });
+        blocks.push({ type: 'image', title: t('ai.layout.stats.plan'), src: canvas.toDataURL('image/png') });
+      } catch {
+        // التقرير يبقى مفيداً بالأرقام والنصائح حتى لو تعذّر التقاط الصورة.
+      }
+    }
+    if (this.usingAi() && a?.tips.length) blocks.push({ type: 'list', title: t('ai.layout.tips'), tone: 'info', items: a.tips });
+    return {
+      fileName: t('ai.tools.layout.title'),
+      title: t('ai.tools.layout.title'),
+      subtitle: t('ai.layout.' + (this.usingAi() ? 'fromAi' : 'fromDefaults')),
+      ...reportMeta(this.i18n),
+      blocks,
+    };
+  };
 
   protected readonly usingAi = computed(() => this.advice()?.type === this.eventType());
 

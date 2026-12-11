@@ -9,6 +9,8 @@ export interface AssistantOpenRequest {
   listen?: boolean;
   /** نص يُرسَل فوراً كرسالة من العميل. */
   message?: string;
+  /** صورة (data URL) تُرسَل في المحادثة فور الفتح، ويتابع العميل الحديث عنها. */
+  image?: string;
   /** مفتاح الصفحة التي طلبت الفتح، ليرحّب المساعد بسياقها. */
   page?: string;
 }

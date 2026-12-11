@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { EventPlan } from '../../core/models';
@@ -6,6 +7,7 @@ import { AiToolsService, EventAnalysis } from '../../core/services/ai-tools.serv
 import { AuthService } from '../../core/services/auth.service';
 import { CategoriesApiService } from '../../core/services/api';
 import { CatalogService } from '../../core/services/catalog.service';
+import { LanguageService } from '../../core/services/language.service';
 import { EventPlanningService } from '../../core/services/event-planning.service';
 import { ToastService } from '../../core/services/toast.service';
 import { EventAnalyzerPage } from './event-analyzer.page';
@@ -20,6 +22,8 @@ describe('Event analyzer request isolation', () => {
         { provide: CategoriesApiService, useValue: {} },
         { provide: CatalogService, useValue: {} },
         { provide: ToastService, useValue: {} },
+        { provide: TranslateService, useValue: {} },
+        { provide: LanguageService, useValue: { lang: () => 'ar' } },
         { provide: EventPlanningService, useValue: { requestsOf: () => of([]) } },
       ],
     });

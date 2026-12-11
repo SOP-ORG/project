@@ -9,6 +9,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -16,6 +17,7 @@ import { SceneSymbolsComponent } from './scene-symbols.component';
 import { cargoFor, type SceneCargo, type SceneState } from './scene-state';
 import { frameAuthScene } from './scene-framing';
 import { layoutSceneCargo } from './scene-cargo';
+import { SceneSoundService } from '../../../core/services/scene-sound.service';
 
 /** Decorative motion only. Form state and authentication remain with the caller. */
 @Component({
@@ -36,6 +38,7 @@ export class AuthSceneComponent {
   readonly cargo = input<SceneCargo>('Customer');
   private readonly view = inject(DOCUMENT).defaultView;
   private readonly destroyRef = inject(DestroyRef);
+  private readonly sound = inject(SceneSoundService);
   private readonly motionPreference = this.view?.matchMedia?.('(prefers-reduced-motion: reduce)');
   private readonly reducedMotion = signal(this.motionPreference?.matches ?? true);
   private readonly lights = signal<{ reversing: boolean; braking: boolean } | null>(null);
@@ -77,6 +80,19 @@ export class AuthSceneComponent {
   );
 
   constructor() {
+    // الصوت يبدأ بمجرد تحرك الشاحنة (رجوعها نحو الباب) ويستمر أثناء الإفراغ،
+    // ويتوقف إن غادرت الشاحنة أو عادت بعيداً أو أُطفئ الزر. المكتوم هو الوضع الافتراضي.
+    effect(() => {
+      const s = this.state();
+      const on = this.sound.enabled(); // تشغيل الزر أثناء الحركة يبدأ الصوت فوراً
+      const moving = this.reversing();
+      // play/stop يقرآن حالة التشغيل: بلا untracked كان انتهاء الصوت يعيد تشغيله في حلقة.
+      untracked(() => {
+        if (!on || s.step === 'delivered' || s.step === 'waiting') this.sound.stop();
+        else if (moving || s.unloaded > 0) this.sound.play();
+      });
+    });
+    this.destroyRef.onDestroy(() => this.sound.stop());
     afterNextRender(() => {
       const element = this.viewport().nativeElement;
       let frame: number | undefined;

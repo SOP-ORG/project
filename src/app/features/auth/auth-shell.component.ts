@@ -7,6 +7,7 @@ import {
 } from '../../shared/components/switchers/switchers';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthSceneComponent } from './scene/auth-scene.component';
+import { SceneSoundToggleComponent } from './scene/scene-sound-toggle.component';
 
 @Component({
   selector: 'app-auth-shell',
@@ -16,6 +17,7 @@ import { AuthSceneComponent } from './scene/auth-scene.component';
     RouterLink,
     LanguageSwitcherComponent,
     ThemeToggleComponent,
+    SceneSoundToggleComponent,
   ],
   template: `
     <header class="masthead">
@@ -25,7 +27,9 @@ import { AuthSceneComponent } from './scene/auth-scene.component';
       <div class="tools">
         <a class="home-link" routerLink="/"
           ><mat-icon class="flip">arrow_back</mat-icon>{{ 'authDesign.backHome' | translate }}</a
-        ><app-language-switcher /><app-theme-toggle />
+        >@if (scene()) {
+          <app-scene-sound-toggle />
+        }<app-language-switcher /><app-theme-toggle />
       </div>
     </header>
     <div class="spread" [class.with-scene]="scene()">

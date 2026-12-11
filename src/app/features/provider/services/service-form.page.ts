@@ -25,6 +25,7 @@ import { ListingService, ServiceInput } from '../../../core/services/listing.ser
 import { ToastService } from '../../../core/services/toast.service';
 import { flowErrorKey } from '../../../core/utils/request.utils';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { VoiceFillDirective } from '../../../shared/components/voice-fill/voice-fill.directive';
 import { ImageUploaderComponent } from '../../../shared/components/image-uploader/image-uploader.component';
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 import { positivePriceValidator, timeRangeValidator } from '../../../shared/validators';
@@ -81,6 +82,7 @@ const menuGroup = () =>
 @Component({
   selector: 'app-service-form-page',
   imports: [
+    VoiceFillDirective,
     PricingAdvisorComponent,
     ReactiveFormsModule,
     RouterLink,

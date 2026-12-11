@@ -3,7 +3,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ReportDoc } from '../../core/utils/report.utils';
+import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
 import { catchError, forkJoin, of } from 'rxjs';
 import { AiFeaturesService } from '../../core/services/ai-features.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -28,6 +30,7 @@ import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
     TranslatePipe,
     EmptyStateComponent,
     LocalDatePipe,
+    ReportDownloadComponent,
   ],
   template: `
     <section class="container page">
@@ -37,6 +40,7 @@ import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
           <p class="muted">{{ 'market.intro' | translate }}</p>
         </div>
         @if (list().length) {
+          <app-report-download [build]="buildReport" />
           <button mat-flat-button type="button" (click)="analyze()" [disabled]="thinking()">
             @if (thinking()) {
               <mat-spinner diameter="18" />
@@ -238,6 +242,7 @@ export class MarketOpportunitiesPage implements OnInit {
   private readonly catalog = inject(CatalogService);
   private readonly ai = inject(AiFeaturesService);
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(TranslateService);
 
   protected readonly loading = signal(true);
   protected readonly thinking = signal(false);
@@ -253,6 +258,46 @@ export class MarketOpportunitiesPage implements OnInit {
         ? '/provider/services/new'
         : null;
   });
+
+  /** تقرير PDF: أهم الفرص مرتّبة مع التغطية والتكرار واقتراح الذكاء الاصطناعي لكل فرصة. */
+  protected readonly buildReport = (): ReportDoc | null => {
+    const list = this.list();
+    if (!list.length) return null;
+    const t = (k: string, o?: Record<string, unknown>) => this.i18n.instant(k, o) as string;
+    const ideas = this.ideas();
+    return {
+      fileName: t('market.title'),
+      title: t('market.title'),
+      subtitle: t('market.intro'),
+      ...reportMeta(this.i18n),
+      blocks: [
+        {
+          type: 'stats',
+          items: [
+            { label: t('market.statOpps'), value: String(list.length) },
+            { label: t('market.statRequests'), value: String(this.totalRequests()) },
+            { label: t('market.statNone'), value: String(this.uncovered()), tone: this.uncovered() ? 'warn' : undefined },
+          ],
+        },
+        {
+          type: 'bars',
+          title: t('market.statRequests'),
+          items: list.slice(0, 10).map((o) => ({ label: o.label, value: o.count, text: String(o.count) })),
+        },
+        {
+          type: 'table',
+          head: ['#', t('market.title'), t('market.statRequests'), t('market.statNone'), t('ai.report.idea')],
+          rows: list.map((o, i) => [
+            String(i + 1),
+            o.label,
+            String(o.count),
+            t('market.coverage.' + o.coverage, { n: o.matches }),
+            ideas.get(i) ?? '—',
+          ]),
+        },
+      ],
+    };
+  };
 
   ngOnInit(): void {
     forkJoin({

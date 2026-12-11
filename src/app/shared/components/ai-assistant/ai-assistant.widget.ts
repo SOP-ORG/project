@@ -198,8 +198,6 @@ const VOICE_FILL_PAGES = new Set([
   'risk',
   'sustainability',
   'rentOrBuy',
-  'contract',
-  'analyzer',
   'compare',
 ]);
 
@@ -1515,12 +1513,41 @@ export class AiAssistantWidget {
         actions: buildQuickActions(quickActionIds('greeting', this.isCustomer())),
       });
     }
-    if (req.message) {
+    if (req.image) {
+      void this.sendImage(req.image, req.message);
+    } else if (req.message) {
       this.setDraft(req.message);
       this.send();
     } else if (req.listen && this.speech.canListen) {
       setTimeout(() => this.listen(), 150);
     }
+  }
+
+  /** ما رآه المساعد في آخر صورة، لتفسير رسائل المتابعة (تنتهي بعد 4 رسائل). */
+  private mediaContext: { text: string; left: number } | null = null;
+
+  private withMediaContext(message: string): string {
+    const ctx = this.mediaContext;
+    if (!ctx) return message;
+    if (ctx.left-- <= 0) {
+      this.mediaContext = null;
+      return message;
+    }
+    return `${message}\n(Context: earlier the customer sent a photo showing: ${ctx.text}. Words like "cheaper", "another color", "more of it" refer to that item.)`;
+  }
+
+  /** صورة جاءت من صفحة أخرى: تُرفَق وتُرسَل مباشرة، ثم يكمل العميل الحديث عنها. */
+  private async sendImage(dataUrl: string, message?: string): Promise<void> {
+    try {
+      const blob = await (await fetch(dataUrl)).blob();
+      await this.attach(new File([blob], 'photo.jpg', { type: blob.type || 'image/jpeg' }));
+    } catch {
+      this.toast.error('ai.assistant.mediaError');
+      return;
+    }
+    if (!this.attachment()) return;
+    if (message) this.setDraft(message);
+    this.send();
   }
 
   /** يحدّث النص والحقل معاً (الحقل قد لا يُعاد رسمه إن بقيت القيمة المربوطة كما هي). */
@@ -1606,6 +1633,8 @@ export class AiAssistantWidget {
       return;
     }
 
+    // رسائل المتابعة بعد صورة («أرخص»، «بلون آخر») تحمل وصف الصورة ليفهمها المساعد.
+    const ask = att ? message : this.withMediaContext(message);
     this.holdFrom.set(this.lines().length);
     this.orb.set('working');
     this.busy.set(true);
@@ -1617,14 +1646,14 @@ export class AiAssistantWidget {
             : att
             ? this.loadMedia(att).pipe(switchMap((images) => this.shopMedia(message, images, lang)))
             : this.features
-                .assistantRoute(message)
+                .assistantRoute(ask)
                 .pipe(
                   switchMap((route) =>
                     route.mode === 'support'
                       ? this.support(message, lang)
                       : route.mode === 'chat'
                         ? this.chat(route.reply, lang)
-                        : this.shop(message, lang),
+                        : this.shop(message, lang, ask),
                   ),
                 ),
         ),
@@ -2217,11 +2246,11 @@ export class AiAssistantWidget {
   // ===== التسوق =====
 
   /** بحث عن منتجات: النموذج يستخرج المعايير والكود يجلب المنتجات. */
-  private shop(message: string, lang: Lang): Observable<unknown> {
+  private shop(message: string, lang: Lang, ask = message): Observable<unknown> {
     return this.loadCatalog().pipe(
       switchMap((catalog) =>
         this.features
-          .shoppingIntent(message, catalog.categories)
+          .shoppingIntent(ask, catalog.categories)
           .pipe(tap((intent) => this.present(message, intent, catalog, lang))),
       ),
     );
@@ -2234,9 +2263,10 @@ export class AiAssistantWidget {
         this.features
           .mediaShoppingIntent(images, message, catalog.categories)
           .pipe(
-            tap((intent) =>
-              this.present(message || intent.keywords.slice(0, 3).join(' '), intent, catalog, lang),
-            ),
+            tap((intent) => {
+              this.mediaContext = { text: intent.reply || intent.keywords.slice(0, 4).join(' '), left: 4 };
+              this.present(message || intent.keywords.slice(0, 3).join(' '), intent, catalog, lang);
+            }),
           ),
       ),
     );

@@ -68,9 +68,16 @@ export class AiFeaturesService {
 
   /** جملة تُضاف لكل Prompt حتى يكتب النموذج للمستخدم بلغة الواجهة. */
   langInstruction(): string {
-    return this.language.lang() === 'ar'
-      ? 'Write every user-facing text (reply, explanations, titles) in Arabic.'
-      : 'Write every user-facing text (reply, explanations, titles) in English.';
+    const name = this.language.lang() === 'ar' ? 'Arabic' : 'English';
+    return (
+      `OUTPUT LANGUAGE: ${name}. Write every user-facing text value (reply, explanations, titles, names, notes, tips, advice) in ${name}. ` +
+      'Search keywords, ids and enum values are exempt: follow the keyword rules above.'
+    );
+  }
+
+  /** لغة الواجهة الحالية، لتوجيه النموذج في رسالة المستخدم. */
+  uiLangName(): 'Arabic' | 'English' {
+    return this.language.lang() === 'ar' ? 'Arabic' : 'English';
   }
 
   // ===== (6) مساعد التسوق =====
@@ -251,7 +258,7 @@ export class AiFeaturesService {
       'Point out ONLY real problems: duplicates (an item already included in a bundle/set in the cart), conflicting items, clearly wrong quantities relative to each other, or an obviously missing companion item.',
       'Each note is ONE full sentence that names the item(s) AND explains the problem and what to do, e.g. "The sound system already includes two microphones, so the 2 extra wireless microphones may be unnecessary."',
       'Never just repeat an item line. Up to 4 notes. If there is no real problem return an empty list. Never invent prices.',
-      `Write in ${ar ? 'Arabic' : 'English'}.`,
+      this.langInstruction(),
     ].join('\n');
     const user = items
       .map((i) => `- ${i.name} × ${i.quantity} (${i.kind}${i.period ? `, ${i.period}` : ''})`)
@@ -298,7 +305,7 @@ export class AiFeaturesService {
       'Each line is something customers searched or asked for on the platform but did not find (coverage none) or found too little of (coverage weak).',
       'For each line write ONE short practical sentence: what product or service to add, a typical use (e.g. conferences, weddings) and a concrete tip (rent vs sale, bundle, quantity).',
       'Do not invent statistics or prices. Return insights with i = the line number.',
-      `Write in ${ar ? 'Arabic (Levantine-friendly, professional)' : 'English'}.`,
+      `${this.langInstruction()} ${ar ? 'Use a professional, Levantine-friendly tone.' : ''}`,
     ].join('\n');
     const user = items
       .map(
@@ -349,7 +356,7 @@ export class AiFeaturesService {
       'summary: one or two short sentences on what people think overall (quality, condition, delivery, value).',
       'pros: up to 3 short points that reviewers actually praised. cons: up to 3 short points they actually complained about; [] if none.',
       'Use ONLY what the reviews say. Do not invent opinions, numbers or names.',
-      `Write in ${this.language.lang() === 'ar' ? 'Arabic' : 'English'}.`,
+      this.langInstruction(),
     ].join('\n');
     const user = [
       `Item: ${itemName}`,

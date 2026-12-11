@@ -8,7 +8,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ReportDoc } from '../../core/utils/report.utils';
+import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
 import { catchError, forkJoin, of, Subscription } from 'rxjs';
 import { EventPlan, Product, User } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
@@ -38,6 +40,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
     MatProgressSpinnerModule,
     MatSelectModule,
     TranslatePipe,
+    ReportDownloadComponent,
     MoneyPipe,
   ],
   templateUrl: './sustainability.page.html',
@@ -48,6 +51,7 @@ export class SustainabilityPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly planning = inject(EventPlanningService);
   private readonly catalog = inject(CatalogService);
+  private readonly i18n = inject(TranslateService);
   protected readonly rentOf = rentDisplay;
 
   /** ?event= لفتح فعالية محددة. */
@@ -72,6 +76,39 @@ export class SustainabilityPage implements OnInit {
     () => this.events().find((e) => e.id === this.eventId()) ?? null,
   );
   /** good ≥ 70، medium ≥ 40، وإلا low. */
+  protected readonly buildReport = (): ReportDoc | null => {
+    const m = this.metrics();
+    const a = this.advice();
+    const e = this.selected();
+    if (!m || !a || !e) return null;
+    const t = (k: string, p?: Record<string, unknown>) => this.i18n.instant(k, p) as string;
+    const blocks: ReportDoc['blocks'] = [
+      {
+        type: 'stats',
+        items: [
+          ...(m.score !== null ? [{ label: t('ai.green.score'), value: `${m.score}/100`, tone: m.score >= 70 ? ('good' as const) : m.score >= 40 ? ('warn' as const) : ('bad' as const) }] : []),
+          { label: t('ai.green.rentShare'), value: m.rentShare === null ? '—' : `${m.rentShare}%` },
+          { label: t('ai.green.deliveries'), value: String(m.deliveries) },
+          { label: t('ai.green.local'), value: m.knownSuppliers ? `${m.localSuppliers} / ${m.knownSuppliers}` : '—' },
+          { label: t('ai.green.bookings'), value: String(m.bookings) },
+        ],
+      },
+    ];
+    if (m.score !== null) blocks.push({ type: 'text', title: t('ai.green.score'), text: t('ai.green.band.' + this.band()), tone: 'info' });
+    if (a.summary) blocks.push({ type: 'text', text: a.summary });
+    if (a.ideas.length) blocks.push({ type: 'list', title: t('ai.green.ideas'), tone: 'good', ordered: true, items: a.ideas.map((i) => (i.detail ? `${i.title}: ${i.detail}` : i.title)) });
+    const g = this.green();
+    if (g.length) blocks.push({ type: 'list', title: t('ai.analyzer.greenProducts'), items: g.map((p) => p.name) });
+    blocks.push({ type: 'text', text: t('ai.green.howScored') });
+    return {
+      fileName: `${t('ai.tools.sustainability.title')}-${e.name}`,
+      title: t('ai.tools.sustainability.title'),
+      subtitle: `${e.name} · ${e.date}`,
+      ...reportMeta(this.i18n),
+      blocks,
+    };
+  };
+
   protected readonly band = computed(() => {
     const s = this.metrics()?.score;
     if (s == null) return null;

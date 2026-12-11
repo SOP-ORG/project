@@ -3,6 +3,7 @@ import { calculateRentalCost, pricingSnapshotOf } from '../services/pricing.serv
 import { addDays, daysInclusive, todayLocal } from './date.utils';
 import { roundMoney, sumMoney } from './money.utils';
 import { canRent as canRentProduct } from './rent-price.utils';
+import { isInLanguage, keepSentencesIn, OutputLang } from './text-lang.utils';
 
 // ===== (3) شراء أم تأجير؟ =====
 
@@ -54,6 +55,154 @@ export function rentOrBuy(p: Product, input: RentOrBuyInput): RentOrBuyResult {
   } else if (canBuy) cheaper = 'buy';
   else if (canRent) cheaper = 'rent';
   return { buyTotal, rentTotal, rentPerUse, breakEvenUses, totalUses, cheaper };
+}
+
+export type ContractRisk = 'low' | 'medium' | 'high';
+
+export interface ContractRiskInput {
+  hiddenCosts: unknown[];
+  risks: unknown[];
+  missing: unknown[];
+  /** فرق مجموع البنود عن الإجمالي المكتوب (null = لا يوجد إجمالي، 0 = متطابق). */
+  difference: number | null;
+}
+
+/**
+ * مستوى الانتباه العام للعقد، يحسبه الكود من عدد ما وجده النموذج وتطابق المجموع. إرشادي لا قانوني.
+ * مخاطر الشروط أثقل من التكاليف المخفية، وهذه أثقل من النواقص، وعدم تطابق المجموع ينذر بخطأ أو تلاعب.
+ */
+export function contractRisk(i: ContractRiskInput): { level: ContractRisk; score: number } {
+  const mismatch = i.difference !== null && i.difference !== 0 ? 3 : 0;
+  const score = i.risks.length * 2 + i.hiddenCosts.length * 1.5 + i.missing.length + mismatch;
+  return { score, level: score >= 8 ? 'high' : score >= 3 ? 'medium' : 'low' };
+}
+
+export interface RentOrBuyYear {
+  year: number;
+  uses: number;
+  rent: number;
+  buy: number;
+  cheaper: 'buy' | 'rent' | 'equal' | null;
+}
+
+/** أرقام الرسوم والمؤشرات، كلها بالكود من نتيجة rentOrBuy. */
+export interface RentOrBuyTimeline {
+  /** محور الرسم: عدد الاستخدامات. */
+  uses: number[];
+  /** تكلفة الاستئجار التراكمية عند كل نقطة. */
+  rentCumulative: number[];
+  /** سعر الشراء (ثابت) عند كل نقطة. */
+  buyFlat: number[];
+  /** مقارنة سنة بعد سنة. */
+  years: RentOrBuyYear[];
+  /** كلفة الاستخدام الواحد لو اشتريت (تقل كلما زاد الاستخدام). */
+  buyPerUse: number;
+  /** الفرق بين الخيارين، وكنسبة من الأغلى. */
+  savings: number;
+  savingsPercent: number;
+  /** بعد كم سنة يعوّض الشراء ثمنه (null إن لم تتوفر المقارنة). */
+  breakEvenYears: number | null;
+}
+
+/** منحنى التكلفة التراكمية وجدول السنوات للمقارنة بين الشراء والتأجير. */
+export function rentOrBuyTimeline(r: RentOrBuyResult, input: RentOrBuyInput): RentOrBuyTimeline {
+  const perYear = Math.max(1, Math.round(input.usesPerYear));
+  const horizon = Math.max(
+    r.totalUses,
+    r.breakEvenUses ? Math.ceil(r.breakEvenUses * 1.3) : 0,
+    2,
+  );
+  const step = Math.max(1, Math.ceil(horizon / 12));
+  const uses: number[] = [];
+  for (let u = 0; u < horizon; u += step) uses.push(u);
+  uses.push(horizon);
+  const verdict = (buy: number, rent: number): RentOrBuyYear['cheaper'] =>
+    r.buyTotal && r.rentPerUse ? (buy < rent ? 'buy' : buy > rent ? 'rent' : 'equal') : r.cheaper;
+  const yearCount = Math.min(10, Math.max(5, Math.round(input.years)));
+  const years = Array.from({ length: yearCount }, (_, i) => {
+    const y = i + 1;
+    const used = perYear * y;
+    const rent = roundMoney(r.rentPerUse * used);
+    return { year: y, uses: used, rent, buy: r.buyTotal, cheaper: verdict(r.buyTotal, rent) };
+  });
+  const dearer = Math.max(r.buyTotal, r.rentTotal);
+  const both = r.buyTotal > 0 && r.rentPerUse > 0;
+  const savings = both ? roundMoney(Math.abs(r.buyTotal - r.rentTotal)) : 0;
+  return {
+    uses,
+    rentCumulative: uses.map((u) => roundMoney(r.rentPerUse * u)),
+    buyFlat: uses.map(() => r.buyTotal),
+    years,
+    buyPerUse: r.buyTotal ? roundMoney(r.buyTotal / Math.max(1, r.totalUses)) : 0,
+    savings,
+    savingsPercent: both && dearer > 0 ? Math.round((savings / dearer) * 100) : 0,
+    breakEvenYears: r.breakEvenUses ? Math.round((r.breakEvenUses / perYear) * 10) / 10 : null,
+  };
+}
+
+/** شرح النموذج المفصّل: لا يحمل أرقاماً جديدة، فقط تفسير للأرقام المحسوبة. */
+export interface RentOrBuyAnalysis {
+  verdict: string;
+  summary: string;
+  buyPros: string[];
+  buyCons: string[];
+  rentPros: string[];
+  rentCons: string[];
+  tips: string[];
+}
+
+export function normalizeRentOrBuyAnalysis(
+  raw: Partial<Record<keyof RentOrBuyAnalysis, unknown>>,
+): RentOrBuyAnalysis {
+  const text = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
+  const list = (v: unknown, n: number) =>
+    (Array.isArray(v) ? v : [])
+      .map((x) => text(x, 220))
+      .filter(Boolean)
+      .slice(0, n);
+  return {
+    verdict: text(raw.verdict, 300),
+    summary: text(raw.summary, 900),
+    buyPros: list(raw.buyPros, 4),
+    buyCons: list(raw.buyCons, 4),
+    rentPros: list(raw.rentPros, 4),
+    rentCons: list(raw.rentCons, 4),
+    tips: list(raw.tips, 5),
+  };
+}
+
+/**
+ * النموذج المحلي الصغير يخلط أحياناً كلمات بلغة أخرى (صينية مثلاً) داخل الرد.
+ * نحذف ما ليس بلغة الواجهة بدل عرضه مشوّهاً، ونخبر هل حذفنا شيئاً لنعيد الطلب.
+ */
+export function keepAnalysisLanguage(
+  a: RentOrBuyAnalysis,
+  lang: OutputLang,
+): { analysis: RentOrBuyAnalysis; dropped: boolean } {
+  let dropped = false;
+  const para = (t: string) => {
+    const r = keepSentencesIn(t, lang);
+    dropped ||= r.dropped;
+    return r.text;
+  };
+  const list = (l: string[]) =>
+    l.filter((x) => {
+      const ok = isInLanguage(x, lang);
+      dropped ||= !ok;
+      return ok;
+    });
+  return {
+    dropped,
+    analysis: {
+      verdict: para(a.verdict),
+      summary: para(a.summary),
+      buyPros: list(a.buyPros),
+      buyCons: list(a.buyCons),
+      rentPros: list(a.rentPros),
+      rentCons: list(a.rentCons),
+      tips: list(a.tips),
+    },
+  };
 }
 
 // ===== (7) محلل العقود والعروض =====

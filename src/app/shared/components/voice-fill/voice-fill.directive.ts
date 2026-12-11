@@ -1,7 +1,8 @@
-import { contentChildren, Directive, ElementRef } from '@angular/core';
+import { contentChildren, DestroyRef, Directive, ElementRef, inject } from '@angular/core';
 import { NgControl } from '@angular/forms';
 import { MatSelect } from '@angular/material/select';
 import { VoiceFieldSpec } from '../../../core/utils/voice-fill.utils';
+import { VoiceFillService } from './voice-fill.service';
 
 /** حقل اكتُشف في النموذج: وصفه للنموذج، وطريقة وضع القيمة فيه كأن المستخدم كتبها. */
 export interface VoiceField {
@@ -50,6 +51,12 @@ function setNative(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElemen
 export class VoiceFillDirective {
   private readonly models = contentChildren(NgControl, { descendants: true });
   private readonly elements = contentChildren(NgControl, { descendants: true, read: ElementRef });
+
+  constructor() {
+    const registry = inject(VoiceFillService);
+    registry.register(this);
+    inject(DestroyRef).onDestroy(() => registry.unregister(this));
+  }
 
   /** الحقول الظاهرة القابلة للتعبئة الآن. */
   collect(): VoiceField[] {

@@ -218,3 +218,44 @@ export function styleOrder(a: Product, b: Product, intent: Pick<ShoppingIntent, 
   if (!Number.isFinite(pb)) return -1;
   return pb - pa;
 }
+
+/**
+ * منتجات تشبه صورة: النموذج يعطي نوع القطعة أولاً (إنجليزي ثم عربي) ثم اللون والخامة.
+ * كل منتج من النوع نفسه يظهر (كل الكراسي لا كرسي واحد)، الأقرب وصفاً أولاً. إن قلّت
+ * النتائج عن MIN_VISUAL نكمّل بما في التصنيف نفسه. عبارة من كلمتين تُفكَّك إلى كلمات.
+ */
+const MIN_VISUAL = 4;
+export function rankVisualMatches(
+  products: Product[],
+  intent: ShoppingIntent,
+  categories: Pick<Category, 'id' | 'nameAr' | 'nameEn'>[],
+  limit = 12,
+): Product[] {
+  if (!intent.keywords.length && !intent.categoryIds.length) return [];
+  const words = [
+    ...new Set(intent.keywords.flatMap((k) => k.split(/\s+/)).filter((w) => w.length > 1)),
+  ];
+  const base: ShoppingIntent = {
+    ...intent,
+    keywords: words,
+    categoryIds: intent.categoryIds.length ? intent.categoryIds : inferCategoryIds(words, categories),
+    offer: 'any',
+    maxPrice: null,
+    quantity: null,
+  };
+  const head = [
+    ...new Set(intent.keywords.slice(0, 2).flatMap((k) => k.split(/\s+/)).filter((w) => w.length > 1)),
+  ];
+  const typed = head.length
+    ? products.filter((p) =>
+        wordMatches([p.name, p.description, ...(p.keywords ?? [])].join(' '), head),
+      )
+    : [];
+  const exact = rankProducts(typed, base, limit);
+  if (exact.length >= MIN_VISUAL) return exact;
+  // التكملة من التصنيف نفسه فقط، لا من كلمة لون صادفت منتجاً آخر.
+  const rest = rankProducts(products, base, limit).filter(
+    (p) => !exact.includes(p) && base.categoryIds.includes(p.categoryId),
+  );
+  return [...exact, ...rest].slice(0, limit);
+}

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { AiFeaturesService } from '../../core/services/ai-features.service';
@@ -10,6 +11,7 @@ describe('Availability assistant inventory failures', () => {
   it('does not treat unavailable reservation data as empty inventory', () => {
     TestBed.configureTestingModule({
       providers: [
+        { provide: TranslateService, useValue: {} },
         { provide: AiFeaturesService, useValue: {} },
         {
           provide: CatalogService,

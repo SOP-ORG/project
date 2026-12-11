@@ -118,6 +118,10 @@
 
   <app-floor-plan [zones]="zones()" [plan]="plan()" [guests]="guestCount()" />
 
+  @if (plan()) {
+    <app-report-download [build]="buildReport" />
+  }
+
   @if (usingAi() && advice()?.tips?.length) {
     <div class="panel">
       <h3>{{ 'ai.layout.tips' | translate }}</h3>

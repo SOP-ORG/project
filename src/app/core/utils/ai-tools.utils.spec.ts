@@ -17,7 +17,6 @@ const product = (p: Partial<Product>) =>
     dailyPrice: 10,
     weeklyPrice: 50,
     deposit: 30,
-    earlyReturnFeePercent: 0,
     ...p,
   }) as Product;
 

@@ -10,7 +10,6 @@ import {
   bookingUnitPrice,
   calculateBookingCost,
   calculateOrderCost,
-  calculateEarlyReturn,
   calculateLateFee,
   calculateRentalCost,
   pricingSnapshotOf,
@@ -33,7 +32,6 @@ function product(over: Partial<Product> = {}): Product {
     weeklyPrice: 10,
     deposit: 5,
     deliveryCompanyIds: ['d1'],
-    earlyReturnFeePercent: 20,
     totalQuantity: 10,
     soldQuantity: 0,
     condition: 'New',
@@ -281,29 +279,8 @@ describe('booking slots [الدليل §6]', () => {
   });
 });
 
-describe('early return, late fee and deposit settlement [الدليل §5 + ملحق §7]', () => {
-  const pricing = { dailyPrice: 2, weeklyPrice: 10, deposit: 5, earlyReturnFeePercent: 20 };
-
-  it('matches the guide example: 7 days, 10 chairs, back after 4 days, 20% fee', () => {
-    expect(calculateEarlyReturn(pricing, '2026-06-01', '2026-06-07', 10, '2026-06-04')).toEqual({
-      original: 100,
-      actual: 80,
-      unused: 20,
-      fee: 4,
-      refund: 16,
-    });
-  });
-
-  it('gives zero, not a negative refund, when the days used cost more than the week [§7.2]', () => {
-    // 6 أيام باليومي = 12 > الأسبوعي 10
-    const q = calculateEarlyReturn(pricing, '2026-06-01', '2026-06-07', 1, '2026-06-06');
-    expect(q).toEqual({ original: 10, actual: 10, unused: 0, fee: 0, refund: 0 });
-  });
-
-  it('always charges at least one day', () => {
-    const q = calculateEarlyReturn(pricing, '2026-06-01', '2026-06-07', 1, '2026-05-20');
-    expect(q.actual).toBe(2);
-  });
+describe('late fee and deposit settlement [الدليل §5 + ملحق §7]', () => {
+  const pricing = { dailyPrice: 2, weeklyPrice: 10, deposit: 5 };
 
   it('counts late days from the day after endDate [§7.3]', () => {
     expect(calculateLateFee(pricing, '2026-06-07', '2026-06-07', 3)).toBe(0);

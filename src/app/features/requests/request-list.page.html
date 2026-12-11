@@ -107,22 +107,11 @@
           }
           @if (kind() === 'rental') {
             @let x = asRental(row.r);
-            @if (x.requestedReturnDate && x.status === 'EarlyReturnRequested') {
-              <p class="muted">
-                {{
-                  'rentalFlow.requestedOn'
-                    | translate: { date: (x.requestedReturnDate | localDate) }
-                }}
-              </p>
-            }
             @if (x.actualReturnDate) {
               <p class="muted small">
                 {{
                   'rentalFlow.returnedOn' | translate: { date: (x.actualReturnDate | localDate) }
                 }}
-                @if (x.refundAmount) {
-                  · {{ 'rentalFlow.earlyRefund' | translate }}: {{ x.refundAmount | money }}
-                }
                 · {{ 'rentalFlow.depositRefunded' | translate }}:
                 {{ x.depositRefunded ?? 0 | money }}
                 @if (x.lateFee) {
@@ -237,15 +226,6 @@
                 <mat-icon>description</mat-icon>{{ 'contract.view' | translate }}
               </button>
             }
-            @if (canRequestEarly(row.r)) {
-              <button
-                mat-stroked-button
-                [disabled]="busyId() === row.r.id"
-                (click)="requestEarly(row)"
-              >
-                {{ 'rentalFlow.requestEarly' | translate }}
-              </button>
-            }
             @if (!isOwner() && hasUnpaidDue(row.r)) {
               <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="payDue(row)">
                 {{ 'rentalFlow.payDue' | translate }}
@@ -254,16 +234,6 @@
             @if (canReceive(row.r)) {
               <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="receive(row)">
                 <mat-icon>qr_code_scanner</mat-icon>{{ 'rentalFlow.receive' | translate }}
-              </button>
-            }
-            @if (isOwner() && row.r.status === 'EarlyReturnRequested') {
-              <button
-                mat-stroked-button
-                class="danger"
-                [disabled]="busyId() === row.r.id"
-                (click)="rejectEarly(row)"
-              >
-                {{ 'rentalFlow.rejectEarly' | translate }}
               </button>
             }
             @if (canComplete(row.r)) {
@@ -356,8 +326,6 @@
                       <dt>{{ 'requestDetail.lateFeePerDay' | translate }}</dt>
                       <dd>{{ pr.lateFeePerDay | money }}</dd>
                     }
-                    <dt>{{ 'requestDetail.earlyFee' | translate }}</dt>
-                    <dd>{{ pr.earlyReturnFeePercent }}%</dd>
                   }
                 </dl>
               }

@@ -38,12 +38,12 @@ export function collapseRepeats(text: string): string {
  * - بند واحد لكل نوع، وبلا تكرار كلمات، وبلا بنود معدات لا نوع لها ولا منتج يطابقها.
  * - «لا أريد شراء» تجعل كل المعدات تأجيراً.
  */
-export function refineDesignLines(
-  lines: (BudgetLineRaw & { products: Product[] })[],
+export function refineDesignLines<T extends BudgetLineRaw & { products: Product[] }>(
+  lines: T[],
   ctx: DesignContext,
-): RefinedLine[] {
+): (T & Pick<RefinedLine, 'assumption'>)[] {
   const seen = new Set<string>();
-  const out: RefinedLine[] = [];
+  const out: (T & Pick<RefinedLine, 'assumption'>)[] = [];
   for (const raw of lines) {
     const item = collapseRepeats(raw.item);
     const isProduct = !raw.itemType || raw.itemType === 'product';
@@ -52,7 +52,11 @@ export function refineDesignLines(
     const key = type ?? foldText(item);
     if (seen.has(key)) continue;
     seen.add(key);
-    const line: RefinedLine = { ...raw, item, rent: isProduct && ctx.rentOnly ? true : raw.rent };
+    const line: T & Pick<RefinedLine, 'assumption'> = {
+      ...raw,
+      item,
+      rent: isProduct && ctx.rentOnly ? true : raw.rent,
+    };
     if (isProduct) {
       const ref = raw.products[0]?.name ?? item;
       const rec = recommendQuantity(ref, ctx.guests);

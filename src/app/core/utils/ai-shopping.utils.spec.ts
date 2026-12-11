@@ -63,7 +63,6 @@ function product(p: Partial<Product>): Product {
     dailyPrice: 3,
     deposit: 0,
     deliveryFee: 0,
-    earlyReturnFeePercent: 0,
     totalQuantity: 100,
     soldQuantity: 0,
     condition: 'New',

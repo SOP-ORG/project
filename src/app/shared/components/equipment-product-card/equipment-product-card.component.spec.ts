@@ -19,7 +19,6 @@ const product = {
   description: 'Lighting for an event',
   deposit: 10,
   deliveryCompanyIds: ['delivery1'],
-  earlyReturnFeePercent: 0,
   condition: 'Good',
   specifications: [],
   qrCode: 'lighting-card-p1',

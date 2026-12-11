@@ -49,7 +49,6 @@ import { CompanyGroup } from './cart.service';
 import { NotificationService } from './notification.service';
 import { PaymentService } from './payment.service';
 import {
-  calculateEarlyReturn,
   calculateLateFee,
   calculateOrderCost,
   calculateRentalCost,
@@ -411,45 +410,7 @@ export class RequestFlowService {
   }
 
   /**
-   * طلب إرجاع مبكر: مسموح في Delivered فقط، والتاريخ بين اليوم (أو البداية) وما قبل endDate.
-   * المدة المحتسبة تنتهي في requestedReturnDate. [ملحق §7.2]
-   */
-  requestEarlyReturn(id: string, date: string, today: string = todayLocal()): Observable<Rental> {
-    return this.rentalsApi
-      .patch(id, { status: 'EarlyReturnRequested', requestedReturnDate: date }, (r) => {
-        assertTransition('rental', r.status, 'EarlyReturnRequested');
-        const min = today > r.startDate ? today : r.startDate;
-        if (date < min || date >= r.endDate) throw new FlowError('INVALID_DATE');
-      })
-      .pipe(
-        switchMap((r) =>
-          this.notifications
-            .send(r.companyId, 'ReturnRequested', ownerLink('rental'), { id: r.id, date })
-            .pipe(map(() => r)),
-        ),
-      );
-  }
-
-  /** الشركة تلغي طلب الإرجاع المبكر إن لم يسلّم العميل، فيعود Delivered. [ملحق §7.2، §12.2] */
-  rejectEarlyReturn(id: string): Observable<Rental> {
-    return this.rentalsApi
-      .patch(id, { status: 'Delivered', requestedReturnDate: undefined }, (r) =>
-        assertTransition('rental', r.status, 'Delivered'),
-      )
-      .pipe(
-        switchMap((r) =>
-          this.notifications
-            .send(r.customerId, 'ReturnRequested', customerLink('rental'), {
-              id: r.id,
-              result: 'rejected',
-            })
-            .pipe(map(() => r)),
-        ),
-      );
-  }
-
-  /**
-   * استلام الإرجاع (عادي أو مبكر أو متأخر) مع فحص الحالة وتسوية التأمين. [الدليل §5 + ملحق §7.2–7.4]
+   * استلام الإرجاع (في موعده أو متأخراً) مع فحص الحالة وتسوية التأمين. [الدليل §5 + ملحق §7.2–7.4]
    * الحالة Returned لا تحجز كمية، فتتحرر تلقائياً.
    */
   receiveReturn(id: string, check: ReturnCheck, today: string = todayLocal()): Observable<Rental> {
@@ -462,24 +423,10 @@ export class RequestFlowService {
         const changes: Partial<Rental> = { status: 'Returned' };
         return this.rentalsApi.patch(id, changes, (current) => {
           assertTransition('rental', current.status, 'Returned');
-          const early = current.status === 'EarlyReturnRequested' && !!current.requestedReturnDate;
-          const quote = early
-            ? calculateEarlyReturn(
-                pricing,
-                current.startDate,
-                current.endDate,
-                current.quantity,
-                current.requestedReturnDate!,
-              )
-            : null;
-          const lateFee = early
-            ? 0
-            : calculateLateFee(pricing, current.endDate, today, current.quantity);
+          const lateFee = calculateLateFee(pricing, current.endDate, today, current.quantity);
           const s = settleDeposit(current.deposit, check.grade, lateFee);
           Object.assign(changes, {
             actualReturnDate: today,
-            earlyReturnFee: quote?.fee ?? 0,
-            refundAmount: quote?.refund ?? 0,
             lateFee,
             damageGrade: check.grade,
             damageReason: check.grade === 'none' ? undefined : check.reason.trim(),

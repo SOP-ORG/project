@@ -138,6 +138,37 @@ export function planBudgetDetailed(
   };
 }
 
+export interface CatalogMatch {
+  line: BudgetLineRaw;
+  rent: boolean;
+  /** خيارات حقيقية من الموقع، الأرخص أولاً (منتجات وخدمات وقاعات وتموين). */
+  options: BudgetAlternative[];
+}
+
+/**
+ * يطابق كل بند مع ما هو موجود فعلاً في الموقع. البند بلا أي خيار حقيقي يُرجَع في unmatched
+ * ولا يُعرض للعميل. المخزون الأقل من الكمية لا يُسقط البند: يكفي أن يوجد المنتج.
+ */
+export function matchCatalogLines(
+  lines: BudgetLineRaw[],
+  products: Product[],
+  categories: Pick<Category, 'id' | 'nameAr' | 'nameEn'>[],
+  services: ServiceItem[] = [],
+  context: { guests?: number; hours?: number; days?: number } = {},
+): { matched: CatalogMatch[]; unmatched: BudgetLineRaw[] } {
+  const matched: CatalogMatch[] = [];
+  const unmatched: BudgetLineRaw[] = [];
+  for (const line of lines) {
+    const found = findOptions({ ...line, quantity: 1 }, products, categories, services, {
+      guests: context.guests || line.quantity,
+      ...context,
+    });
+    if (found.eligible.length) matched.push({ line, rent: found.rent, options: found.eligible });
+    else unmatched.push(line);
+  }
+  return { matched, unmatched };
+}
+
 type Option = BudgetAlternative;
 type Found = { eligible: Option[]; rent: boolean };
 

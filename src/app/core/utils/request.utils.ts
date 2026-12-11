@@ -76,8 +76,9 @@ export const TRANSITIONS: Record<RequestKind, Partial<Record<RequestStatus, Requ
     Pending: ['AwaitingPayment', 'Rejected', 'Expired', 'Cancelled'],
     AwaitingPayment: ['Confirmed', 'Expired', 'Cancelled'],
     Confirmed: ['Delivered', 'Cancelled'],
-    Delivered: ['EarlyReturnRequested', 'Returned'],
-    EarlyReturnRequested: ['Delivered', 'Returned'],
+    Delivered: ['Returned'],
+    // طلبات إرجاع مبكر قديمة فقط (الميزة أُلغيت): تُستلم كإرجاع عادي.
+    EarlyReturnRequested: ['Returned'],
     Returned: ['Completed'],
   },
   booking: {

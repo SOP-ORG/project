@@ -11,19 +11,19 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportDoc } from '../../core/utils/report.utils';
 import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
-import { forkJoin, Observable, of, Subscription, switchMap, tap } from 'rxjs';
-import { Product } from '../../core/models';
+import { forkJoin, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { Category, Product, ServiceItem } from '../../core/models';
 import { aiErrorKey, stripDataUrl } from '../../core/services/ai.service';
 import { AiToolsService, EventDesign } from '../../core/services/ai-tools.service';
 import { OrdersApiService, RentalsApiService } from '../../core/services/api';
 import { availableForPeriod, availableForSale } from '../../core/services/availability.service';
 import { CartService } from '../../core/services/cart.service';
-import { Catalog, CatalogService } from '../../core/services/catalog.service';
+import { CatalogService } from '../../core/services/catalog.service';
+import { DemandAlertService } from '../../core/services/demand-alert.service';
 import { pricingSnapshotOf } from '../../core/services/pricing.service';
 import { ToastService } from '../../core/services/toast.service';
-import { BudgetLineRaw } from '../../core/utils/ai-budget.utils';
+import { BudgetLineRaw, CatalogMatch, matchCatalogLines } from '../../core/utils/ai-budget.utils';
 import { layoutRoom, RoomLayout } from '../../core/utils/ai-layout.utils';
-import { inferCategoryIds, rankProducts } from '../../core/utils/ai-shopping.utils';
 import { addDays, todayLocal } from '../../core/utils/date.utils';
 import { explicitPeriod, isEvening, rentOnly } from '../../core/utils/ai-facts.utils';
 import { RefinedLine, refineDesignLines, refineTips } from '../../core/utils/designer.utils';
@@ -33,7 +33,12 @@ import { FloorPlanComponent } from './floor-plan.component';
 import { loadAndDownscale } from './image-load';
 import { canRent, rentDisplay } from '../../core/utils/rent-price.utils';
 
-type DesignLine = RefinedLine;
+type DesignLine = RefinedLine & {
+  /** خدمات أو قاعات أو تموين حقيقية من الموقع. */
+  services: ServiceItem[];
+  /** أول خيار حقيقي: هو ما يُربط بالفعالية كاقتراح. */
+  first: CatalogMatch['options'][number];
+};
 
 /**
  * مصمم الفعالية (الميزة 1). وصف حر وصورة اختيارية للمكان ← فكرة وألوان ومناطق توزيع
@@ -227,6 +232,7 @@ type DesignLine = RefinedLine;
           <app-floor-plan [zones]="r.zones" [plan]="plan()" [guests]="guestCount()" />
         </div>
 
+        @if (lines().length) {
         <div class="panel">
           <h2>{{ 'ai.designer.needs' | translate }}</h2>
           <div class="controls">
@@ -291,13 +297,16 @@ type DesignLine = RefinedLine;
                       </li>
                     }
                   </ul>
-                } @else if (serviceLink(l); as link) {
-                  <!-- خدمات وقاعات وضيافة: نحيل لقائمتها بدل «لا منتجات مطابقة». -->
-                  <a mat-button [routerLink]="link">
-                    <mat-icon>search</mat-icon>{{ 'ai.analyzer.findProvider' | translate }}
-                  </a>
-                } @else {
-                  <div class="muted small">{{ 'ai.room.noProducts' | translate }}</div>
+                }
+                @if (l.services.length) {
+                  <ul class="products">
+                    @for (sv of l.services; track sv.id) {
+                      <li>
+                        <a [routerLink]="[serviceRoot(sv), sv.id]">{{ sv.name }}</a>
+                        <span class="muted">{{ sv.basePrice | money }}</span>
+                      </li>
+                    }
+                  </ul>
                 }
               </li>
             }
@@ -308,6 +317,7 @@ type DesignLine = RefinedLine;
             </a>
           }
         </div>
+        }
         <app-report-download [build]="buildReport" />
         <app-requirements-draft [draft]="requirementDraft()" [eventId]="event()" />
         <a mat-stroked-button routerLink="/ai/budget" [queryParams]="{ guests, event: event() }">
@@ -328,6 +338,7 @@ export class DesignerPage {
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly ordersApi = inject(OrdersApiService);
   private readonly i18n = inject(TranslateService);
+  private readonly demand = inject(DemandAlertService);
 
   /** تقرير PDF: الفكرة والألوان وتوزيع القاعة (مع صورة المخطط) وقائمة الاحتياجات بمنتجاتها. */
   protected readonly buildReport = async (): Promise<ReportDoc | null> => {
@@ -357,14 +368,13 @@ export class DesignerPage {
       rows: this.lines().map((l) => [
         l.note ? `${l.item} (${l.note})` : l.item,
         String(l.quantity),
-        l.products.length
-          ? l.products
-              .map((p) => {
-                const rp = l.rent ? rentDisplay(p) : null;
-                return `${p.name} (${rp ? `${rp.amount} ${this.i18n.instant(rp.unit)}` : (p.salePrice ?? '—')})`;
-              })
-              .join('، ')
-          : t('ai.room.noProducts'),
+        [
+          ...l.products.map((p) => {
+            const rp = l.rent ? rentDisplay(p) : null;
+            return `${p.name} (${rp ? `${rp.amount} ${this.i18n.instant(rp.unit)}` : (p.salePrice ?? '—')})`;
+          }),
+          ...l.services.map((sv) => `${sv.name} (${sv.basePrice})`),
+        ].join('، '),
       ]),
     });
     return {
@@ -399,9 +409,21 @@ export class DesignerPage {
   protected readonly result = signal<EventDesign | null>(null);
   protected readonly lines = signal<DesignLine[]>([]);
   protected readonly requirementDraft = computed(() =>
-    this.lines()
-      .filter((l) => l.products.length)
-      .map((l) => ({ title: l.item, quantity: l.quantity, categoryId: l.products[0].categoryId })),
+    this.lines().map((l) => {
+      const f = l.first.product;
+      const isService = 'basePrice' in f;
+      return {
+        title: l.item,
+        quantity: l.quantity,
+        categoryId: f.categoryId,
+        item: {
+          type: isService ? (f as ServiceItem).type : ('product' as const),
+          id: f.id,
+          name: f.name,
+          ...(f.images?.[0] ? { image: f.images[0] } : {}),
+        },
+      };
+    }),
   );
 
   // ===== محسّن التوزيع: الأبعاد بالمتر، والمخطط يُعاد حسابه فور تغييرها =====
@@ -447,14 +469,12 @@ export class DesignerPage {
   }
 
   /** سطر خدمة أو قاعة أو ضيافة: رابط قائمتها (المصمم يطابق المنتجات فقط). */
-  protected serviceLink(l: DesignLine): string | null {
-    const type = l.itemType;
-    return type === 'service' || type === 'venue' || type === 'catering'
-      ? { service: '/services', venue: '/venues', catering: '/catering' }[type]
-      : null;
+  protected serviceRoot(s: ServiceItem): string {
+    return { service: '/services', venue: '/venues', catering: '/catering' }[s.type];
   }
 
-  private catalog: Catalog<Product> | null = null;
+  private catalog: { products: Product[]; services: ServiceItem[]; categories: Category[] } | null =
+    null;
   private running?: Subscription;
 
   constructor() {
@@ -515,24 +535,45 @@ export class DesignerPage {
                 this.guestCount.set(guests);
                 this.added.set(new Set());
                 this.result.set({ ...r, tips: refineTips(r.tips, facts) });
-                this.lines.set(
-                  refineDesignLines(r.lines.map((l) => ({
-                    ...l,
-                    products: rankProducts(
-                      catalog.items,
-                      {
-                        reply: '',
-                        keywords: l.keywords,
-                        categoryIds: inferCategoryIds(l.keywords, catalog.categories),
-                        maxPrice: null,
-                        offer: l.rent || facts.rentOnly ? 'rent' : 'any',
-                        quantity: null,
-                      },
-                      3,
-                      true,
-                    ),
-                  })), { guests, evening: facts.evening, rentOnly: facts.rentOnly }),
+                // ما ليس في الموقع لا يُعرض للعميل: يُبلَّغ به الأدمن بصمت.
+                const m = matchCatalogLines(
+                  r.lines.map((l) =>
+                    facts.rentOnly && (!l.itemType || l.itemType === 'product')
+                      ? { ...l, rent: true }
+                      : l,
+                  ),
+                  catalog.products,
+                  catalog.categories,
+                  catalog.services,
+                  { guests },
                 );
+                this.lines.set(
+                  refineDesignLines(
+                    m.matched.map(({ line, rent, options }) => ({
+                      ...line,
+                      rent,
+                      first: options[0],
+                      products: options
+                        .filter((o) => !('basePrice' in o.product))
+                        .slice(0, 3)
+                        .map((o) => o.product as Product),
+                      services: options
+                        .filter((o) => 'basePrice' in o.product)
+                        .slice(0, 3)
+                        .map((o) => o.product as ServiceItem),
+                    })),
+                    { guests, evening: facts.evening, rentOnly: facts.rentOnly },
+                  ),
+                );
+                if (m.unmatched.length)
+                  this.demand.report({
+                    query: [this.eventType.trim(), this.description.trim()]
+                      .filter(Boolean)
+                      .join(' - '),
+                    missing: m.unmatched.map((l) => l.item),
+                    kind: 'missing',
+                    quantity: guests,
+                  });
               }),
             ),
         ),
@@ -619,8 +660,29 @@ export class DesignerPage {
     this.busy.set(false);
   }
 
-  private loadCatalog(): Observable<Catalog<Product>> {
+  private loadCatalog(): Observable<{
+    products: Product[];
+    services: ServiceItem[];
+    categories: Category[];
+  }> {
     if (this.catalog) return of(this.catalog);
-    return this.catalogService.products().pipe(tap((c) => (this.catalog = c)));
+    return forkJoin({
+      products: this.catalogService.products(),
+      service: this.catalogService.services('service'),
+      venue: this.catalogService.services('venue'),
+      catering: this.catalogService.services('catering'),
+    }).pipe(
+      map((c) => ({
+        products: c.products.items,
+        services: [...c.service.items, ...c.venue.items, ...c.catering.items],
+        categories: [
+          ...c.products.categories,
+          ...c.service.categories,
+          ...c.venue.categories,
+          ...c.catering.categories,
+        ],
+      })),
+      tap((c) => (this.catalog = c)),
+    );
   }
 }

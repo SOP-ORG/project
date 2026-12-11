@@ -36,7 +36,6 @@ import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { openReviewDialog } from './review-dialog/review-dialog.component';
 import { DeliveryTrackerComponent } from '../../shared/components/delivery-tracker/delivery-tracker.component';
-import { openEarlyReturnDialog } from './rental-dialogs/early-return-dialog.component';
 import { openReturnDialog } from './rental-dialogs/return-dialog.component';
 
 import { Delivery } from '../../core/models';
@@ -374,16 +373,6 @@ export class RequestListPage implements OnInit {
     return this.kind() === 'rental' && (x.amountDue ?? 0) > 0 && !x.duePaidAt;
   }
 
-  protected canRequestEarly(r: AnyRequest): boolean {
-    const x = r as Rental;
-    return (
-      !this.isOwner() &&
-      this.kind() === 'rental' &&
-      r.status === 'Delivered' &&
-      x.endDate > x.startDate
-    );
-  }
-
   protected canReceive(r: AnyRequest): boolean {
     return (
       this.isOwner() &&
@@ -416,26 +405,6 @@ export class RequestListPage implements OnInit {
 
   protected viewContract(row: Row): void {
     openContractDialog(this.dialog, row.r as Rental, row.title);
-  }
-
-  protected requestEarly(row: Row): void {
-    openEarlyReturnDialog(this.dialog, row.r as Rental).subscribe(
-      (date) =>
-        date &&
-        this.run(row, this.flow.requestEarlyReturn(row.r.id, date), 'rentalFlow.earlyRequested'),
-    );
-  }
-
-  protected rejectEarly(row: Row): void {
-    openConfirmDialog(this.dialog, {
-      title: 'rentalFlow.rejectEarlyTitle',
-      message: 'rentalFlow.rejectEarlyMessage',
-      confirmText: 'rentalFlow.rejectEarly',
-      danger: true,
-    }).subscribe(
-      (ok) =>
-        ok && this.run(row, this.flow.rejectEarlyReturn(row.r.id), 'rentalFlow.earlyRejected'),
-    );
   }
 
   protected receive(row: Row): void {

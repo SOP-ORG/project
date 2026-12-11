@@ -9,7 +9,10 @@ describe('request transitions [ملحق §2]', () => {
     expect(canTransition('order', 'Pending', 'AwaitingPayment')).toBe(true);
     expect(canTransition('order', 'Pending', 'Confirmed')).toBe(false);
     expect(canTransition('booking', 'Confirmed', 'Delivered')).toBe(false);
-    expect(canTransition('rental', 'Delivered', 'EarlyReturnRequested')).toBe(true);
+    expect(canTransition('rental', 'Delivered', 'EarlyReturnRequested')).toBe(false);
+    expect(canTransition('rental', 'Delivered', 'Returned')).toBe(true);
+    // طلبات إرجاع مبكر قديمة تبقى قابلة للاستلام كإرجاع عادي
+    expect(canTransition('rental', 'EarlyReturnRequested', 'Returned')).toBe(true);
     expect(canTransition('order', 'Completed', 'Cancelled')).toBe(false);
   });
 });
@@ -83,7 +86,7 @@ describe('lazy transitions [ملحق §2]', () => {
 });
 
 describe('cart [الدليل §7]', () => {
-  const pricing = { dailyPrice: 2, weeklyPrice: 10, deposit: 5, earlyReturnFeePercent: 20 };
+  const pricing = { dailyPrice: 2, weeklyPrice: 10, deposit: 5 };
   const items: CartItem[] = [
     {
       key: 'a',

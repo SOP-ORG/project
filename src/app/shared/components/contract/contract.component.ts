@@ -36,8 +36,6 @@ import { dailyRateOf } from '../../../core/services/pricing.service';
       <dt>{{ 'cost.deposit' | translate }}</dt>
       <dd>{{ r.deposit | money }}</dd>
       @if (r.pricing) {
-        <dt>{{ 'contract.earlyFee' | translate }}</dt>
-        <dd>{{ r.pricing.earlyReturnFeePercent }}%</dd>
         <dt>{{ 'contract.lateFee' | translate }}</dt>
         <dd>{{ lateFeeOf(r.pricing) | money }} / {{ 'contract.perUnitDay' | translate }}</dd>
       }

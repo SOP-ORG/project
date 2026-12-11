@@ -35,7 +35,6 @@ const product: Product = {
   dailyPrice: 2,
   deposit: 5,
   deliveryCompanyIds: ['d1'],
-  earlyReturnFeePercent: 20,
   totalQuantity: 10,
   soldQuantity: 1,
   condition: 'New',

@@ -48,7 +48,6 @@ const p = {
   soldQuantity: 0,
   specifications: [],
   deliveryCompanyIds: ['delivery1'],
-  earlyReturnFeePercent: 0,
   ratingCount: 0,
   ratingAvg: 0,
   createdAt: '2026-12-01',

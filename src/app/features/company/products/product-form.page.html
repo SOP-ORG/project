@@ -186,20 +186,6 @@
                   <span matTextSuffix>JOD</span>
                   <mat-hint>{{ 'listing.perUnit' | translate }}</mat-hint>
                 </mat-form-field>
-                <mat-form-field appearance="outline">
-                  <mat-label>{{ 'listing.earlyFee' | translate }}</mat-label>
-                  <input
-                    matInput
-                    type="number"
-                    min="0"
-                    max="100"
-                    formControlName="earlyReturnFeePercent"
-                  />
-                  <span matTextSuffix>%</span>
-                  @if (form.controls.earlyReturnFeePercent.invalid) {
-                    <mat-error>{{ 'validation.percent' | translate }}</mat-error>
-                  }
-                </mat-form-field>
               }
               @if (form.touched || form.dirty) {
                 @if (form.hasError('saleRequired')) {

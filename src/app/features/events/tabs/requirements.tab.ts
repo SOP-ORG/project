@@ -70,6 +70,13 @@ import { openLinkDialog } from './link-request-dialog.component';
                 {{ ctx.titleOf(q.linkedId) || '#' + q.linkedId }}
               }
             </p>
+            @if (q.item && !q.linkedId) {
+              <p class="small suggested">
+                <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+                {{ 'events.suggestedItem' | translate }}
+                <a [routerLink]="itemLink(q.item)">{{ q.item.name }}</a>
+              </p>
+            }
           </div>
           <div class="actions">
             @if (!q.linkedId) {
@@ -209,6 +216,14 @@ export class RequirementsTab implements OnInit {
 
   protected categoryOf(id: string): Category | undefined {
     return this.categories().find((c) => c.id === id);
+  }
+
+  /** صفحة العنصر الحقيقي الذي اقترحه الذكاء الاصطناعي. */
+  protected itemLink(item: NonNullable<EventRequirement['item']>): string {
+    const root = { product: '/products', service: '/services', venue: '/venues', catering: '/catering' }[
+      item.type
+    ];
+    return `${root}/${item.id}`;
   }
 
   /** صفحة التصفح المناسبة لتصنيف الاحتياج. */

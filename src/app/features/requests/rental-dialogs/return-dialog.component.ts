@@ -13,7 +13,6 @@ import { MatRadioModule } from '@angular/material/radio';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import {
-  calculateEarlyReturn,
   calculateLateFee,
   DAMAGE_PERCENT,
   DamageGrade,
@@ -95,11 +94,6 @@ import { ImageToolsComponent } from '../../../shared/components/image-tools/imag
       }
 
       <h3>3. {{ 'rentalFlow.settlement' | translate }}</h3>
-      @if (early) {
-        <p class="muted small">
-          {{ 'rentalFlow.earlyUntil' | translate: { date: data.rental.requestedReturnDate } }}
-        </p>
-      }
       <app-cost-breakdown
         [rows]="rows()"
         [total]="preview().refundTotal"
@@ -139,8 +133,6 @@ export class ReturnDialogComponent {
 
   protected readonly grades: DamageGrade[] = ['none', 'minor', 'moderate', 'severe'];
   protected readonly percent = DAMAGE_PERCENT;
-  protected readonly early =
-    this.data.rental.status === 'EarlyReturnRequested' && !!this.data.rental.requestedReturnDate;
 
   protected readonly scanned = signal(false);
   protected readonly grade = signal<DamageGrade>('none');
@@ -162,13 +154,9 @@ export class ReturnDialogComponent {
   protected readonly preview = computed(() => {
     const r = this.data.rental;
     const p = r.pricing;
-    const refund =
-      this.early && p
-        ? calculateEarlyReturn(p, r.startDate, r.endDate, r.quantity, r.requestedReturnDate!).refund
-        : 0;
-    const lateFee = !this.early && p ? calculateLateFee(p, r.endDate, todayLocal(), r.quantity) : 0;
+    const lateFee = p ? calculateLateFee(p, r.endDate, todayLocal(), r.quantity) : 0;
     const s = settleDeposit(r.deposit, this.grade(), lateFee);
-    return { refund, lateFee, ...s, refundTotal: refund + s.depositRefunded };
+    return { lateFee, ...s, refundTotal: s.depositRefunded };
   });
 
   protected readonly rows = computed<CostRow[]>(() => {
@@ -177,7 +165,6 @@ export class ReturnDialogComponent {
     if (p.damageDeduction)
       rows.push({ label: 'rentalFlow.damageDeduction', amount: -p.damageDeduction });
     if (p.lateFee) rows.push({ label: 'rentalFlow.lateFee', amount: -p.lateFee });
-    if (this.early) rows.push({ label: 'rentalFlow.earlyRefund', amount: p.refund });
     return rows;
   });
 

@@ -28,6 +28,12 @@ export const PUBLIC_ROUTES: Routes = [
 
   // ===== الدخول والتسجيل =====
   {
+    path: 'forgot-password',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('../auth/forgot-password/forgot-password.page').then((m) => m.ForgotPasswordPage),
+  },
+  {
     path: 'login',
     canActivate: [guestGuard],
     loadComponent: () => import('../auth/login/login.page').then((m) => m.LoginPage),

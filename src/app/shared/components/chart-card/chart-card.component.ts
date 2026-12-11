@@ -163,7 +163,7 @@ export class ChartCardComponent {
   });
 
   private palette(): string[] {
-    const vars = this.colors() ?? ['--accent', '--primary', '--info', '--success', '--warning'];
+    const vars = this.colors() ?? ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5'];
     return vars.map((v) => this.readVar(v));
   }
 

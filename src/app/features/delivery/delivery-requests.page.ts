@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { Delivery } from '../../core/models';
@@ -33,6 +34,7 @@ interface Row {
     CityNamePipe,
     MatButtonModule,
     MatButtonToggleModule,
+    MatIconModule,
     TranslatePipe,
     LocalDatePipe,
     MoneyPipe,
@@ -54,82 +56,222 @@ interface Row {
     </header>
 
     @if (loaded()) {
-      @for (r of visible(); track r.d.id) {
-        <article class="card">
-          <div class="row">
-            <h3>
-              {{ 'delivery.purpose_' + r.d.purpose | translate }} ·
-              {{ r.d.createdAt | localDate }}
-            </h3>
-            <span
-              class="chip"
-              [class.ok]="r.d.status === 'Delivered'"
-              [class.bad]="r.d.status === 'Cancelled'"
-            >
-              {{ 'delivery.status_' + r.d.status | translate }}
-            </span>
-          </div>
+      @if (visible().length) {
+        <div class="jobs">
+          @for (r of visible(); track r.d.id) {
+            <article class="job">
+              <header>
+                <mat-icon class="kind" aria-hidden="true">{{
+                  r.d.purpose === 'delivery' ? 'local_shipping' : 'assignment_return'
+                }}</mat-icon>
+                <div>
+                  <h3>{{ 'delivery.purpose_' + r.d.purpose | translate }}</h3>
+                  <small>{{ r.d.createdAt | localDate }}</small>
+                </div>
+                <span
+                  class="chip"
+                  [class.ok]="r.d.status === 'Delivered'"
+                  [class.bad]="r.d.status === 'Cancelled'"
+                >
+                  {{ 'delivery.status_' + r.d.status | translate }}
+                </span>
+              </header>
 
-          <div class="grid">
-            <div>
-              <b>{{ 'delivery.from' | translate }}</b>
-              <p class="muted small">
-                @if (r.d.purpose === 'delivery') {
-                  {{ r.det?.owner?.business?.name ?? r.det?.owner?.fullName }}
-                  · {{ r.det?.owner?.business?.location }}
-                } @else {
-                  {{ r.det?.customer?.fullName }} · {{ r.det?.address?.street }}
-                }
-              </p>
-            </div>
-            <div>
-              <b>{{ 'delivery.to' | translate }}</b>
-              <p class="muted small">
-                @if (r.d.purpose === 'delivery') {
-                  {{ r.det?.customer?.fullName }} · {{ r.d.city | cityName | translate }} ·
-                  {{ r.det?.address?.street }}
-                } @else {
-                  {{ r.det?.owner?.business?.name ?? r.det?.owner?.fullName }}
-                }
-              </p>
-            </div>
-            <div>
-              <b>{{ 'delivery.items' | translate }}</b>
-              <p class="muted small">{{ r.det?.items?.join('، ') }}</p>
-            </div>
-          </div>
+              <dl class="route">
+                <div>
+                  <dt>{{ 'delivery.from' | translate }}</dt>
+                  <dd>
+                    @if (r.d.purpose === 'delivery') {
+                      {{ r.det?.owner?.business?.name ?? r.det?.owner?.fullName }}
+                      · {{ r.det?.owner?.business?.location }}
+                    } @else {
+                      {{ r.det?.customer?.fullName }} · {{ r.det?.address?.street }}
+                    }
+                  </dd>
+                </div>
+                <div>
+                  <dt>{{ 'delivery.to' | translate }}</dt>
+                  <dd>
+                    @if (r.d.purpose === 'delivery') {
+                      {{ r.det?.customer?.fullName }} · {{ r.d.city | cityName | translate }} ·
+                      {{ r.det?.address?.street }}
+                    } @else {
+                      {{ r.det?.owner?.business?.name ?? r.det?.owner?.fullName }}
+                    }
+                  </dd>
+                </div>
+              </dl>
 
-          <div class="chips">
-            @if (r.d.fee > 0) {
-              <span class="chip">{{ 'cost.delivery' | translate }}: {{ r.d.fee | money }}</span>
-            }
-            @if (r.d.setupRequired) {
-              <span class="chip warn">{{ 'delivery.setupRequiredChip' | translate }}</span>
-            }
-            @if (r.d.status === 'Accepted') {
-              <span class="chip warn">{{ 'delivery.broadcastHint' | translate }}</span>
-            }
-            @if (r.det?.worker) {
-              <span class="chip ok">{{ r.det?.worker?.fullName }}</span>
-            }
-          </div>
+              <div class="items">
+                <mat-icon aria-hidden="true">inventory_2</mat-icon>
+                <span [attr.aria-label]="'delivery.items' | translate">{{
+                  r.det?.items?.join('، ')
+                }}</span>
+              </div>
 
-          <div class="actions">
-            @switch (r.d.status) {
-              @case ('Requested') {
-                <button mat-flat-button [disabled]="busyId() === r.d.id" (click)="accept(r.d)">
-                  {{ 'delivery.accept' | translate }}
-                </button>
+              @if (r.d.setupRequired || r.d.status === 'Accepted' || r.det?.worker) {
+                <div class="chips">
+                  @if (r.d.setupRequired) {
+                    <span class="chip warn">{{ 'delivery.setupRequiredChip' | translate }}</span>
+                  }
+                  @if (r.d.status === 'Accepted') {
+                    <span class="chip warn">{{ 'delivery.broadcastHint' | translate }}</span>
+                  }
+                  @if (r.det?.worker) {
+                    <span class="chip ok">{{ r.det?.worker?.fullName }}</span>
+                  }
+                </div>
               }
-            }
-          </div>
-        </article>
-      } @empty {
+
+              @if (r.d.fee > 0 || r.d.status === 'Requested') {
+                <footer>
+                  @if (r.d.fee > 0) {
+                    <div class="fee">
+                      <small>{{ 'cost.delivery' | translate }}</small>
+                      <strong>{{ r.d.fee | money }}</strong>
+                    </div>
+                  }
+                  @if (r.d.status === 'Requested') {
+                    <button mat-flat-button [disabled]="busyId() === r.d.id" (click)="accept(r.d)">
+                      <mat-icon>check</mat-icon>
+                      {{ 'delivery.accept' | translate }}
+                    </button>
+                  }
+                </footer>
+              }
+            </article>
+          }
+        </div>
+      } @else {
         <app-empty-state icon="local_shipping" message="delivery.noRequests" />
       }
     }
   `,
   styleUrl: './delivery.scss',
+  styles: `
+    .jobs {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+      gap: 14px;
+    }
+    .job {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-inline-size: 0;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      transition:
+        transform 0.2s,
+        border-color 0.2s;
+    }
+    .job:hover {
+      transform: translateY(-3px);
+      border-color: var(--brand-rose);
+    }
+    .job header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .job header div {
+      flex: 1;
+      min-inline-size: 0;
+    }
+    .job h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+    small,
+    dt {
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    .kind {
+      flex-shrink: 0;
+      box-sizing: content-box;
+      padding: 9px;
+      border-radius: 12px;
+      color: var(--brand-white);
+      background: linear-gradient(135deg, var(--brand-wine), var(--brand-rose));
+    }
+    .route {
+      display: grid;
+      gap: 10px;
+      margin: 0;
+    }
+    .route div {
+      position: relative;
+      padding-inline-start: 24px;
+    }
+    .route div::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 3px;
+      inset-inline-start: 2px;
+      width: 12px;
+      height: 12px;
+      box-sizing: border-box;
+      border: 3px solid var(--brand-rose);
+      border-radius: 50%;
+    }
+    .route div + div::before {
+      background: var(--brand-rose);
+    }
+    .route div:first-child::after {
+      content: '';
+      position: absolute;
+      inset-block: 17px -11px;
+      inset-inline-start: 7px;
+      border-inline-start: 2px dashed var(--border);
+    }
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .items {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      overflow-wrap: anywhere;
+    }
+    .items mat-icon {
+      flex-shrink: 0;
+      color: var(--muted);
+    }
+    .job footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-block-start: auto;
+      padding-block-start: 12px;
+      border-block-start: 1px solid var(--border);
+    }
+    .fee {
+      display: grid;
+    }
+    .fee strong {
+      font-size: 1.25rem;
+    }
+    .job footer button {
+      margin-inline-start: auto;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .job {
+        transition: none;
+      }
+      .job:hover {
+        transform: none;
+      }
+    }
+  `,
 })
 export class DeliveryRequestsPage {
   private readonly auth = inject(AuthService);

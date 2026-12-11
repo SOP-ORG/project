@@ -26,9 +26,84 @@
   margin-block-start: 4px;
 }
 
+.password-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.password-label a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--accent-ink);
+  font-size: 0.82rem;
+  text-decoration: none;
+  text-underline-offset: 4px;
+}
+.password-label a:hover {
+  text-decoration: underline;
+}
+
 .switch {
-  column-gap: 12px;
-  font-size: 0.92rem;
+  justify-content: center;
+  gap: 4px 10px;
+  font-size: 0.9rem;
+}
+.switch .register-link {
+  gap: 7px;
+  padding-inline: 4px;
+  background: transparent;
+  color: var(--primary);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.switch .register-link:hover {
+  background: transparent;
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+.register-link svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: scaleX(var(--arrow-direction, 1));
+  transition: transform 0.18s ease;
+}
+.register-link:dir(rtl) {
+  --arrow-direction: -1;
+}
+.register-link:hover svg {
+  transform: scaleX(var(--arrow-direction, 1)) translateX(3px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .register-link svg {
+    transition: none;
+  }
+}
+.method-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  line-height: 1.4;
+}
+.method-icon {
+  display: block;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 :host ::ng-deep .auth-form {
@@ -74,12 +149,6 @@
     line-height: 1.25;
     font-weight: 600;
   }
-  .mdc-tab__text-label mat-icon {
-    flex: none;
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-  }
   .mat-mdc-tab-header {
     border: none;
   }
@@ -97,6 +166,9 @@
 }
 
 @media (max-width: 400px) {
+  .method-label {
+    gap: 6px;
+  }
   :host ::ng-deep .auth-form .mdc-tab__text-label {
     gap: 5px;
     font-size: 0.8rem;

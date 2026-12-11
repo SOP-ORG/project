@@ -1,3 +1,7 @@
+.auth-form {
+  --mat-stepper-container-color: transparent;
+}
+
 .account-form {
   gap: 12px;
 }
@@ -62,32 +66,36 @@
   overflow: visible;
 }
 
-.roles mat-button-toggle {
+.auth-form .roles.mat-button-toggle-group > mat-button-toggle {
+  --role-outline: var(--field-border);
   min-width: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--role-outline);
   border-radius: 10px;
   background: var(--surface);
   color: var(--text);
 }
 
-.roles mat-button-toggle:hover {
-  border-color: var(--accent-ink);
+.auth-form .roles.mat-button-toggle-group > mat-button-toggle:hover {
+  --role-outline: var(--accent-ink);
 }
 
-.roles .mat-button-toggle-checked {
-  border-color: var(--accent-ink);
+.auth-form .roles.mat-button-toggle-group > mat-button-toggle.mat-button-toggle-checked {
+  --role-outline: var(--accent-ink);
   background: var(--primary-soft);
   color: var(--accent-ink);
 }
 
 .role-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
+  flex: 0 0 20px;
+  display: block;
   width: 20px;
   height: 20px;
   color: var(--accent-ink);
-  font-size: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .role-copy {
@@ -149,21 +157,25 @@
 
 :host ::ng-deep .auth-form {
   .mat-horizontal-stepper-header-container {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: stretch;
     gap: 4px;
     padding: 0;
     border-block-end: 1px solid var(--border);
   }
 
-  .mat-stepper-label-position-bottom .mat-horizontal-stepper-header {
-    flex: 1;
+  .registration-stepper .mat-horizontal-stepper-header {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
     min-width: 0;
     height: auto;
-    min-height: 48px;
+    min-height: 60px;
     flex-direction: row;
-    gap: 6px;
+    gap: 8px;
     justify-content: center;
-    padding: 4px 3px;
+    padding: 8px 6px;
     border-block-end: 2px solid transparent;
   }
 
@@ -180,26 +192,43 @@
     outline-offset: -2px;
   }
 
-  .mat-stepper-label-position-bottom .mat-horizontal-stepper-header .mat-step-icon {
+  .registration-stepper .mat-horizontal-stepper-header .mat-step-icon {
+    flex: none;
     width: 22px;
     height: 22px;
     margin: 0;
   }
 
   .mat-step-label {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     flex: 0 1 auto;
     min-width: 0;
+    width: auto;
+    padding: 0;
     white-space: normal;
     overflow-wrap: anywhere;
-    text-align: center;
+    text-align: start;
     font-size: 0.8rem;
     font-weight: 600;
     line-height: 1.25;
   }
 
+  .mat-step-text-label {
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .mat-step-optional {
+    margin-block-start: 2px;
+    font-size: 0.75rem;
+    line-height: 1.3;
+  }
+
   .mat-stepper-horizontal-line,
-  .mat-stepper-label-position-bottom .mat-horizontal-stepper-header::before,
-  .mat-stepper-label-position-bottom .mat-horizontal-stepper-header::after {
+  .registration-stepper .mat-horizontal-stepper-header::before,
+  .registration-stepper .mat-horizontal-stepper-header::after {
     display: none;
   }
 
@@ -250,19 +279,15 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .role-copy {
-    text-align: center;
-  }
-
   .role-title {
     font-size: 0.8rem;
   }
 
   :host ::ng-deep .roles .mat-button-toggle-label-content {
-    justify-content: center;
-    gap: 4px;
-    padding: 5px 6px;
-    min-height: 44px;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 8px;
+    min-height: 40px;
   }
 }
 
@@ -281,20 +306,19 @@
 }
 
 @media (max-width: 460px) {
-  :host ::ng-deep .auth-form .mat-stepper-label-position-bottom .mat-horizontal-stepper-header {
+  :host ::ng-deep .auth-form .registration-stepper .mat-horizontal-stepper-header {
     flex-direction: column;
+    justify-content: flex-start;
     gap: 3px;
-    min-height: 56px;
+    min-height: 80px;
+  }
+
+  :host ::ng-deep .registration-stepper .mat-step-label {
+    text-align: center;
   }
 
   :host ::ng-deep .roles .mat-button-toggle-label-content {
     gap: 5px;
-  }
-
-  .role-icon {
-    width: 18px;
-    height: 18px;
-    font-size: 17px;
   }
 
   .role-title {

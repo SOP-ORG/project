@@ -1,9 +1,8 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, forkJoin, of } from 'rxjs';
 import {
@@ -32,6 +31,10 @@ import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
 import { AI_TOOLS } from '../../ai/ai-hub.page';
 import { priceUnitKey } from '../catalog/service-list.page';
+import { EventBuildHeroComponent } from './event-build-hero.component';
+import { HomeSearchComponent } from './home-search.component';
+import { HomeOffersComponent } from './home-offers.component';
+import { EquipmentProductCardComponent } from '../../../shared/components/equipment-product-card/equipment-product-card.component';
 import {
   categoriesWithCounts,
   featuredReviews,
@@ -64,7 +67,6 @@ const HOME_AI_TOOLS = ['designer', 'budget', 'visualSearch', 'analyzer'];
 @Component({
   selector: 'app-home-page',
   imports: [
-    FormsModule,
     MatButtonModule,
     MatButtonToggleModule,
     MatIconModule,
@@ -75,18 +77,20 @@ const HOME_AI_TOOLS = ['designer', 'budget', 'visualSearch', 'analyzer'];
     SupplierScoreComponent,
     CategoryNamePipe,
     LocalDatePipe,
+    EventBuildHeroComponent,
+    HomeSearchComponent,
+    HomeOffersComponent,
+    EquipmentProductCardComponent,
   ],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss',
 })
 export class HomePage implements OnInit {
-  private readonly router = inject(Router);
   private readonly catalog = inject(CatalogService);
   private readonly packageService = inject(PackageService);
   private readonly reviewsApi = inject(ReviewsApiService);
   private readonly stats = inject(StatsService);
 
-  protected readonly query = signal('');
   protected readonly email = CONTACT_EMAIL;
   protected readonly types: TypeLink[] = [
     { key: 'products', icon: 'inventory_2', link: '/products' },
@@ -99,8 +103,9 @@ export class HomePage implements OnInit {
 
   // ===== البيانات =====
   protected readonly products = signal<Product[] | null>(null);
+  protected readonly productsFailed = signal(false);
   private readonly categories = signal<Category[]>([]);
-  private readonly owners = signal<Map<string, User>>(new Map());
+  protected readonly owners = signal<Map<string, User>>(new Map());
   protected readonly services = signal<Record<ServiceType, ServiceItem[]> | null>(null);
   protected readonly packages = signal<Package[] | null>(null);
   private readonly reviews = signal<Review[]>([]);
@@ -124,7 +129,7 @@ export class HomePage implements OnInit {
     categoriesWithCounts(this.products() ?? [], this.categories()),
   );
   protected readonly offerProducts = computed(() =>
-    productsFor(this.products() ?? [], this.offer()),
+    productsFor(this.products() ?? [], this.offer(), 6),
   );
   protected readonly popular = computed(() => mostRequested(this.products() ?? []));
   protected readonly topOfType = computed(() =>
@@ -160,6 +165,7 @@ export class HomePage implements OnInit {
       .products()
       .pipe(catchError(() => of(null)))
       .subscribe((c) => {
+        this.productsFailed.set(c === null);
         this.products.set(c?.items ?? []);
         this.categories.set(c?.categories ?? []);
         if (!c) return;
@@ -190,11 +196,6 @@ export class HomePage implements OnInit {
       .getAll(undefined, { context: silentContext() })
       .pipe(catchError(() => of([] as Review[])))
       .subscribe((list) => this.reviews.set(list));
-  }
-
-  protected search(): void {
-    const q = this.query().trim();
-    void this.router.navigate(['/search'], q ? { queryParams: { q } } : {});
   }
 
   // ===== عرض البطاقات =====

@@ -263,8 +263,12 @@ export class AvailabilityCalendarPage implements OnInit {
       initialDate: this.selectedDate() ?? this.monthStart(),
       locale: ar ? arLocale : 'en',
       direction: this.language.dir(),
-      headerToolbar: { start: '', center: 'title', end: '' },
-      footerToolbar: { start: 'prev,next today', end: 'dayGridMonth,timeGridWeek,listMonth' },
+      headerToolbar: {
+        start: 'prev,next today',
+        center: 'title',
+        end: 'dayGridMonth,timeGridWeek,listMonth',
+      },
+      eventDisplay: 'block',
       height: '100%',
       views: {
         dayGridMonth: {
@@ -278,7 +282,6 @@ export class AvailabilityCalendarPage implements OnInit {
         },
       },
       headerToolbarClass: 'calendar-month-heading',
-      footerToolbarClass: 'calendar-navigation',
       eventTitleClass: 'calendar-event-title',
       eventDidMount: ({ el, event }) => el.setAttribute('title', event.title),
       events: this.visibleEvents().map((e) => ({
@@ -287,7 +290,7 @@ export class AvailabilityCalendarPage implements OnInit {
         start: e.start,
         end: e.end,
         allDay: e.allDay,
-        classNames: [`ev-${e.kind}`, ...(e.url ? [] : ['ev-preview'])],
+        className: [`ev-${e.kind}`, ...(e.url ? [] : ['ev-preview'])].join(' '),
         extendedProps: { url: e.url },
       })),
       eventClick: (arg: EventClickInfo) => {

@@ -1,0 +1,60 @@
+// Hardware, joints and recesses belong to the vehicle rather than the page's UI.
+.front::before {
+  content: '';
+  position: absolute;
+  inset: 0.18em;
+  border: 0.045em solid color-mix(in srgb, var(--field-border) 40%, transparent);
+  background:
+    radial-gradient(circle, var(--field-border) 0 0.045em, transparent 0.055em) left top / 0.5em 2em
+      repeat-y,
+    radial-gradient(circle, var(--field-border) 0 0.045em, transparent 0.055em) right top / 0.5em
+      2em repeat-y;
+}
+.back::before {
+  content: '';
+  position: absolute;
+  inset: 0.7em;
+  border: 0.18em solid var(--scene-metal);
+  box-shadow: inset 0.08em 0.08em 0.1em var(--scene-shadow);
+}
+.handle::before,
+.handle::after {
+  content: '';
+  position: absolute;
+  background: var(--scene-metal);
+}
+.handle::before {
+  inset: 20% -0.15em;
+  border-block: 0.2em solid var(--field-border);
+}
+.handle::after {
+  width: 1.2em;
+  height: 0.2em;
+  top: 72%;
+  left: -0.52em;
+  border: 0.06em solid var(--field-border);
+  transform: rotate(-12deg);
+}
+.hinge {
+  position: absolute;
+  width: 0.85em;
+  height: 0.28em;
+  border: 0.05em solid var(--field-border);
+  background: linear-gradient(var(--brand-marble), var(--scene-metal), var(--brand-silver-hover));
+  box-shadow: 0.04em 0.05em 0.04em var(--scene-shadow);
+}
+.left .hinge {
+  left: 0;
+}
+.right .hinge {
+  right: 0;
+}
+.hinge.top {
+  top: 2em;
+}
+.hinge.middle {
+  top: 12em;
+}
+.hinge.bottom {
+  bottom: 2em;
+}

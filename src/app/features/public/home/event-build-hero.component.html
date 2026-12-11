@@ -1,0 +1,63 @@
+<div #story class="build-story">
+  <section
+    class="build-hero"
+    [attr.data-phase]="phase()"
+    [attr.aria-label]="'home.build.label' | translate"
+  >
+    <div
+      #viewport
+      class="hall-viewport"
+      [attr.aria-busy]="status() === 'loading'"
+      aria-hidden="true"
+    ></div>
+    @if (status() === 'fallback') {
+      <img class="fallback-image" src="images/rattiva-courtyard.webp" alt="" />
+    }
+    <div class="copy-shade" aria-hidden="true"></div>
+    <div class="hero-copy">
+      @for (step of [steps[phase()]]; track step) {
+        <div class="stage-copy" aria-live="polite" aria-atomic="true">
+          <h1>{{ 'home.build.' + step + '.title' | translate }}</h1>
+          <p>{{ 'home.build.' + step + '.description' | translate }}</p>
+        </div>
+      }
+      <div class="hero-actions">
+        <a class="plan" routerLink="/events/new"
+          >{{ 'home.build.plan' | translate
+          }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+        >
+        <a class="explore" routerLink="/products">{{ 'home.build.explore' | translate }}</a>
+      </div>
+      <div class="category-links">
+        @for (link of links[phase()]; track link.key) {
+          <a [routerLink]="link.path" [queryParams]="'query' in link ? link.query : null"
+            >{{ 'home.build.links.' + link.key | translate
+            }}<mat-icon aria-hidden="true">north_east</mat-icon></a
+          >
+        }
+      </div>
+    </div>
+    <div class="scene-notes">
+      <span>{{ 'home.build.model' | translate }}</span>
+      @if (status() === 'loading') {
+        <span role="status">{{ 'home.build.loading' | translate }}</span>
+      }
+      @if (status() === 'ready') {
+        <span>{{ 'home.build.click' | translate }}</span>
+      }
+    </div>
+    <div class="story-controls">
+      <p>{{ 'home.build.scroll' | translate }}<mat-icon aria-hidden="true">south</mat-icon></p>
+      <div class="steps" role="group" [attr.aria-label]="'home.build.stages' | translate">
+        @for (step of steps; track step; let index = $index) {
+          <button type="button" [attr.aria-pressed]="phase() === index" (click)="go(index)">
+            <span class="step-number" aria-hidden="true">{{ index + 1 }}</span>{{
+              'home.build.' + step + '.label' | translate
+            }}
+          </button>
+        }
+      </div>
+    </div>
+    <a class="partner" routerLink="/register">{{ 'home.build.partner' | translate }}</a>
+  </section>
+</div>

@@ -88,6 +88,41 @@ export class ServiceListPage implements OnInit {
   protected readonly amenities = signal<string[]>([]);
   protected readonly date = signal('');
   protected readonly showMore = signal(false);
+  protected readonly sorts = ['rating', 'newest', 'priceAsc', 'priceDesc'] as const;
+  protected readonly sort = signal<(typeof this.sorts)[number]>('rating');
+  protected readonly providerId = signal('');
+  protected readonly ratings = [4.5, 4, 3];
+  protected readonly minRating = signal(0);
+  protected readonly pricingModels: ServiceItem['pricingModel'][] = [
+    'perHour',
+    'perBooking',
+    'perPerson',
+  ];
+  /** طرق التسعير المختارة؛ فارغة = الكل. */
+  protected readonly pricing = signal<ServiceItem['pricingModel'][]>([]);
+  protected readonly toggles = [
+    { id: 'hasPackages', on: signal(false), keep: (s: ServiceItem) => !!s.tiers?.length },
+    // الجمعة = 5، السبت = 6.
+    {
+      id: 'weekend',
+      on: signal(false),
+      keep: (s: ServiceItem) => !!s.workingDays?.some((d) => d === 5 || d === 6),
+    },
+  ];
+  private readonly pickedCount = computed(
+    () =>
+      this.pricing().length +
+      this.toggles.filter((t) => t.on()).length +
+      (this.providerId() ? 1 : 0) +
+      (this.minRating() ? 1 : 0),
+  );
+  /** المزوّدون الذين لهم عروض في هذا القسم، مرتبين بالاسم. */
+  protected readonly providers = computed(() =>
+    [...new Set(this.catalog()?.items.map((s) => s.providerId) ?? [])]
+      .map((id) => ({ id, name: this.ownerName(id) }))
+      .filter((x) => x.name)
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  );
   /** الحجوزات تُحمَّل مرة واحدة عند أول اختيار لتاريخ. null = غير محمّلة أو فشلت. */
   private readonly bookings = signal<Booking[] | null>(null);
   private bookingsRequested = false;
@@ -101,7 +136,9 @@ export class ServiceListPage implements OnInit {
     amenities: this.type() === 'venue' ? this.amenities() : [],
     date: this.date(),
   }));
-  protected readonly extraCount = computed(() => activeServiceFilterCount(this.extra()));
+  protected readonly extraCount = computed(
+    () => activeServiceFilterCount(this.extra()) + this.pickedCount(),
+  );
   protected readonly amenityList = computed(() => amenityOptions(this.catalog()?.items ?? []));
   /** مدن المزوّدين والمناطق التي يغطونها (بدون تكرار بالإملاء). */
   protected readonly cities = computed(() => {
@@ -120,12 +157,23 @@ export class ServiceListPage implements OnInit {
     return [...seen.values()];
   });
   protected readonly hasFilters = computed(
-    () => !!this.text() || !!this.categoryId() || this.guests() != null || this.extraCount() > 0,
+    () => !!this.text() || !!this.categoryId() || this.guests() != null || this.sort() !== 'rating' || this.extraCount() > 0,
   );
 
   /** يعود لأول صفحة كلما تغيّر فلتر. */
   protected readonly limit = linkedSignal({
-    source: () => [this.text(), this.categoryId(), this.guests(), this.extra(), this.bookings()],
+    source: () => [
+      this.text(),
+      this.categoryId(),
+      this.guests(),
+      this.extra(),
+      this.bookings(),
+      this.sort(),
+      this.providerId(),
+      this.minRating(),
+      this.pricing(),
+      ...this.toggles.map((t) => t.on()),
+    ],
     computation: () => PAGE_SIZE,
   });
   protected readonly pageSize = PAGE_SIZE;
@@ -144,9 +192,24 @@ export class ServiceListPage implements OnInit {
           (!this.categoryId() || s.categoryId === this.categoryId()) &&
           (!guests || !s.maxGuests || s.maxGuests >= guests) &&
           (!guests || !s.minOrder || s.minOrder <= guests) &&
-          matchesServiceFilters(s, extra, c.owners.get(s.providerId)?.business?.city, bookings),
+          matchesServiceFilters(s, extra, c.owners.get(s.providerId)?.business?.city, bookings) &&
+          (!this.providerId() || s.providerId === this.providerId()) &&
+          s.ratingAvg >= this.minRating() &&
+          (!this.pricing().length || this.pricing().includes(s.pricingModel)) &&
+          this.toggles.every((t) => !t.on() || t.keep(s)),
       )
-      .sort((a, b) => b.ratingAvg - a.ratingAvg);
+      .sort((a, b) => {
+        switch (this.sort()) {
+          case 'newest':
+            return b.createdAt.localeCompare(a.createdAt);
+          case 'priceAsc':
+            return a.basePrice - b.basePrice;
+          case 'priceDesc':
+            return b.basePrice - a.basePrice;
+          default:
+            return b.ratingAvg - a.ratingAvg;
+        }
+      });
   });
 
   protected readonly visible = computed(() => this.filtered().slice(0, this.limit()));
@@ -196,6 +259,17 @@ export class ServiceListPage implements OnInit {
     this.eventType.set('');
     this.amenities.set([]);
     this.date.set('');
+    this.sort.set('rating');
+    this.providerId.set('');
+    this.minRating.set(0);
+    this.pricing.set([]);
+    this.toggles.forEach((t) => t.on.set(false));
+  }
+
+  protected togglePricing(value: ServiceItem['pricingModel']): void {
+    this.pricing.update((list) =>
+      list.includes(value) ? list.filter((v) => v !== value) : [...list, value],
+    );
   }
 
   protected ownerName(id: string): string {

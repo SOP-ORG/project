@@ -1,0 +1,218 @@
+@if (notFound()) {
+  <p role="alert">{{ 'shelf.unavailable' | translate }}</p>
+} @else if (product(); as p) {
+  <article>
+    <p class="company">{{ ownerName() }}</p>
+    <h2>{{ p.name }}</h2>
+    <div class="rating">
+      @if (p.ratingCount > 0) {
+        <app-star-rating [value]="p.ratingAvg" [readonly]="true" /><span
+          >{{ p.ratingAvg.toFixed(1) }} ({{ p.ratingCount }})</span
+        >
+      } @else {
+        <span>{{ 'shelf.noReviews' | translate }}</span>
+      }
+    </div>
+    <p class="intro">{{ p.description }}</p>
+    @if (!canOrder()) {
+      <p>{{ 'catalog.browseOnly' | translate }}</p>
+    } @else {
+      @if (canBuy() && canRent()) {
+        <div class="purchase-modes" role="group" [attr.aria-label]="'shelf.mode' | translate">
+          <button
+            type="button"
+            [attr.aria-pressed]="activeMode() === 'buy'"
+            (click)="mode.set('buy')"
+          >
+            {{ 'offer.sale' | translate }}
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="activeMode() === 'rent'"
+            (click)="mode.set('rent')"
+          >
+            {{ 'offer.rent' | translate }}
+          </button>
+        </div>
+      }
+      @if (activeMode() === 'buy' && canBuy()) {
+        <p class="price">{{ p.salePrice | money }}</p>
+        <p class="available">{{ 'catalog.availableNow' | translate: { n: saleAvailable() } }}</p>
+        <form [formGroup]="buyForm" #buyFd="ngForm" (ngSubmit)="addToCartBuy(buyFd)">
+          <label class="quantity-label" for="shelf-buy-quantity">{{
+            'catalog.quantity' | translate
+          }}</label>
+          <div class="buy-line">
+            <div class="quantity">
+              <button
+                type="button"
+                (click)="changeQuantity(-1)"
+                [disabled]="buyForm.controls.quantity.value <= 1"
+                [attr.aria-label]="'shelf.less' | translate"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+              </button>
+              <input
+                id="shelf-buy-quantity"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                [max]="saleAvailable()"
+                formControlName="quantity"
+              />
+              <button
+                type="button"
+                (click)="changeQuantity(1)"
+                [disabled]="buyForm.controls.quantity.value >= saleAvailable()"
+                [attr.aria-label]="'shelf.more' | translate"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+              </button>
+            </div>
+            <button
+              class="add"
+              aria-live="polite"
+              type="submit"
+              [disabled]="buyForm.invalid || saleAvailable() === 0"
+            >
+              {{ (added() ? 'cart.added' : 'cart.add') | translate }}
+            </button>
+          </div>
+          @if (buyForm.controls.quantity.invalid && buyForm.controls.quantity.touched) {
+            <p class="error" role="alert">
+              {{ 'validation.maxQuantity' | translate: { max: saleAvailable() } }}
+            </p>
+          }
+          @if (setupFee() > 0) {
+            <label class="setup"
+              ><input
+                type="checkbox"
+                [checked]="buySetup()"
+                (change)="buySetup.set($any($event.target).checked)"
+              />{{ 'delivery.setupOptional' | translate: { fee: (setupFee() | money) } }}</label
+            >
+          }
+        </form>
+      } @else if (canRent()) {
+        <div class="rates">
+          @for (rate of rates(); track rate.unit) {
+            <p>
+              <strong>{{ rate.amount | money }}</strong> <span>{{ rate.label | translate }}</span>
+            </p>
+          }
+        </div>
+        <form [formGroup]="rentForm" #rentFd="ngForm" (ngSubmit)="addToCartRent(rentFd)">
+          <div class="dates">
+            <label
+              >{{ 'catalog.startDate' | translate
+              }}<input type="date" dir="ltr" [min]="minRentDate" formControlName="startDate"
+            /></label>
+            <label
+              >{{ 'catalog.endDate' | translate
+              }}<input
+                type="date"
+                dir="ltr"
+                [min]="rentForm.controls.startDate.value"
+                formControlName="endDate"
+            /></label>
+          </div>
+          @if (rentForm.hasError('dateRange')) {
+            <p class="error" role="alert">{{ 'validation.dateRange' | translate }}</p>
+          }
+          @if (rentForm.hasError('outOfAvailability')) {
+            <p class="error" role="alert">
+              {{
+                'validation.outOfAvailability' | translate: rentForm.getError('outOfAvailability')
+              }}
+            </p>
+          }
+          <p class="available" role="status">
+            {{ 'catalog.availableForPeriod' | translate: { n: rentAvailable() } }}
+          </p>
+          <label class="quantity-label" for="shelf-rent-quantity">{{
+            'catalog.quantity' | translate
+          }}</label>
+          <div class="buy-line">
+            <div class="quantity">
+              <button
+                type="button"
+                (click)="changeQuantity(-1, true)"
+                [disabled]="rentForm.controls.quantity.value <= 1"
+                [attr.aria-label]="'shelf.less' | translate"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+              </button>
+              <input
+                id="shelf-rent-quantity"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                [max]="rentAvailable()"
+                formControlName="quantity"
+              />
+              <button
+                type="button"
+                (click)="changeQuantity(1, true)"
+                [disabled]="rentForm.controls.quantity.value >= rentAvailable()"
+                [attr.aria-label]="'shelf.more' | translate"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+              </button>
+            </div>
+            <button
+              class="add"
+              aria-live="polite"
+              type="submit"
+              [disabled]="rentForm.invalid || rentAvailable() === 0"
+            >
+              {{ (added() ? 'cart.added' : 'cart.add') | translate }}
+            </button>
+          </div>
+          @if (rentForm.controls.quantity.invalid && rentForm.controls.quantity.touched) {
+            <p class="error" role="alert">
+              {{ 'validation.maxQuantity' | translate: { max: rentAvailable() } }}
+            </p>
+          }
+          @if (rentCost(); as cost) {
+            <app-cost-breakdown [rows]="rentRows()" [total]="cost.total" />
+          }
+        </form>
+      }
+      <p class="delivery-note">{{ 'delivery.feeAtCheckout' | translate }}</p>
+    }
+    <div class="information">
+      <details open name="shelf-product-information">
+        <summary>{{ 'catalog.description' | translate }}<span aria-hidden="true">+</span></summary>
+        <p>{{ p.description }}</p>
+      </details>
+      @if (p.specifications.length) {
+        <details name="shelf-product-information">
+          <summary>
+            {{ 'catalog.specifications' | translate }}<span aria-hidden="true">+</span>
+          </summary>
+          <dl>
+            @for (spec of p.specifications; track $index) {
+              <div>
+                <dt>{{ spec.key }}</dt>
+                <dd>{{ spec.value }}</dd>
+              </div>
+            }
+          </dl>
+        </details>
+      }
+      @if (p.rentalTerms && canRent()) {
+        <details name="shelf-product-information">
+          <summary>
+            {{ 'catalog.rentalTerms' | translate }}<span aria-hidden="true">+</span>
+          </summary>
+          <p>{{ p.rentalTerms }}</p>
+        </details>
+      }
+    </div>
+    <a class="full-details" [routerLink]="['/products', p.id]">{{
+      'shelf.fullDetails' | translate
+    }}</a>
+  </article>
+} @else {
+  <p role="status">{{ 'shelf.loading' | translate }}</p>
+}

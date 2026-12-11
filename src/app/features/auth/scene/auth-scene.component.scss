@@ -1,0 +1,84 @@
+:host {
+  --scene-gold: #b0914a;
+  --scene-gold-light: color-mix(in srgb, var(--scene-gold) 65%, var(--brand-white));
+  --scene-metal: var(--brand-silver);
+  --scene-ink: var(--brand-ink);
+  --scene-deep: color-mix(in srgb, var(--brand-ink) 80%, var(--brand-wine-hover));
+  --scene-shadow: color-mix(in srgb, var(--brand-ink) 38%, transparent);
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+.scene {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  min-height: 280px;
+  overflow: clip;
+  container-type: size;
+  background: var(--neutral-soft);
+}
+.world {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: max(100cqw, calc(100cqh * 1122 / 1402));
+  aspect-ratio: 1122 / 1402;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  transition: transform 2.4s cubic-bezier(0.3, 0.05, 0.2, 1);
+  container-type: inline-size;
+  background: url('/images/auth-scene/loading-courtyard-v1.webp') center / 100% 100% no-repeat;
+}
+.scene:not(.motion-ready) .world,
+.scene:not(.motion-ready) .truck {
+  transition: none;
+}
+.world::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg) 12%, transparent);
+}
+.stage {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 50em;
+  height: 40em;
+  margin-left: -25em;
+  font-size: 2cqw;
+  transform-origin: 50% 100%;
+}
+.beam {
+  --beam-peak: 0.09;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, var(--brand-white), transparent 65%);
+  opacity: 0.04;
+  animation: scene-daylight 7s ease-in-out infinite;
+}
+.spot .beam {
+  --beam-peak: 0.14;
+}
+@keyframes scene-daylight {
+  0%,
+  100% {
+    opacity: 0.04;
+  }
+  50% {
+    opacity: var(--beam-peak);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world {
+    transition: none;
+  }
+  .beam {
+    animation: none;
+  }
+}

@@ -1,0 +1,95 @@
+<div class="occasion-demo">
+  <div class="occasion-switch" role="group" [attr.aria-label]="'home.occasion.choose' | translate">
+    @for (occasion of occasions; track occasion) {
+      <button
+        type="button"
+        [attr.aria-pressed]="selected() === occasion"
+        (click)="selectOccasion(occasion)"
+        [disabled]="!ready()"
+      >
+        {{ 'home.occasion.' + occasion + '.label' | translate }}
+      </button>
+    }
+  </div>
+  <div
+    #stage
+    class="scene"
+    [class.is-revealed]="revealed()"
+    [attr.aria-busy]="loading()"
+    role="img"
+    [attr.aria-label]="'home.occasion.' + selected() + '.scene' | translate"
+  >
+    <div #scrollPlane class="scroll-plane">
+      <div #table class="table">
+        <div class="linen"></div>
+        @for (candle of [0, 1]; track candle) {
+          <span class="candle" [class.second]="candle === 1" aria-hidden="true"
+            ><span class="flame"></span
+          ></span>
+        }
+        @for (setting of settings; track $index) {
+          <div
+            class="setting"
+            [attr.data-place]="$index"
+            [style.--x]="setting.x + '%'"
+            [style.--y]="setting.y + '%'"
+            [style.--angle]="setting.angle + 'deg'"
+            [style.--delay]="setting.delay + 'ms'"
+          >
+            <img
+              src="images/occasions/setting.webp"
+              alt=""
+              width="512"
+              height="512"
+              decoding="async"
+            />
+          </div>
+        }
+        <div class="centerpiece">
+          @if (previous(); as old) {
+            <img
+              class="departing"
+              [src]="'images/occasions/' + old + '.webp'"
+              alt=""
+              width="640"
+              height="640"
+            />
+          }
+          @for (occasion of [selected()]; track occasion) {
+            <img
+              class="arriving"
+              [src]="'images/occasions/' + occasion + '.webp'"
+              alt=""
+              width="640"
+              height="640"
+              decoding="async"
+            />
+          }
+        </div>
+      </div>
+    </div>
+    <span class="scene-caption">{{ 'home.occasion.preview' | translate }}</span>
+  </div>
+  <div class="suggestions" aria-live="polite" aria-atomic="true">
+    <span class="suggestions-label">{{ 'home.occasion.suggested' | translate }}</span>
+    <div class="service-links">
+      @for (service of services[selected()]; track service.key) {
+        <a [routerLink]="service.route"
+          >{{ 'home.occasion.services.' + service.key | translate
+          }}<mat-icon aria-hidden="true">north_east</mat-icon></a
+        >
+      }
+    </div>
+  </div>
+  @if (loading()) {
+    <span class="status" role="status">{{ 'home.occasion.loading' | translate }}</span>
+  }
+  @if (failed()) {
+    <p class="status" role="status">
+      {{ 'home.occasion.failed' | translate }}
+      @if (!ready()) {
+        <button type="button" (click)="initialize()">{{ 'common.retry' | translate }}</button>
+      }
+    </p>
+  }
+</div>

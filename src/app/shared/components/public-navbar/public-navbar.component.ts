@@ -1,5 +1,13 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  ElementRef,
+  HostListener,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
@@ -24,10 +32,8 @@ interface NavItem {
   exact?: boolean;
 }
 
-/**
- * شريط التنقل العام (Rattiva): لوح الشعار المتصل بالشريط بميل ناعم، الروابط الرئيسية،
- * وأدوات المستخدم. يستعمل خدمات التطبيق الحالية (الدخول، السلة، اللغة، الثيم، العملة).
- * على الشاشات الصغيرة تُنقل الأدوات إلى لوحة قابلة للطي أسفل الشريط.
+/** Public navigation: a connected brand medallion, capsule links and a separate cart.
+ * Account and preference controls share an expandable panel at every viewport size.
  */
 @Component({
   selector: 'app-public-navbar',
@@ -52,6 +58,7 @@ export class PublicNavbarComponent {
   protected readonly auth = inject(AuthService);
   protected readonly cart = inject(CartService);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly primary: NavItem[] = [
     { path: '/', label: 'nav.home', exact: true },
@@ -69,20 +76,30 @@ export class PublicNavbarComponent {
     { path: '/contact', label: 'nav.contact' },
   ];
 
-  /** أقل من 1360px: الأدوات في اللوحة. */
+  /** Below 1360px the main links move into the expandable panel. */
   protected readonly compact = toSignal(
     inject(BreakpointObserver)
       .observe('(max-width: 1359px)')
       .pipe(map((s) => s.matches)),
     { initialValue: false },
   );
+  /** على الشاشات الضيقة لا تتسع اللغة والعملة والمظهر بجانب السلة، فتبقى في القائمة. */
+  protected readonly narrow = toSignal(
+    inject(BreakpointObserver)
+      .observe('(max-width: 759px)')
+      .pipe(map((s) => s.matches)),
+    { initialValue: false },
+  );
   protected readonly open = signal(false);
   protected readonly scrolled = signal(false);
 
-  private readonly menuButton = viewChild('menuButton', { read: ElementRef<HTMLButtonElement> });
+  private readonly menuButton = viewChild<unknown, ElementRef<HTMLButtonElement>>('menuButton', {
+    read: ElementRef,
+  });
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   constructor() {
+    afterNextRender(() => this.onScroll());
     this.router.events
       .pipe(
         filter((e) => e instanceof NavigationEnd),
@@ -91,9 +108,22 @@ export class PublicNavbarComponent {
       .subscribe(() => this.open.set(false));
   }
 
+  @HostListener('document:click', ['$event'])
+  protected onOutsideClick(event: MouseEvent): void {
+    const target = event.target;
+    if (
+      this.open() &&
+      target instanceof Element &&
+      !this.host.nativeElement.contains(target) &&
+      !target.closest('.cdk-overlay-container')
+    )
+      this.close(false);
+  }
+
   @HostListener('window:scroll')
   protected onScroll(): void {
-    const next = window.scrollY > 8;
+    // Separate thresholds prevent flicker as the header height changes near the top.
+    const next = window.scrollY > (this.scrolled() ? 24 : 80);
     if (next !== this.scrolled()) this.scrolled.set(next);
   }
 

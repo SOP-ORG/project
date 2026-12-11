@@ -39,7 +39,7 @@ export interface ConfirmDialogData {
   styles: `
     .danger {
       background-color: var(--danger);
-      color: #fff;
+      color: var(--on-danger);
     }
   `,
 })

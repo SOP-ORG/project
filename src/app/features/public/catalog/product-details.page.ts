@@ -37,7 +37,7 @@ import { CatalogService } from '../../../core/services/catalog.service';
 import { similarProducts } from '../../../core/utils/similar-products.utils';
 import { isOutOfStock } from '../../../core/services/availability.service';
 import { rentDisplay } from '../../../core/utils/rent-price.utils';
-import { MarketCardComponent } from '../../../shared/components/market-card/market-card.component';
+import { EquipmentProductCardComponent } from '../../../shared/components/equipment-product-card/equipment-product-card.component';
 import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 import { CartService } from '../../../core/services/cart.service';
 import {
@@ -92,7 +92,7 @@ import { canRent as canRentProduct, rentRates } from '../../../core/utils/rent-p
     ImageFallbackDirective,
     CostBreakdownComponent,
     EmptyStateComponent,
-    MarketCardComponent,
+    EquipmentProductCardComponent,
   ],
   templateUrl: './product-details.page.html',
   styleUrls: ['../detail-page.scss', '../detail-fields.scss', './product-details.page.scss'],

@@ -1,6 +1,7 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { areaLabel } from '../../../core/utils/governorates';
@@ -11,6 +12,7 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { SupplierScoreComponent } from '../../../shared/components/supplier-score/supplier-score.component';
 import { StatsService } from '../../../core/services/stats.service';
 import { compareByScore, ItemCount, SupplierScore } from '../../../core/utils/supplier-score.utils';
+import { cityLabel } from '../../../core/utils/delivery.utils';
 import { CityNamePipe } from '../../../shared/pipes/city-name.pipe';
 
 type RoleFilter = 'all' | 'Company' | 'ServiceProvider';
@@ -23,6 +25,7 @@ type SortBy = 'score' | 'name';
     FormsModule,
     MatButtonToggleModule,
     MatSelectModule,
+    MatIconModule,
     TranslatePipe,
     MarketCardComponent,
     EmptyStateComponent,
@@ -47,6 +50,55 @@ export class BusinessListPage implements OnInit {
   protected readonly loaded = signal(false);
   protected readonly failed = signal(false);
 
+  protected readonly city = signal('');
+  protected readonly area = signal('');
+  protected readonly ratings = [4.5, 4, 3];
+  protected readonly minRating = signal(0);
+  protected readonly areaKey = areaLabel;
+  protected readonly toggles = [
+    {
+      id: 'hasItems',
+      on: signal(false),
+      keep: (u: User) => {
+        const c = this.counts().get(u.id);
+        return (u.role === 'Company' ? (c?.products ?? 0) : (c?.services ?? 0)) > 0;
+      },
+    },
+    { id: 'hasGallery', on: signal(false), keep: (u: User) => !!u.business?.gallery?.length },
+    { id: 'hasWebsite', on: signal(false), keep: (u: User) => !!u.business?.website },
+  ];
+  protected readonly cities = computed(() => {
+    const seen = new Map<string, string>();
+    for (const u of this.all()) {
+      const c = u.business?.city?.trim();
+      if (c && !seen.has(cityLabel(c))) seen.set(cityLabel(c), c);
+    }
+    return [...seen.values()];
+  });
+  protected readonly areas = computed(() => [
+    ...new Set(this.all().flatMap((u) => u.business?.coveredAreas ?? [])),
+  ]);
+  protected readonly hasFilters = computed(
+    () =>
+      !!this.q() ||
+      this.role() !== 'all' ||
+      !!this.city() ||
+      !!this.area() ||
+      this.minRating() > 0 ||
+      this.sortBy() !== 'score' ||
+      this.toggles.some((t) => t.on()),
+  );
+
+  protected resetFilters(): void {
+    this.q.set('');
+    this.role.set('all');
+    this.city.set('');
+    this.area.set('');
+    this.minRating.set(0);
+    this.sortBy.set('score');
+    this.toggles.forEach((t) => t.on.set(false));
+  }
+
   protected readonly filtered = computed(() => {
     const scores = this.scores();
     const list = this.matching();
@@ -58,6 +110,13 @@ export class BusinessListPage implements OnInit {
   private readonly matching = computed(() =>
     this.all()
       .filter((u) => this.role() === 'all' || u.role === this.role())
+      .filter(
+        (u) =>
+          (!this.city() || cityLabel(u.business?.city ?? '') === cityLabel(this.city())) &&
+          (!this.area() || !!u.business?.coveredAreas?.includes(this.area())) &&
+          (!this.minRating() || (this.scores()?.get(u.id)?.ratingAvg ?? 0) >= this.minRating()) &&
+          this.toggles.every((t) => !t.on() || t.keep(u)),
+      )
       .filter((u) =>
         matchesText(
           this.q(),

@@ -101,8 +101,8 @@ svg {
   inset-inline-start: 14px;
   padding: 6px 12px;
   border-radius: 8px;
-  background: var(--danger, #c62828);
-  color: #fff;
+  background: var(--danger);
+  color: var(--on-danger);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;

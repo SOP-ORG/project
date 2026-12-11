@@ -11,6 +11,8 @@ import {
 } from '../../shared/components/chart-card/chart-card.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { StatCardComponent } from '../../shared/components/stat-card/stat-card.component';
+import { RequestExplorerComponent } from '../../shared/components/request-explorer/request-explorer.component';
+import { QuickAccessComponent } from '../../shared/components/quick-access/quick-access.component';
 import { productDisplayName } from '../company/products/sample-product-display';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
@@ -38,6 +40,8 @@ const BUCKETS: StatusBucket[] = [
     StatCardComponent,
     ChartCardComponent,
     EmptyStateComponent,
+    RequestExplorerComponent,
+    QuickAccessComponent,
   ],
   template: `
     <header class="dashboard-page-header">
@@ -47,6 +51,8 @@ const BUCKETS: StatusBucket[] = [
         <mat-icon class="flip">arrow_forward</mat-icon>
       </a>
     </header>
+
+    <app-quick-access [role]="role()" />
 
     @if (overview(); as o) {
       <div class="stats">
@@ -82,35 +88,29 @@ const BUCKETS: StatusBucket[] = [
       @if (o.stats.total) {
         <div class="charts">
           <app-chart-card
-            [title]="'reports.revenueMonthly' | translate"
-            type="line"
-            [showLegend]="false"
-            [labels]="monthLabels()"
-            [series]="revenueSeries()"
-          />
-          <app-chart-card
             [title]="'reports.requestsByStatus' | translate"
             type="doughnut"
             [labels]="bucketLabels()"
             [series]="bucketSeries()"
           />
+          <section class="card top">
+            <h3>{{ 'reports.topItems' | translate }}</h3>
+            <ol>
+              @for (t of o.topItems; track t.id) {
+                <li class="requested-card">
+                  <bdi>{{ productDisplayName(t.name) }}</bdi>
+                  <span class="count">{{
+                    'reports.requestCount' | translate: { count: t.count }
+                  }}</span>
+                </li>
+              } @empty {
+                <li class="muted">{{ 'reports.noData' | translate }}</li>
+              }
+            </ol>
+          </section>
         </div>
 
-        <section class="card top">
-          <h3>{{ 'reports.topItems' | translate }}</h3>
-          <ol>
-            @for (t of o.topItems; track t.id) {
-              <li class="requested-card">
-                <bdi>{{ productDisplayName(t.name) }}</bdi>
-                <span class="count">{{
-                  'reports.requestCount' | translate: { count: t.count }
-                }}</span>
-              </li>
-            } @empty {
-              <li class="muted">{{ 'reports.noData' | translate }}</li>
-            }
-          </ol>
-        </section>
+        <app-request-explorer [requests]="o.requests" [viewAll]="requestsLink()" />
       } @else {
         <app-empty-state icon="insights" message="reports.noData" />
       }
@@ -207,7 +207,7 @@ const BUCKETS: StatusBucket[] = [
         grid-template-columns: repeat(4, minmax(0, 1fr));
       }
       .charts {
-        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       }
     }
   `,
@@ -221,6 +221,9 @@ export class BusinessHomePage implements OnInit {
   protected readonly overview = signal<BusinessOverview | null>(null);
   protected readonly failed = signal(false);
 
+  protected readonly role = computed(() =>
+    this.auth.currentUser()?.role === 'Company' ? 'Company' : 'ServiceProvider',
+  );
   private readonly base = computed(() =>
     this.auth.currentUser()?.role === 'Company' ? '/company' : '/provider',
   );
@@ -229,19 +232,6 @@ export class BusinessHomePage implements OnInit {
     this.base() === '/company' ? '/company/orders' : '/provider/bookings',
   );
 
-  protected readonly monthLabels = computed(
-    () => this.overview()?.revenueMonthly.map((m) => m.month) ?? [],
-  );
-  protected readonly revenueSeries = computed<ChartSeries[]>(() => {
-    const o = this.overview();
-    if (!o) return [];
-    return [
-      {
-        label: this.translate.instant('reports.revenue'),
-        data: o.revenueMonthly.map((m) => m.total),
-      },
-    ];
-  });
   protected readonly bucketLabels = computed(() =>
     BUCKETS.map((b) => this.translate.instant(`reports.bucket.${b}`)),
   );

@@ -330,17 +330,9 @@
         <h2 id="similar-title">{{ 'catalog.similarProducts' | translate }}</h2>
         <div class="similar-grid">
           @for (sp of similar(); track sp.id) {
-            <app-market-card
-              [link]="['/products', sp.id]"
-              [title]="sp.name"
-              [subtitle]="similarOwnerName(sp.companyId)"
-              [image]="sp.images[0]"
-              [prices]="similarPrices(sp)"
-              [badge]="'offer.' + sp.offerType"
-              [rating]="sp.ratingAvg"
-              [ratingCount]="sp.ratingCount"
-              [outOfStock]="isOutOfStock(sp)"
-              priceMode="product"
+            <app-equipment-product-card
+              [product]="sp"
+              [merchant]="similarOwnerName(sp.companyId)"
             />
           }
         </div>

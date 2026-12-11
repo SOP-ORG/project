@@ -35,16 +35,20 @@ mat-icon {
 
 /* A. Hero */
 .hero {
-  --hero-bg: #164b50;
-  --hero-bg-deep: #0e3a3e;
-  --hero-ink: #f2f5f5;
-  --hero-ink-soft: #c5d6d6;
-  --hero-gold: #c49b57;
+  --hero-bg: var(--hero-background);
+  --hero-bg-deep: var(--hero-background-deep);
+  --hero-ink: var(--hero-foreground);
+  --hero-ink-soft: var(--hero-secondary);
+  --hero-gold: var(--brand-silver);
   position: relative;
   overflow: hidden;
   padding-block: 72px 96px;
   background:
-    radial-gradient(900px 420px at 85% 0%, rgb(196 155 87 / 0.16), transparent 60%),
+    radial-gradient(
+      900px 420px at 85% 0%,
+      color-mix(in srgb, var(--brand-silver) 16%, transparent),
+      transparent 60%
+    ),
     linear-gradient(165deg, var(--hero-bg), var(--hero-bg-deep));
   color: var(--hero-ink);
 }
@@ -77,7 +81,7 @@ h1 {
 }
 .cta-main {
   --mat-button-filled-container-color: var(--hero-gold);
-  --mat-button-filled-label-text-color: #10282b;
+  --mat-button-filled-label-text-color: var(--brand-wine);
   box-shadow: 0 8px 20px rgb(0 0 0 / 0.25);
   transition:
     transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
@@ -116,7 +120,7 @@ h1 {
   fill: rgb(255 255 255 / 0.16);
 }
 .stage {
-  fill: rgb(196 155 87 / 0.85);
+  fill: color-mix(in srgb, var(--brand-silver) 85%, transparent);
 }
 .spk {
   fill: rgb(255 255 255 / 0.3);
@@ -133,7 +137,7 @@ h1 {
   stroke: none;
 }
 .table.mine .seat {
-  fill: rgb(196 155 87 / 0.7);
+  fill: color-mix(in srgb, var(--brand-silver) 70%, transparent);
 }
 .buffet {
   fill: rgb(255 255 255 / 0.2);
@@ -156,7 +160,7 @@ h1 {
   padding: 4px 12px 4px 8px;
   border-radius: 12px;
   background: var(--hero-ink);
-  color: #10282b;
+  color: var(--brand-ink);
   font-size: 0.85rem;
   font-weight: 600;
   box-shadow: 0 8px 18px rgb(0 0 0 / 0.28);
@@ -291,7 +295,7 @@ h1 {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 24px;
-  box-shadow: 0 8px 24px rgb(15 56 61 / 0.08);
+  box-shadow: 0 8px 24px rgb(38 35 43 / 0.08);
 }
 .inputs {
   display: grid;
@@ -334,7 +338,7 @@ h1 {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 24px;
-  box-shadow: 0 8px 24px rgb(15 56 61 / 0.06);
+  box-shadow: 0 8px 24px rgb(38 35 43 / 0.06);
 }
 .cap.wide {
   background: var(--primary-soft);
@@ -486,7 +490,7 @@ h1 {
   border-radius: 28px;
   background: var(--primary);
   color: var(--on-primary);
-  box-shadow: 0 14px 32px rgb(15 56 61 / 0.2);
+  box-shadow: 0 14px 32px rgb(38 35 43 / 0.2);
 }
 .final h2 {
   margin: 0;
@@ -499,7 +503,7 @@ h1 {
 }
 .gold {
   --mat-button-filled-container-color: var(--accent);
-  --mat-button-filled-label-text-color: #1d2a2c;
+  --mat-button-filled-label-text-color: var(--brand-wine);
 }
 .ghost {
   --mat-button-outlined-label-text-color: var(--on-primary);

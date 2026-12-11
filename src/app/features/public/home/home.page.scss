@@ -3,15 +3,80 @@
 }
 
 /* ===== البطل ===== */
+.hero-story {
+  --hero-frame: clamp(680px, calc(100svh - 72px), 1000px);
+  height: calc(var(--hero-frame) + 140svh);
+  position: relative;
+}
 .hero {
-  padding-block: 64px 32px;
+  position: sticky;
+  top: 72px;
+  height: var(--hero-frame);
+  isolation: isolate;
+  overflow: clip;
+  padding-block: 0;
   background: linear-gradient(180deg, var(--primary-soft), var(--bg));
+}
+.hero > .container {
+  position: relative;
+  z-index: 1;
+}
+.hero-atmosphere {
+  --occasion-tone: var(--brand-wine);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 25% 40%,
+    color-mix(in srgb, var(--occasion-tone) 7%, transparent),
+    transparent 72%
+  );
+}
+.hero[data-occasion='conference'] .hero-atmosphere {
+  --occasion-tone: var(--brand-silver);
+}
+.hero[data-occasion='graduation'] .hero-atmosphere {
+  --occasion-tone: var(--brand-wine-hover);
 }
 .hero-grid {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 40px;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100%;
+  padding-block: 140px 160px;
   align-items: center;
+  pointer-events: none;
+}
+.hero .copy {
+  max-width: 580px;
+  width: 100%;
+  margin-inline: auto;
+  text-align: center;
+  pointer-events: auto;
+}
+.hero .search {
+  margin-inline: auto;
+}
+.hero .actions {
+  justify-content: center;
+}
+.hero app-occasion-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.hero-atmosphere {
+  z-index: 0;
+}
+.hero h1 {
+  font-size: clamp(2rem, 4.1vw, 3.5rem);
+}
+.hero .lead {
+  min-height: 3.4em;
+}
+@media (max-width: 900px) and (min-width: 541px) {
+  .hero .copy {
+    max-width: 480px;
+  }
 }
 .eyebrow {
   display: inline-flex;
@@ -25,6 +90,8 @@ h1 {
   font-size: clamp(1.9rem, 4vw, 2.8rem);
   line-height: 1.25;
   font-weight: 600;
+  min-height: 2.5em;
+  text-wrap: balance;
 }
 .lead {
   max-width: 560px;
@@ -32,6 +99,7 @@ h1 {
   color: var(--muted);
   font-size: 1.1rem;
   line-height: 1.7;
+  min-height: 5.1em;
 }
 .search {
   display: flex;
@@ -556,6 +624,25 @@ mat-button-toggle-group {
   }
 }
 @media (max-width: 540px) {
+  .hero {
+    padding-block: 0;
+  }
+  .hero-grid {
+    min-height: 100%;
+    padding-block: 130px 150px;
+    gap: 0;
+  }
+  .hero .copy {
+    max-width: 360px;
+    padding-inline: 8px;
+  }
+  .hero h1 {
+    font-size: 2rem;
+  }
+  .lead {
+    font-size: 1rem;
+    min-height: 5.1em;
+  }
   .ai {
     padding: 20px;
   }

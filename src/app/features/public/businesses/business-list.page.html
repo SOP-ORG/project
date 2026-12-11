@@ -9,7 +9,7 @@
       <p>{{ 'marketDesign.businessSubtitle' | translate }}</p>
     </div>
   </header>
-  <div class="filter-panel">
+  <div class="filter-panel all-visible">
     <div class="filter-fields">
       <label class="search-control"
         ><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -52,11 +52,64 @@
         'role.ServiceProvider' | translate
       }}</mat-button-toggle></mat-button-toggle-group
     >
-    @if (loaded()) {
-      <p class="result-count" aria-live="polite">
-        {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
-      </p>
-    }
+    <div class="more-filters">
+      <div class="select-control">
+        <mat-icon aria-hidden="true">location_on</mat-icon>
+        <div class="select-copy">
+          <span class="control-label">{{ 'catalog.location' | translate }}</span>
+          <mat-select [value]="city()" (valueChange)="city.set($event)" [aria-label]="'catalog.location' | translate">
+            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+            @for (c of cities(); track c) {
+              <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
+      <div class="select-control">
+        <mat-icon aria-hidden="true">map</mat-icon>
+        <div class="select-copy">
+          <span class="control-label">{{ 'filters.area' | translate }}</span>
+          <mat-select [value]="area()" (valueChange)="area.set($event)" [aria-label]="'filters.area' | translate">
+            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+            @for (a of areas(); track a) {
+              <mat-option [value]="a">{{ areaKey(a) | translate }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
+      <div class="select-control">
+        <mat-icon aria-hidden="true">star</mat-icon>
+        <div class="select-copy">
+          <span class="control-label">{{ 'catalog.rating' | translate }}</span>
+          <mat-select [value]="minRating()" (valueChange)="minRating.set($event)" [aria-label]="'catalog.rating' | translate">
+            <mat-option [value]="0">{{ 'common.all' | translate }}</mat-option>
+            @for (r of ratings; track r) {
+              <mat-option [value]="r">{{ 'catalog.ratingAtLeast' | translate: { n: r } }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
+      <fieldset class="filter-group">
+        <legend>{{ 'filters.options' | translate }}</legend>
+        @for (t of toggles; track t.id) {
+          <label class="pick-check">
+            <input type="checkbox" [checked]="t.on()" (change)="t.on.set($any($event.target).checked)" />
+            <span>{{ 'filters.' + t.id | translate }}</span>
+          </label>
+        }
+      </fieldset>
+    </div>
+    <div class="filter-summary">
+      @if (loaded()) {
+        <p class="result-count" aria-live="polite">
+          {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
+        </p>
+      }
+      <button class="reset-filters" type="button" [disabled]="!hasFilters()" (click)="resetFilters()">
+        <mat-icon aria-hidden="true">restart_alt</mat-icon>
+        {{ 'equipmentDesign.resetFilters' | translate }}
+      </button>
+    </div>
   </div>
   @if (loaded()) {
     <div class="market-grid">

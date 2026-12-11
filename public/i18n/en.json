@@ -1,4 +1,63 @@
 {
+  "productCard": {
+    "offer": "Offer type",
+    "compare": "Compare",
+    "inStock": "In catalog stock",
+    "lowStock": "Only {{n}} in catalog stock",
+    "availabilityHint": "Availability is checked with your quantity and dates.",
+    "buyAction": "Choose quantity",
+    "rentAction": "Choose rental dates",
+    "failed": "Couldn’t open the order options. Please try again.",
+    "orderTitle": "Order options"
+  },
+  "shelf": {
+    "back": "Back to shelf",
+    "drag": "Drag gently to tilt the product image",
+    "tiltLeft": "Tilt image left",
+    "tiltRight": "Tilt image right",
+    "photos": "Product photos",
+    "photo": "Product photo {{n}}",
+    "loading": "Loading product details…",
+    "unavailable": "This product is unavailable. Return to the shelf to choose another.",
+    "noReviews": "No reviews yet",
+    "mode": "Purchase type",
+    "less": "Decrease quantity",
+    "more": "Increase quantity",
+    "fullDetails": "Full details, reviews and comments"
+  },
+  "homeDiscovery": {
+    "title": "Find what your event needs",
+    "hint": "Equipment, venues, services, catering and companies.",
+    "placeholder": "Try chairs, lighting or a company name"
+  },
+  "homeOffers": {
+    "title": "Offers for your next occasion",
+    "subtitle": "Explore equipment for sale and rent, with prices listed by the companies.",
+    "browse": "Browse all equipment",
+    "filter": "Offer type",
+    "all": "All offers",
+    "sale": "For sale",
+    "rent": "For rent",
+    "loading": "Loading offers…",
+    "empty": "No available offers of this type right now. Browse the equipment catalog for more options.",
+    "failed": "We couldn’t load the offers. Open the equipment catalog to try again.",
+    "note": "Prices shown are for equipment. Rental availability, delivery, setup and deposits are confirmed when you choose your dates and request details."
+  },
+  "passwordRecovery": {
+    "link": "Forgot password?",
+    "title": "Forgot your password?",
+    "hint": "Enter your account email and we’ll send you a link to reset your password.",
+    "back": "Back to log in",
+    "send": "Send reset link",
+    "sending": "Sending link…",
+    "sentTitle": "Check your email",
+    "sentHint": "If an account is linked to this email, you’ll receive a password reset link:",
+    "spamHint": "Can’t find the email? Check your spam folder, or try sending the link again.",
+    "resend": "Send another link",
+    "resendIn": "Send again in {{seconds}}s",
+    "changeEmail": "Use a different email",
+    "failed": "We couldn’t send the reset link. Please try again."
+  },
   "authDesign": {
     "showPassword": "Show password",
     "hidePassword": "Hide password",
@@ -74,7 +133,9 @@
     "servicesGroup": "Services",
     "closeMenu": "Close menu",
     "brandAlt": "Rattiva, home page",
-    "companies": "Companies"
+    "companies": "Companies",
+    "ai": "AI Tools",
+    "aiShort": "AI"
   },
   "sidebar": {
     "home": "Home",
@@ -167,7 +228,8 @@
     "search": "Search",
     "empty": "Nothing here yet.",
     "edit": "Edit",
-    "undo": "Undo"
+    "undo": "Undo",
+    "successTitle": "Done successfully"
   },
   "pagination": {
     "previous": "Previous",
@@ -287,7 +349,81 @@
     "aiTitle": "Plan faster with AI tools",
     "aiButton": "Open AI tools",
     "contactTitle": "Need help?",
-    "contactText": "Send us a question or a suggestion."
+    "contactText": "Send us a question or a suggestion.",
+    "occasion": {
+      "choose": "Choose your occasion",
+      "preview": "A tabletop styling preview",
+      "suggested": "Explore services for your occasion",
+      "loading": "Setting the scene…",
+      "failed": "The scene could not load. Please try again.",
+      "wedding": {
+        "label": "Wedding",
+        "title": "Your big day. Every detail in place.",
+        "description": "Find the venue, catering and finishing touches that make your wedding yours, all in one place.",
+        "scene": "Overhead wedding table preview with white plates and burgundy flowers"
+      },
+      "conference": {
+        "label": "Conference",
+        "title": "Bring your next big idea together.",
+        "description": "Plan the venue, equipment and catering for your conference, with every detail clear from the start.",
+        "scene": "Overhead conference table preview with a notebook, coffee and place settings"
+      },
+      "graduation": {
+        "label": "Graduation",
+        "title": "A milestone worth gathering for.",
+        "description": "Celebrate your graduation with a venue, catering and photography that make the moment feel like you.",
+        "scene": "Overhead graduation table preview with a mortarboard and rolled diploma"
+      },
+      "services": {
+        "venues": "Venues",
+        "flowers": "Flowers & styling",
+        "catering": "Catering",
+        "equipment": "Equipment",
+        "photography": "Photography",
+        "packages": "Packages"
+      }
+    },
+    "build": {
+      "label": "From an empty space to an event ready to happen",
+      "plan": "Plan your event",
+      "explore": "Explore equipment",
+      "model": "An illustrative event setup",
+      "loading": "Building the scene…",
+      "click": "Select equipment to explore its category",
+      "scroll": "Scroll to see your event come together",
+      "stages": "Event setup stages",
+      "partner": "Have equipment or services? Join the platform",
+      "place": {
+        "label": "The space",
+        "title": "Every event starts with a space.",
+        "description": "Explore venues, companies and service providers. Start shaping a space for your occasion."
+      },
+      "equipment": {
+        "label": "Equipment",
+        "title": "From the first chair to the final setup.",
+        "description": "Tables and chairs, stages and screens, sound and lighting. Find equipment to buy or rent."
+      },
+      "services": {
+        "label": "Services",
+        "title": "The details bring it all together.",
+        "description": "Exhibition booths, styling, decorations and catering. Bring together the services your event needs."
+      },
+      "complete": {
+        "label": "Ready to go",
+        "title": "From the first chair to the last detail.",
+        "description": "Venues, equipment to buy or rent, services and catering. Plan and prepare your event in one place."
+      },
+      "links": {
+        "venues": "Venues",
+        "companies": "Companies & providers",
+        "rent": "Rent equipment",
+        "buy": "Buy equipment",
+        "services": "Event services",
+        "catering": "Catering",
+        "packages": "Packages",
+        "quote": "Request a quote"
+      }
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -299,6 +435,28 @@
     "owner": "Owner: member {{owner}}"
   },
   "footer": {
+    "map": {
+      "title": "Amman",
+      "description": "A 3D city view",
+      "capital": "Amman",
+      "keyboard": "3D map of Amman. Use arrow keys to rotate, plus and minus to zoom, and Home to reset the view.",
+      "rotateLeft": "Rotate map left",
+      "zoomIn": "Zoom map in",
+      "zoomOut": "Zoom map out",
+      "reset": "Return to Amman",
+      "loading": "Loading Amman map…",
+      "retry": "Retry 3D view",
+      "fallback": "The 3D view is currently unavailable. You can open the Amman map using the link.",
+      "openMap": "Open map"
+    },
+    "poster": {
+      "eyebrow": "GOOD EVENTS BEGIN WITH A PLAN",
+      "title": "Your next occasion starts here.",
+      "partner": "Offer your services on Rattiva",
+      "retear": "Change the torn-paper edge",
+      "signoff": "A little planning. A memorable occasion.",
+      "madeFor": "Equipment · Services · Experiences"
+    },
     "rights": "Training project. All rights reserved.",
     "explore": "Explore",
     "company": "Platform",
@@ -500,7 +658,7 @@
     "venueSubtitle": "Halls for conferences, weddings and exhibitions.",
     "cateringTitle": "Catering",
     "cateringSubtitle": "Food and hospitality menus priced per person.",
-    "searchPlaceholder": "Search by name or description",
+    "searchPlaceholder": "Name or description",
     "category": "Category",
     "sort": "Sort",
     "sort_newest": "Newest",
@@ -1541,7 +1699,14 @@
       "addToCart": "Add to cart",
       "added": "\"{{name}}\" was added to the cart.",
       "book": "Book and check availability",
-      "bookShort": "Book"
+      "bookShort": "Book",
+      "stages": {
+        "reading": "Reading…",
+        "searching": "Searching…",
+        "reasoning": "Reasoning…",
+        "drafting": "Drafting…",
+        "ready": "Ready"
+      }
     },
     "chat": {
       "analyze": "Analyze my message",
@@ -2176,7 +2341,15 @@
     "assistantText": "Ask the assistant button at the corner of any page about your orders, payment and delivery.",
     "aboutRequest": "About a specific request",
     "aboutRequestText": "Message the company or provider from the request page or from Messages.",
-    "aboutLink": "About the platform"
+    "aboutLink": "About the platform",
+    "to": "To",
+    "team": "Rattiva team",
+    "dear": "Dear Rattiva,",
+    "stamp": "AIR MAIL",
+    "fold": "Fold & send",
+    "sentTitle": "Off it flies!",
+    "sentText": "Your email app opens with a ready message to {{email}}. Press send there so it reaches us.",
+    "again": "Write another letter"
   },
   "me": {
     "hello": "Hello {{name}}",
@@ -2759,5 +2932,140 @@
     "noAddresses": "No saved addresses.",
     "saved": "Account updated.",
     "notFound": "We could not find this account."
+  },
+  "authScene": {
+    "brand": "Rattiva",
+    "direction": "ltr",
+    "truckSubtitle": "Event equipment",
+    "loading": "Loading equipment",
+    "step": {
+      "waiting": "Truck waiting",
+      "onWay": "Truck on its way",
+      "arrived": "Arrived",
+      "doorsOpen": "Doors open",
+      "unloading": "Unloading",
+      "ready": "Everything is ready",
+      "delivered": "Delivered"
+    },
+    "preview": {
+      "title": "Equipment truck scene preview",
+      "note": "Isolated scene preview: try the approach, doors and cargo motion. This page does not submit sign-in requests.",
+      "theme": "Toggle theme",
+      "waiting": "Truck farther away",
+      "closed": "Doors closed",
+      "stored": "Cargo inside",
+      "unloaded": "Cargo outside"
+    }
+  },
+  "activity": {
+    "viewAll": "View all",
+    "filter": "Filter",
+    "nothing": "No records for this selection",
+    "period": "Period",
+    "months": "{{n}} months",
+    "metric": "Metric",
+    "count": "Requests",
+    "periodTotal": "Period total",
+    "monthlyAverage": "Monthly average",
+    "change": "Change vs previous period",
+    "bestMonth": "Best month",
+    "monthlyCount": "Monthly requests",
+    "recent": "Recent requests",
+    "deliveries": "Delivery jobs",
+    "number": "Number",
+    "items": "Items",
+    "city": "City",
+    "when": "Scheduled",
+    "quantity": "Quantity",
+    "deposit": "Deposit",
+    "guests": "Guests",
+    "paidAt": "Paid on",
+    "rejectReason": "Rejection reason",
+    "worker": "Worker",
+    "setup": "Needs setup",
+    "yes": "Yes",
+    "no": "No",
+    "deliveredAt": "Delivered on",
+    "note": "Note",
+    "kind": {
+      "order": "Purchase order",
+      "rental": "Rental",
+      "booking": "Booking"
+    },
+    "quickAccess": "Quick access"
+  },
+  "aiPage": {
+    "title": "AI tools",
+    "subtitle": "The AI tools available in your dashboard, and where to find each one.",
+    "seller": {
+      "name": "Seller assistant",
+      "text": "Suggests a product name, description and category while you add it.",
+      "action": "Add a product"
+    },
+    "images": {
+      "name": "Image tools",
+      "text": "Prepare and improve your product photos inside the product form.",
+      "action": "Add photos"
+    },
+    "pricing": {
+      "name": "Pricing advisor",
+      "text": "Suggests a price and explains why, based on similar listings.",
+      "action": "Open the form"
+    },
+    "packages": {
+      "name": "Package builder",
+      "text": "Suggests a bundle from your items to fit an occasion.",
+      "action": "Build a package"
+    },
+    "inspection": {
+      "name": "Return inspection",
+      "text": "Suggests condition notes from photos when a rental comes back.",
+      "action": "Open rentals"
+    },
+    "count": "{{n}} smart tools",
+    "where": {
+      "product": "Product form",
+      "service": "Service form",
+      "package": "Package form",
+      "rentals": "Rentals"
+    }
+  },
+  "workerHome": {
+    "hello": "Hi {{name}}",
+    "active": "Active",
+    "inactive": "Inactive",
+    "refresh": "Refresh",
+    "available": "Available jobs",
+    "inProgress": "In progress",
+    "delivered": "Delivered",
+    "week": "Last 7 days",
+    "setups": "Setups done",
+    "howTitle": "How a job works",
+    "howHint": "New jobs appear here automatically, no refresh needed.",
+    "step_claim": "Claim the job",
+    "step_pickup": "Pick up the order",
+    "step_route": "Start the route",
+    "step_deliver": "Deliver and add proof",
+    "recent": "Recently completed"
+  },
+  "filters": {
+    "condition": "Condition",
+    "options": "Options",
+    "inStock": "In stock only",
+    "noSetup": "No setup needed",
+    "noDeposit": "No deposit",
+    "provider": "Provider",
+    "pricing": "Pricing",
+    "perHour": "Per hour",
+    "perBooking": "Per booking",
+    "perPerson": "Per person",
+    "hasPackages": "Has packages",
+    "weekend": "Open on weekends (Fri/Sat)",
+    "guests": "Guests",
+    "offerType": "Offer type",
+    "area": "Covered area",
+    "hasItems": "Has listings",
+    "hasGallery": "Has a portfolio",
+    "hasWebsite": "Has a website"
   }
 }

@@ -111,22 +111,22 @@ import { ImageFallbackDirective } from '../../directives/image-fallback.directiv
       width: 20px;
       height: 20px;
     }
+    /* الزر ينزل تحت الحقل بعرض كامل عندما يضيق المربع، بدل أن يخرج منه. */
     .link {
       display: flex;
+      flex-wrap: wrap;
       gap: var(--space-2);
       margin-block-start: var(--space-2);
     }
-    @media (max-width: 480px) {
-      .link {
-        flex-wrap: wrap;
-      }
-      .link input {
-        flex-basis: 100%;
-      }
+    .link button {
+      flex: 1 0 auto;
+      min-block-size: 40px;
     }
     .link input {
-      flex: 1;
+      flex: 999 1 200px;
       min-width: 0;
+      min-height: 40px;
+      box-sizing: border-box;
       padding: var(--space-2) var(--space-3);
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);

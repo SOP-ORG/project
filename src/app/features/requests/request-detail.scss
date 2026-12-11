@@ -140,3 +140,79 @@
     display: none;
   }
 }
+
+// قوائم المالك (الحجوزات والطلبات والتأجيرات): صف لكل طلب بأعمدة ثابتة
+// (التفاصيل، الحالة، السعر، الأزرار) فتصطف كلها مهما اختلف محتوى الطلب.
+.cards {
+  display: grid;
+  gap: var(--space-2);
+  container-type: inline-size;
+
+  .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 170px 130px minmax(0, 390px);
+    align-items: center;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 14px 20px;
+  }
+
+  // عناصر العمود الأيمن تصبح أعمدة في الصف نفسه.
+  .side {
+    display: contents;
+  }
+
+  .info {
+    min-width: 0;
+  }
+
+  .info h3 {
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  .info p {
+    margin: 2px 0;
+    font-size: var(--fs-sm);
+  }
+
+  app-status-badge {
+    justify-self: start;
+  }
+
+  .amount {
+    justify-self: end;
+    white-space: nowrap;
+  }
+
+  .actions {
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  @container (max-width: 1040px) {
+    .card {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    .actions {
+      grid-column: 1 / -1;
+      padding-block-start: var(--space-2);
+      border-block-start: 1px solid var(--border);
+    }
+  }
+
+  @container (max-width: 560px) {
+    .card {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .info {
+      grid-column: 1 / -1;
+    }
+
+    .actions {
+      justify-content: flex-start;
+    }
+  }
+}

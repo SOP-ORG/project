@@ -4,8 +4,8 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "paypal:server": "node server/paypal-server.mjs",
-    "paypal:test": "node --test server/*.test.mjs",
+    "stripe:server": "node server/stripe-server.mjs",
+    "stripe:test": "node --test server/*.test.mjs",
     "price:server": "node server/price-search-server.mjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",

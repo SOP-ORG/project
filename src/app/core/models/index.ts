@@ -22,9 +22,9 @@ export type RequestStatus =
   | 'Expired'
   | 'Cancelled';
 
-export type PaymentMethod = 'Card' | 'Wallet' | 'CashOnDelivery' | 'PayPal';
+export type PaymentMethod = 'Card' | 'Wallet' | 'CashOnDelivery' | 'Stripe';
 
-export interface PayPalPayment {
+export interface StripePayment {
   orderId: string;
   captureId: string;
   currency: 'USD';
@@ -183,8 +183,8 @@ export interface ServiceItem {
 
 /** حقول الربط المشتركة بين الطلبات الثلاثة. [ملحق §6.4، §9، §10] */
 export interface RequestLinks {
-  paypalPayment?: PayPalPayment;
-  paypalDuePayment?: PayPalPayment;
+  stripePayment?: StripePayment;
+  stripeDuePayment?: StripePayment;
   packageId?: string; // [ملحق §9] الباقة التي جاء منها الطلب
   bundleId?: string; // [ملحق §9، §10] نص مشترك بين طلبات الكتلة الواحدة
   rfqId?: string; // [ملحق §10]

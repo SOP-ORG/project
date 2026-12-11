@@ -12,6 +12,8 @@ import {
   createUserWithEmailAndPassword,
   deleteUser,
   sendPasswordResetEmail,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signOut,
 } from '@angular/fire/auth';
@@ -138,15 +140,42 @@ export class AuthService {
     );
   }
 
-  /** الدخول بالوجه: صورة ← face_token ← سجل المستخدم ← Firebase. */
-  signInWithFace(imageDataUrl: string): Observable<User | null> {
-    return this.face.identify(imageDataUrl).pipe(
-      switchMap((faceToken) => this.usersApi.getAll({ faceToken })),
+  /** يقارن الوجه بالتسجيل المخزّن لحساب البريد المحدد. */
+  signInWithFace(email: string, imageDataUrl: string): Observable<User | null> {
+    return this.usersApi.getAll({ email }).pipe(
       switchMap((users) => {
-        const user = users[0];
-        // وجه مسجّل في FaceSet دون حساب (تسجيل لم يكتمل): نعامله كعدم تطابق.
-        if (!user) return throwError(() => new FaceError('NO_MATCH'));
-        return this.signIn(user.email, user.password);
+        const [user] = users;
+        if (users.length !== 1 || !user?.faceToken || !user.password)
+          return throwError(() => new FaceError('NO_MATCH'));
+        return this.face
+          .verify(imageDataUrl, user.faceToken)
+          .pipe(switchMap(() => this.signIn(user.email, user.password)));
+      }),
+    );
+  }
+
+  /** ربط أو استبدال الوجه للحساب الحالي بعد إعادة التحقق من كلمة المرور. */
+  enrollCurrentFace(imageDataUrl: string, password: string): Observable<User> {
+    const identity = this.auth.currentUser;
+    const user = this.currentUser();
+    if (!user || !identity?.email || identity.uid !== user.firebaseUid)
+      return throwError(() => new FaceError('NO_MATCH'));
+
+    return from(
+      reauthenticateWithCredential(
+        identity,
+        EmailAuthProvider.credential(identity.email, password),
+      ),
+    ).pipe(
+      switchMap(() => this.face.enroll(imageDataUrl)),
+      switchMap((faceToken) =>
+        this.usersApi.patch(user.id, { faceToken }, (current) => {
+          if (this.auth.currentUser?.uid !== identity.uid || current.firebaseUid !== identity.uid)
+            throw new FaceError('NO_MATCH');
+        }),
+      ),
+      tap((updated) => {
+        if (this.auth.currentUser?.uid === identity.uid) this.setUser(updated);
       }),
     );
   }

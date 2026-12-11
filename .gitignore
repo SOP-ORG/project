@@ -10,6 +10,9 @@
 /node_modules
 /server/.env.local
 /server/.data/
+/src/environments/environment.stripe-test.local.ts
+/src/environments/environment.stripe-primary.local.ts
+/firebase-debug.log
 npm-debug.log
 yarn-error.log
 

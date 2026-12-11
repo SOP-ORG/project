@@ -21,6 +21,7 @@ type Harness = {
   emailFocused: WritableSignal<boolean>;
   passwordFocused: WritableSignal<boolean>;
   method: WritableSignal<number>;
+  faceEmail: FormControl<string>;
   busy: Signal<boolean>;
   error: Signal<string | null>;
   sceneState: Signal<SceneState>;
@@ -288,6 +289,8 @@ describe('login truck integration', () => {
       .componentInstance as MatTabGroup;
     tabs.selectedIndex = 1;
     page.method.set(1);
+    // الكاميرا لا تظهر إلا بعد إدخال بريد صحيح.
+    page.faceEmail.setValue('user@example.com');
     fixture.detectChanges();
     expect(page.sceneState().step).toBe('waiting');
     const camera = fixture.debugElement.query(By.directive(CameraCaptureComponent))
@@ -298,7 +301,7 @@ describe('login truck integration', () => {
     (camera as unknown as { streaming: WritableSignal<boolean> }).streaming.set(false);
     camera.captured.emit('');
     fixture.detectChanges();
-    expect(signInWithFace).toHaveBeenCalledExactlyOnceWith('');
+    expect(signInWithFace).toHaveBeenCalledExactlyOnceWith('user@example.com', '');
     expect(page.sceneState().step).toBe('doorsOpen');
     result.error({ code: 'auth/network-request-failed' });
     fixture.detectChanges();

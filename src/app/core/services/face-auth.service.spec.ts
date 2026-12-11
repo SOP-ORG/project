@@ -45,19 +45,22 @@ describe('FaceAuthService enrollment', () => {
 
   it('accepts a successful enrollment without retrying', async () => {
     const result = enroll();
-    http.expectOne(`${base}/faceset/addface`).flush({ face_added: 1 });
+    const merge = http.expectOne(`${base}/faceset/create`);
+    expect(merge.request.body.get('force_merge')).toBe('1');
+    expect(merge.request.body.get('outer_id')).toBe(environment.facepp.outerId);
+    merge.flush({ face_added: 1 });
     expect((await result).value).toBe(token);
     await vi.advanceTimersByTimeAsync(5000);
-    http.expectNone(`${base}/faceset/addface`);
+    http.expectNone(`${base}/faceset/create`);
   });
 
-  it('retries only addface, using the same token after an explicit internal error', async () => {
+  it('retries only face enrollment, using the same token after an explicit internal error', async () => {
     const result = enroll();
-    http.expectOne(`${base}/faceset/addface`).flush(failed('INTERNAL_ERROR'));
+    http.expectOne(`${base}/faceset/create`).flush(failed('INTERNAL_ERROR'));
     await vi.advanceTimersByTimeAsync(999);
-    http.expectNone(`${base}/faceset/addface`);
+    http.expectNone(`${base}/faceset/create`);
     await vi.advanceTimersByTimeAsync(1);
-    const retry = http.expectOne(`${base}/faceset/addface`);
+    const retry = http.expectOne(`${base}/faceset/create`);
     expect(retry.request.body.get('face_tokens')).toBe(token);
     expect(retry.request.body.get('outer_id')).toBe(environment.facepp.outerId);
     retry.flush({ face_added: 1 });
@@ -68,10 +71,10 @@ describe('FaceAuthService enrollment', () => {
   it('stops after two retries and preserves the provider request ID without logging the face token', async () => {
     const result = enroll();
     for (const wait of [1000, 2000]) {
-      http.expectOne(`${base}/faceset/addface`).flush(failed('INTERNAL_ERROR'));
+      http.expectOne(`${base}/faceset/create`).flush(failed('INTERNAL_ERROR'));
       await vi.advanceTimersByTimeAsync(wait);
     }
-    http.expectOne(`${base}/faceset/addface`).flush(failed('INTERNAL_ERROR'));
+    http.expectOne(`${base}/faceset/create`).flush(failed('INTERNAL_ERROR'));
     const { error } = await result;
     expect(error).toMatchObject({
       code: 'INTERNAL_ERROR',
@@ -80,26 +83,26 @@ describe('FaceAuthService enrollment', () => {
     });
     expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain(token);
     await vi.advanceTimersByTimeAsync(5000);
-    http.expectNone(`${base}/faceset/addface`);
+    http.expectNone(`${base}/faceset/create`);
   });
 
   it('does not retry a storage quota rejection or report it as a connection failure', async () => {
     const result = enroll();
-    http.expectOne(`${base}/faceset/addface`).flush(failed('QUOTA_EXCEEDED'));
+    http.expectOne(`${base}/faceset/create`).flush(failed('QUOTA_EXCEEDED'));
     expect((await result).error).toMatchObject({
       code: 'ENROLLMENT_FAILED',
       reason: 'QUOTA_EXCEEDED',
     });
     await vi.advanceTimersByTimeAsync(5000);
-    http.expectNone(`${base}/faceset/addface`);
+    http.expectNone(`${base}/faceset/create`);
   });
 
   it('does not retry an ambiguous network failure', async () => {
     const result = enroll();
-    http.expectOne(`${base}/faceset/addface`).error(new ProgressEvent('error'));
+    http.expectOne(`${base}/faceset/create`).error(new ProgressEvent('error'));
     expect((await result).error.code).toBe('SERVICE');
     await vi.advanceTimersByTimeAsync(5000);
-    http.expectNone(`${base}/faceset/addface`);
+    http.expectNone(`${base}/faceset/create`);
   });
 
   it('still rejects a photo with multiple faces before adding anything', async () => {
@@ -108,6 +111,24 @@ describe('FaceAuthService enrollment', () => {
       .expectOne(`${base}/detect`)
       .flush({ faces: [{ face_token: 'one' }, { face_token: 'two' }] });
     expect((await result).code).toBe('MANY_FACES');
-    http.expectNone(`${base}/faceset/addface`);
+    http.expectNone(`${base}/faceset/create`);
+  });
+
+  it('compares a fresh capture to the enrolled token without calling Search', async () => {
+    const result = firstValueFrom(service.verify('PHOTO', 'enrolled-face'));
+    http.expectOne(`${base}/detect`).flush({ faces: [{ face_token: 'live-face' }] });
+    const compare = http.expectOne(`${base}/compare`);
+    expect(compare.request.body.get('face_token1')).toBe('enrolled-face');
+    expect(compare.request.body.get('face_token2')).toBe('live-face');
+    compare.flush({ confidence: 96, thresholds: { '1e-5': 74 } });
+    await expect(result).resolves.toBeUndefined();
+    http.expectNone(`${base}/search`);
+  });
+
+  it('rejects a low-confidence face and allows password fallback', async () => {
+    const result = firstValueFrom(service.verify('PHOTO', 'enrolled-face')).catch((err) => err);
+    http.expectOne(`${base}/detect`).flush({ faces: [{ face_token: 'live-face' }] });
+    http.expectOne(`${base}/compare`).flush({ confidence: 63, thresholds: { '1e-5': 74 } });
+    expect(await result).toMatchObject({ code: 'NO_MATCH' });
   });
 });

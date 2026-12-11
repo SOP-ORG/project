@@ -368,11 +368,11 @@ describe('RequestFlowService + PaymentService (HTTP)', () => {
     ).rejects.toThrow('DAMAGE_DETAILS_REQUIRED');
   });
 
-  it('cannot confirm PayPal through the simulated payment service', async () => {
-    await expect(firstValueFrom(payments.pay('order', 'o1', 'PayPal'))).rejects.toThrow(
+  it('cannot confirm Stripe through the simulated payment service', async () => {
+    await expect(firstValueFrom(payments.pay('order', 'o1', 'Stripe'))).rejects.toThrow(
       'METHOD_NOT_ALLOWED',
     );
-    await expect(firstValueFrom(payments.payDue('r1', 'PayPal'))).rejects.toThrow(
+    await expect(firstValueFrom(payments.payDue('r1', 'Stripe'))).rejects.toThrow(
       'METHOD_NOT_ALLOWED',
     );
     http.expectNone({ method: 'PUT' });

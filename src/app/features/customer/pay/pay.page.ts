@@ -1,10 +1,20 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Booking, Order, PaymentMethod, Rental, RequestKind } from '../../../core/models';
 import {
@@ -27,11 +37,13 @@ import {
 } from '../../../shared/components/cost-breakdown/cost-breakdown.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { PaymentCountdownComponent } from '../../../shared/components/payment-countdown/payment-countdown.component';
-import { PayPalButtonComponent } from '../../../shared/components/paypal-button/paypal-button.component';
 import {
-  PayPalCheckoutService,
+  EmbeddedCheckout,
   PaymentPurpose,
-} from '../../../core/services/paypal-checkout.service';
+  StripeCheckoutService,
+  StripeQuote,
+  stripeErrorKey,
+} from '../../../core/services/stripe-checkout.service';
 
 /**
  * الدفع الوهمي بعد الموافقة. [الدليل: صفحة 32 + ملحق §6]
@@ -52,7 +64,6 @@ import {
     EmptyStateComponent,
     PaymentCountdownComponent,
     ContractComponent,
-    PayPalButtonComponent,
   ],
   template: `
     <section class="container page narrow">
@@ -93,7 +104,7 @@ import {
           <mat-radio-group
             class="methods"
             [(ngModel)]="method"
-            [disabled]="paying() || recoveryOnly()"
+            [disabled]="paying() || embedded() || recoveryOnly()"
           >
             @for (m of methods(); track m) {
               <mat-radio-button [value]="m">{{ 'pay.' + m | translate }}</mat-radio-button>
@@ -101,27 +112,46 @@ import {
           </mat-radio-group>
           @if (method() === 'CashOnDelivery') {
             <p class="muted note">{{ 'pay.cashNote' | translate }}</p>
-          } @else if (method() !== 'PayPal') {
+          } @else if (method() !== 'Stripe') {
             <p class="muted note">{{ 'pay.fakeNote' | translate }}</p>
           }
           @if (needsSignature()) {
             <p class="danger note">{{ 'contract.signFirst' | translate }}</p>
           }
-          @if (method() === 'PayPal') {
-            @if (!needsSignature()) {
-              <app-paypal-button
-                [kind]="kind()"
-                [requestId]="id()"
-                [purpose]="purpose()"
-                (working)="paying.set($event)"
-                (completed)="paypalCompleted()"
-              />
+          @if (cancelled()) {
+            <p class="muted note" role="status">{{ 'pay.stripeCancelled' | translate }}</p>
+          }
+          @if (paymentError(); as key) {
+            <p class="danger note" role="alert">{{ key | translate }}</p>
+          }
+          @if (method() === 'Stripe') {
+            <p class="muted note">{{ 'pay.stripeSandbox' | translate }}</p>
+            @if (!stripeReady()) {
+              <p class="muted note">{{ 'pay.stripeNotConfigured' | translate }}</p>
             }
+            @if (stripeQuote(); as q) {
+              <p class="muted note">
+                {{
+                  'pay.stripeAmount'
+                    | translate: { jod: q.amountJod, usd: q.amountUsd, rate: q.usdRate }
+                }}
+              </p>
+            }
+            <div #stripeMount></div>
+          }
+          @if (embedded()) {
+            <button mat-stroked-button type="button" class="full" (click)="closeCheckout()">
+              {{ 'common.cancel' | translate }}
+            </button>
           } @else {
             <button
               mat-flat-button
               class="full"
-              [disabled]="paying() || needsSignature()"
+              [disabled]="
+                paying() ||
+                needsSignature() ||
+                (method() === 'Stripe' && (!stripeReady() || !stripeQuote()))
+              "
               (click)="pay()"
             >
               @if (paying()) {
@@ -129,7 +159,14 @@ import {
               } @else {
                 <mat-icon>lock</mat-icon>
               }
-              {{ 'pay.confirm' | translate }}
+              {{
+                (method() === 'Stripe'
+                  ? recoveryOnly()
+                    ? 'pay.stripeRetry'
+                    : 'pay.stripeOpen'
+                  : 'pay.confirm'
+                ) | translate
+              }}
             </button>
           }
         </div>
@@ -162,7 +199,14 @@ export class PayPage implements OnInit {
   private readonly bookingsApi = inject(BookingsApiService);
   private readonly productsApi = inject(ProductsApiService);
   private readonly flow = inject(RequestFlowService);
-  private readonly paypal = inject(PayPalCheckoutService);
+  private readonly stripe = inject(StripeCheckoutService);
+  private readonly serverManaged = this.stripe.managed || this.stripe.primaryEnabled;
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly stripeMount = viewChild<ElementRef<HTMLElement>>('stripeMount');
+  private publishableKey = '';
+  private checkout: EmbeddedCheckout | undefined;
+  protected readonly embedded = signal(false);
+  private readonly route = inject(ActivatedRoute);
 
   readonly kind = input.required<RequestKind>();
   readonly id = input.required<string>();
@@ -170,14 +214,20 @@ export class PayPage implements OnInit {
     transform: (value) => (value ?? 'initial') as PaymentPurpose,
   });
   protected readonly recoveryOnly = signal(false);
+  protected readonly stripeReady = signal(false);
+  protected readonly stripeQuote = signal<StripeQuote | null>(null);
+  protected readonly paymentError = signal<string | null>(null);
+  protected readonly cancelled = signal(
+    this.route.snapshot.queryParamMap.get('stripe_cancelled') === '1',
+  );
 
   protected readonly request = signal<AnyRequest | null>(null);
   protected readonly problem = signal<string | null>(null);
   protected readonly paying = signal(false);
-  protected readonly method = signal<PaymentMethod>('PayPal');
+  protected readonly method = signal<PaymentMethod>('Stripe');
   protected readonly methods = computed(() =>
     this.purpose() === 'due'
-      ? (['Card', 'Wallet', 'PayPal'] as PaymentMethod[])
+      ? (['Card', 'Wallet', 'Stripe'] as PaymentMethod[])
       : this.payments.methodsFor(this.kind()),
   );
   protected readonly backLink = computed(() => customerLink(this.kind()));
@@ -229,6 +279,7 @@ export class PayPage implements OnInit {
   });
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => this.checkout?.destroy());
     if (
       !['order', 'rental', 'booking'].includes(this.kind()) ||
       !['initial', 'due'].includes(this.purpose()) ||
@@ -245,25 +296,18 @@ export class PayPage implements OnInit {
             this.problem.set('pay.notFound');
             return;
           }
-          // Recover a collected payment even if the request changed status before a failed side effect.
-          try {
-            if ((await this.paypal.config()).configured) {
-              const q = await this.paypal.quote(this.kind(), this.id(), this.purpose());
-              this.recoveryOnly.set(!!q.recoveryOrderId);
-            }
-          } catch {
-            /* The PayPal component provides its own connection/error message. */
-          }
           const due = this.purpose() === 'due';
-          if (
-            !this.recoveryOnly() &&
-            (due
-              ? r.status !== 'Returned' || !(r as Rental).amountDue || !!(r as Rental).duePaidAt
-              : r.status !== 'AwaitingPayment')
-          )
-            this.problem.set('pay.notAwaiting');
-          else if (!this.recoveryOnly() && !due && isPaymentOverdue(r))
-            this.problem.set('errors.flow.PAYMENT_EXPIRED');
+          const awaiting = due
+            ? r.status === 'Returned' && !!(r as Rental).amountDue && !(r as Rental).duePaidAt
+            : r.status === 'AwaitingPayment';
+          const overdue = !due && isPaymentOverdue(r);
+          this.request.set(r);
+          if (this.serverManaged) {
+            await this.loadStripeQuote();
+            this.recoveryOnly.set(!!this.stripeQuote()?.sessionId && (!awaiting || overdue));
+          }
+          if (!this.recoveryOnly() && !awaiting) this.problem.set('pay.notAwaiting');
+          else if (!this.recoveryOnly() && overdue) this.problem.set('errors.flow.PAYMENT_EXPIRED');
           else {
             this.request.set(r);
             if (r.bundleId && !due) {
@@ -282,9 +326,65 @@ export class PayPage implements OnInit {
       });
   }
 
-  protected pay(): void {
-    if (this.method() === 'PayPal' || this.recoveryOnly()) return;
+  protected async pay(): Promise<void> {
+    if (this.paying() || this.needsSignature()) return;
+    const method = this.method();
+    if (method === 'Stripe' && (!this.stripeReady() || !this.stripeQuote())) return;
     this.paying.set(true);
+    this.paymentError.set(null);
+    this.cancelled.set(false);
+    if (this.serverManaged) {
+      try {
+        if (method === 'Stripe') {
+          const saved = this.recoveryOnly() ? this.stripeQuote()?.sessionId : undefined;
+          const checkout = saved
+            ? { sessionId: saved }
+            : await this.stripe.create(this.kind(), this.id(), this.purpose());
+          if (checkout.clientSecret) {
+            const container = this.stripeMount()?.nativeElement;
+            if (!container) throw new Error('STRIPE_UNAVAILABLE');
+            const instance = await this.stripe.embed(
+              this.publishableKey,
+              checkout.clientSecret,
+              () => {
+                if (this.destroyRef.destroyed) return;
+                this.destroyCheckout();
+                void this.router.navigate(['/pay/success'], {
+                  queryParams: { session_id: checkout.sessionId },
+                });
+              },
+            );
+            if (this.destroyRef.destroyed) {
+              instance.destroy();
+              return;
+            }
+            this.checkout = instance;
+            this.embedded.set(true);
+            try {
+              instance.mount(container);
+            } catch (error) {
+              this.destroyCheckout();
+              throw error;
+            }
+            return;
+          }
+          await this.router.navigate(['/pay/success'], {
+            queryParams: { session_id: checkout.sessionId },
+          });
+        } else {
+          const outcome = await this.stripe.settle(this.kind(), this.id(), this.purpose(), method);
+          if (outcome.state !== 'paid') throw new Error('PAYMENT_PENDING');
+          await this.router.navigateByUrl('/pay/success', {
+            state: { kind: this.kind(), cash: method === 'CashOnDelivery' },
+          });
+        }
+      } catch (err) {
+        this.paymentError.set(stripeErrorKey(err));
+      } finally {
+        this.paying.set(false);
+      }
+      return;
+    }
     const payment =
       this.purpose() === 'due'
         ? this.payments.payDue(this.id(), this.method())
@@ -301,8 +401,29 @@ export class PayPage implements OnInit {
     });
   }
 
-  protected paypalCompleted(): void {
-    void this.router.navigateByUrl('/pay/success', { state: { kind: this.kind(), cash: false } });
+  private async loadStripeQuote(): Promise<void> {
+    try {
+      const { configured, publishableKey } = await this.stripe.config();
+      this.publishableKey = publishableKey ?? '';
+      this.stripeReady.set(configured);
+      if (configured && !this.needsSignature()) {
+        this.stripeQuote.set(await this.stripe.quote(this.kind(), this.id(), this.purpose()));
+      }
+    } catch (error) {
+      this.paymentError.set(stripeErrorKey(error));
+    }
+  }
+
+  protected closeCheckout(): void {
+    this.destroyCheckout();
+    this.cancelled.set(true);
+  }
+
+  private destroyCheckout(): void {
+    const checkout = this.checkout;
+    this.checkout = undefined;
+    this.embedded.set(false);
+    checkout?.destroy();
   }
 
   protected signContract(signature: string): void {
@@ -311,6 +432,7 @@ export class PayPage implements OnInit {
       next: (r) => {
         this.request.set(r);
         this.signing.set(false);
+        if (this.serverManaged) void this.loadStripeQuote();
       },
       error: (err: unknown) => {
         this.signing.set(false);

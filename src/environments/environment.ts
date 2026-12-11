@@ -10,6 +10,7 @@ const MOCKAPI = 'https://REPLACE_ME.mockapi.io/api/v1';
 
 export const environment: AppEnvironment = {
   production: false,
+  stripeTestPayments: false,
   api: {
     users: `${MOCKAPI}/users`,
     categories: `${MOCKAPI}/categories`,

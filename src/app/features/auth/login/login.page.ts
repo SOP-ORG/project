@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -72,6 +72,10 @@ export class LoginPage {
   protected readonly emailFocused = signal(false);
   protected readonly passwordFocused = signal(false);
   protected readonly succeeded = computed(() => this.successDestination() !== null);
+  protected readonly faceEmail = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.email],
+  });
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -130,9 +134,9 @@ export class LoginPage {
   }
 
   protected loginWithFace(image: string): void {
-    if (this.busy()) return;
+    if (this.busy() || this.faceEmail.invalid) return;
     this.feedbackTab.set(1);
-    this.run(this.auth.signInWithFace(image));
+    this.run(this.auth.signInWithFace(this.faceEmail.value.trim(), image));
   }
 
   protected loginWithEmail(): void {

@@ -23,17 +23,28 @@ const memberHash = (kind, purpose, r) =>
         serviceId: r.serviceId,
         bundleId: r.bundleId,
         deliveryCompanyId: r.deliveryCompanyId,
+        deliveryCandidateIds: r.deliveryCandidateIds,
         addressId: r.addressId,
         deliveryCity: r.deliveryCity,
         deliveryFee: r.deliveryFee,
         setupFee: r.setupFee,
+        startDate: r.startDate,
+        endDate: r.endDate,
+        quantity: r.quantity,
+        date: r.date,
+        startTime: r.startTime,
+        endTime: r.endTime,
+        guests: r.guests,
+        tierName: r.tierName,
+        menuName: r.menuName,
+        location: r.location,
         contract: r.contract,
       }),
     )
     .digest('hex');
 
 /** Local Sandbox only. The HTTP adapter serializes mutations; MockAPI is not a transactional payment database. */
-export function createPaymentEngine({ repo, paypal, store, usdRate, now = () => new Date() }) {
+export function createPaymentEngine({ repo, stripe, store, usdRate, now = () => new Date() }) {
   if (!Number.isFinite(usdRate) || usdRate <= 0) fail('INVALID_RATE');
   const transactions = () => Object.values(store.data);
   const target = (t, user, kind, id, purpose) =>
@@ -46,6 +57,8 @@ export function createPaymentEngine({ repo, paypal, store, usdRate, now = () => 
     const resource = resources[kind];
     if (
       !Object.hasOwn(resources, kind) ||
+      typeof id !== 'string' ||
+      !/^[A-Za-z0-9_-]{1,128}$/.test(id) ||
       !['initial', 'due'].includes(purpose) ||
       (purpose === 'due' && kind !== 'rental')
     )
@@ -69,10 +82,12 @@ export function createPaymentEngine({ repo, paypal, store, usdRate, now = () => 
         if (kind === 'rental' && !r.contract?.customerSignature) fail('NOT_SIGNED');
         if (
           kind !== 'booking' &&
-          (!r.deliveryCompanyId ||
+          (!Array.isArray(r.deliveryCandidateIds) ||
+            !r.deliveryCandidateIds.length ||
             !r.addressId ||
             !r.deliveryCity ||
-            r.deliveryCompanyId !== first.deliveryCompanyId ||
+            JSON.stringify([...r.deliveryCandidateIds].sort()) !==
+              JSON.stringify([...first.deliveryCandidateIds].sort()) ||
             r.addressId !== first.addressId ||
             r.deliveryCity !== first.deliveryCity)
         )
@@ -100,6 +115,7 @@ export function createPaymentEngine({ repo, paypal, store, usdRate, now = () => 
       currency: 'USD',
       usdRate,
       count: members.length,
+      usdCents: Math.round(totalCents * usdRate),
     };
     const memberHashes = Object.fromEntries(
       members.map((r) => [r.id, memberHash(kind, purpose, r)]),
@@ -108,98 +124,268 @@ export function createPaymentEngine({ repo, paypal, store, usdRate, now = () => 
     return { members, quote, fingerprint, memberHashes };
   }
 
+  const active = (tx) => !tx.closed && !tx.finalized;
+  const find = (user, kind, id, purpose) =>
+    transactions().find((tx) => active(tx) && target(tx, user, kind, id, purpose));
+  const outcome = (tx) => ({
+    state: tx.fulfilled || tx.finalized ? 'paid' : tx.closed ? 'cancelled' : 'pending',
+    kind: tx.kind,
+    requestId: tx.requestIds[0],
+    purpose: tx.purpose,
+    cash: tx.method === 'CashOnDelivery',
+  });
+
   async function quote(user, kind, id, purpose = 'initial') {
-    const recovery = transactions().find(
-      (t) => target(t, user, kind, id, purpose) && t.captureStarted && !t.finalized,
-    );
-    if (recovery) return { ...recovery.quote, recoveryOrderId: recovery.orderId };
+    const existing = find(user, kind, id, purpose);
+    if (existing?.sessionId) return { ...existing.quote, sessionId: existing.sessionId };
     return (await inspect(user, kind, id, purpose)).quote;
   }
 
-  async function create(user, kind, id, purpose = 'initial') {
-    const locked = transactions().find(
-      (t) => target(t, user, kind, id, purpose) && t.captureStarted && !t.finalized,
-    );
-    if (locked) return { orderId: locked.orderId };
+  async function newAttempt(user, kind, id, purpose, method) {
     const checked = await inspect(user, kind, id, purpose);
-    let tx = transactions().find(
-      (t) =>
-        target(t, user, kind, id, purpose) &&
-        !t.finalized &&
-        t.fingerprint === checked.fingerprint &&
-        Date.parse(t.expiresAt) > now().getTime(),
-    );
-    if (!tx) {
-      tx = {
-        key: randomUUID(),
-        customerId: user.id,
-        kind,
-        purpose,
-        requestIds: checked.members.map((r) => r.id),
-        fingerprint: checked.fingerprint,
-        memberHashes: checked.memberHashes,
-        quote: checked.quote,
-        createKey: randomUUID(),
-        captureKey: randomUUID(),
-        expiresAt: new Date(now().getTime() + 3 * 3600_000).toISOString(),
-      };
-      store.data[tx.key] = tx;
+    const ids = checked.members.map((r) => r.id);
+    if (
+      transactions().some(
+        (tx) =>
+          active(tx) &&
+          tx.kind === kind &&
+          tx.purpose === purpose &&
+          tx.requestIds.some((member) => ids.includes(member)),
+      )
+    )
+      fail('PAYMENT_PENDING');
+    // Stripe requires an expiry at least 30 minutes away. Capture separately so
+    // an earlier Rattiya deadline still applies.
+    const deadline = Math.min(...checked.members.map((r) => Date.parse(r.paymentDeadline)));
+    const earliest = Math.floor(now().getTime() / 1000) + 31 * 60;
+    const latest = Math.floor(now().getTime() / 1000) + 3 * 3600;
+    const expiresAt =
+      purpose === 'due'
+        ? latest
+        : Math.min(latest, Math.max(earliest, Math.floor(deadline / 1000)));
+    if (method === 'Stripe' && (checked.quote.usdCents < 50 || checked.quote.usdCents > 99_999_999))
+      fail('INVALID_AMOUNT');
+    const tx = {
+      key: randomUUID(),
+      customerId: user.id,
+      kind,
+      purpose,
+      method,
+      requestIds: ids,
+      fingerprint: checked.fingerprint,
+      memberHashes: checked.memberHashes,
+      quote: checked.quote,
+      expiresAt,
+    };
+    store.data[tx.key] = tx;
+    try {
       await store.save();
+    } catch (error) {
+      delete store.data[tx.key];
+      throw error;
     }
-    if (!tx.orderId) {
-      const order = await paypal.create(
-        {
-          intent: 'CAPTURE',
-          purchase_units: [
-            {
-              reference_id: 'default',
-              custom_id: tx.key,
-              amount: { currency_code: 'USD', value: tx.quote.amountUsd },
-            },
-          ],
-          payment_source: {
-            paypal: {
-              experience_context: { shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW' },
-            },
-          },
-        },
-        tx.createKey,
-      );
-      if (!order.id) fail('PAYPAL_UNAVAILABLE');
-      tx.orderId = order.id;
-      await store.save();
-    }
-    return { orderId: tx.orderId };
+    return tx;
   }
 
-  function verify(tx, result) {
-    const units = result.purchase_units;
-    const captures = units?.[0]?.payments?.captures;
+  function verifySession(tx, session) {
     if (
-      result.id !== tx.orderId ||
-      units?.length !== 1 ||
-      units[0].custom_id !== tx.key ||
-      captures?.length !== 1
+      !/^cs_test_[A-Za-z0-9]+$/.test(session.id ?? '') ||
+      (tx.sessionId && session.id !== tx.sessionId) ||
+      session.livemode !== false ||
+      session.mode !== 'payment' ||
+      session.client_reference_id !== tx.key ||
+      session.currency !== 'usd' ||
+      session.amount_total !== tx.quote.usdCents
     )
       fail('PAYMENT_MISMATCH');
-    const cap = captures[0];
-    if (result.status !== 'COMPLETED' || cap.status !== 'COMPLETED') fail('PAYMENT_NOT_COMPLETED');
-    if (!cap.id || cap.amount?.currency_code !== 'USD' || cap.amount.value !== tx.quote.amountUsd)
+  }
+
+  function verifyIntent(tx, intent, id = intent?.id) {
+    if (
+      !intent ||
+      !/^pi_[A-Za-z0-9]+$/.test(id ?? '') ||
+      id !== intent.id ||
+      intent.livemode !== false ||
+      intent.capture_method !== 'manual' ||
+      intent.metadata?.payment_key !== tx.key ||
+      intent.currency !== 'usd' ||
+      intent.amount !== tx.quote.usdCents
+    )
       fail('PAYMENT_MISMATCH');
-    return {
-      orderId: tx.orderId,
-      captureId: cap.id,
+  }
+
+  async function close(tx) {
+    tx.closed = true;
+    try {
+      await store.save();
+    } catch (error) {
+      tx.closed = false;
+      throw error;
+    }
+    return outcome(tx);
+  }
+
+  async function collect(tx, session, abandon = false) {
+    verifySession(tx, session);
+    if (tx.closed || tx.finalized) return outcome(tx);
+    if (tx.receipt) {
+      await store.save();
+      return finalize(tx);
+    }
+    if (session.status === 'expired') return close(tx);
+    if (session.status === 'open') {
+      if (!abandon) return outcome(tx);
+      const expired = await stripe.expire(session.id, tx.key);
+      verifySession(tx, expired);
+      if (expired.status !== 'expired') fail('PAYMENT_PENDING');
+      return close(tx);
+    }
+    if (session.status !== 'complete') fail('PAYMENT_PENDING');
+    let intent = session.payment_intent;
+    verifyIntent(tx, intent);
+    const intentId = intent.id;
+    if (intent.status === 'canceled') return close(tx);
+    if (intent.status === 'requires_capture') {
+      try {
+        const current = await inspect({ id: tx.customerId }, tx.kind, tx.requestIds[0], tx.purpose);
+        if (current.fingerprint !== tx.fingerprint) fail('REQUEST_CHANGED');
+        if (abandon && !tx.captureStarted) fail('CHECKOUT_CANCELLED');
+      } catch (error) {
+        if (
+          ![
+            'REQUEST_CHANGED',
+            'PAYMENT_EXPIRED',
+            'INVALID_TRANSITION',
+            'NOT_ALLOWED',
+            'NOT_SIGNED',
+            'INVALID_REQUEST',
+            'INVALID_AMOUNT',
+            'NO_DELIVERY_COMPANY',
+            'CHECKOUT_CANCELLED',
+          ].includes(error.message)
+        )
+          throw error;
+        const cancelled = await stripe.cancel(intentId, tx.key);
+        verifyIntent(tx, cancelled, intentId);
+        if (cancelled.status !== 'canceled' || cancelled.amount_received !== 0)
+          fail('PAYMENT_PENDING');
+        await close(tx);
+        if (error.message === 'CHECKOUT_CANCELLED') return outcome(tx);
+        throw error;
+      }
+      if (intent.amount_capturable !== tx.quote.usdCents) fail('PAYMENT_MISMATCH');
+      tx.captureStarted = true;
+      await store.save();
+      intent = await stripe.capture(intentId, tx);
+      verifyIntent(tx, intent, intentId);
+    }
+    if (intent.status !== 'succeeded') return outcome(tx);
+    if (intent.amount_received !== tx.quote.usdCents) fail('PAYMENT_MISMATCH');
+    tx.receipt = {
+      sessionId: tx.sessionId,
+      paymentIntentId: intent.id,
       currency: 'USD',
-      amount: cap.amount.value,
+      amount: tx.quote.amountUsd,
       amountJod: tx.quote.amountJod,
       usdRate: tx.quote.usdRate,
-      capturedAt: cap.create_time ?? now().toISOString(),
+      capturedAt: now().toISOString(),
     };
+    await store.save();
+    return finalize(tx);
+  }
+
+  async function sessionFor(tx) {
+    if (tx.sessionId) return stripe.get(tx.sessionId);
+    if (now().getTime() >= tx.expiresAt * 1000) fail('PAYMENT_PENDING');
+    const session = await stripe.create(tx);
+    verifySession(tx, session);
+    tx.sessionId = session.id;
+    try {
+      await store.save();
+    } catch (error) {
+      delete tx.sessionId;
+      throw error;
+    }
+    return session;
+  }
+
+  async function create(user, kind, id, purpose = 'initial') {
+    let tx = find(user, kind, id, purpose);
+    if (tx?.method !== 'Stripe' && tx) fail('PAYMENT_PENDING');
+    if (!tx) tx = await newAttempt(user, kind, id, purpose, 'Stripe');
+    const session = await sessionFor(tx);
+    if (session.status !== 'open')
+      return { ...(await collect(tx, session)), sessionId: tx.sessionId };
+    const current = await inspect(user, kind, id, purpose);
+    if (current.fingerprint !== tx.fingerprint) {
+      await collect(tx, session, true);
+      fail('REQUEST_CHANGED');
+    }
+    if (
+      typeof session.client_secret !== 'string' ||
+      !session.client_secret.startsWith(tx.sessionId + '_secret_')
+    )
+      fail('PAYMENT_MISMATCH');
+    return { state: 'open', sessionId: tx.sessionId, clientSecret: session.client_secret };
+  }
+
+  async function status(user, sessionId) {
+    const tx = transactions().find((t) => t.sessionId === sessionId && t.customerId === user.id);
+    if (!tx) fail('NOT_ALLOWED');
+    if (!active(tx)) return outcome(tx);
+    try {
+      return await collect(tx, await stripe.get(sessionId));
+    } catch (error) {
+      if (tx.closed || tx.fulfilled) return outcome(tx);
+      throw error;
+    }
+  }
+
+  async function complete(event) {
+    if (event.type !== 'checkout.session.completed') return;
+    const session = event.data?.object;
+    const tx = session && store.data[session.client_reference_id];
+    if (!tx || tx.method !== 'Stripe' || !active(tx)) return;
+    verifySession(tx, session);
+    if (!tx.sessionId) {
+      tx.sessionId = session.id;
+      try {
+        await store.save();
+      } catch (error) {
+        delete tx.sessionId;
+        throw error;
+      }
+    }
+    try {
+      const result = await collect(tx, await stripe.get(tx.sessionId));
+      if (result.state === 'pending') fail('PAYMENT_PENDING');
+    } catch (error) {
+      if (!tx.closed) throw error;
+    }
+  }
+
+  async function settle(user, kind, id, purpose, method) {
+    if (
+      !['CashOnDelivery', 'Card', 'Wallet'].includes(method) ||
+      (method === 'CashOnDelivery' && (kind !== 'order' || purpose !== 'initial'))
+    )
+      fail('INVALID_REQUEST');
+    let tx = find(user, kind, id, purpose);
+    if (tx?.method === 'Stripe') {
+      const current = await collect(tx, await sessionFor(tx), true);
+      if (current.state !== 'cancelled') fail('PAYMENT_PENDING');
+      tx = undefined;
+    }
+    if (tx && tx.method !== method) fail('PAYMENT_PENDING');
+    if (!tx) tx = await newAttempt(user, kind, id, purpose, method);
+    tx.settledAt ??= now().toISOString();
+    await store.save();
+    return finalize(tx);
   }
 
   async function notify(tx, userId, type, link, id) {
-    const paymentKey = `${tx.orderId}:${type}:${userId}`;
-    if ((await repo.all('notifications', { paypalPaymentKey: paymentKey })).length) return;
+    const paymentKey = `${tx.key}:${type}:${userId}`;
+    if ((await repo.all('notifications', { paymentKey: paymentKey })).length) return;
     await repo.add('notifications', {
       userId,
       type,
@@ -209,18 +395,19 @@ export function createPaymentEngine({ repo, paypal, store, usdRate, now = () => 
       params: { id },
       read: false,
       createdAt: now().toISOString(),
-      paypalPaymentKey: paymentKey,
+      paymentKey: paymentKey,
     });
   }
 
   async function finalize(tx) {
     const resource = resources[tx.kind];
+    const current = await Promise.all(tx.requestIds.map((id) => repo.get(resource, id)));
     const list = [];
-    for (const id of tx.requestIds) {
-      const r = await repo.get(resource, id);
+    for (const r of current) {
       if (!r || r.customerId !== tx.customerId) fail('REQUEST_CHANGED');
-      const existing = tx.purpose === 'due' ? r.paypalDuePayment : r.paypalPayment;
-      if (existing?.orderId === tx.orderId) {
+      const id = r.id;
+      const existing = tx.purpose === 'due' ? r.dueSettlementKey : r.paymentSettlementKey;
+      if (existing === tx.key) {
         list.push(r);
         continue;
       }
@@ -230,7 +417,11 @@ export function createPaymentEngine({ repo, paypal, store, usdRate, now = () => 
         (tx.purpose === 'due' && (r.duePaidAt || r.status !== 'Returned'))
       )
         fail('REQUEST_CHANGED');
-      if (tx.kind === 'order' && tx.purpose === 'initial') {
+    }
+    for (const r of current) {
+      const id = r.id;
+      if ((tx.purpose === 'due' ? r.dueSettlementKey : r.paymentSettlementKey) === tx.key) continue;
+      if (tx.kind === 'order' && tx.purpose === 'initial' && tx.method !== 'CashOnDelivery') {
         const quantities = new Map();
         for (const item of r.items ?? []) {
           if (!Number.isInteger(item.quantity) || item.quantity <= 0 || !item.productId)
@@ -239,31 +430,40 @@ export function createPaymentEngine({ repo, paypal, store, usdRate, now = () => 
         }
         for (const [productId, quantity] of quantities) {
           const product = await repo.get('products', productId);
-          const marker = `${tx.orderId}:${id}`;
-          if (!(product.paypalSales ?? []).includes(marker)) {
+          const marker = `${tx.key}:${id}`;
+          if (!product || product.companyId !== r.companyId) fail('REQUEST_CHANGED');
+          if (!(product.paymentSales ?? []).includes(marker)) {
             await repo.save('products', {
               ...product,
               soldQuantity: (product.soldQuantity ?? 0) + quantity,
-              paypalSales: [...(product.paypalSales ?? []), marker],
+              paymentSales: [...(product.paymentSales ?? []), marker],
             });
           }
         }
       }
+      const receipt = tx.receipt;
+      const paidAt = receipt?.capturedAt ?? tx.settledAt;
       const changes =
         tx.purpose === 'due'
-          ? { duePaidAt: tx.receipt.capturedAt, paypalDuePayment: tx.receipt }
+          ? {
+              duePaidAt: paidAt,
+              dueSettlementKey: tx.key,
+              ...(receipt ? { stripeDuePayment: receipt } : {}),
+            }
           : {
               status: 'Confirmed',
-              paymentMethod: 'PayPal',
-              paidAt: tx.receipt.capturedAt,
-              paypalPayment: tx.receipt,
+              paymentMethod: tx.method,
+              paymentSettlementKey: tx.key,
+              ...(tx.method === 'CashOnDelivery' ? {} : { paidAt }),
+              ...(receipt ? { stripePayment: receipt } : {}),
             };
       const updated = await repo.save(resource, { ...r, ...changes });
       list.push(updated);
     }
-    const first = list[0];
+    const first = list.find((r) => r.id === tx.requestIds[0]);
+    let delivery;
     if (tx.purpose === 'initial' && tx.kind !== 'booking') {
-      let delivery = (await repo.all('deliveries', { paypalOrderId: tx.orderId }))[0];
+      delivery = (await repo.all('deliveries', { paymentKey: tx.key }))[0];
       if (!delivery)
         delivery = await repo.add('deliveries', {
           purpose: 'delivery',
@@ -272,57 +472,43 @@ export function createPaymentEngine({ repo, paypal, store, usdRate, now = () => 
           bundleId: first.bundleId,
           customerId: tx.customerId,
           ownerId: first.companyId,
-          deliveryCompanyId: first.deliveryCompanyId,
+          candidateIds: first.deliveryCandidateIds,
           addressId: first.addressId,
           city: first.deliveryCity,
           fee: Math.round(list.reduce((s, r) => s + r.deliveryFee, 0) * 100) / 100,
           setupRequired: list.some((r) => r.setupFee > 0),
           status: 'Requested',
           history: [{ status: 'Requested', at: now().toISOString() }],
-          rejectedBy: [],
           createdAt: now().toISOString(),
-          paypalOrderId: tx.orderId,
+          paymentKey: tx.key,
         });
-      await notify(
-        tx,
-        first.deliveryCompanyId,
-        'DeliveryRequested',
-        '/delivery/requests',
-        delivery.id,
-      );
+    }
+    // Notifications retry independently of the customer-facing payment outcome.
+    if (!tx.fulfilled) {
+      tx.fulfilled = true;
+      try {
+        await store.save();
+      } catch (error) {
+        tx.fulfilled = false;
+        throw error;
+      }
+    }
+    if (delivery) {
+      for (const companyId of delivery.candidateIds) {
+        await notify(tx, companyId, 'DeliveryRequested', '/delivery/requests', delivery.id);
+      }
     }
     const ownerLink = tx.kind === 'booking' ? '/provider/bookings' : `/company/${resource}`;
     await notify(tx, owner(tx.kind, first), 'PaymentReceived', ownerLink, first.id);
     tx.finalized = true;
-    await store.save();
-    return { completed: true, kind: tx.kind, requestId: first.id, receipt: tx.receipt };
-  }
-
-  async function capture(user, orderId) {
-    const tx = transactions().find((t) => t.orderId === orderId && t.customerId === user.id);
-    if (!tx) fail('NOT_ALLOWED');
-    if (tx.finalized)
-      return { completed: true, kind: tx.kind, requestId: tx.requestIds[0], receipt: tx.receipt };
-    if (!tx.receipt) {
-      let result = await paypal.get(orderId);
-      if (
-        !result.purchase_units?.[0]?.payments?.captures?.length &&
-        result.status !== 'COMPLETED'
-      ) {
-        const current = await inspect(user, tx.kind, tx.requestIds[0], tx.purpose);
-        if (current.fingerprint !== tx.fingerprint) fail('REQUEST_CHANGED');
-        if (Date.parse(tx.expiresAt) <= now().getTime()) fail('PAYMENT_EXPIRED');
-        // Persist before collecting: a lost response must reuse this order and idempotency key.
-        tx.captureStarted = true;
-        await store.save();
-        result = await paypal.capture(orderId, tx.captureKey);
-      }
-      tx.receipt = verify(tx, result);
-      tx.captureStarted = true;
+    try {
       await store.save();
+    } catch (error) {
+      tx.finalized = false;
+      throw error;
     }
-    return finalize(tx);
+    return outcome(tx);
   }
 
-  return { quote, create, capture };
+  return { quote, create, status, complete, settle };
 }

@@ -11,9 +11,9 @@ import {
   authState,
   createUserWithEmailAndPassword,
   deleteUser,
-  sendPasswordResetEmail,
   EmailAuthProvider,
   reauthenticateWithCredential,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
 } from '@angular/fire/auth';

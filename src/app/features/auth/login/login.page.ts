@@ -68,14 +68,14 @@ export class LoginPage {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly feedbackTab = signal(0);
-  protected readonly method = signal(0);
-  protected readonly emailFocused = signal(false);
-  protected readonly passwordFocused = signal(false);
-  protected readonly succeeded = computed(() => this.successDestination() !== null);
   protected readonly faceEmail = new FormControl('', {
     nonNullable: true,
     validators: [Validators.required, Validators.email],
   });
+  protected readonly method = signal(0);
+  protected readonly emailFocused = signal(false);
+  protected readonly passwordFocused = signal(false);
+  protected readonly succeeded = computed(() => this.successDestination() !== null);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     email: ['', [Validators.required, Validators.email]],

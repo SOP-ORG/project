@@ -139,11 +139,11 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
               <div class="tiles">
                 <div class="tile">
                   <span class="muted small">{{ 'ai.contract.tile.lines' | translate }}</span>
-                  <strong>{{ r.lines.length }}</strong>
+                  <strong>{{ items().length }}</strong>
                 </div>
                 <div class="tile">
                   <span class="muted small">{{ 'ai.contract.tile.total' | translate }}</span>
-                  <strong>{{ (c.statedTotal ?? c.sum) | money }}</strong>
+                  <strong>{{ (c.payable ?? c.sum) | money }}</strong>
                 </div>
                 <div class="tile warn-tile" [class.zero]="!r.hiddenCosts.length">
                   <span class="muted small">{{ 'ai.contract.hiddenCosts' | translate }}</span>
@@ -175,7 +175,7 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
                       </tr>
                     </thead>
                     <tbody>
-                      @for (l of r.lines; track $index) {
+                      @for (l of items(); track $index) {
                         <tr>
                           <td dir="auto">{{ l.description }}</td>
                           <td class="num">{{ l.amount === null ? '—' : (l.amount | money) }}</td>
@@ -191,10 +191,22 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
                           <strong>{{ c.sum | money }}</strong>
                         </td>
                       </tr>
-                      @if (c.statedTotal !== null) {
+                      @if (c.subtotal !== null) {
                         <tr>
-                          <td>{{ 'ai.contract.stated' | translate }}</td>
-                          <td class="num">{{ c.statedTotal | money }}</td>
+                          <td>{{ 'ai.contract.subtotal' | translate }}</td>
+                          <td class="num">{{ c.subtotal | money }}</td>
+                        </tr>
+                      }
+                      @if (c.deposit) {
+                        <tr>
+                          <td>{{ 'ai.contract.deposit' | translate }}</td>
+                          <td class="num">{{ c.deposit | money }}</td>
+                        </tr>
+                      }
+                      @if (c.payable !== null) {
+                        <tr>
+                          <td>{{ 'ai.contract.payable' | translate }}</td>
+                          <td class="num">{{ c.payable | money }}</td>
                         </tr>
                       }
                     </tfoot>
@@ -205,7 +217,10 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
                     </p>
                   } @else if (c.difference === 0) {
                     <p class="status ok">
-                      <mat-icon>check_circle</mat-icon>{{ 'ai.contract.totalOk' | translate }}
+                      <mat-icon>check_circle</mat-icon>{{
+                        (c.includesDeposit ? 'ai.contract.totalOkDeposit' : 'ai.contract.totalOk')
+                          | translate: { sum: c.sum, deposit: c.deposit, payable: c.payable }
+                      }}
                     </p>
                   } @else {
                     <p class="status warn">
@@ -249,7 +264,25 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
         @if (r.cancellation) {
           <div class="card finding f-neutral">
             <h3><mat-icon>event_busy</mat-icon>{{ 'ai.contract.cancellation' | translate }}</h3>
-            <p dir="auto">{{ r.cancellation }}</p>
+            <!-- لا نعرض جملة النموذج إن خالفت نص العقد (عكس الشرط أو استرداد غير مذكور). -->
+            @if (r.cancellationCheck?.verified !== false) {
+              <p dir="auto">{{ r.cancellation }}</p>
+            } @else if (r.cancellationCheck?.evidence) {
+              <p class="status warn"><mat-icon>error</mat-icon>{{ 'ai.contract.cancelVerify' | translate }}</p>
+            } @else {
+              <p dir="auto">{{ r.cancellation }}</p>
+              <p class="muted small">{{ 'ai.contract.cancelNotInText' | translate }}</p>
+            }
+            @if (r.cancellationCheck?.evidence; as ev) {
+              <p class="muted small">{{ 'ai.contract.evidence' | translate }}</p>
+              <blockquote dir="auto">{{ ev }}</blockquote>
+              @if (r.cancellationCheck?.penalty != null) {
+                <!-- محسوبة من النص، بلا حكم «رسوم أم استرداد»: الجملة أعلاه هي المرجع. -->
+                <p>{{ 'ai.contract.penalty' | translate: { amount: r.cancellationCheck!.penalty } }}</p>
+              }
+            } @else if (r.cancellationCheck?.verified === null) {
+              <p class="muted small">{{ 'ai.contract.cancelUnverified' | translate }}</p>
+            }
           </div>
         }
 
@@ -593,20 +626,24 @@ export class ContractAnalyzerPage implements OnInit {
     const r = this.result();
     return r ? checkContractTotal(r.lines, r.statedTotal) : null;
   });
+  /** البنود الفعلية فقط (لا المجاميع ولا المطلوب ولا التأمين). */
+  protected readonly items = computed(() =>
+    (this.result()?.lines ?? []).filter((l) => (l.kind ?? 'item') === 'item' || l.kind === 'discount'),
+  );
   protected readonly risk = computed(() => {
     const r = this.result();
     const c = this.check();
     return r && c ? contractRisk({ ...r, difference: c.difference }) : null;
   });
   protected readonly chartLabels = computed(() =>
-    (this.result()?.lines ?? [])
+    this.items()
       .filter((l) => (l.amount ?? 0) > 0)
       .map((l) => (l.description.length > 28 ? l.description.slice(0, 27) + '…' : l.description)),
   );
   protected readonly chartSeries = computed<ChartSeries[]>(() => [
     {
       label: this.translate.instant('ai.contract.col.amount'),
-      data: (this.result()?.lines ?? []).filter((l) => (l.amount ?? 0) > 0).map((l) => l.amount!),
+      data: this.items().filter((l) => (l.amount ?? 0) > 0).map((l) => l.amount!),
     },
   ]);
   private running?: Subscription;
@@ -729,34 +766,55 @@ export class ContractAnalyzerPage implements OnInit {
         type: 'stats',
         items: [
           { label: t('ai.contract.level.' + k.level), value: String(Math.round(k.score)), tone },
-          { label: t('ai.contract.tile.lines'), value: String(r.lines.length) },
-          { label: t('ai.contract.tile.total'), value: fmt(c.statedTotal ?? c.sum) },
+          { label: t('ai.contract.tile.lines'), value: String(this.items().length) },
+          { label: t('ai.contract.tile.total'), value: fmt(c.payable ?? c.sum) },
           { label: t('ai.contract.hiddenCosts'), value: String(r.hiddenCosts.length), tone: r.hiddenCosts.length ? 'warn' : undefined },
           { label: t('ai.contract.risks'), value: String(r.risks.length), tone: r.risks.length ? 'bad' : undefined },
         ],
       },
       { type: 'text', title: t('ai.contract.summary'), text: [r.summary, t('ai.contract.levelNote.' + k.level)].filter(Boolean).join('\n'), tone },
     ];
-    if (r.lines.length)
+    if (this.items().length)
       blocks.push({
         type: 'table',
         title: t('ai.contract.lines'),
         head: [t('ai.contract.col.item'), t('ai.contract.col.amount')],
-        rows: r.lines.map((l) => [l.description, l.amount === null ? '—' : fmt(l.amount)]),
+        rows: this.items().map((l) => [l.description, l.amount === null ? '—' : fmt(l.amount)]),
         foot: [
           [t('ai.contract.sum'), fmt(c.sum)],
-          ...(c.statedTotal !== null ? [[t('ai.contract.stated'), fmt(c.statedTotal)]] : []),
+          ...(c.subtotal !== null ? [[t('ai.contract.subtotal'), fmt(c.subtotal)]] : []),
+          ...(c.deposit ? [[t('ai.contract.deposit'), fmt(c.deposit)]] : []),
+          ...(c.payable !== null ? [[t('ai.contract.payable'), fmt(c.payable)]] : []),
         ],
       });
     blocks.push({
       type: 'text',
       tone: c.difference === null ? 'info' : c.difference === 0 ? 'good' : 'bad',
-      text: c.difference === null ? t('ai.contract.noTotal') : c.difference === 0 ? t('ai.contract.totalOk') : t('ai.contract.totalMismatch', { diff: c.difference }),
+      text:
+        c.difference === null
+          ? t('ai.contract.noTotal')
+          : c.difference === 0
+            ? t(c.includesDeposit ? 'ai.contract.totalOkDeposit' : 'ai.contract.totalOk', { sum: c.sum, deposit: c.deposit, payable: c.payable })
+            : t('ai.contract.totalMismatch', { diff: c.difference }),
     });
     if (r.hiddenCosts.length) blocks.push({ type: 'list', title: t('ai.contract.hiddenCosts'), items: r.hiddenCosts, tone: 'warn' });
     if (r.risks.length) blocks.push({ type: 'list', title: t('ai.contract.risks'), items: r.risks, tone: 'bad' });
     if (r.missing.length) blocks.push({ type: 'list', title: t('ai.contract.missing'), items: r.missing, tone: 'info' });
-    if (r.cancellation) blocks.push({ type: 'text', title: t('ai.contract.cancellation'), text: r.cancellation });
+    if (r.cancellation) {
+      const k = r.cancellationCheck;
+      const text = [
+        k?.verified === false && k.evidence ? t('ai.contract.cancelVerify') : r.cancellation,
+        k?.evidence
+          ? `${t('ai.contract.evidence')} «${k.evidence}»`
+          : k?.verified === null
+            ? t('ai.contract.cancelUnverified')
+            : k?.verified === false
+              ? t('ai.contract.cancelNotInText')
+              : '',
+        k?.penalty != null ? t('ai.contract.penalty', { amount: k.penalty }) : '',
+      ];
+      blocks.push({ type: 'text', title: t('ai.contract.cancellation'), text: text.filter(Boolean).join('\n'), tone: k?.verified === false ? 'warn' : undefined });
+    }
     blocks.push({ type: 'text', text: t('ai.contract.disclaimer') });
     return {
       fileName: `${t('ai.tools.contract.title')}${src && src.kind !== 'quote' ? '-' + src.name.replace(/\.[^.]+$/, '') : ''}`,

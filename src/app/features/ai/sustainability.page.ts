@@ -16,10 +16,12 @@ import { EventPlan, Product, User } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
 import { AiToolsService, GreenAdvice } from '../../core/services/ai-tools.service';
 import { AuthService } from '../../core/services/auth.service';
-import { CatalogService, matchesText } from '../../core/services/catalog.service';
+import { CatalogService } from '../../core/services/catalog.service';
+import { productType, wordMatches } from '../../core/utils/ai-shopping.utils';
+import { requestedTypes, typeFits } from '../../core/utils/item-types.utils';
 import { EventPlanningService } from '../../core/services/event-planning.service';
 import { rentDisplay } from '../../core/utils/rent-price.utils';
-import { greenFacts, greenMetrics, GreenMetrics } from '../../core/utils/sustainability.utils';
+import { greenFacts, greenMetrics, GreenMetrics, hasGreenData } from '../../core/utils/sustainability.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
 /**
@@ -95,7 +97,8 @@ export class SustainabilityPage implements OnInit {
       },
     ];
     if (m.score !== null) blocks.push({ type: 'text', title: t('ai.green.score'), text: t('ai.green.band.' + this.band()), tone: 'info' });
-    if (a.summary) blocks.push({ type: 'text', text: a.summary });
+    const summary = this.summaryText();
+    if (summary) blocks.push({ type: 'text', text: summary });
     if (a.ideas.length) blocks.push({ type: 'list', title: t('ai.green.ideas'), tone: 'good', ordered: true, items: a.ideas.map((i) => (i.detail ? `${i.title}: ${i.detail}` : i.title)) });
     const g = this.green();
     if (g.length) blocks.push({ type: 'list', title: t('ai.analyzer.greenProducts'), items: g.map((p) => p.name) });
@@ -114,12 +117,31 @@ export class SustainabilityPage implements OnInit {
     if (s == null) return null;
     return s >= 70 ? 'good' : s >= 40 ? 'medium' : 'low';
   });
+  /**
+   * الملخص: بلا طلبات ولا إيجارات ولا حجوزات لا يُعرض حكم النموذج على الخطة (قد يصفها سلباً
+   * بلا دليل)، بل جملة ثابتة أن البيانات لا تكفي بعد، والأفكار تبقى اقتراحات للمستقبل.
+   */
+  protected readonly summaryText = computed(() => {
+    const a = this.advice();
+    const m = this.metrics();
+    if (!a) return '';
+    if (m && !hasGreenData(m)) return this.i18n.instant('ai.green.noDataSummary') as string;
+    return a.summary;
+  });
+
   /** منتجات حقيقية تطابق كلمات الاستدامة، والقابلة للاستئجار أولاً. */
   protected readonly green = computed(() => {
     const words = this.advice()?.greenKeywords ?? [];
     if (!words.length) return [];
+    // كلمات كاملة لا مقاطع، وحاجز النوع: لابتوب أو فأرة ليست «منتجاً مستداماً».
+    const wanted = requestedTypes(words);
     return this.products()
-      .filter((p) => words.some((w) => matchesText(w, p.name, p.keywords)))
+      .filter((p) => wordMatches([p.name, ...(p.keywords ?? [])].join(' '), words) > 0)
+      // نوع معروف من معدات الفعاليات فقط: اسم لا يدل على نوعه لا يُقترح كبديل مستدام.
+      .filter((p) => {
+        const type = productType(p);
+        return !!type && typeFits(type, wanted) === true;
+      })
       .sort((a, b) => Number(b.offerType !== 'sale') - Number(a.offerType !== 'sale'))
       .slice(0, 6);
   });

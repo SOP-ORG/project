@@ -1,6 +1,7 @@
 import { Category, Product, ServiceItem } from '../models';
 import { inferCategoryIds, rankProducts, referencePrice } from './ai-shopping.utils';
 import { foldText } from './text.utils';
+import { itemTypeOf, onlyServiceTypes, requestedTypes, typeFits } from './item-types.utils';
 import { allocateProportionally, roundMoney } from './money.utils';
 
 /** بند من رد النموذج: وزن نسبي فقط، بلا مبالغ. */
@@ -151,7 +152,9 @@ function findOptions(
   const own = isService
     ? serviceOptions(line, line.itemType as ServiceItem['type'], categories, services, context)
     : productOptions(line, products, categories, context);
-  if (line.itemType === 'service') {
+  // خدمة يقدّمها شخص (مصوّر، تموين، فرقة): لا تُستبدل بمعدات (خلفية تصوير ليست مصوّراً).
+  const personService = onlyServiceTypes(requestedTypes([line.item, ...line.keywords]));
+  if (line.itemType === 'service' && !personService) {
     // «صوت وإضاءة» قد تكون خدمة أو معدات: نعرض الاثنين معاً، الأرخص أولاً.
     const gear = productOptions(line, products, categories, context);
     if (gear.eligible.length)
@@ -189,11 +192,15 @@ function serviceOptions(
       (!s.maxGuests || guests <= s.maxGuests) &&
       (!s.minOrder || guests >= s.minOrder),
   );
-  const matched = pool.filter(
-    (s) =>
-      ids.includes(s.categoryId) ||
-      line.keywords.some((k) => foldText(`${s.name} ${s.description}`).includes(foldText(k))),
-  );
+  const wanted = requestedTypes([line.item, ...line.keywords]);
+  const matched = pool
+    .filter(
+      (s) =>
+        ids.includes(s.categoryId) ||
+        line.keywords.some((k) => foldText(`${s.name} ${s.description}`).includes(foldText(k))),
+    )
+    // نوع الخدمة من اسمها: «مصوّر» لا يقبل خدمة تنسيق ذُكر التصوير في وصفها.
+    .filter((s) => typeFits(itemTypeOf(s.name), wanted) !== false);
   // قاعة أو تموين: أي خيار مناسب لعدد الضيوف أفضل من لا شيء. الخدمات العامة لا تُخمَّن.
   const chosen = matched.length || strict || type === 'service' ? matched : pool;
   const eligible = chosen

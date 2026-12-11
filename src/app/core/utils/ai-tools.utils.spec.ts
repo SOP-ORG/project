@@ -55,7 +55,7 @@ describe('ai-tools.utils', () => {
       { description: 'b', amount: 4.5 },
       { description: 'c', amount: null },
     ];
-    expect(checkContractTotal(lines, 15)).toEqual({ sum: 15, statedTotal: 15, difference: 0 });
+    expect(checkContractTotal(lines, 15)).toMatchObject({ sum: 15, statedTotal: 15, difference: 0 });
     expect(checkContractTotal(lines, 20).difference).toBe(5);
     expect(checkContractTotal(lines, null).difference).toBeNull();
   });

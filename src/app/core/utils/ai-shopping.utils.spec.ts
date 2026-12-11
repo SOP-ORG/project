@@ -182,8 +182,10 @@ describe('rankProducts with inferred categories (designer)', () => {
     const list = [item('t', 'طاولة مستديرة'), item('c', 'كرسي تيفاني'), item('l', 'إضاءة مسرح')];
     expect(rankProducts(list, want(['كرسي']), 3, true).map((p) => p.id)).toEqual(['c']);
     expect(rankProducts(list, want(['اضاءه']), 3, true).map((p) => p.id)).toEqual(['l']);
-    // بلا تطابق نصي: يبقى التصنيف.
-    expect(rankProducts(list, want(['خيمة']), 3, true)).toHaveLength(3);
+    // نوع معروف بلا منتج منه (خيمة): لا نعرض كرسياً أو طاولة لأنها في التصنيف نفسه (QA 2026-12-11).
+    expect(rankProducts(list, want(['خيمة']), 3, true)).toEqual([]);
+    // بلا نوع معروف في الطلب: يبقى التصنيف احتياطاً.
+    expect(rankProducts(list, want(['أثاث فاخر']), 3, true)).toHaveLength(3);
   });
 });
 

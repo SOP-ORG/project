@@ -1,12 +1,16 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { catchError, defer, finalize, map, Observable, of, switchMap, throwError } from 'rxjs';
+import { catchError, defer, finalize, map, Observable, of, switchMap, throwError, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { silentContext } from '../http/http-context';
 import { LanguageService } from './language.service';
 
 /** أسباب فشل الذكاء الاصطناعي، تُعرض بمفاتيح ai.errors.<code>. */
-export type AiErrorCode = 'unavailable' | 'badResponse' | 'failed';
+export type AiErrorCode = 'unavailable' | 'badResponse' | 'failed' | 'timeout';
+
+/** أقصى انتظار لرد النموذج (يمكن تغييره من environment.ollama.timeoutMs). الرؤية أبطأ. */
+export const DEFAULT_AI_TIMEOUT_MS = 90_000;
+export const DEFAULT_VISION_TIMEOUT_MS = 150_000;
 
 export class AiError extends Error {
   constructor(readonly code: AiErrorCode) {
@@ -45,15 +49,38 @@ export function toAiError(err: unknown): AiError {
 /** حروف لغات لا يستخدمها الموقع (سيريلية، صينية/يابانية، كورية، تايلندية، يونانية…). */
 const FOREIGN_SCRIPT =
   /[\u0370-\u03FF\u0400-\u052F\u0590-\u05FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+/**
+ * نص مولَّد مشوّه: حروف لاتينية بتشكيل فيتنامي (ố، ạ…)، أو حرف لاتيني ملتصق بحرف عربي
+ * أو بتشكيل عربي داخل الكلمة نفسها («bốّأ»).
+ */
+const CORRUPT =
+  /[\u1E00-\u1EFF]|[\u0621-\u064A][A-Za-z\u00C0-\u024F]|[A-Za-z\u00C0-\u024F][\u0621-\u064A\u064B-\u0652]/;
 
-/** هل في أي نص داخل الرد حروف من لغة غير العربية والإنجليزية؟ */
-export function hasForeignScript(value: unknown, depth = 0): boolean {
-  if (depth > 32) return false;
-  if (typeof value === 'string') return FOREIGN_SCRIPT.test(value);
-  if (Array.isArray(value)) return value.some((v) => hasForeignScript(v, depth + 1));
+function suspicious(word: string): boolean {
+  return FOREIGN_SCRIPT.test(word) || CORRUPT.test(word);
+}
+
+/**
+ * كلمات مريبة في الرد (لغة أخرى أو نص مشوّه). ما ورد حرفياً في المدخلات مسموح: أسماء الكتالوج
+ * الحقيقية (مثل منتج اسمه بالروسية) يجوز أن يعيدها النموذج كما هي، ولا تُعدّ خطأ لغة.
+ */
+export function foreignWords(value: unknown, allowed = '', depth = 0): string[] {
+  if (depth > 32) return [];
+  if (typeof value === 'string') {
+    const allow = allowed.toLowerCase();
+    return value
+      .split(/[\s,.;:!?()\[\]{}"'«»،؛؟/|-]+/u)
+      .filter((w) => w && suspicious(w) && !allow.includes(w.toLowerCase()));
+  }
+  if (Array.isArray(value)) return value.flatMap((v) => foreignWords(v, allowed, depth + 1));
   if (value && typeof value === 'object')
-    return Object.values(value).some((v) => hasForeignScript(v, depth + 1));
-  return false;
+    return Object.values(value).flatMap((v) => foreignWords(v, allowed, depth + 1));
+  return [];
+}
+
+/** هل في أي نص داخل الرد حروف من لغة غير العربية والإنجليزية (أو نص مشوّه) لم ترد في المدخلات؟ */
+export function hasForeignScript(value: unknown, allowed = ''): boolean {
+  return foreignWords(value, allowed).length > 0;
 }
 
 /**
@@ -158,12 +185,13 @@ export class AiService {
     const lang =
       declaredLanguage(system) ??
       replyLanguage(user, this.language.lang() === 'ar' ? 'ar' : 'en');
+    const allowed = `${system}\n${user}`;
     return this.send<T>(`${system}\n${languageRule(lang)}`, user, schema, images).pipe(
       switchMap((value) =>
-        hasForeignScript(value)
+        hasForeignScript(value, allowed)
           ? this.send<T>(`${system}\n${languageRule(lang, true)}`, user, schema, images).pipe(
               map((retry) => {
-                if (hasForeignScript(retry)) throw new AiError('badResponse');
+                if (hasForeignScript(retry, allowed)) throw new AiError('badResponse');
                 return retry;
               }),
             )
@@ -174,6 +202,9 @@ export class AiService {
 
   private send<T>(system: string, user: string, schema: object, images?: string[]): Observable<T> {
     const { url, textModel, visionModel } = environment.ollama;
+    const limit =
+      environment.ollama.timeoutMs ??
+      (images?.length ? DEFAULT_VISION_TIMEOUT_MS : DEFAULT_AI_TIMEOUT_MS);
     return defer(() => {
       this.pending.update((n) => n + 1);
       return this.http
@@ -192,6 +223,8 @@ export class AiService {
           { context: silentContext() },
         )
         .pipe(
+          // رد لا يصل خلال المهلة: خطأ واضح يعرض زر إعادة المحاولة، بدل انتظار بلا نهاية.
+          timeout({ first: limit, with: () => throwError(() => new AiError('timeout')) }),
           map((res) => {
             const value = parseAiJson<T>(res?.message?.content ?? '');
             if (!matchesAiSchema(value, schema)) throw new AiError('badResponse');

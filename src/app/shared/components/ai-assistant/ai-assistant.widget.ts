@@ -55,7 +55,35 @@ import {
   PlanState,
   rfqDescription,
 } from '../../../core/utils/ai-plan.utils';
-import { addDays, todayLocal } from '../../../core/utils/date.utils';
+import { addDays, daysInclusive, todayLocal } from '../../../core/utils/date.utils';
+import {
+  detectFollowUp,
+  extractFacts,
+  FollowUp,
+  hasFacts,
+  isCancelOp,
+  isSkip,
+  isSupportIssue,
+  leadingGreeting,
+  mergeFacts,
+  nextQuestions,
+  PlanQuestion,
+  plannedNeeds,
+  requestedServices,
+  SessionFacts,
+  TYPE_WORDS,
+  withImpliedStyle,
+} from '../../../core/utils/chat-session.utils';
+import {
+  composeCompare,
+  composeObjection,
+  composeShopReply,
+  money,
+  factsLine,
+  OfferView,
+  recommendedIndex,
+} from '../../../core/utils/sales-reply.utils';
+import { requestedTypes, typeFits } from '../../../core/utils/item-types.utils';
 import { flowErrorKey } from '../../../core/utils/request.utils';
 import { foldText } from '../../../core/utils/text.utils';
 import { AiError, aiErrorKey, replyLanguage, stripDataUrl } from '../../../core/services/ai.service';
@@ -66,17 +94,17 @@ import {
   RentalsApiService,
 } from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
-import { availableForPeriod, availableForSale } from '../../../core/services/availability.service';
 import { CartService } from '../../../core/services/cart.service';
+import { addRowsToCart } from './chat-add';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { DemandAlertService } from '../../../core/services/demand-alert.service';
 import { LanguageService } from '../../../core/services/language.service';
-import { pricingSnapshotOf } from '../../../core/services/pricing.service';
 import { SpeechError, SpeechLang, SpeechService } from '../../../core/services/speech.service';
 import { ToastService } from '../../../core/services/toast.service';
 import {
   buildQuickActions,
   detectSmallTalk,
+  isClearShopping,
   QuickAction,
   quickActionIds,
   SmallTalk,
@@ -84,6 +112,9 @@ import {
 import {
   inferCategoryIds,
   rankProducts,
+  applyExplicitFacts,
+  exactMatchIds,
+  productType,
   rankServices,
   ShoppingIntent,
 } from '../../../core/utils/ai-shopping.utils';
@@ -98,7 +129,8 @@ import {
 } from '../../../core/utils/ai-support.utils';
 import { silentContext } from '../../../core/http/http-context';
 import { MoneyPipe } from '../../pipes/money.pipe';
-import { rentDisplay } from '../../../core/utils/rent-price.utils';
+import { canRent, rentDisplay } from '../../../core/utils/rent-price.utils';
+import { recommendQuantity } from '../../../core/utils/coach.utils';
 import { loadAndDownscale } from '../../../features/ai/image-load';
 import { extractVideoFrames, MAX_VIDEO_BYTES } from '../../../features/ai/video-frames';
 import { AssistantAvatarComponent } from './assistant-avatar.component';
@@ -134,6 +166,9 @@ interface ChatLine {
 }
 
 type ChoiceAction =
+  | 'retry'
+  | 'addPicked'
+  | 'retryAdd'
   | 'rfq'
   | 'rfqSend'
   | 'rfqEdit'
@@ -251,7 +286,7 @@ interface Attachment {
   template: `
     @if (visible()) {
       @if (open()) {
-        <section class="panel" role="dialog" [attr.aria-label]="'ai.assistant.title' | translate">
+        <section class="panel" role="dialog" [attr.aria-label]="'ai.assistant.title' | translate" (keydown.escape)="closePanel()">
           <header>
             <app-assistant-avatar />
             <strong>{{ 'ai.assistant.title' | translate }}</strong>
@@ -271,7 +306,17 @@ interface Attachment {
             <button
               mat-icon-button
               type="button"
-              (click)="open.set(false)"
+              (click)="newChat()"
+              [disabled]="busy() || lines().length <= 1"
+              [matTooltip]="'ai.assistant.newChat' | translate"
+              [attr.aria-label]="'ai.assistant.newChat' | translate"
+            >
+              <mat-icon>add_comment</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              type="button"
+              (click)="closePanel()"
               [attr.aria-label]="'common.close' | translate"
             >
               <mat-icon>close</mat-icon>
@@ -296,6 +341,12 @@ interface Attachment {
                 }
 
                 @if (line.bundle; as b) {
+                  @if (b.alternatives) {
+                    <p class="bundle-note">{{ tl('ai.assistant.altNote', line.lang, { n: b.rows().length }) }}</p>
+                  }
+                  @if (b.dateAdjusted) {
+                    <p class="bundle-note warn">{{ tl('ai.assistant.dateAdjusted', line.lang, { date: b.start() }) }}</p>
+                  }
                   <ul class="products">
                     @for (row of b.rows(); track row.product.id; let i = $index) {
                       <li [class.off]="!row.selected">
@@ -323,6 +374,18 @@ interface Attachment {
                               {{ rp.amount | money }} {{ tl(rp.unit, line.lang) }}
                             }
                           </span>
+                          @if (b.alternatives) {
+                            <span class="row-cost">
+                              <span class="match" [class.exact]="row.exact">{{
+                                tl(row.exact ? 'ai.assistant.exactMatch' : 'ai.assistant.similarMatch', line.lang)
+                              }}</span>
+                              {{ tl('ai.assistant.rowCost', line.lang, { n: row.quantity }) }}
+                              <strong>{{ b.rowTotal(row) | money }}</strong>
+                              @if (b.rowFits(row) === false) {
+                                <span class="over">{{ tl('ai.assistant.overBudget', line.lang) }}</span>
+                              }
+                            </span>
+                          }
                         </span>
                         <button
                           mat-icon-button
@@ -413,22 +476,50 @@ interface Attachment {
                       </div>
                     }
                     @if (b.selectedCount()) {
-                      <p class="sum">
-                        {{ tl('ai.assistant.estimate', line.lang) }}
-                        <strong>{{ b.total() | money }}</strong>
-                      </p>
+                      <dl class="sum">
+                        @if (b.breakdown().rental) {
+                          <div><dt>{{ tl('ai.assistant.cost.rental', line.lang) }}</dt><dd>{{ b.breakdown().rental | money }}</dd></div>
+                        }
+                        @if (b.breakdown().purchase) {
+                          <div><dt>{{ tl('ai.assistant.cost.purchase', line.lang) }}</dt><dd>{{ b.breakdown().purchase | money }}</dd></div>
+                        }
+                        @if (b.breakdown().setup) {
+                          <div><dt>{{ tl('ai.assistant.cost.setup', line.lang) }}</dt><dd>{{ b.breakdown().setup | money }}</dd></div>
+                        }
+                        <div class="total"><dt>{{ tl('ai.assistant.estimate', line.lang) }}</dt><dd>{{ b.total() | money }}</dd></div>
+                        @if (b.breakdown().deposit) {
+                          <div class="muted"><dt>{{ tl('ai.assistant.cost.deposit', line.lang) }}</dt><dd>{{ b.breakdown().deposit | money }}</dd></div>
+                        }
+                        <div class="muted"><dt>{{ tl('ai.assistant.cost.delivery', line.lang) }}</dt><dd>{{ tl('ai.assistant.cost.deliveryUnknown', line.lang) }}</dd></div>
+                      </dl>
+                      @if (b.budget !== null) {
+                        <p class="bundle-note" [class.warn]="b.total() > b.budget">
+                          {{
+                            tl(b.total() <= b.budget ? 'ai.assistant.budgetFits' : 'ai.assistant.budgetOver', line.lang, {
+                              budget: b.budget,
+                              over: b.total() - b.budget,
+                            })
+                          }}
+                        </p>
+                      }
+                      <p class="bundle-note small">{{ tl('ai.assistant.availabilityNote', line.lang) }}</p>
+                    } @else if (b.alternatives) {
+                      <p class="bundle-note">{{ tl('ai.assistant.pickOne', line.lang) }}</p>
                     }
                     <div class="bar-actions">
-                      <button
-                        mat-flat-button
-                        type="button"
-                        (click)="addAll(line)"
-                        [disabled]="b.adding()"
-                      >
-                        <mat-icon>add_shopping_cart</mat-icon>
-                        {{ tl('ai.assistant.addAll', line.lang, { n: b.rows().length }) }}
-                      </button>
-                      @if (b.selectedCount() && b.selectedCount() < b.rows().length) {
+                      <!-- «أضف الكل» لتجهيز فعالية فقط: البدائل لا تُضاف معاً. -->
+                      @if (!b.alternatives) {
+                        <button
+                          mat-flat-button
+                          type="button"
+                          (click)="addAll(line)"
+                          [disabled]="b.adding()"
+                        >
+                          <mat-icon>add_shopping_cart</mat-icon>
+                          {{ tl('ai.assistant.addAll', line.lang, { n: b.rows().length }) }}
+                        </button>
+                      }
+                      @if (b.selectedCount() && (b.alternatives || b.selectedCount() < b.rows().length)) {
                         <button
                           mat-stroked-button
                           type="button"
@@ -602,6 +693,8 @@ interface Attachment {
                 [attr.aria-label]="'ai.assistant.placeholder' | translate"
                 [disabled]="busy()"
                 (paste)="paste($event)"
+                (keydown.enter)="$any($event).isComposing && $event.preventDefault()"
+                enterkeyhint="send"
                 autocomplete="off"
               />
               @if (speech.canListen && !draft().trim() && !attachment()) {
@@ -667,6 +760,7 @@ interface Attachment {
         </aside>
       }
       <button
+        #fab
         type="button"
         class="fab"
         [class.is-open]="open()"
@@ -1131,9 +1225,37 @@ interface Attachment {
       color: var(--text);
       font: inherit;
     }
-    .sum {
+    .sum,
+    .bundle-note {
       margin: 0;
       font-size: var(--fs-sm, 0.875rem);
+    }
+    .sum div {
+      display: flex;
+      justify-content: space-between;
+    }
+    .sum dd {
+      margin: 0;
+    }
+    .sum .total {
+      font-weight: 700;
+    }
+    .sum .muted,
+    .bundle-note,
+    .row-cost {
+      color: var(--muted);
+    }
+    .bundle-note.warn {
+      color: var(--warning-strong, #8a5a00);
+    }
+    .row-cost {
+      font-size: var(--fs-xs, 0.75rem);
+    }
+    .row-cost .exact {
+      color: var(--success, #1b7f3b);
+    }
+    .row-cost .over {
+      color: var(--danger);
     }
     .bar-actions {
       display: flex;
@@ -1371,6 +1493,14 @@ export class AiAssistantWidget {
   protected readonly unread = signal(0);
   /** محادثة «مش عارف شو بدي»: أسئلة المناسبة والضيوف والأولوية. */
   private readonly plan = signal<PlanState | null>(null);
+  /** وقائع الجلسة المنظّمة (لا نص المحادثة): تُدمج من كل رسالة وتُمسح مع محادثة جديدة أو تبديل الحساب. */
+  private facts: SessionFacts = {};
+  /** وقائع الرسالة الحالية وحدها. */
+  private turnFacts: SessionFacts = {};
+  /** آخر قائمة عُرضت: «الثاني»، «الأرخص»، «غالي» تشير إليها. */
+  private lastShown: { line: ChatLine; query: string; intent: ShoppingIntent } | null = null;
+  /** «مرحبا، بدي…»: نرحّب في أول رد دون إسقاط الطلب. */
+  private greetNext = false;
   /** عرض المساعد إرسال طلب عرض باكيج وينتظر «نعم» أو «لا». */
   private rfqOffered = false;
   /** آخر اقتراح (لبناء طلب العرض منه). */
@@ -1388,6 +1518,7 @@ export class AiAssistantWidget {
   ]);
   protected readonly draft = signal('');
   private readonly textBox = viewChild<ElementRef<HTMLInputElement>>('textBox');
+  private readonly fabEl = viewChild<ElementRef<HTMLButtonElement>>('fab');
   protected readonly attachment = signal<Attachment | null>(null);
   protected readonly orb = signal<'off' | 'working' | 'done'>('off');
   /** ردود وصلت والكرة ما زالت تعمل: تُعرض بعد انتهاء حركتها. */
@@ -1440,6 +1571,16 @@ export class AiAssistantWidget {
       const items = this.feed.items();
       const user = this.auth.currentUser();
       untracked(() => this.onNotifications(items, user));
+    });
+    // تبديل الحساب أو الخروج: محادثة جديدة، فلا تنتقل وقائع حساب لآخر.
+    let lastUser: string | null | undefined;
+    effect(() => {
+      const id = this.auth.currentUser()?.id ?? null;
+      untracked(() => {
+        // الدخول من زائر (null → حساب) يكمل نفس المحادثة (مثل إكمال طلب العرض)؛ الخروج أو التبديل يبدأ من جديد.
+        if (lastUser && lastUser !== id) this.newChat(false);
+        lastUser = id;
+      });
     });
     // بعد الدخول: نكمل طلب عرض الباكيج الذي بدأه العميل قبل تسجيل الدخول.
     effect(() => {
@@ -1587,6 +1728,13 @@ export class AiAssistantWidget {
     }
   }
 
+  /** Escape أو زر الإغلاق: يغلق ويعيد التركيز لزر المساعد. */
+  protected closePanel(): void {
+    if (!this.open()) return;
+    this.toggle();
+    queueMicrotask(() => this.fabEl()?.nativeElement.focus());
+  }
+
   protected toggleSpeakReplies(): void {
     this.speakReplies.update((v) => !v);
     localStorage.setItem('ai.speakReplies', this.speakReplies() ? '1' : '0');
@@ -1605,10 +1753,17 @@ export class AiAssistantWidget {
 
   // ===== الإرسال =====
 
-  protected send(): void {
+  /** آخر رسالة نصية فشلت (مهلة أو خطأ): تعود لمربع الكتابة ويُعاد إرسالها بزر. */
+  private lastFailed: string | null = null;
+  /** آخر إضافة للسلة فشل فيها فحص التوفر، لإعادة المحاولة. */
+  private lastAdd: { line: ChatLine; indexes: number[] } | null = null;
+
+  /** echo = false: إعادة المحاولة لا تكرر فقاعة رسالة العميل. */
+  protected send(echo = true): void {
     const message = this.draft().trim();
     const att = this.attachment();
     if ((!message && !att) || this.busy()) return;
+    this.lastFailed = null;
     const lang = message ? replyLanguage(message, this.siteLang()) : this.lang();
     this.lang.set(lang);
     this.voiceLang.set(lang);
@@ -1616,7 +1771,7 @@ export class AiAssistantWidget {
     this.attachment.set(null);
     this.orb.set('off');
     this.speech.stopSpeaking();
-    this.push({
+    if (echo) this.push({
       from: 'user',
       text: message,
       lang,
@@ -1625,7 +1780,19 @@ export class AiAssistantWidget {
         : {}),
     });
 
-    // محادثة جارية (ترتيب مناسبة، موافقة على طلب عرض) تسبق أي تصنيف آخر.
+    // وقائع الرسالة تُستخرج وتُدمج في كل دور قبل أي قرار، فلا يُسأل العميل عمّا قاله.
+    const current = this.plan();
+    const planning = !!current && current.step !== 'done';
+    this.turnFacts = att
+      ? {}
+      : extractFacts(message, todayLocal(), {
+          planning: planning || isUnsure(message),
+          awaiting: planning ? (current!.asking?.[0] ?? null) : null,
+        });
+    if (!isSkip(message)) this.facts = mergeFacts(this.facts, this.turnFacts);
+    this.greetNext = !att && leadingGreeting(message);
+
+    // محادثة جارية (ترتيب مناسبة، موافقة على طلب عرض، متابعة آخر عرض) تسبق أي تصنيف آخر.
     const flow = att ? null : this.flowFor(message, lang);
     const small = att || flow ? null : detectSmallTalk(message);
     if (small) {
@@ -1645,6 +1812,10 @@ export class AiAssistantWidget {
             ? flow()
             : att
             ? this.loadMedia(att).pipe(switchMap((images) => this.shopMedia(message, images, lang)))
+            : isSupportIssue(message)
+            ? this.support(message, lang)
+            : isClearShopping(message)
+            ? this.shop(message, lang, ask)
             : this.features
                 .assistantRoute(ask)
                 .pipe(
@@ -1662,7 +1833,21 @@ export class AiAssistantWidget {
         error: (err) => {
           this.orb.set('off');
           const key = err instanceof Error && err.message === 'MEDIA' ? 'ai.assistant.mediaError' : aiErrorKey(err);
-          this.push({ from: 'assistant', text: this.tl(key, lang), lang, error: true });
+          // النص لا يضيع: يعود لمربع الكتابة، ومع الخطأ زر «أعد المحاولة».
+          const retry = !att && !!message;
+          if (retry) {
+            this.lastFailed = message;
+            if (!this.draft().trim()) this.setDraft(message);
+          }
+          this.push({
+            from: 'assistant',
+            text: this.tl(key, lang),
+            lang,
+            error: true,
+            ...(retry
+              ? { choices: [{ label: this.tl('ai.assistant.retry', lang), icon: 'refresh', primary: true, action: 'retry' as const }] }
+              : {}),
+          });
           this.busy.set(false);
         },
         complete: () => {
@@ -1694,9 +1879,7 @@ export class AiAssistantWidget {
     }
     const plan = this.plan();
     if (plan && plan.step !== 'done') {
-      if (/^(الغاء|إلغاء|بلاش|cancel|stop)/i.test(message.trim())) {
-        return () => this.cancelPlan(lang);
-      }
+      if (isCancelOp(message)) return () => this.cancelPlan(lang);
       if (this.answersStep(plan, message) || (this.planMisses++ === 0 && message.trim().split(/\s+/).length <= 2)) {
         return () => this.planAnswer({ ...plan }, message, lang);
       }
@@ -1716,6 +1899,18 @@ export class AiAssistantWidget {
         );
     }
     if (isUnsure(message)) return () => this.startPlan(message, lang);
+    // متابعة على آخر قائمة: «الثاني»، «الأرخص»، «خليهم خمسين»، «قصدي تأجير»، «نفسه بس أبيض»، «غالي».
+    const fu = this.lastShown?.line.bundle && !isSupportIssue(message) ? detectFollowUp(message) : null;
+    if (fu) return () => this.followUp(fu, message, lang);
+    if (isCancelOp(message) && this.lastShown) {
+      return () => this.say(() => ({ text: this.tl('ai.sales.stopped', lang) }), lang);
+    }
+    // مناسبة مع وقائعها، أو بندان فأكثر لمناسبة: خطة مباشرة بأسئلة الناقص فقط.
+    const t = this.turnFacts;
+    const goods = (t.needs ?? []).filter((x) => !requestedServices({ needs: [x] }).length);
+    if (!isSupportIssue(message) && ((goods.length >= 2 && (t.guests || t.occasion)) || (t.occasion && !goods.length && (t.guests || t.budget)))) {
+      return () => this.startPlan(message, lang);
+    }
     return null;
   }
 
@@ -1728,72 +1923,30 @@ export class AiAssistantWidget {
     });
   }
 
-  // ===== «مش عارف شو بدي»: ترتيب المناسبة خطوة بخطوة =====
+  // ===== «مش عارف شو بدي»: ترتيب المناسبة =====
+  // كل رسالة تُستخرج وقائعها وتُدمج قبل اختيار السؤال، فلا يُسأل العميل عمّا قاله (AI-SALES-UX).
 
   private startPlan(seed: string, lang: Lang): Observable<unknown> {
-    const p: PlanState = { step: 'occasion' };
-    const occ = detectOccasion(seed);
-    if (occ) {
-      p.occasion = occ;
-      p.occasionText = seed;
-    }
-    p.guests = detectGuests(seed, true) ?? undefined;
-    p.style = detectStyle(seed) ?? undefined;
-    const prefix = [this.tl('ai.plan.start', lang)];
-    if (occ) prefix.push(this.tl(`ai.plan.tone.${occ}`, lang));
-    return this.planNext(p, lang, prefix);
+    const f = this.facts;
+    const prefix: string[] = [];
+    if (f.occasion) prefix.push(this.tl(`ai.plan.tone.${f.occasion}`, lang));
+    else prefix.push(this.tl('ai.plan.start', lang));
+    return this.planNext({ step: 'occasion', occasionText: seed || f.occasionText }, lang, prefix, true);
   }
 
   private planAnswer(p: PlanState, message: string, lang: Lang): Observable<unknown> {
-    const prefix: string[] = [];
-    switch (p.step) {
-      case 'occasion': {
-        p.occasion = detectOccasion(message) ?? 'other';
-        p.occasionText = message;
-        p.guests ??= detectGuests(message, true) ?? undefined;
-        p.style ??= detectStyle(message) ?? undefined;
-        prefix.push(this.tl(`ai.plan.tone.${p.occasion}`, lang));
-        break;
-      }
-      case 'guests': {
-        const g = detectGuests(message);
-        if (!g) return this.askAgain(p, 'ai.plan.guestsAgain', lang);
-        p.guests = g;
-        p.style ??= detectStyle(message) ?? undefined;
-        break;
-      }
-      case 'style': {
-        const s = detectStyle(message);
-        if (!s) return this.askAgain(p, 'ai.plan.styleAgain', lang);
-        p.style = s;
-        prefix.push(this.tl(`ai.plan.styleAck.${s}`, lang));
-        break;
-      }
-      case 'details': {
-        if (/^(تخطي|تخطى|skip|لا|مش مهم|بعدين|مش عارف|ما بعرف|no|later)/i.test(foldText(message))) {
-          p.date = null;
-          p.budget = null;
-          return this.planNext({ ...p, step: 'done' }, lang, prefix);
-        }
-        return this.features
-          .formFill(message, [
-            { kind: 'date', label: 'Event date' },
-            { kind: 'number', label: 'Total budget in JOD', min: 0 },
-          ])
-          .pipe(
-            catchError(() => {
-              const n = message.match(/\d[\d,.]*/)?.[0];
-              return of({ f1: n ? Number(n.replace(/,/g, '')) : null } as Record<string, unknown>);
-            }),
-            switchMap((v) => {
-              const date = typeof v['f0'] === 'string' && v['f0'] >= todayLocal() ? v['f0'] : null;
-              const budget = typeof v['f1'] === 'number' && v['f1'] > 0 ? v['f1'] : null;
-              return this.planNext({ ...p, date, budget, step: 'done' }, lang, prefix);
-            }),
-          );
-      }
+    const asking = p.asking ?? [];
+    if (isSkip(message)) {
+      this.facts = mergeFacts(this.facts, { skipped: asking });
+      return this.planNext(p, lang, []);
     }
-    return this.planNext(p, lang, prefix);
+    // سؤال المناسبة بجواب لا نعرفه («حفلة للشركة الصغيرة»): مناسبة أخرى بنص العميل.
+    if (asking.includes('occasion') && !this.facts.occasion) {
+      this.facts = mergeFacts(this.facts, { occasion: 'other', occasionText: message.trim().slice(0, 120) });
+    }
+    const prefix: string[] = [];
+    if (this.turnFacts.occasion && !p.occasion) prefix.push(this.tl(`ai.plan.tone.${this.turnFacts.occasion}`, lang));
+    return this.planNext(p, lang, prefix, true);
   }
 
   private planMisses = 0;
@@ -1810,32 +1963,41 @@ export class AiAssistantWidget {
     );
   }
 
-  private askAgain(p: PlanState, key: string, lang: Lang): Observable<unknown> {
-    this.plan.set(p);
-    return this.say(() => ({ text: this.tl(key, lang), choices: this.planChoices(p.step, lang) }), lang);
-  }
-
-  /** يسأل السؤال الناقص التالي، أو يبني الخطة إن اكتملت الإجابات. */
-  private planNext(p: PlanState, lang: Lang, prefix: string[] = []): Observable<unknown> {
-    const step: PlanState['step'] = !p.occasion
-      ? 'occasion'
-      : !p.guests
-        ? 'guests'
-        : !p.style
-          ? 'style'
-          : p.step === 'done'
-            ? 'done'
+  /** يسأل الناقص المفيد فقط (سؤال أو سؤالين معاً)، أو يبني الخطة إن اكتمل. */
+  private planNext(p: PlanState, lang: Lang, prefix: string[] = [], reflect = false, force?: PlanQuestion[]): Observable<unknown> {
+    const f = withImpliedStyle(this.facts);
+    const qs = force ?? nextQuestions(f);
+    const step: PlanState['step'] = !qs.length
+      ? 'done'
+      : qs[0] === 'occasion'
+        ? 'occasion'
+        : qs[0] === 'guests'
+          ? 'guests'
+          : qs[0] === 'style'
+            ? 'style'
             : 'details';
-    const next = { ...p, step };
+    const next: PlanState = {
+      ...p,
+      step,
+      asking: qs,
+      occasion: f.occasion,
+      occasionText: f.occasionText ?? p.occasionText,
+      guests: f.guests,
+      style: f.style,
+      date: f.start ?? null,
+      budget: f.budget ?? null,
+    };
     this.plan.set(next);
     this.planMisses = 0;
-    if (step === 'done') return this.buildPlan(next, lang, prefix);
-    const funeral = next.occasion === 'funeral';
-    const question =
-      step === 'style' && funeral ? 'ai.plan.ask.styleFuneral' : `ai.plan.ask.${step}`;
+    // نعكس ما فهمناه بسطر واحد حين أضاف العميل وقائع، فيرى أننا سمعناه.
+    // (عند اكتمال الخطة يكفي سطر «خطة مبدئية لـ…» فلا نكرر نفس الوقائع.)
+    const noted = reflect && step !== 'done' && hasFacts(this.turnFacts) ? factsLine(f, (k, prm) => this.tl(k, lang, prm)) : '';
+    const lead = [...prefix, noted ? this.tl('ai.sales.noted', lang, { facts: noted }) : ''].filter(Boolean);
+    if (step === 'done') return this.buildPlan(next, lang, lead);
+    const key = qs.length > 1 ? 'ai.plan.ask.dateBudget' : qs[0] === 'style' && f.occasion === 'funeral' ? 'ai.plan.ask.styleFuneral' : `ai.plan.ask.${qs[0]}`;
     return this.say(
       () => ({
-        text: [...prefix, this.tl(question, lang)].filter(Boolean).join('\n\n'),
+        text: [...lead, this.tl(key, lang)].join('\n\n'),
         choices: this.planChoices(step, lang),
       }),
       lang,
@@ -1851,7 +2013,7 @@ export class AiAssistantWidget {
       ];
     if (step === 'guests')
       return [
-        ...[25, 50, 100, 200, 300].map((n) => ({
+        ...[25, 50, 100, 200].map((n) => ({
           label: this.tl('ai.plan.guestsChoice', lang, { n }),
         })),
         cancel,
@@ -1866,44 +2028,203 @@ export class AiAssistantWidget {
   }
 
   /**
-   * هل الرسالة جواب على سؤال الخطوة الحالية؟ وإلا (سؤال آخر مثل «أين طلبي؟») نترك الخطة
-   * ونعالج الرسالة كالعادة، فلا يعلق العميل في سؤال يتكرر.
+   * هل الرسالة جزء من الترتيب؟ أي واقعة جديدة (حتى لو أجابت سؤالاً غير المطروح) أو تخطٍّ.
+   * سؤال آخر («أين طلبي؟») يُخرج العميل من الترتيب ويُعالج كالعادة.
    */
   private answersStep(p: PlanState, message: string): boolean {
-    const words = message.trim().split(/\s+/).length;
-    switch (p.step) {
-      case 'occasion':
-        return !!detectOccasion(message) || words <= 3;
-      case 'guests':
-        return detectGuests(message) !== null;
-      case 'style':
-        return detectStyle(message) !== null;
-      default:
-        return true;
-    }
+    if (isSupportIssue(message)) return false;
+    if (hasFacts(this.turnFacts) || isSkip(message)) return true;
+    return (p.asking ?? []).includes('occasion') && message.trim().split(/\s+/).length <= 4;
   }
 
-  /** الخطة: أفضل منتج حقيقي لكل بند تحتاجه المناسبة حسب الأولوية، مع خدمات مناسبة. */
+  /** الخطة: أفضل منتج حقيقي لكل بند مطلوب، بكل القيود (تأجير، تواريخ، ميزانية، استثناءات). */
   private buildPlan(p: PlanState, lang: Lang, prefix: string[]): Observable<unknown> {
-    const occ = p.occasion ?? 'other';
+    const f = withImpliedStyle(this.facts);
+    const occ = f.occasion ?? 'other';
+    const needs = plannedNeeds(f, OCCASION_NEEDS[occ]);
     const intent: ShoppingIntent = {
       reply: '',
       categoryIds: [],
       keywords: [],
       maxPrice: null,
-      offer: 'any',
-      quantity: p.guests ?? null,
-      needs: OCCASION_NEEDS[occ],
-      style: p.style,
+      offer: f.offer ?? 'any',
+      quantity: f.guests ?? null,
+      needs,
+      style: f.style,
+      startDate: f.start,
+      endDate: f.end,
+      totalBudget: f.budget,
+      quantities: f.quantities,
     };
     return this.loadCatalog().pipe(
       tap((catalog) =>
-        this.present(p.occasionText || this.tl(`ai.plan.occasion.${occ}`, lang), intent, catalog, lang, {
+        this.present(f.occasionText || this.tl(`ai.plan.occasion.${occ}`, lang), intent, catalog, lang, {
           ...p,
           prefix,
         }),
       ),
     );
+  }
+
+  /** محادثة جديدة: تمسح الرسائل والوقائع والخطة محلياً (لا شيء في الخادم). */
+  protected newChat(focus = true): void {
+    this.running?.unsubscribe();
+    this.busy.set(false);
+    this.orb.set('off');
+    this.speech.stopSpeaking();
+    this.resetSession();
+    this.lines.set([{ from: 'assistant', text: '', key: 'ai.assistant.welcome', actions: buildQuickActions(quickActionIds('welcome', false)) }]);
+    if (focus) queueMicrotask(() => this.textBox()?.nativeElement.focus());
+  }
+
+  private resetSession(): void {
+    this.facts = {};
+    this.turnFacts = {};
+    this.plan.set(null);
+    this.planMisses = 0;
+    this.lastShown = null;
+    this.lastContext = null;
+    this.rfqOffered = false;
+    this.mediaContext = null;
+    this.lastFailed = null;
+    this.lastAdd = null;
+  }
+
+  // ===== المتابعة على آخر عرض: «الثاني»، «الأرخص»، «خليهم خمسين»، «غالي»… =====
+
+  private offerViews(b: ChatBundle): OfferView[] {
+    return b.rows().map((r) => {
+      const c = b.rowCost(r);
+      return {
+        name: r.product.name,
+        exact: r.exact,
+        cost: c.cost,
+        deposit: c.deposit,
+        rating: r.product.ratingAvg ?? null,
+        ratingCount: r.product.ratingCount ?? 0,
+        quantity: r.quantity,
+      };
+    });
+  }
+
+  private followUp(fu: FollowUp, message: string, lang: Lang): Observable<unknown> {
+    const shown = this.lastShown!;
+    const b = shown.line.bundle!;
+    const t = (k: string, prm?: Record<string, unknown>) => this.tl(k, lang, prm);
+    const views = () => this.offerViews(b);
+    // في قائمة مناسبة (بنود مختلفة) «الأرخص» = «بدائل أوفر»، لا اختيار بند واحد من أنواع مختلفة.
+    if (fu.kind === 'cheapest' && !b.alternatives && b.rows().length > 1) fu = { kind: 'objection' };
+    const select = (i: number) => {
+      if (b.alternatives) b.rows().forEach((r, k) => r.selected && k !== i && b.toggle(k));
+      if (!b.rows()[i].selected) b.toggle(i);
+    };
+    const pickedReply = (i: number) => {
+      const v = views()[i];
+      return {
+        text: [t('ai.sales.picked', { name: v.name, cost: String(v.cost), qty: v.quantity }), t('ai.sales.next.add')].join('\n'),
+        choices: [{ label: t('ai.sales.addPicked'), icon: 'add_shopping_cart', primary: true, action: 'addPicked' as const }],
+      };
+    };
+    switch (fu.kind) {
+      case 'pick': {
+        const n = b.rows().length;
+        const i = fu.index < 0 ? n - 1 : fu.index;
+        if (i >= n) return this.say(() => ({ text: t('ai.sales.noSuchOption', { n }) }), lang);
+        return this.say(() => (select(i), pickedReply(i)), lang);
+      }
+      case 'cheapest':
+      case 'best': {
+        const v = views();
+        const i =
+          fu.kind === 'cheapest'
+            ? v.reduce((m, x, k) => (x.cost < v[m].cost ? k : m), 0)
+            : v.reduce((m, x, k) => ((x.rating ?? 0) > (v[m].rating ?? 0) ? k : m), 0);
+        return this.say(() => (select(i), pickedReply(i)), lang);
+      }
+      case 'quantity':
+        return this.say(() => {
+          // بدائل أو بند واحد: نفس الكمية. قائمة مناسبة: «خمسين» = عدد الضيوف، فتُحسب كل كمية من جديد
+          // (كرسي لكل ضيف، طاولات حسب السعة) لا 50 نظام صوت.
+          const mixed = !b.alternatives && b.rows().length > 1;
+          if (mixed) this.facts = mergeFacts(this.facts, { guests: fu.n });
+          b.rows().forEach((r, i) => {
+            const seat = /chair|كرسي|كراسي|seat|مقعد/i.test(r.product.name);
+            const q = !mixed || seat ? fu.n : (recommendQuantity(r.product.name, fu.n)?.quantity ?? null);
+            if (q) b.setQuantity(i, q);
+          });
+          return { text: [t(mixed ? 'ai.sales.guestsUpdated' : 'ai.sales.qtyUpdated', { n: fu.n }), this.recapLine(b, lang)].filter(Boolean).join('\n') };
+        }, lang);
+      case 'mode':
+        return this.say(() => {
+          b.rows().forEach((_, i) => b.setMode(i, fu.mode));
+          this.facts = mergeFacts(this.facts, { offer: fu.mode === 'buy' ? 'sale' : 'rent' });
+          const changed = b.rows().filter((r) => r.mode === fu.mode).length;
+          return { text: [t(fu.mode === 'rent' ? 'ai.sales.modeRent' : 'ai.sales.modeBuy', { n: changed, total: b.rows().length }), this.recapLine(b, lang)].filter(Boolean).join('\n') };
+        }, lang);
+      case 'compare': {
+        const sel = b.rows().map((r, i) => (r.selected ? i : -1)).filter((i) => i >= 0);
+        const [x, y] = sel.length >= 2 ? sel : [0, 1];
+        if (b.rows().length < 2) return this.say(() => ({ text: t('ai.sales.compareOne') }), lang);
+        const v = views();
+        return this.say(() => ({ text: composeCompare(v[x], v[y], t) }), lang);
+      }
+      case 'variant': {
+        // نفس النوع بلون/مادة أخرى: بحث جديد بكل القيود السابقة (الكمية، التواريخ، الميزانية).
+        // نفس نية آخر عرض (النوع والكمية والتواريخ) بمواصفة اللون الجديدة فقط، بلا استدعاء للنموذج.
+        const colour = /^(?:ابيض|اسود|ذهبي|فضي|احمر|ازرق|اخضر|بني|رمادي|زهري|وردي|بيج|شفاف|خشبي|معدني|white|black|gold(?:en)?|silver|red|blue|green|brown|gr[ae]y|pink|beige|clear|wooden|metal)$/u;
+        const base = foldText(shown.query).replace(/(?<!\p{L})(?:ابيض|اسود|ذهبي|فضي|احمر|ازرق|اخضر|بني|رمادي|زهري|وردي|بيج|شفاف|خشبي|معدني|white|black|gold(?:en)?|silver|red|blue|green|brown|gr[ae]y|pink|beige|clear|wooden|metal)(?!\p{L})/gu, ' ');
+        const ask = `${base} ${fu.words.join(' ')}`.replace(/\s+/g, ' ').trim();
+        const intent: ShoppingIntent = {
+          ...shown.intent,
+          keywords: [...shown.intent.keywords.filter((k) => !colour.test(foldText(k))), ...fu.words],
+        };
+        return this.loadCatalog().pipe(tap((catalog) => this.present(ask, intent, catalog, lang)));
+      }
+      case 'objection':
+      case 'discount':
+        return this.loadCatalog().pipe(tap((catalog) => this.objection(b, catalog.items, lang, fu.kind === 'discount')));
+    }
+  }
+
+  /** سطر التكلفة بعد تعديل: للمحدد فقط، أو «اختر» للبدائل. */
+  private recapLine(b: ChatBundle, lang: Lang): string {
+    if (!b.selectedCount()) return this.tl('ai.assistant.pickOne', lang);
+    return this.tl('ai.sales.recap', lang, { total: money(b.total()), n: b.selectedCount() });
+  }
+
+  /** «غالي»: أوفر خيارات من نفس النوع بتوفير محسوب، بلا حذف بنود مطلوبة بصمت. */
+  private objection(b: ChatBundle, items: Product[], lang: Lang, discount: boolean): void {
+    const t = (k: string, prm?: Record<string, unknown>) => this.tl(k, lang, prm);
+    const v = this.offerViews(b);
+    const sel = b.rows().findIndex((r) => r.selected);
+    const ci = sel >= 0 ? sel : recommendedIndex(v, b.budget);
+    const row = b.rows()[ci];
+    const type = productType(row.product);
+    const intent: ShoppingIntent = {
+      ...this.lastShown!.intent,
+      quantity: row.quantity,
+      offer: row.mode === 'buy' ? 'sale' : 'rent',
+      keywords: TYPE_WORDS[type!] ?? this.lastShown!.intent.keywords,
+    };
+    const same = items.filter((p) => p.id !== row.product.id && type && productType(p) === type && (row.mode === 'rent' ? canRent(p) : !!p.salePrice));
+    const probe = new ChatBundle(same.length ? same : [row.product], intent, false, undefined);
+    const cheaper = probe
+      .rows()
+      .map((r) => ({ product: r.product, cost: probe.rowCost({ ...r, quantity: row.quantity, mode: row.mode }).cost }))
+      .filter((x) => x.cost < v[ci].cost)
+      .sort((a, b2) => a.cost - b2.cost)
+      .slice(0, 3);
+    const text = composeObjection(
+      { name: row.product.name, cost: v[ci].cost },
+      cheaper.map((c) => ({ name: c.product.name, cost: c.cost })),
+      t,
+      discount,
+    );
+    const products = cheaper.map((c) => c.product);
+    const bundle = products.length ? new ChatBundle(products, intent, false, new Set<string>()) : undefined;
+    const line: ChatLine = { from: 'assistant', text, lang, ...(bundle ? { bundle } : {}) };
+    this.push(line);
+    if (bundle) this.lastShown = { line, query: this.lastShown!.query, intent };
   }
 
   private resumeRfq(): void {
@@ -2037,6 +2358,22 @@ export class AiAssistantWidget {
       this.open.set(false);
       return;
     }
+    if (c.action === 'addPicked') {
+      const line = this.lastShown?.line;
+      if (line?.bundle?.selectedCount()) this.addSelected(line);
+      return;
+    }
+    if (c.action === 'retryAdd') {
+      const last = this.lastAdd;
+      if (last) this.addRows(last.line, last.indexes);
+      return;
+    }
+    if (c.action === 'retry') {
+      if (!this.lastFailed) return;
+      this.setDraft(this.lastFailed);
+      this.send(false);
+      return;
+    }
     if (c.action === 'go' || c.action === 'qtyGuests' || c.action === 'setQty') {
       this.coachChoice(c, l);
       return;
@@ -2055,9 +2392,12 @@ export class AiAssistantWidget {
           return this.cancelPlan(l);
         case 'restyle': {
           const p = this.lastContext?.plan ?? this.plan() ?? { step: 'occasion' as const };
-          return this.planNext({ ...p, style: undefined, step: 'style' }, l);
+          this.facts = { ...this.facts, style: undefined, styleImplied: false };
+          this.turnFacts = {};
+          return this.planNext({ ...p, step: 'style' }, l, [], false, ['style']);
         }
         default:
+          this.resetSession();
           return this.startPlan('', l);
       }
     };
@@ -2251,7 +2591,8 @@ export class AiAssistantWidget {
       switchMap((catalog) =>
         this.features
           .shoppingIntent(ask, catalog.categories)
-          .pipe(tap((intent) => this.present(message, intent, catalog, lang))),
+          // التاريخ والمدة والميزانية الإجمالية كما كتبها العميل، لا كما فهمها النموذج.
+          .pipe(tap((intent) => this.present(message, applyExplicitFacts(intent, ask, todayLocal()), catalog, lang))),
       ),
     );
   }
@@ -2265,7 +2606,12 @@ export class AiAssistantWidget {
           .pipe(
             tap((intent) => {
               this.mediaContext = { text: intent.reply || intent.keywords.slice(0, 4).join(' '), left: 4 };
-              this.present(message || intent.keywords.slice(0, 3).join(' '), intent, catalog, lang);
+              this.present(
+                message || intent.keywords.slice(0, 3).join(' '),
+                applyExplicitFacts(intent, message, todayLocal()),
+                catalog,
+                lang,
+              );
             }),
           ),
       ),
@@ -2283,6 +2629,7 @@ export class AiAssistantWidget {
     lang: Lang,
     plan?: PlanState & { prefix: string[] },
   ): void {
+    if (!plan) intent = this.withSession(intent);
     intent = { ...intent, style: intent.style ?? detectStyle(query) ?? undefined };
     const needs = intent.needs ?? [];
     const isBundle = needs.length >= 2;
@@ -2310,12 +2657,17 @@ export class AiAssistantWidget {
         shortage = products.length > 0;
       }
     }
+    // خدمات الخطة: ما طلبه العميل صراحةً، وإلا خدمات المناسبة فقط إن لم يحدد بنوده ولم يطلب «بس هيك».
+    const asked = requestedServices(this.facts);
+    const planServiceWords = asked.length
+      ? asked.flatMap((x) => TYPE_WORDS[x] ?? [])
+      : this.facts.needs?.length || this.facts.noUpsell
+        ? []
+        : OCCASION_SERVICES[plan?.occasion ?? 'other'];
     const services = plan
-      ? rankServices(catalog.services, {
-          ...intent,
-          keywords: OCCASION_SERVICES[plan.occasion ?? 'other'],
-          maxPrice: null,
-        })
+      ? planServiceWords.length
+        ? rankServices(catalog.services, { ...intent, keywords: planServiceWords, maxPrice: null }).slice(0, 3)
+        : []
       : rankServices(
           catalog.services,
           isBundle ? { ...intent, keywords: [...intent.keywords, ...needs.flat()] } : intent,
@@ -2327,7 +2679,11 @@ export class AiAssistantWidget {
     if (!products.length) {
       if (!isBundle) missing.push(intent.keywords.slice(0, 4).join(' / ') || query);
       alternatives = true;
-      if (!services.length) products = this.popular(catalog.items, intent);
+      // لا نعرض تصنيفاً آخر كبديل: نفس النوع فقط، وإلا لا شيء (مع طلب عرض صادق).
+      if (!services.length) {
+        const wanted = requestedTypes(intent.keywords);
+        products = wanted.size ? this.popular(catalog.items, intent).filter((p) => typeFits(productType(p), wanted) === true) : [];
+      }
     }
 
     if (missing.length) {
@@ -2342,7 +2698,9 @@ export class AiAssistantWidget {
       });
     }
 
-    const bundle = products.length ? new ChatBundle(products, intent, isBundle) : undefined;
+    const bundle = products.length
+      ? new ChatBundle(products, intent, isBundle, exactMatchIds(products, intent.keywords))
+      : undefined;
     if (bundle && plan?.date && plan.date >= bundle.minDate) bundle.setStart(plan.date);
 
     // ما ينقص يُعرض كفرصة: طلب عرض باكيج يصل للشركات والمزوّدين، لا كـ«غير موجود».
@@ -2374,12 +2732,7 @@ export class AiAssistantWidget {
       const total = bundle?.total() ?? 0;
       text = [
         ...plan.prefix,
-        t('ai.plan.summary', {
-          occasion: occasionLabel(plan, t),
-          guests: plan.guests ?? '-',
-          style: plan.style ? t(`ai.plan.style.${plan.style}`) : '-',
-        }),
-        plan.date ? t('ai.plan.dateLine', { date: plan.date }) : '',
+        t('ai.sales.planHead', { facts: factsLine(withImpliedStyle(this.facts), t) || occasionLabel(plan, t) }),
         plan.budget
           ? t(
               total <= plan.budget
@@ -2411,27 +2764,71 @@ export class AiAssistantWidget {
         { label: t('ai.plan.restart'), icon: 'restart_alt', action: 'restart' },
       );
     } else {
+      // نص البيع من البيانات فقط (توصية بسبب حقيقي، أوفر بديل بفرق محسوب، خطوة واحدة)، لا نثر النموذج.
+      const t = (k: string, prm?: Record<string, unknown>) => this.tl(k, lang, prm);
       text = [
-        intent.reply,
         alternatives
-          ? this.tl('ai.assistant.sourcing', lang)
-          : products.length > 1
-            ? this.tl(isBundle ? 'ai.assistant.bundleIntro' : 'ai.assistant.pickIntro', lang)
-            : '',
+          ? t('ai.assistant.sourcing')
+          : isBundle
+            ? t('ai.assistant.bundleIntro')
+            : bundle
+              ? composeShopReply(
+                  {
+                    offers: this.offerViews(bundle),
+                    budget: bundle.budget,
+                    days: bundle.rows().some((r) => r.mode === 'rent') ? daysInclusive(bundle.start(), bundle.end()) : null,
+                    missingWords: this.missingWords(intent, products, lang),
+                    item: this.itemLabel(intent, lang),
+                  },
+                  t,
+                )
+              : '',
         offer,
       ]
         .filter(Boolean)
         .join('\n\n');
     }
 
-    this.push({
+    const line: ChatLine = {
       from: 'assistant',
       text: text || this.tl('ai.assistant.found', lang),
       lang,
       services,
       ...(bundle ? { bundle } : {}),
       ...(choices.length ? { choices } : {}),
-    });
+    };
+    this.push(line);
+    if (bundle) this.lastShown = { line, query, intent };
+  }
+
+  /** قيود الجلسة على طلب جديد: التواريخ والميزانية والتأجير والكمية تبقى ما لم يغيّرها العميل. */
+  private withSession(intent: ShoppingIntent): ShoppingIntent {
+    const f = this.facts;
+    const type = [...requestedTypes(intent.keywords)][0];
+    return {
+      ...intent,
+      startDate: intent.startDate ?? f.start,
+      endDate: intent.endDate ?? (intent.startDate ? intent.endDate : f.end),
+      totalBudget: intent.totalBudget ?? f.budget,
+      offer: intent.offer === 'any' && f.offer ? f.offer : intent.offer,
+      quantity: intent.quantity ?? (type ? (f.quantities?.[type] ?? null) : null),
+    };
+  }
+
+  /** كلمات مواصفات طلبها العميل ولا تظهر في أي خيار («أسود»): تُقال بصراحة. */
+  private missingWords(intent: ShoppingIntent, products: Product[], lang: Lang): string[] {
+    const text = foldText(products.map((p) => `${p.name} ${(p.keywords ?? []).join(' ')} ${p.description ?? ''}`).join(' '));
+    const arabic = lang === 'ar';
+    return intent.keywords
+      .filter((k) => k.length > 2 && !requestedTypes(k).size && /[\u0600-\u06FF]/.test(k) === arabic)
+      .filter((k) => !text.includes(foldText(k)))
+      .slice(0, 3);
+  }
+
+  /** اسم البند المطلوب بلغة الرد («كراسي»). */
+  private itemLabel(intent: ShoppingIntent, lang: Lang): string {
+    const type = [...requestedTypes(intent.keywords)][0];
+    return type ? this.tl(`ai.sales.type.${type}`, lang) : (intent.keywords.find((k) => /[\u0600-\u06FF]/.test(k) === (lang === 'ar')) ?? intent.keywords[0] ?? '');
   }
 
   /** أعلى المنتجات تقييماً (في التصنيفات المطلوبة إن وُجدت) لعرضها كبدائل. */
@@ -2482,55 +2879,16 @@ export class AiAssistantWidget {
     const start = b.start();
     const end = b.end();
     const opts = { context: silentContext() };
-    const companies = [...new Set(rows.map((r) => r.product.companyId))];
-    const productIds = [...new Set(rows.map((r) => r.product.id))];
     b.adding.set(true);
-    forkJoin({
-      rentals: forkJoin(
-        productIds.map((id) =>
-          this.rentalsApi.getAll({ productId: id }, opts).pipe(catchError(() => of([]))),
-        ),
-      ).pipe(map((lists) => lists.flat())),
-      orders: forkJoin(
-        companies.map((id) =>
-          this.ordersApi.getAll({ companyId: id }, opts).pipe(catchError(() => of([]))),
-        ),
-      ).pipe(map((lists) => lists.flat())),
+    this.lastAdd = null;
+    addRowsToCart(rows, start, end, {
+      rentals: (id) => this.rentalsApi.getAll({ productId: id }, opts),
+      orders: (id) => this.ordersApi.getAll({ companyId: id }, opts),
+      cartItems: () => this.cart.items(),
+      add: (item) => this.cart.add(item),
     }).subscribe({
-      next: ({ rentals, orders }) => {
+      next: ({ added, partial, short }) => {
         b.adding.set(false);
-        let added = 0;
-        const partial: string[] = [];
-        const short: string[] = [];
-        for (const r of rows) {
-          const p = r.product;
-          const rent = r.mode === 'rent';
-          const mine = rentals.filter((x) => x.productId === p.id);
-          const available = rent
-            ? availableForPeriod(p, mine, orders, start, end)
-            : availableForSale(p, mine, orders);
-          const key = rent ? `rent:${p.id}:${start}:${end}` : `buy:${p.id}`;
-          const inCart = this.cart.items().find((i) => i.key === key)?.quantity ?? 0;
-          const quantity = Math.min(r.quantity, available - inCart);
-          if (available < r.quantity) short.push(p.name);
-          if (quantity < 1) continue;
-          if (quantity < r.quantity) partial.push(`${p.name}: ${quantity}/${r.quantity}`);
-          const base = {
-            productId: p.id,
-            companyId: p.companyId,
-            name: p.name,
-            image: p.images[0],
-            quantity,
-            deliveryCompanyIds: p.deliveryCompanyIds,
-            setupFee: p.setupFee ?? 0,
-          };
-          this.cart.add(
-            rent
-              ? { ...base, kind: 'rent', startDate: start, endDate: end, pricing: pricingSnapshotOf(p) }
-              : { ...base, kind: 'buy', unitPrice: p.salePrice!, setup: false },
-          );
-          added++;
-        }
         if (short.length) {
           const want = Math.max(...rows.map((r) => r.quantity));
           this.demand.report({
@@ -2562,9 +2920,17 @@ export class AiAssistantWidget {
           actions: buildQuickActions(['cart']),
         });
       },
+      // تعذّر التحقق من التوفر (الحجوزات أو الطلبات): لا نضيف شيئاً، ونعرض إعادة المحاولة.
       error: () => {
         b.adding.set(false);
-        this.toast.error('ai.errors.failed');
+        this.lastAdd = { line, indexes };
+        this.push({
+          from: 'assistant',
+          text: this.tl('ai.assistant.availabilityFailed', lang),
+          lang,
+          error: true,
+          choices: [{ label: this.tl('ai.assistant.retry', lang), icon: 'refresh', primary: true, action: 'retryAdd' }],
+        });
       },
     });
   }
@@ -2782,18 +3148,25 @@ export class AiAssistantWidget {
   }
 
   private push(line: ChatLine, speak = true): void {
+    if (line.from === 'assistant' && this.greetNext && line.text && !line.error) {
+      this.greetNext = false;
+      line.text = `${this.tl('ai.sales.hello', line.lang)}\n${line.text}`;
+    }
     this.lines.update((l) => [...l, line]);
-    this.scrollToEnd();
+    this.scrollToEnd(line.from === 'user');
     if (speak && line.from === 'assistant' && line.text && (this.voiceTurn || this.speakReplies())) {
       this.speech.speak(line.text, line.lang ?? this.lang());
     }
     if (line.from === 'assistant') this.voiceTurn = this.voiceTurn && !line.text;
   }
 
-  private scrollToEnd(): void {
+  /** يبقي آخر رد ظاهراً، إلا إن صعد العميل ليقرأ ما سبق (رسالته هو تعيده للأسفل دائماً). */
+  private scrollToEnd(force = true): void {
+    const el = this.logEl()?.nativeElement;
+    const near = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 160;
     queueMicrotask(() => {
-      const el = this.logEl()?.nativeElement;
-      if (el) el.scrollTop = el.scrollHeight;
+      const box = this.logEl()?.nativeElement;
+      if (box && (force || near)) box.scrollTop = box.scrollHeight;
     });
   }
 }

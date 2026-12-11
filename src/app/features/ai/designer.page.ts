@@ -25,15 +25,15 @@ import { BudgetLineRaw } from '../../core/utils/ai-budget.utils';
 import { layoutRoom, RoomLayout } from '../../core/utils/ai-layout.utils';
 import { inferCategoryIds, rankProducts } from '../../core/utils/ai-shopping.utils';
 import { addDays, todayLocal } from '../../core/utils/date.utils';
+import { explicitPeriod, isEvening, rentOnly } from '../../core/utils/ai-facts.utils';
+import { RefinedLine, refineDesignLines, refineTips } from '../../core/utils/designer.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { RequirementsDraftComponent } from '../../shared/components/requirements-draft/requirements-draft.component';
 import { FloorPlanComponent } from './floor-plan.component';
 import { loadAndDownscale } from './image-load';
 import { canRent, rentDisplay } from '../../core/utils/rent-price.utils';
 
-interface DesignLine extends BudgetLineRaw {
-  products: Product[];
-}
+type DesignLine = RefinedLine;
 
 /**
  * مصمم الفعالية (الميزة 1). وصف حر وصورة اختيارية للمكان ← فكرة وألوان ومناطق توزيع
@@ -251,6 +251,9 @@ interface DesignLine extends BudgetLineRaw {
                   <span class="muted"
                     >· {{ (l.rent ? 'ai.budget.rent' : 'ai.budget.buy') | translate }}</span
                   >
+                }
+                @if (l.assumption; as a) {
+                  <div class="muted small">{{ a.key | translate: a.params }}</div>
                 }
                 @if (l.note) {
                   <div class="muted small">{{ l.note }}</div>
@@ -479,6 +482,14 @@ export class DesignerPage {
     if (this.busy() || !this.validDesign()) return;
     const guests = Math.max(1, Math.round(Number(this.guests)));
     const image = this.image();
+    // وقائع صريحة في الوصف يستخرجها الكود: التاريخ يملأ حقله، والمساء والتأجير فقط قيود.
+    const text = `${this.description} ${this.eventType}`;
+    const facts = {
+      date: explicitPeriod(text, todayLocal())?.start ?? null,
+      evening: isEvening(text),
+      rentOnly: rentOnly(text),
+    };
+    if (facts.date && facts.date >= this.minRentDate && !this.eventDate) this.eventDate = facts.date;
     this.busy.set(true);
     this.error.set(null);
     this.running = this.loadCatalog()
@@ -494,15 +505,18 @@ export class DesignerPage {
                 eventType: this.eventType.trim(),
                 style: this.preferredStyle.trim(),
                 budget: this.designBudget,
+                date: facts.date,
+                evening: facts.evening,
+                rentOnly: facts.rentOnly,
               },
             )
             .pipe(
               tap((r) => {
                 this.guestCount.set(guests);
                 this.added.set(new Set());
-                this.result.set(r);
+                this.result.set({ ...r, tips: refineTips(r.tips, facts) });
                 this.lines.set(
-                  r.lines.map((l) => ({
+                  refineDesignLines(r.lines.map((l) => ({
                     ...l,
                     products: rankProducts(
                       catalog.items,
@@ -511,13 +525,13 @@ export class DesignerPage {
                         keywords: l.keywords,
                         categoryIds: inferCategoryIds(l.keywords, catalog.categories),
                         maxPrice: null,
-                        offer: l.rent ? 'rent' : 'any',
+                        offer: l.rent || facts.rentOnly ? 'rent' : 'any',
                         quantity: null,
                       },
                       3,
                       true,
                     ),
-                  })),
+                  })), { guests, evening: facts.evening, rentOnly: facts.rentOnly }),
                 );
               }),
             ),

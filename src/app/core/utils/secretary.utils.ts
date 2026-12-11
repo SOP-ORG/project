@@ -308,3 +308,66 @@ export function missingNames(params: (string | undefined)[], lang: 'ar' | 'en'):
   }
   return out;
 }
+
+/**
+ * «لا تحذف»، «ما ترفض»، «don't delete»: نفي لأمر مؤثر. لا يُنفَّذ شيء ولا يُسأل تأكيد
+ * (AI-SALES-UX 2026-12-11). يُفحص قبل تصنيف الأمر.
+ */
+export function isNegatedAction(text: string): boolean {
+  const t = foldText(text);
+  return /(?<!\p{L})(?:لا|ما|مش|بلاش|اوعك|اوعي)\s+(?:ت|تي)?(?:حذف|حذفي|احذف|امسح|مسح|تمسح|شيل|تشيل|رفض|ترفض|ترفضي|ارفض|قبل|تقبل|تقبلي|اقبل|وافق|توافق|حفظ|تحفظ)|(?<![a-z])(?:don'?t|do not|never|no need to)\s+(?:delete|remove|reject|accept|approve|save)/u.test(
+    t,
+  );
+}
+
+/**
+ * طلب عرض لا تنفيذ: «اعرض الطلبات المرفوضة»، «show rejected orders». فيه حالة كصفة لا كفعل.
+ */
+export function isViewRequest(text: string): boolean {
+  const t = foldText(text);
+  return (
+    /(?<!\p{L})(?:اعرض|اعرضي|وريني|ورجيني|فرجيني|شو|ايش|كم|افتح|افتحي|show|list|view|open|how many|what are)(?!\p{L})/u.test(t) &&
+    /(?:ال)?(?:مرفوض|مقبول|محذوف|معلق|منتظر)\S*|(?<![a-z])(?:rejected|accepted|approved|deleted|pending|waiting)(?![a-z])/u.test(t)
+  );
+}
+
+export type TargetResolution<T> =
+  | { kind: 'one'; item: T }
+  | { kind: 'ambiguous'; items: T[] }
+  | { kind: 'none' }
+  | { kind: 'needTarget'; items: T[] };
+
+/**
+ * الهدف الدقيق لأمر مؤثر: اسم يطابق عنصراً واحداً، أو توضيح. لا نختار «الأول» عشوائياً:
+ * بلا اسم وأكثر من عنصر = اسأل أيّها؛ اسم يطابق أكثر من واحد = اسأل بينها؛ لا تطابق = غير موجود.
+ */
+export function resolveTarget<T extends NamedItem>(target: string | null | undefined, items: T[]): TargetResolution<T> {
+  if (!items.length) return { kind: 'none' };
+  const name = (target ?? '').trim();
+  if (!name) return items.length === 1 ? { kind: 'one', item: items[0] } : { kind: 'needTarget', items: items.slice(0, 4) };
+  const hits = bestMatches(name, items);
+  if (!hits.length) return { kind: 'none' };
+  return hits.length === 1 ? { kind: 'one', item: hits[0] } : { kind: 'ambiguous', items: hits.slice(0, 4) };
+}
+
+/** سياق سؤال التأكيد: «نعم» بعد تغيّر الصفحة أو الحساب لا تُنفّذ الهدف القديم. */
+export interface ConfirmContext {
+  url: string;
+  userId: string;
+  at: number;
+}
+
+/** صلاحية التأكيد: نفس الصفحة والحساب، وخلال دقيقتين. */
+export function confirmStillValid(c: ConfirmContext, now: { url: string; userId: string | null; at: number }): boolean {
+  // المسار بلا ?query أو #: تغيير فلتر في نفس الصفحة لا يُبطل السؤال، والانتقال لصفحة أخرى يبطله.
+  const path = (u: string) => u.split(/[?#]/)[0];
+  return path(c.url) === path(now.url) && c.userId === now.userId && now.at - c.at <= 120_000;
+}
+
+/** «أقدم طلب» / «آخر طلب»: محدِّد صريح بالتاريخ، لا اختيار عشوائي. */
+export function orderSelector(target: string | null | undefined): 'oldest' | 'newest' | null {
+  const t = foldText(target ?? '');
+  if (/(?<!\p{L})(?:اقدم|الاقدم|اول|oldest|first|earliest)(?!\p{L})/u.test(t)) return 'oldest';
+  if (/(?<!\p{L})(?:احدث|الاحدث|اخر|الاخير|newest|latest|last|most recent)(?!\p{L})/u.test(t)) return 'newest';
+  return null;
+}

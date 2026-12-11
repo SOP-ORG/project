@@ -1,3 +1,7 @@
+import { latinDigits } from './ai-facts.utils';
+import { requestedTypes } from './item-types.utils';
+import { foldText } from './text.utils';
+
 /** رسائل الدردشة العامة التي يرد عليها المساعد مباشرة بلا بحث. */
 export type SmallTalk = 'greeting' | 'howAreYou' | 'thanks' | 'bye';
 
@@ -76,4 +80,17 @@ export function buildQuickActions(ids: QuickActionId[]): QuickAction[] {
     icon: ACTION_ICONS[id],
     ...(id === 'tools' ? { link: '/ai' } : id === 'cart' ? { link: '/cart' } : {}),
   }));
+}
+
+/**
+ * طلب تسوق واضح (نوع بند معروف + فعل طلب أو كمية): يذهب للبحث مباشرة بلا استدعاء نموذج
+ * التوجيه، فيوفّر رحلة كاملة للنموذج. أسئلة المتابعة («وين طلب الكراسي؟») تبقى للتوجيه.
+ */
+export function isClearShopping(text: string): boolean {
+  const t = foldText(latinDigits(text));
+  if (!requestedTypes(t).size) return false;
+  if (/(?<!\p{L})(?:وين|اين|متى|ليش|كيف|حاله|الغاء|الغي|استرجاع|استرداد|ارجاع|شكوى|مشكله)(?!\p{L})|طلبي|طلباتي|order status|where is|refund|cancel|complain/u.test(t)) {
+    return false;
+  }
+  return /(?<!\p{L})(?:بدي|بدنا|اريد|نريد|احتاج|نحتاج|ابغى|ابي|ودي|استاجر|نستاجر|اشتري|نشتري|ابحث|دورلي|جيبلي|عندكم)(?!\p{L})|\b(?:i need|we need|i want|looking for|rent|buy|need)\b|\d/u.test(t);
 }

@@ -2,6 +2,8 @@ import { Category, Product, ServiceItem } from '../models';
 import { rentDailyRate } from './rent-price.utils';
 import { foldText } from './text.utils';
 import type { EventStyle } from './ai-plan.utils';
+import { explicitPeriod, explicitTotalBudget, mentionsUnitPrice } from './ai-facts.utils';
+import { ItemType, itemTypeOf, onlyServiceTypes, requestedTypes, typeFits } from './item-types.utils';
 /** ما يستخرجه النموذج من رسالة التسوق. النموذج لا يخترع منتجات: يعطي معايير فقط. */
 export interface ShoppingIntent {
   reply: string;
@@ -17,6 +19,37 @@ export interface ShoppingIntent {
   needs?: string[][];
   /** أولوية الفعالية: اقتصادي (الأرخص أولاً)، فاخر (الأعلى سعراً وتقييماً)، أنيق (الطابع الأنيق). */
   style?: EventStyle;
+  /** فترة التأجير كما كتبها العميل (يستخرجها الكود، لا النموذج). */
+  startDate?: string;
+  endDate?: string;
+  /** الميزانية الإجمالية للطلب كله (لا سعر القطعة). */
+  totalBudget?: number;
+  /** كميات ذكرها العميل لأنواع بعينها («100 كرسي و10 طاولات»). */
+  quantities?: Partial<Record<import('./item-types.utils').ItemType, number>>;
+}
+
+/**
+ * يطبّق على نية النموذج ما كتبه العميل صراحةً: التاريخ والمدة يذهبان لحقول الحجز، والميزانية
+ * الإجمالية لا تُعامل كسعر أقصى للقطعة («ميزانيتي 300» لـ100 كرسي ليست 300 للكرسي)، وكلمة
+ * «أستأجر» تعني تأجيراً.
+ */
+export function applyExplicitFacts(intent: ShoppingIntent, text: string, today: string): ShoppingIntent {
+  const out: ShoppingIntent = { ...intent };
+  const period = explicitPeriod(text, today);
+  if (period) {
+    out.startDate = period.start;
+    out.endDate = period.end;
+  }
+  const budget = explicitTotalBudget(text);
+  if (budget && !mentionsUnitPrice(text)) {
+    out.totalBudget = budget;
+    // النموذج وضع الميزانية الإجمالية كسعر للقطعة: نلغيه.
+    if (out.maxPrice !== null && Math.abs(out.maxPrice - budget) < 0.01) out.maxPrice = null;
+  }
+  if (out.offer === 'any' && /استاجر|نستاجر|اتاجر|ستئجار|تاجير|ايجار|اجار|(?:^|\s)rent/u.test(foldText(text))) {
+    out.offer = 'rent';
+  }
+  return out;
 }
 
 /** ينظّف بنود الفعالية: كلمات بلا أرقام، بحد أقصى 8 بنود. */
@@ -106,8 +139,11 @@ export function rankServices(
   limit = 3,
 ): ServiceItem[] {
   if (!intent.keywords.length && !intent.categoryIds.length) return [];
+  const wanted = requestedTypes(intent.keywords);
   return services
     .filter((s) => s.capacity > 0 && (intent.maxPrice === null || s.basePrice <= intent.maxPrice))
+    // نوع الخدمة من اسمها: طلب «مصوّر» لا يقبل خدمة ديكور لأنها في تصنيف قريب.
+    .filter((s) => typeFits(itemTypeOf(s.name), wanted) !== false)
     .map((s) => ({
       s,
       category: intent.categoryIds.includes(s.categoryId) ? 1 : 0,
@@ -170,7 +206,10 @@ export function rankProducts(
   preferText = false,
 ): Product[] {
   const cats = new Set(intent.categoryIds);
-  const scored = products
+  const wanted = requestedTypes(intent.keywords);
+  // «مصوّر» أو «تموين»: خدمات أشخاص، لا يحلّ محلها منتج (خلفية تصوير ليست مصوّراً).
+  if (onlyServiceTypes(wanted)) return [];
+  let scored = products
     .filter((p) => offerMatches(p, intent.offer))
     .filter((p) => {
       if (intent.maxPrice === null) return true;
@@ -181,8 +220,18 @@ export function rankProducts(
       if (intent.quantity === null) return true;
       return p.totalQuantity - p.soldQuantity >= intent.quantity;
     })
-    .map((p) => ({ p, cat: cats.has(p.categoryId) ? 1 : 0, text: textScore(p, intent.keywords) }))
-    .filter(({ cat, text }) => (!cats.size && !intent.keywords.length) || cat > 0 || text > 0);
+    .map((p) => ({
+      p,
+      cat: cats.has(p.categoryId) ? 1 : 0,
+      text: textScore(p, intent.keywords),
+      fit: typeFits(itemTypeOf(p.name, p.keywords ?? []), wanted),
+    }))
+    .filter(({ cat, text }) => (!cats.size && !intent.keywords.length) || cat > 0 || text > 0)
+    // حاجز النوع: كرسي لا يطابق طاولة بالصفة («ذهبي»)، وصوت الفعالية لا يقبل سماعات رأس.
+    .filter(({ fit }) => fit !== false);
+  // نوع مجهول (اسم لا يدل على نوعه) يُقبل فقط إن لم يوجد بند معروف النوع يطابق الطلب.
+  const typed = scored.filter((x) => x.fit === true);
+  if (typed.length) scored = typed;
   // preferText: التصنيف مستنتج من الكلمات (لا اختيار صريح)، فما يطابق نصاً يكفي وحده:
   // «كراسي» لا تعرض طاولة لأنها في تصنيف الأثاث. التصنيف وحده يُستعمل إن لم يطابق شيء نصاً.
   const textual = scored.filter((s) => s.text > 0);
@@ -195,6 +244,25 @@ export function rankProducts(
       (b.p.ratingAvg ?? 0) - (a.p.ratingAvg ?? 0),
   );
   return pool.slice(0, limit).map((s) => s.p);
+}
+
+/**
+ * التطابق الدقيق مقابل البدائل: كلمات الطلب التي ليست نوعاً («ذهبي»، «تيفاني») هي المواصفات.
+ * الأدق = من يطابق أكبر عدد منها. البقية من النوع نفسه تُعرض كبدائل بعنوان صريح.
+ * بلا مواصفات: كل المنتجات دقيقة.
+ */
+export function exactMatchIds(products: Product[], keywords: string[]): Set<string> {
+  const attrs = keywords.filter((k) => !requestedTypes(k).size);
+  if (!attrs.length) return new Set(products.map((p) => p.id));
+  // الوصف يحسب أيضاً: «تيفاني بإطار ذهبي ومقعد أبيض» يطابق «أبيض».
+  const scores = products.map((p) => ({ id: p.id, n: wordMatches([p.name, p.description ?? '', ...(p.keywords ?? [])].join(' '), attrs) }));
+  const best = Math.max(0, ...scores.map((x) => x.n));
+  return new Set(best > 0 ? scores.filter((x) => x.n === best).map((x) => x.id) : []);
+}
+
+/** نوع بند (للعرض والاختبار). */
+export function productType(p: Pick<Product, 'name' | 'keywords'>): ItemType | null {
+  return itemTypeOf(p.name, p.keywords ?? []);
 }
 
 const ELEGANT_WORDS = ['elegant', 'gold', 'crystal', 'white', 'tiffany', 'chiavari', 'velvet', 'satin', 'انيق', 'ذهبي', 'كريستال', 'ابيض', 'تيفاني', 'مخمل', 'ساتان', 'راقي'];

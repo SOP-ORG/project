@@ -207,22 +207,88 @@ export function keepAnalysisLanguage(
 
 // ===== (7) محلل العقود والعروض =====
 
+/**
+ * دور السطر في العقد: بند يُجمع، خصم يُطرح، ومجموع فرعي أو مبلغ مطلوب أو تأمين مسترد لا تُجمع
+ * كبنود (QA 2026-12-11: «المطلوب الآن 350» جُمع مع البنود فصار المجموع 700).
+ */
+export type ContractLineKind = 'item' | 'discount' | 'subtotal' | 'payable' | 'deposit';
+
 export interface ContractLine {
   description: string;
   amount: number | null;
+  kind?: ContractLineKind;
 }
 
-/** هل مجموع البنود يساوي الإجمالي المذكور؟ فرق أكبر من 0.01 = تنبيه. */
-export function checkContractTotal(
-  lines: ContractLine[],
-  statedTotal: number | null,
-): { sum: number; statedTotal: number | null; difference: number | null } {
-  const sum = sumMoney(lines.map((l) => (typeof l.amount === 'number' ? l.amount : 0)));
-  if (statedTotal === null || !Number.isFinite(statedTotal)) {
-    return { sum, statedTotal: null, difference: null };
+const PAYABLE = /payable|amount due|balance due|due now|grand total|total due|total amount due|المطلوب|المستحق|الاجمالي الكلي|المبلغ الاجمالي|واجب الدفع/;
+const DEPOSIT = /deposit|security|تامين|وديعه|عربون/;
+const SUBTOTAL = /subtotal|sub-total|(?<![a-z])total(?![a-z])|المجموع|مجموع|الاجمالي|اجمالي/;
+const DISCOUNT = /discount|(?<![\p{L}])خصم/u;
+
+/** يصنّف السطر من وصفه أولاً (أوثق من النموذج)، ثم من تصنيف النموذج إن لم يدل الوصف على شيء. */
+export function classifyContractLine(description: string, modelKind?: unknown, amount?: number | null): ContractLineKind {
+  const t = description
+    .toLowerCase()
+    .replace(/[ً-ْـ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه');
+  if (PAYABLE.test(t)) return 'payable';
+  if (DEPOSIT.test(t)) return 'deposit';
+  if (SUBTOTAL.test(t)) return 'subtotal';
+  if (DISCOUNT.test(t) || (typeof amount === 'number' && amount < 0)) return 'discount';
+  const kinds: ContractLineKind[] = ['discount', 'subtotal', 'payable', 'deposit'];
+  return kinds.includes(modelKind as ContractLineKind) ? (modelKind as ContractLineKind) : 'item';
+}
+
+export interface ContractTotals {
+  /** مجموع البنود الفعلية ناقص الخصومات (تكلفة الخدمات). */
+  sum: number;
+  /** الإجمالي المكتوب للمقارنة: المطلوب دفعه إن وُجد، وإلا المجموع الفرعي المكتوب. */
+  statedTotal: number | null;
+  /** 0 = متطابق، null = لا إجمالي مكتوب، غير ذلك = الفرق. */
+  difference: number | null;
+  /** مجموع فرعي مكتوب في العقد (يُقارن بمجموع البنود). */
+  subtotal: number | null;
+  /** المبلغ المطلوب دفعه كما كُتب. */
+  payable: number | null;
+  /** تأمين مسترد: منفصل عن تكلفة الخدمات. */
+  deposit: number;
+  /** المطلوب دفعه يساوي الخدمات + التأمين. */
+  includesDeposit: boolean;
+}
+
+const near = (a: number, b: number) => Math.abs(a - b) <= 0.01;
+
+/**
+ * يطابق البنود مع ما كُتب في العقد دون جمع إجمالي مرتين: البنود (ناقص الخصم) تُقارن بالمجموع الفرعي،
+ * والمطلوب دفعه يُقبل إن ساوى الخدمات وحدها أو الخدمات + التأمين المسترد.
+ */
+export function checkContractTotal(lines: ContractLine[], statedTotal: number | null): ContractTotals {
+  const of = (kind: ContractLineKind) =>
+    lines.filter((l) => (l.kind ?? 'item') === kind && typeof l.amount === 'number').map((l) => l.amount as number);
+  const sum = roundMoney(sumMoney(of('item')) - sumMoney(of('discount').map(Math.abs)));
+  const deposit = sumMoney(of('deposit'));
+  const subtotal = of('subtotal').at(-1) ?? null;
+  const stated = statedTotal !== null && Number.isFinite(statedTotal) ? statedTotal : null;
+  // إجمالي النموذج يساوي المجموع الفرعي المكتوب: ليس مبلغاً مطلوباً منفصلاً.
+  let difference: number | null = null;
+  let includesDeposit = false;
+  const payable = of('payable').at(-1) ?? (stated !== null && (subtotal === null || !near(stated, subtotal)) ? stated : null);
+  if (subtotal !== null) {
+    // «Total: 350» قد يشمل التأمين المسترد: ليس فرقاً.
+    if (near(subtotal, sum)) difference = 0;
+    else if (deposit > 0 && near(subtotal, sum + deposit)) {
+      difference = 0;
+      includesDeposit = true;
+    } else difference = roundMoney(subtotal - sum);
   }
-  const diff = roundMoney(statedTotal - sum);
-  return { sum, statedTotal, difference: Math.abs(diff) > 0.01 ? diff : 0 };
+  if (payable !== null) {
+    let diff = 0;
+    if (near(payable, sum)) diff = 0;
+    else if (deposit > 0 && near(payable, sum + deposit)) includesDeposit = true;
+    else diff = roundMoney(payable - sum - (deposit > 0 && payable > sum ? deposit : 0));
+    difference = difference ? difference : diff;
+  }
+  return { sum, statedTotal: payable ?? subtotal, difference, subtotal, payable, deposit, includesDeposit };
 }
 
 export interface TextSegment {

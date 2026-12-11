@@ -229,9 +229,12 @@ describe('backupOptions', () => {
     ] as Product[];
     const risk = { categoryId: 'av', params: { title: 'الإضاءة', n: 6 } };
     expect(backupOptions(risk, mixed, [], approved).map((o) => o.id)).toEqual(['l1']);
-    // لا تطابق بالاسم: يبقى التصنيف كله احتياطاً
+    // نوع معروف (جهاز عرض) بلا بديل من نوعه: لا نقترح صوتاً أو إضاءة بدلاً منه (QA 2026-12-11).
     const none = { categoryId: 'av', params: { title: 'Projector' } };
-    expect(backupOptions(none, mixed, [], approved).map((o) => o.id)).toEqual(['s1', 's2', 'l1']);
+    expect(backupOptions(none, mixed, [], approved)).toEqual([]);
+    // عنوان بلا نوع معروف: يبقى التصنيف كله احتياطاً.
+    const generic = { categoryId: 'av', params: { title: 'تجهيزات تقنية' } };
+    expect(backupOptions(generic, mixed, [], approved).map((o) => o.id)).toEqual(['s1', 's2', 'l1']);
   });
 
   it('returns nothing without a category', () => {

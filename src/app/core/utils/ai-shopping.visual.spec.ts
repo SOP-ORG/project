@@ -61,7 +61,8 @@ describe('rankVisualMatches', () => {
     // 5 كراسي تكفي، فلا طاولة
     expect(r.map((x) => x.id)).not.toContain('6');
     const few = rankVisualMatches([catalog[0], catalog[5], catalog[6]], intent(['كرسي'], ['furniture']), CATS);
-    expect(few.map((x) => x.id)).toEqual(['1', '6']);
+    // التكملة من التصنيف لا تضيف نوعاً آخر (طاولة لصورة كرسي) (QA 2026-12-11).
+    expect(few.map((x) => x.id)).toEqual(['1']);
   });
 
   it('returns nothing when the photo gave no keywords or category', () => {

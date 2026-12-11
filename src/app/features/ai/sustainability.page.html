@@ -83,8 +83,8 @@
   }
 
   @if (advice(); as a) {
-    @if (a.summary) {
-      <p class="panel">{{ a.summary }}</p>
+    @if (summaryText(); as text) {
+      <p class="panel">{{ text }}</p>
     }
     @if (a.ideas.length) {
       <div class="panel">

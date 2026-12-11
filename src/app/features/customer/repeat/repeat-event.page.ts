@@ -622,9 +622,15 @@ export class RepeatEventPage implements OnInit {
     const ctx = { context: silentContext() };
     forkJoin({
       companies: this.companies.length ? of(this.companies) : this.delivery.companies().pipe(catchError(() => of([] as User[]))),
-      rentals: this.rentalsApi.getAll(undefined, ctx).pipe(catchError(() => of([] as Rental[]))),
-      orders: this.ordersApi.getAll(undefined, ctx).pipe(catchError(() => of([] as Order[]))),
-    }).subscribe(({ companies, rentals, orders }) => {
+      // بلا catchError: فشل الحجوزات أو الطلبات لا يُعامل كـ«لا حجوزات» فتُحسب كميات غير متوفرة.
+      rentals: this.rentalsApi.getAll(undefined, ctx),
+      orders: this.ordersApi.getAll(undefined, ctx),
+    }).subscribe({
+      error: () => {
+        this.building.set(false);
+        this.toast.error('ai.assistant.availabilityFailed');
+      },
+      next: ({ companies, rentals, orders }) => {
       this.companies = companies;
       this.rentals = rentals;
       this.orders = orders;
@@ -656,6 +662,7 @@ export class RepeatEventPage implements OnInit {
           city,
         });
       }
+      },
     });
   }
 

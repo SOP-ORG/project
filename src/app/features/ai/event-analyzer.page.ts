@@ -15,7 +15,9 @@ import { EventPlan, EventRequirement, Product } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
 import { AiToolsService, EventAnalysis } from '../../core/services/ai-tools.service';
 import { AuthService } from '../../core/services/auth.service';
-import { CatalogService, matchesText } from '../../core/services/catalog.service';
+import { CatalogService } from '../../core/services/catalog.service';
+import { productType, wordMatches } from '../../core/utils/ai-shopping.utils';
+import { requestedTypes, typeFits } from '../../core/utils/item-types.utils';
 import { ToastService } from '../../core/services/toast.service';
 import { flowErrorKey } from '../../core/utils/request.utils';
 import { CategoriesApiService } from '../../core/services/api';
@@ -458,8 +460,15 @@ export class EventAnalyzerPage implements OnInit {
   protected readonly green = computed(() => {
     const words = this.result()?.greenKeywords ?? [];
     if (!words.length) return [];
+    // كلمات كاملة لا مقاطع، وحاجز النوع: لابتوب أو فأرة ليست «منتجاً مستداماً» للفعالية.
+    const wanted = requestedTypes(words);
     return this.products()
-      .filter((p) => words.some((w) => matchesText(w, p.name, p.keywords)))
+      .filter((p) => wordMatches([p.name, ...(p.keywords ?? [])].join(' '), words) > 0)
+      // نوع معروف من معدات الفعاليات فقط: اسم لا يدل على نوعه لا يُقترح كبديل مستدام.
+      .filter((p) => {
+        const type = productType(p);
+        return !!type && typeFits(type, wanted) === true;
+      })
       .sort((a, b) => Number(b.offerType !== 'sale') - Number(a.offerType !== 'sale'))
       .slice(0, 4);
   });

@@ -184,6 +184,8 @@ export interface PlanState {
   style?: EventStyle;
   date?: string | null;
   budget?: number | null;
+  /** الأسئلة المطروحة الآن (سؤال أو سؤالان معاً). */
+  asking?: import('./chat-session.utils').PlanQuestion[];
 }
 
 /** وصف الطلب لطلب عرض سعر باكيج: نص مرتب يفهمه المزوّد. */

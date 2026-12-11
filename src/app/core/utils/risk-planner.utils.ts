@@ -11,6 +11,7 @@ import {
 import type { EventBudget, EventRequest } from '../services/event-planning.service';
 import { eventMetrics } from './ai-tools.utils';
 import { wordMatches } from './ai-shopping.utils';
+import { itemTypeOf, requestedTypes } from './item-types.utils';
 import { roundMoney } from './money.utils';
 
 /**
@@ -286,6 +287,59 @@ export function backupOptions(
     .split(/[^\p{L}\p{N}]+/u)
     .filter((w) => w.length > 1);
   const all = [...fromProducts, ...fromServices];
+  // البند له نوع معروف (طاولات، كراسي…): البديل من النوع نفسه فقط، ولا رجوع للتصنيف كله
+  // (الأثاث يجمع الكراسي والطاولات). بلا بديل من نفس النوع: لا نقترح شيئاً خاطئاً.
+  const wanted = requestedTypes(words);
+  if (wanted.size) {
+    return all
+      .filter((o) => {
+        const t = itemTypeOf(o.name);
+        return !!t && wanted.has(t);
+      })
+      .sort((a, b) => b.ratingAvg - a.ratingAvg)
+      .slice(0, limit);
+  }
   const named = words.length ? all.filter((o) => wordMatches(o.name, words) > 0) : [];
   return (named.length ? named : all).sort((a, b) => b.ratingAvg - a.ratingAvg).slice(0, limit);
+}
+
+/**
+ * ينظّف نص خطة من النموذج قبل عرضه:
+ * - يحذف المعرّفات والمستويات الداخلية («R7 [medium]») التي تسرّبت من الوقائع المرسلة.
+ * - «اليوم التالي/غداً/tomorrow» تصبح تاريخ الحدث نفسه إلا إن كان الحدث فعلاً بعد يوم واحد:
+ *   النماذج الصغيرة تكتب «اليوم التالي» لأي موعد.
+ */
+export function cleanRiskText(text: string, eventDate: string, daysLeft: number | null): string {
+  let t = text
+    .replace(/\(?\bR\d{1,3}\b\)?\s*(?:\[(?:low|medium|high|critical)\])?\s*[:：-]?\s*/gi, '')
+    .replace(/\[(?:low|medium|high|critical)\]\s*/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  if (daysLeft !== 1 && eventDate) {
+    t = t
+      .replace(/(?:في|ب)?\s*اليوم التالي|غدا[ًا]?|بكرا|بكرة/g, (m) => `${/^(?:في|ب)/.test(m.trim()) ? 'في ' : ''}${eventDate}`)
+      .replace(/\b(?:on |by )?(?:the next day|tomorrow)\b/gi, (m) => `${/^(on|by)/i.test(m) ? m.split(' ')[0] + ' ' : 'on '}${eventDate}`);
+  }
+  return t;
+}
+
+/** يحذف الخطوات المكررة (نفس المعنى بصياغة قريبة جداً). */
+export function dedupeSteps(steps: string[]): string[] {
+  const seen: string[] = [];
+  const key = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, '')
+      .split(/\s+/)
+      .filter((w) => w.length > 2);
+  return steps.filter((s) => {
+    const k = key(s);
+    const dup = seen.some((prev) => {
+      const a = new Set(prev.split(' '));
+      const shared = k.filter((w) => a.has(w)).length;
+      return shared / Math.max(1, Math.min(a.size, k.length)) >= 0.8;
+    });
+    if (!dup) seen.push(k.join(' '));
+    return !dup;
+  });
 }

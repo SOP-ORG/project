@@ -4,6 +4,7 @@ import { Category } from '../models';
 import { BudgetLineRaw, normalizeBudgetLines } from '../utils/ai-budget.utils';
 import { DesignZone, normalizeZones, ZONE_KINDS } from '../utils/ai-layout.utils';
 import { normalizeRoomPlan, RoomPlan } from '../utils/ai-room.utils';
+import { cleanRiskText, dedupeSteps } from '../utils/risk-planner.utils';
 import { normalizeIntent, ShoppingIntent } from '../utils/ai-shopping.utils';
 import {
   ContractLine,
@@ -11,7 +12,9 @@ import {
   normalizeRentOrBuyAnalysis,
   RentOrBuyAnalysis,
 } from '../utils/ai-tools.utils';
+import { CancellationCheck, reviewContract } from '../utils/contract-review.utils';
 import { MAX_CONTRACT_CHARS } from '../utils/contract-text.utils';
+import { todayLocal } from '../utils/date.utils';
 import { indexesOutsideLanguage, isInLanguage, OutputLang } from '../utils/text-lang.utils';
 import { AiService } from './ai.service';
 import { AiFeaturesService, categoryList } from './ai-features.service';
@@ -194,7 +197,14 @@ export class AiToolsService {
     guests: number,
     categories: Category[],
     imageBase64?: string,
-    preferences?: { eventType: string; style: string; budget: number | null },
+    preferences?: {
+      eventType: string;
+      style: string;
+      budget: number | null;
+      date?: string | null;
+      evening?: boolean;
+      rentOnly?: boolean;
+    },
   ): Observable<EventDesign> {
     const system = [
       'You are an event designer for a marketplace of event equipment and services.',
@@ -214,6 +224,13 @@ export class AiToolsService {
       'Prefer items from these categories (English / Arabic):',
       categories.map((c) => `${c.nameEn} / ${c.nameAr}`).join('\n'),
       'Never output prices.',
+      'Quantities must be practical: chairs about one per guest; tables = guests divided by seats per table (8-10), NOT one table per few guests.',
+      'Each line is ONE distinct need with a clear item name; never repeat a word ("candles and candles") and never list the same item twice.',
+      ...(preferences?.evening
+        ? ['The event is in the EVENING/at night: never suggest natural light or daylight; plan artificial lighting.']
+        : []),
+      ...(preferences?.rentOnly ? ['The customer does NOT want to buy anything: every equipment line must have rent = true.'] : []),
+      ...(preferences?.date ? [`The event date is ${preferences.date}; keep it in mind (season, outdoor weather, evening).`] : []),
       this.features.langInstruction(),
     ].join('\n');
     return this.ai
@@ -329,7 +346,11 @@ export class AiToolsService {
         type: 'array',
         items: {
           type: 'object',
-          properties: { description: { type: 'string' }, amount: { type: ['number', 'null'] } },
+          properties: {
+            description: { type: 'string' },
+            amount: { type: ['number', 'null'] },
+            kind: { type: 'string', enum: ['item', 'discount', 'subtotal', 'payable', 'deposit'] },
+          },
           required: ['description', 'amount'],
         },
       },
@@ -384,11 +405,12 @@ export class AiToolsService {
     const system = [
       'You review a contract or price quote for event services or equipment on behalf of the customer.',
       'Extract ONLY what is written in the document. Never invent amounts.',
-      'summary: 2 sentences. lines: each priced item with amount as a number exactly as written (null if not stated).',
+      'summary: 2 sentences. lines: every amount written in the document, each with amount as a number exactly as written (null if not stated) and kind: item (a priced good or service), discount, subtotal (a total of items), payable (amount due / to pay now / grand total) or deposit (refundable deposit or security). A total is never an item.',
       'statedTotal: the total written in the document, or null.',
       'hiddenCosts: fees or conditions that may add cost (delivery, overtime, damage, taxes, deposits).',
-      'risks: unclear or unfair terms for the customer. cancellation: the cancellation/refund terms, or "not stated" (translated).',
-      'missing: important things a good contract should state but this one does not (dates, times, quantities, deposit refund, liability).',
+      'risks: unclear or unfair terms for the customer.',
+      'cancellation: restate the cancellation terms faithfully, or "not stated" (translated). Keep the exact condition: "less than 48 hours before" means a cancellation made within the last 48 hours, never "48 hours before". A percentage charged is a fee the customer pays, not a refund. Never mention a refund the cancellation sentence does not state.',
+      'missing: important things a good contract should state but this one does not (time, quantities, deposit refund, liability). Never list something the document states: if it gives the event date, the date is not missing (the time may still be).',
       source === 'text'
         ? 'highlights: for each hidden cost or risky term, copy the exact words from the text (3-15 words, verbatim, in the ORIGINAL language, never translated) as quote, with kind "cost" or "risk".'
         : 'highlights: return an empty list.',
@@ -412,6 +434,7 @@ export class AiToolsService {
             .map((l) => ({
               description: String(l.description).trim(),
               amount: typeof l.amount === 'number' && Number.isFinite(l.amount) ? l.amount : null,
+              kind: (l as { kind?: ContractLine['kind'] }).kind,
             })),
           statedTotal:
             typeof raw.statedTotal === 'number' && Number.isFinite(raw.statedTotal)
@@ -431,6 +454,8 @@ export class AiToolsService {
             })),
         })),
         switchMap((a) => this.localizeContract(a)),
+        // التدقيق بعد الترجمة: يطابق النواقص والإلغاء بلغة الواجهة مع نص العقد.
+        map((a) => reviewContract(a, source === 'text' ? text : null, todayLocal())),
       );
   }
 
@@ -568,16 +593,25 @@ export class AiToolsService {
    * خطط بديلة للمخاطر التي اكتشفها الكود (risk-planner.utils). النموذج لا يغيّر المخاطر ولا شدتها؛
    * يكتب خطوات لكل معرّف موجود فقط، ومخاطر إضافية قليلة إن رآها. [الدليل: الميزة 20]
    */
-  riskPlans(context: string, riskLines: string[], ids: string[]): Observable<RiskPlans> {
+  riskPlans(
+    context: string,
+    riskLines: string[],
+    ids: string[],
+    when: { eventDate: string; daysLeft: number | null } = { eventDate: '', daysLeft: null },
+  ): Observable<RiskPlans> {
     const system = [
       'You are an event risk and contingency planner. The risks below were detected from real data; do not change them.',
       'plans: for each risk id, 2-3 short, concrete contingency steps the organizer can do now (backup supplier, confirm dates, buffer time, indoor fallback...).',
       'extra: at most 2 additional realistic risks for this event type that are not already listed, each with a one-sentence plan.',
       'Do not invent prices, suppliers, names or weather forecasts.',
+      'Each step must be specific (what, how many, by which date) and different from the other steps; do not repeat "check availability" in several steps.',
+      'When a step has a deadline, write the explicit date (YYYY-MM-DD) from the facts. Never write "tomorrow" or "the next day" unless the event is exactly 1 day away.',
+      'Never mention risk ids (R1, R2…) or severity labels (low/medium/high) in any text; ids go only in the id field.',
       this.features.langInstruction(),
     ].join('\n');
     const user = [
       context,
+      when.eventDate ? `Event date: ${when.eventDate}. Days left until the event: ${when.daysLeft ?? 'unknown'}.` : '',
       '',
       'Detected risks:',
       ...(riskLines.length ? riskLines : ['none']),
@@ -588,14 +622,18 @@ export class AiToolsService {
         const plans = new Map<string, string[]>();
         for (const p of raw.plans ?? []) {
           const id = String(p?.id ?? '').trim();
-          const steps = (p?.steps ?? [])
-            .map((x) => String(x).trim())
-            .filter(Boolean)
-            .slice(0, 4);
+          const steps = dedupeSteps(
+            (p?.steps ?? [])
+              .map((x) => cleanRiskText(String(x), when.eventDate, when.daysLeft))
+              .filter(Boolean),
+          ).slice(0, 4);
           if (known.has(id) && steps.length && !plans.has(id)) plans.set(id, steps);
         }
         const extra = (raw.extra ?? [])
-          .map((x) => ({ risk: String(x?.risk ?? '').trim(), plan: String(x?.plan ?? '').trim() }))
+          .map((x) => ({
+            risk: cleanRiskText(String(x?.risk ?? ''), when.eventDate, when.daysLeft),
+            plan: cleanRiskText(String(x?.plan ?? ''), when.eventDate, when.daysLeft),
+          }))
           .filter((x) => x.risk && x.plan)
           .slice(0, 2);
         return { plans, extra };
@@ -719,6 +757,8 @@ export interface ContractAnalysis {
   missing: string[];
   /** مقتطفات حرفية من النص لتمييزها (الكود يتحقق من وجودها في النص). */
   highlights: ContractHighlight[];
+  /** شرط الإلغاء مقابل نص العقد (يضيفه الكود). */
+  cancellationCheck?: CancellationCheck;
 }
 
 export interface ContractHighlight {

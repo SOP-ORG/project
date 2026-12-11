@@ -1,4 +1,6 @@
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -7,16 +9,20 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ReportDoc } from '../../core/utils/report.utils';
+import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
 import { forkJoin, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Category, EventPlan, Product, ServiceItem } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
 import { AiToolsService } from '../../core/services/ai-tools.service';
 import { AuthService } from '../../core/services/auth.service';
+import { DemandAlertService } from '../../core/services/demand-alert.service';
 import { canDo, EventPlanningService } from '../../core/services/event-planning.service';
+import { LanguageService } from '../../core/services/language.service';
 import { ToastService } from '../../core/services/toast.service';
 import { CatalogService } from '../../core/services/catalog.service';
-import { BudgetLine, planBudget } from '../../core/utils/ai-budget.utils';
+import { BudgetLine, planBudgetDetailed } from '../../core/utils/ai-budget.utils';
 import { roundMoney, sumMoney } from '../../core/utils/money.utils';
 import { flowErrorKey } from '../../core/utils/request.utils';
 import {
@@ -33,6 +39,8 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 @Component({
   selector: 'app-budget-planner-page',
   imports: [
+    VoiceFillDirective,
+    VoiceFillComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,
@@ -42,16 +50,18 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
     MatProgressSpinnerModule,
     MatSelectModule,
     TranslatePipe,
+    ReportDownloadComponent,
     MoneyPipe,
     ChartCardComponent,
   ],
   template: `
-    <section class="container page">
+    <section class="container page" appVoiceFill>
       <a class="back" routerLink="/ai"
         ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
       >
       <h1>{{ 'ai.tools.budget.title' | translate }}</h1>
       <p class="muted">{{ 'ai.budget.intro' | translate }}</p>
+      <app-voice-fill />
 
       <form class="fields-grid" (ngSubmit)="plan()">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -114,15 +124,15 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
       @if (lines().length) {
         @if (advice()) {
-          <p class="advice"><mat-icon>tips_and_updates</mat-icon> {{ advice() }}</p>
+          <p class="advice"><mat-icon>tips_and_updates</mat-icon> <span dir="auto">{{ advice() }}</span></p>
         }
         <div class="totals">
-          @if (minimumTotal() > plannedTotal()) {
-            <p class="warn" role="alert">
+          @if (suggestedTotal() > plannedTotal()) {
+            <p class="raise" role="status">
               {{
-                'ai.budget.exceeded'
+                'ai.budget.raise'
                   | translate
-                    : { cost: minimumTotal() | money, gap: minimumTotal() - plannedTotal() | money }
+                    : { cost: suggestedTotal() | money, gap: suggestedTotal() - plannedTotal() | money }
               }}
             </p>
           }
@@ -132,11 +142,8 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
           >
           <span
             >{{ 'ai.budget.cheapest' | translate }}:
-            <strong>{{ cheapestTotal() | money }}</strong></span
+            <strong>{{ suggestedTotal() | money }}</strong></span
           >
-          @if (missing()) {
-            <span class="warn">{{ 'ai.budget.missing' | translate: { n: missing() } }}</span>
-          }
         </div>
 
         <div class="layout">
@@ -149,9 +156,9 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
           />
           <ol class="lines">
             @for (l of lines(); track $index) {
-              <li [class.nofit]="!l.fits">
+              <li>
                 <div class="line-head">
-                  <strong>{{ l.item }}</strong>
+                  <strong dir="auto">{{ title(l) }}</strong>
                   <span class="muted">× {{ l.quantity }}</span>
                   <span class="muted">{{
                     (l.itemType && l.itemType !== 'product'
@@ -164,33 +171,28 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
                   <span class="amount">{{ l.amount | money }}</span>
                 </div>
                 @if (l.note) {
-                  <p class="muted note">{{ l.note }}</p>
+                  <p class="muted note" dir="auto">{{ l.note }}</p>
                 }
-                @if (l.fits) {
-                  <ul>
-                    @for (a of l.alternatives; track a.product.id) {
-                      <li>
-                        <a [routerLink]="a.route">{{ a.product.name }}</a>
-                        <span class="muted"
-                          >{{ 'ai.budget.estimatedCost' | translate }}: {{ a.total | money }}</span
-                        >
-                      </li>
-                    }
-                  </ul>
-                } @else {
-                  <p class="warn small">{{ 'ai.budget.noFit' | translate }}</p>
-                  @if (l.cheapestOption; as option) {
-                    <p>
-                      {{ 'ai.budget.lowestKnown' | translate }}:
-                      <a [routerLink]="option.route">{{ option.product.name }}</a> —
-                      {{ option.total | money }}
-                    </p>
+                @if (!l.fits) {
+                  <p class="stretch small">
+                    {{ 'ai.budget.stretch' | translate: { gap: l.gap | money } }}
+                  </p>
+                }
+                <ul>
+                  @for (a of l.fits ? l.alternatives : l.stretch; track a.product.id) {
+                    <li>
+                      <a [routerLink]="a.route">{{ a.product.name }}</a>
+                      <span class="muted"
+                        >{{ 'ai.budget.estimatedCost' | translate }}: {{ a.total | money }}</span
+                      >
+                    </li>
                   }
-                }
+                </ul>
               </li>
             }
           </ol>
         </div>
+        <app-report-download [build]="buildReport" />
         @if (events().length) {
           <div class="panel save-plan">
             <mat-icon>event_available</mat-icon>
@@ -286,8 +288,14 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
       gap: var(--space-5);
       margin: var(--space-3) 0;
     }
-    .warn {
-      color: var(--warning);
+    .raise {
+      margin: 0;
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .stretch {
+      margin: 2px 0;
+      color: var(--primary);
     }
     .layout {
       display: grid;
@@ -317,9 +325,6 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
       font-weight: 700;
       color: var(--primary);
     }
-    .nofit .amount {
-      color: var(--warning);
-    }
     .note {
       margin: 2px 0;
     }
@@ -347,6 +352,9 @@ export class BudgetPlannerPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly planning = inject(EventPlanningService);
   private readonly toast = inject(ToastService);
+  private readonly demand = inject(DemandAlertService);
+  private readonly language = inject(LanguageService);
+  private readonly translate = inject(TranslateService);
 
   /** ?event= من تبويب الميزانية: الفعالية المختارة للحفظ. */
   readonly event = input<string>();
@@ -375,16 +383,63 @@ export class BudgetPlannerPage implements OnInit {
   protected readonly lines = signal<BudgetLine[]>([]);
 
   protected readonly plannedTotal = computed(() => sumMoney(this.lines().map((l) => l.amount)));
-  protected readonly cheapestTotal = computed(() =>
-    sumMoney(this.lines().map((l) => l.alternatives[0]?.total ?? 0)),
-  );
-  protected readonly missing = computed(() => this.lines().filter((l) => !l.fits).length);
-  protected readonly minimumTotal = computed(() =>
-    sumMoney(this.lines().map((l) => l.cheapestOption?.total ?? 0)),
+  /** إجمالي ما نقترحه: الأرخص الداخل في الحصة، وإلا أقرب خيار أعلى منها. */
+  protected readonly suggestedTotal = computed(() =>
+    sumMoney(this.lines().map((l) => l.alternatives[0]?.total ?? l.cheapestOption?.total ?? 0)),
   );
   // ألوان متمايزة في الوضعين؛ --primary قريب من الأبيض في الداكن فيبدو شريحة فارغة.
   protected readonly chartColors = ['--accent', '--info', '--success', '--warning', '--danger'];
-  protected readonly chartLabels = computed(() => this.lines().map((l) => l.item));
+  /** تقرير PDF: الميزانية والتوزيع، وكل بند مع حصته وخياراته الحقيقية، وتنبيه رفع الميزانية. */
+  protected readonly buildReport = (): ReportDoc | null => {
+    const ls = this.lines();
+    if (!ls.length) return null;
+    const t = (k: string, o?: Record<string, unknown>) => this.translate.instant(k, o) as string;
+    const fmt = (n: number) => new MoneyPipe().transform(n) as string;
+    const blocks: ReportDoc['blocks'] = [
+      {
+        type: 'stats',
+        items: [
+          { label: t('ai.budget.total'), value: fmt(this.plannedTotal()) },
+          { label: t('ai.budget.cheapest'), value: fmt(this.suggestedTotal()), tone: this.suggestedTotal() > this.plannedTotal() ? 'warn' : 'good' },
+          { label: t('booking.guests'), value: String(this.guests ?? '—') },
+        ],
+      },
+    ];
+    if (this.advice()) blocks.push({ type: 'text', text: this.advice(), tone: 'info' });
+    if (this.suggestedTotal() > this.plannedTotal())
+      blocks.push({ type: 'text', tone: 'warn', text: t('ai.budget.raise', { cost: fmt(this.suggestedTotal()), gap: fmt(this.suggestedTotal() - this.plannedTotal()) }) });
+    blocks.push({
+      type: 'bars',
+      title: t('ai.budget.split'),
+      items: ls.map((l) => ({ label: this.title(l), value: l.amount, text: fmt(l.amount) })),
+    });
+    blocks.push({
+      type: 'table',
+      head: [t('ai.room.col.item'), t('ai.room.col.qty'), t('ai.contract.col.amount'), t('ai.room.col.products')],
+      rows: ls.map((l) => {
+        const opts = l.fits ? l.alternatives : l.stretch;
+        return [
+          l.note ? `${this.title(l)} (${l.note})` : this.title(l),
+          String(l.quantity),
+          fmt(l.amount),
+          [
+            ...(l.fits ? [] : [t('ai.budget.stretch', { gap: fmt(l.gap) })]),
+            ...opts.map((a) => `${a.product.name} · ${fmt(a.total)}`),
+          ].join('\n') || '—',
+        ];
+      }),
+    });
+    blocks.push({ type: 'text', text: t('ai.budget.disclaimer') });
+    return {
+      fileName: t('ai.tools.budget.title'),
+      title: t('ai.tools.budget.title'),
+      subtitle: [this.eventType.trim(), this.guests ? `${this.guests}` : ''].filter(Boolean).join(' · ') || undefined,
+      ...reportMeta(this.translate),
+      blocks,
+    };
+  };
+
+  protected readonly chartLabels = computed(() => this.lines().map((l) => this.title(l)));
   protected readonly chartSeries = computed<ChartSeries[]>(() => [
     { label: '', data: this.lines().map((l) => l.amount) },
   ]);
@@ -473,16 +528,23 @@ export class BudgetPlannerPage implements OnInit {
             .pipe(
               tap((res) => {
                 this.advice.set(res.advice);
-                this.lines.set(
-                  planBudget(
-                    total,
-                    res.lines,
-                    catalog.products,
-                    catalog.categories,
-                    catalog.services,
-                    { guests, hours, days },
-                  ),
+                const result = planBudgetDetailed(
+                  total,
+                  res.lines,
+                  catalog.products,
+                  catalog.categories,
+                  catalog.services,
+                  { guests, hours, days },
                 );
+                this.lines.set(result.lines);
+                // ما لا نملكه لا يُعرض للعميل: يُبلَّغ به الأدمن بصمت.
+                if (result.unmatched.length)
+                  this.demand.report({
+                    query: [this.eventType.trim(), this.notes.trim()].filter(Boolean).join(' - '),
+                    missing: result.unmatched.map((l) => l.item),
+                    kind: 'missing',
+                    quantity: guests,
+                  });
                 this.savedTo.set(null);
                 this.done.set(true);
               }),
@@ -496,6 +558,17 @@ export class BudgetPlannerPage implements OnInit {
         },
         complete: () => this.busy.set(false),
       });
+  }
+
+  /**
+   * عنوان البند. النموذج المحلي قد يردّ بالإنجليزية رغم تعليمات اللغة،
+   * فإن كانت الواجهة عربية والاسم بلا حروف عربية نعرض نوع البند بالعربية (قاعة/خدمة/تموين).
+   */
+  protected title(l: BudgetLine): string {
+    if (this.language.lang() !== 'ar' || /[\u0600-\u06FF]/.test(l.item)) return l.item;
+    return l.itemType && l.itemType !== 'product'
+      ? this.translate.instant('listing.type.' + l.itemType)
+      : l.item;
   }
 
   protected cancel(): void {

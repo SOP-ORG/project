@@ -6,7 +6,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { LanguageService } from '../../core/services/language.service';
+import { ReportDoc } from '../../core/utils/report.utils';
+import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
 import { Subscription, switchMap } from 'rxjs';
 import { EventPlan, EventRequirement, Product } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
@@ -36,6 +39,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
 @Component({
   selector: 'app-event-analyzer-page',
   imports: [
+    ReportDownloadComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,
@@ -90,52 +94,72 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
       }
 
       @if (metrics(); as m) {
-        <div class="grid2">
-          <div class="panel">
-            <h3>{{ 'ai.analyzer.facts' | translate }}</h3>
-            <ul>
-              <li>{{ 'ai.analyzer.daysLeft' | translate: { n: m.daysLeft } }}</li>
-              <li>{{ 'ai.analyzer.perGuest' | translate }}: {{ m.budgetPerGuest | money }}</li>
-              <li>
-                {{ 'ai.analyzer.tasks' | translate: { done: m.tasksDone, total: m.tasksTotal } }}
-              </li>
-              <li>
-                {{
-                  'ai.analyzer.requirements'
-                    | translate: { done: m.requirementsMet, total: m.requirementsTotal }
-                }}
-              </li>
-              @if (budget(); as b) {
-                <li>
-                  {{ 'events.remaining' | translate }}: {{ b.remaining | money }} ({{
-                    'ai.analyzer.usedPercent' | translate: { n: b.usedPercent }
-                  }})
-                </li>
-              }
-            </ul>
-          </div>
+        <!-- نظرة عامة: الجاهزية والملخص ثم الأرقام -->
+        <div class="card overview" [class]="'lvl-' + (result()?.feasibility ?? 'none')">
           @if (result(); as r) {
-            <div class="panel">
-              <h3>
-                {{ 'ai.analyzer.feasibility' | translate }}
-                <span class="badge" [class]="r.feasibility">{{
-                  'ai.analyzer.level.' + r.feasibility | translate
-                }}</span>
-              </h3>
-              <p>{{ r.summary }}</p>
+            <div class="overview-head">
+              <h2><mat-icon>insights</mat-icon>{{ 'ai.analyzer.feasibility' | translate }}</h2>
+              <span class="level">{{ 'ai.analyzer.level.' + r.feasibility | translate }}</span>
             </div>
+            <p class="summary" dir="auto">{{ r.summary }}</p>
+          } @else {
+            <p class="muted small">{{ 'ai.analyzer.hint' | translate }}</p>
           }
+          <div class="tiles">
+            <div class="tile">
+              <span class="muted small">{{ 'ai.analyzer.tile.days' | translate }}</span>
+              <strong>{{ m.daysLeft }}</strong>
+            </div>
+            <div class="tile">
+              <span class="muted small">{{ 'ai.analyzer.perGuest' | translate }}</span>
+              <strong>{{ m.budgetPerGuest | money }}</strong>
+            </div>
+            @if (budget(); as b) {
+              <div class="tile">
+                <span class="muted small">{{ 'events.remaining' | translate }}</span>
+                <strong [class.neg]="b.remaining < 0">{{ b.remaining | money }}</strong>
+              </div>
+            }
+          </div>
+          <div class="progress-list">
+            @if (budget(); as b) {
+              <div class="progress">
+                <div class="progress-label">
+                  <span>{{ 'ai.analyzer.tile.budget' | translate }}</span>
+                  <strong>{{ 'ai.analyzer.usedPercent' | translate: { n: b.usedPercent } }}</strong>
+                </div>
+                <div class="bar"><span [class.over]="b.usedPercent > 100" [style.width.%]="min100(b.usedPercent)"></span></div>
+              </div>
+            }
+            <div class="progress">
+              <div class="progress-label">
+                <span>{{ 'ai.analyzer.tile.tasks' | translate }}</span>
+                <strong>{{ m.tasksDone }} / {{ m.tasksTotal }}</strong>
+              </div>
+              <div class="bar"><span [style.width.%]="pct(m.tasksDone, m.tasksTotal)"></span></div>
+            </div>
+            <div class="progress">
+              <div class="progress-label">
+                <span>{{ 'ai.analyzer.tile.requirements' | translate }}</span>
+                <strong>{{ m.requirementsMet }} / {{ m.requirementsTotal }}</strong>
+              </div>
+              <div class="bar"><span [style.width.%]="pct(m.requirementsMet, m.requirementsTotal)"></span></div>
+            </div>
+          </div>
         </div>
       }
       @if (result(); as r) {
-        <div class="grid2">
+        <div class="sections">
           @if (missing().length) {
-            <div class="panel">
-              <h3>{{ 'ai.analyzer.missing' | translate }}</h3>
+            <div class="card sec s-warning">
+              <h3>
+                <mat-icon>inventory_2</mat-icon>{{ 'ai.analyzer.missing' | translate }}
+                <span class="count">{{ missing().length }}</span>
+              </h3>
               <ul class="actions-list">
                 @for (q of missing(); track q.id) {
                   <li>
-                    <span
+                    <span dir="auto"
                       >{{ q.title }} <span class="muted">× {{ q.quantity }}</span></span
                     >
                     <a
@@ -155,12 +179,16 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
           }
           @for (s of taskSections; track s) {
             @if (r[s].length) {
-              <div class="panel">
-                <h3>{{ 'ai.analyzer.' + s | translate }}</h3>
+              <div class="card sec" [class]="s === 'risks' ? 's-danger' : 's-info'">
+                <h3>
+                  <mat-icon>{{ s === 'risks' ? 'warning' : 'checklist' }}</mat-icon
+                  >{{ 'ai.analyzer.' + s | translate }}
+                  <span class="count">{{ r[s].length }}</span>
+                </h3>
                 <ul class="actions-list">
                   @for (x of r[s]; track $index) {
                     <li>
-                      <span>{{ x }}</span>
+                      <span dir="auto">{{ x }}</span>
                       @if (canEdit()) {
                         @if (added().has(x)) {
                           <span class="added"
@@ -189,11 +217,14 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
             }
           }
           @if (r.sustainability.length) {
-            <div class="panel">
-              <h3>{{ 'ai.analyzer.sustainability' | translate }}</h3>
+            <div class="card sec s-good">
+              <h3>
+                <mat-icon>eco</mat-icon>{{ 'ai.analyzer.sustainability' | translate }}
+                <span class="count">{{ r.sustainability.length }}</span>
+              </h3>
               <ul>
                 @for (x of r.sustainability; track $index) {
-                  <li>{{ x }}</li>
+                  <li dir="auto">{{ x }}</li>
                 }
               </ul>
               @if (green().length) {
@@ -216,13 +247,166 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
             </div>
           }
         </div>
-        <a mat-stroked-button [routerLink]="['/events', eventId()]">{{
-          'ai.analyzer.openEvent' | translate
-        }}</a>
+        <div class="footer-actions">
+          <app-report-download [build]="buildReport" />
+          <a mat-stroked-button [routerLink]="['/events', eventId()]">{{
+            'ai.analyzer.openEvent' | translate
+          }}</a>
+        </div>
       }
     </section>
   `,
   styleUrl: './ai-tool.scss',
+  styles: `
+    .card {
+      padding: var(--space-4);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      margin-bottom: var(--space-4);
+    }
+    .card h2,
+    .card h3 {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      margin: 0 0 var(--space-3);
+    }
+    .card h4 {
+      margin: var(--space-3) 0 var(--space-1);
+    }
+    .overview {
+      border-inline-start: 6px solid var(--border);
+    }
+    .overview.lvl-good {
+      border-inline-start-color: var(--success);
+    }
+    .overview.lvl-risky {
+      border-inline-start-color: var(--warning);
+    }
+    .overview.lvl-critical {
+      border-inline-start-color: var(--danger);
+    }
+    .overview-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .level {
+      padding: 4px 14px;
+      border-radius: 99px;
+      font-weight: 700;
+      background: var(--primary-soft);
+    }
+    .lvl-good .level {
+      color: var(--success);
+    }
+    .lvl-risky .level {
+      color: var(--warning);
+    }
+    .lvl-critical .level {
+      color: var(--danger);
+    }
+    .summary {
+      margin: 0 0 var(--space-3);
+      line-height: 1.8;
+    }
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+      gap: var(--space-3);
+      margin-bottom: var(--space-3);
+    }
+    .tile {
+      display: grid;
+      gap: 2px;
+      padding: var(--space-3);
+      border-radius: var(--radius);
+      background: var(--primary-soft);
+    }
+    .tile strong {
+      font-size: 1.3rem;
+    }
+    .neg {
+      color: var(--danger);
+    }
+    .progress-list {
+      display: grid;
+      gap: var(--space-3);
+    }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: var(--fs-sm);
+      margin-bottom: 4px;
+    }
+    .bar {
+      block-size: 10px;
+      border-radius: 99px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .bar span {
+      display: block;
+      block-size: 100%;
+      border-radius: 99px;
+      background: var(--primary);
+    }
+    .bar span.over {
+      background: var(--danger);
+    }
+    .sections {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+      gap: var(--space-4);
+      align-items: start;
+    }
+    .sec {
+      margin-bottom: 0;
+      border-inline-start: 5px solid var(--border);
+    }
+    .s-warning {
+      border-inline-start-color: var(--warning);
+    }
+    .s-danger {
+      border-inline-start-color: var(--danger);
+    }
+    .s-info {
+      border-inline-start-color: var(--primary);
+    }
+    .s-good {
+      border-inline-start-color: var(--success);
+    }
+    .s-warning h3 mat-icon {
+      color: var(--warning);
+    }
+    .s-danger h3 mat-icon {
+      color: var(--danger);
+    }
+    .s-info h3 mat-icon {
+      color: var(--primary);
+    }
+    .s-good h3 mat-icon {
+      color: var(--success);
+    }
+    .count {
+      margin-inline-start: auto;
+      min-inline-size: 24px;
+      padding: 0 8px;
+      border-radius: 99px;
+      background: var(--primary-soft);
+      text-align: center;
+      font-size: var(--fs-sm);
+    }
+    .footer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      margin-top: var(--space-4);
+    }
+  `,
 })
 export class EventAnalyzerPage implements OnInit {
   protected readonly rentOf = rentDisplay;
@@ -232,6 +416,8 @@ export class EventAnalyzerPage implements OnInit {
   private readonly catalog = inject(CatalogService);
   private readonly toast = inject(ToastService);
   private readonly categoriesApi = inject(CategoriesApiService);
+  private readonly translate = inject(TranslateService);
+  private readonly language = inject(LanguageService);
 
   /** ?event= لفتح فعالية محددة. */
   readonly event = input<string>();
@@ -297,6 +483,60 @@ export class EventAnalyzerPage implements OnInit {
       if (wanted && events.some((e) => e.id === wanted)) this.select(wanted);
     });
   }
+
+  protected pct(done: number, total: number): number {
+    return total > 0 ? Math.round((done / total) * 100) : 0;
+  }
+
+  protected min100(n: number): number {
+    return Math.max(0, Math.min(100, n));
+  }
+
+  /** تقرير PDF من النتيجة الحالية، بلغة الواجهة. */
+  protected readonly buildReport = (): ReportDoc | null => {
+    const e = this.selected();
+    const r = this.result();
+    const m = this.metrics();
+    if (!e || !r || !m) return null;
+    const t = (k: string, p?: Record<string, unknown>) => this.translate.instant(k, p) as string;
+    const lang = this.language.lang() === 'ar' ? 'ar' : 'en';
+    const b = this.budget();
+    const tone = r.feasibility === 'good' ? 'good' : r.feasibility === 'risky' ? 'warn' : 'bad';
+    const money = (n: number) => new Intl.NumberFormat(lang === 'ar' ? 'ar-JO' : 'en-US').format(Math.round(n));
+    const blocks: ReportDoc['blocks'] = [
+      {
+        type: 'stats',
+        items: [
+          { label: t('ai.analyzer.feasibility'), value: t('ai.analyzer.level.' + r.feasibility), tone },
+          { label: t('ai.analyzer.tile.days'), value: String(m.daysLeft) },
+          { label: t('ai.analyzer.perGuest'), value: money(m.budgetPerGuest) },
+          ...(b ? [{ label: t('events.remaining'), value: money(b.remaining), tone: b.remaining < 0 ? ('bad' as const) : undefined }] : []),
+        ],
+      },
+      { type: 'text', title: t('ai.analyzer.feasibility'), text: r.summary, tone },
+      {
+        type: 'bars',
+        title: t('ai.analyzer.progress'),
+        items: [
+          ...(b ? [{ label: t('ai.analyzer.tile.budget'), value: Math.min(100, b.usedPercent), text: t('ai.analyzer.usedPercent', { n: b.usedPercent }) }] : []),
+          { label: t('ai.analyzer.tile.tasks'), value: this.pct(m.tasksDone, m.tasksTotal), text: `${m.tasksDone} / ${m.tasksTotal}` },
+          { label: t('ai.analyzer.tile.requirements'), value: this.pct(m.requirementsMet, m.requirementsTotal), text: `${m.requirementsMet} / ${m.requirementsTotal}` },
+        ],
+      },
+    ];
+    const miss = this.missing();
+    if (miss.length) blocks.push({ type: 'list', title: t('ai.analyzer.missing'), tone: 'warn', items: miss.map((q) => `${q.title} × ${q.quantity}`) });
+    if (r.risks.length) blocks.push({ type: 'list', title: t('ai.analyzer.risks'), tone: 'bad', items: r.risks });
+    if (r.suggestions.length) blocks.push({ type: 'list', title: t('ai.analyzer.suggestions'), tone: 'info', items: r.suggestions, ordered: true });
+    if (r.sustainability.length) blocks.push({ type: 'list', title: t('ai.analyzer.sustainability'), tone: 'good', items: r.sustainability });
+    return {
+      fileName: `${t('ai.tools.analyzer.title')}-${e.name}`,
+      title: t('ai.tools.analyzer.title'),
+      subtitle: `${e.name} · ${e.date}`,
+      ...reportMeta(this.translate),
+      blocks,
+    };
+  };
 
   protected pending(items: string[]): string[] {
     return items.filter((x) => !this.added().has(x));

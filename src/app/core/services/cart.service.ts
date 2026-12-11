@@ -1,4 +1,5 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { Subject } from 'rxjs';
 import { AuthService } from './auth.service';
 import { RentalPricingSnapshot } from '../models';
 import { commonCompanyIds, setupCost } from '../utils/delivery.utils';
@@ -128,6 +129,10 @@ export class CartService {
   readonly groups = computed(() => groupByCompany(this._items()));
 
   private readonly auth = inject(AuthService);
+  /** تعديل كمية من العميل (لمساعد الكمية عند تكرار التعديل). */
+  readonly quantityEdits$ = new Subject<CartItem>();
+  /** حذف بند بيد العميل (لا يشمل حذف ما أُرسل أو إصلاحات فحص السلة). */
+  readonly removals$ = new Subject<CartItem>();
 
   constructor() {
     effect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(this._items())));
@@ -136,7 +141,8 @@ export class CartService {
       const userId = this.auth.currentUser()?.id;
       if (!userId) return;
       if (localStorage.getItem(OWNER_KEY) !== userId) {
-        untracked(() => this.clear());
+        // من يتسوق لسلة مشتركة ثم يسجّل دخوله: لا نمسح اختياراته (تُعاد سلته عند الخروج).
+        if (!sessionStorage.getItem('shared-cart-session')) untracked(() => this.clear());
         localStorage.setItem(OWNER_KEY, userId);
       }
     });
@@ -163,13 +169,17 @@ export class CartService {
     );
   }
 
-  setQuantity(key: string, quantity: number): void {
-    if (quantity <= 0) return this.remove(key);
+  setQuantity(key: string, quantity: number, byUser = true): void {
+    if (quantity <= 0) return this.remove(key, byUser);
     this._items.update((items) => items.map((i) => (i.key === key ? { ...i, quantity } : i)));
+    const item = byUser ? this._items().find((i) => i.key === key) : undefined;
+    if (item) this.quantityEdits$.next(item);
   }
 
-  remove(key: string): void {
+  remove(key: string, byUser = true): void {
+    const item = this._items().find((i) => i.key === key);
     this._items.update((items) => items.filter((i) => i.key !== key));
+    if (item && byUser) this.removals$.next(item);
   }
 
   /** حذف بنود محددة (مثلاً بعد إرسال طلباتها). */

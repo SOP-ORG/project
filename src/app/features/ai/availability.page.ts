@@ -1,10 +1,14 @@
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ReportDoc } from '../../core/utils/report.utils';
+import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
 import { forkJoin, Subscription } from 'rxjs';
 import { Order, Product, Rental } from '../../core/models';
 import { OrdersApiService, RentalsApiService } from '../../core/services/api';
@@ -29,21 +33,25 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
 @Component({
   selector: 'app-availability-page',
   imports: [
+    VoiceFillDirective,
+    VoiceFillComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
     TranslatePipe,
+    ReportDownloadComponent,
     MoneyPipe,
   ],
   template: `
-    <section class="container page">
+    <section class="container page" appVoiceFill>
       <a class="back" routerLink="/ai"
         ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
       >
       <h1>{{ 'ai.tools.availability.title' | translate }}</h1>
       <p class="muted">{{ 'ai.availability.intro' | translate }}</p>
+      <app-voice-fill />
 
       <form class="controls" (ngSubmit)="understand()">
         <input
@@ -230,6 +238,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
               <p class="muted small">{{ 'ai.availability.note' | translate }}</p>
             </div>
           }
+          <app-report-download [build]="buildReport" />
         }
       } @else if (!data()) {
         <mat-spinner diameter="28" />
@@ -290,6 +299,7 @@ export class AvailabilityPage implements OnInit {
   private readonly catalogs = inject(CatalogService);
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly ordersApi = inject(OrdersApiService);
+  private readonly i18n = inject(TranslateService);
 
   protected readonly today = todayLocal();
   protected readonly maxQty = MAX_AVAIL_QUANTITY;
@@ -319,6 +329,49 @@ export class AvailabilityPage implements OnInit {
       ? planAvailability(d.catalog.items, d.rentals, d.orders, r)
       : null;
   });
+
+  /** تقرير PDF: الحكم، توزيع الكمية بين الشركات، وجدول كل العروض مع المتاح لكل منها. */
+  protected readonly buildReport = (): ReportDoc | null => {
+    const r = this.request();
+    const p = this.plan();
+    if (!r || !p) return null;
+    const t = (k: string, o?: Record<string, unknown>) => this.i18n.instant(k, o) as string;
+    const tone = p.status === 'full' ? 'good' : p.status === 'noMatch' || p.status === 'none' ? 'bad' : 'warn';
+    const verdict =
+      p.status === 'full'
+        ? t('ai.availability.fullText', { n: p.singles.length, qty: r.quantity })
+        : p.status === 'split'
+          ? t('ai.availability.splitText', { n: p.split.length })
+          : p.status === 'partial'
+            ? t('ai.availability.partialText', { total: p.totalAvailable, qty: r.quantity })
+            : p.status === 'none'
+              ? t('ai.availability.noneText')
+              : t('ai.availability.noMatchText');
+    const blocks: ReportDoc['blocks'] = [
+      { type: 'text', title: t('ai.availability.status.' + p.status), text: verdict, tone },
+    ];
+    if (p.alternativeStart) blocks.push({ type: 'text', text: t('ai.availability.altDate', { date: p.alternativeStart }), tone: 'good' });
+    if (p.split.length)
+      blocks.push({ type: 'list', title: t('ai.availability.status.split'), items: p.split.map((a) => `${a.take} × ${a.product.name} · ${this.ownerName(a.product.companyId)}`) });
+    if (p.offers.length)
+      blocks.push({
+        type: 'table',
+        title: t('ai.availability.offers'),
+        head: [t('ai.availability.product'), t('ai.availability.company'), t('ai.availability.price'), t('ai.availability.available')],
+        rows: p.offers.map((o) => {
+          const rp = r.mode === 'rent' ? rentDisplay(o.product) : null;
+          const price = rp ? `${rp.amount} ${t(rp.unit)}` : r.mode === 'buy' && o.product.salePrice ? String(o.product.salePrice) : '—';
+          return [o.product.name, this.ownerName(o.product.companyId), price, String(o.available)];
+        }),
+      });
+    return {
+      fileName: t('ai.tools.availability.title'),
+      title: t('ai.tools.availability.title'),
+      subtitle: `${r.quantity} × ${(r.keywords ?? []).join('، ')}${r.start ? ` · ${r.start}${r.end ? ' → ' + r.end : ''}` : ''}`,
+      ...reportMeta(this.i18n),
+      blocks,
+    };
+  };
 
   ngOnInit(): void {
     this.text = this.q()?.slice(0, 500) ?? '';

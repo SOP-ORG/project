@@ -99,6 +99,12 @@ export const PUBLIC_ROUTES: Routes = [
 
   // ===== السلة والطلب والدفع =====
   {
+    // رابط السلة المشتركة: يكفيه الكود، بلا تسجيل دخول.
+    path: 'shared-cart/:userId',
+    loadComponent: () =>
+      import('./shared-cart/shared-cart.page').then((m) => m.SharedCartPage),
+  },
+  {
     path: 'cart',
     loadComponent: () => import('../customer/cart/cart.page').then((m) => m.CartPage),
   },
@@ -192,6 +198,13 @@ export const PUBLIC_ROUTES: Routes = [
     path: 'me/rfqs',
     ...customer,
     loadComponent: () => import('../rfq/my-rfqs.page').then((m) => m.MyRfqsPage),
+  },
+  {
+    // «نفس المناسبة، لكن…»: إعادة بناء طلب مناسبة سابقة بحجم ومدينة وتاريخ جديد.
+    path: 'me/repeat',
+    ...customer,
+    loadComponent: () =>
+      import('../customer/repeat/repeat-event.page').then((m) => m.RepeatEventPage),
   },
   {
     path: 'me/rfqs/new',

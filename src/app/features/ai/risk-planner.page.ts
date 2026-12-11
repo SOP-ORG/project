@@ -1,4 +1,6 @@
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -7,6 +9,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ReportDoc } from '../../core/utils/report.utils';
+import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
 import { catchError, forkJoin, of, Subscription } from 'rxjs';
 import { Booking, EventPlan, Order, Product, Rental, ServiceItem } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
@@ -46,6 +50,8 @@ const REQUEST_PATH = { order: '/me/orders', rental: '/me/rentals', booking: '/me
 @Component({
   selector: 'app-risk-planner-page',
   imports: [
+    VoiceFillDirective,
+    VoiceFillComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,
@@ -54,6 +60,7 @@ const REQUEST_PATH = { order: '/me/orders', rental: '/me/rentals', booking: '/me
     MatProgressSpinnerModule,
     MatSelectModule,
     TranslatePipe,
+    ReportDownloadComponent,
   ],
   templateUrl: './risk-planner.page.html',
   styleUrls: ['./ai-tool.scss', './risk-planner.page.scss'],
@@ -238,6 +245,47 @@ export class RiskPlannerPage implements OnInit {
   }
 
   /** قيم نص الخطر: الحالة مترجمة والمبلغ بالعملة المختارة. */
+  /** تقرير PDF: المخاطر بمستوياتها وخطة كل خطر والبدائل المقترحة. */
+  protected readonly buildReport = (): ReportDoc | null => {
+    const list = this.risks();
+    const e = this.selected();
+    if (!list?.length || !e) return null;
+    const t = (k: string, p?: Record<string, unknown>) => this.i18n.instant(k, p) as string;
+    const blocks: ReportDoc['blocks'] = [
+      {
+        type: 'stats',
+        items: this.levels.map((lv) => ({
+          label: t('ai.risk.level.' + lv),
+          value: String(this.counts()[lv]),
+          tone: lv === 'high' ? ('bad' as const) : lv === 'medium' ? ('warn' as const) : ('info' as const),
+        })),
+      },
+    ];
+    for (const r of list) {
+      const steps = this.stepsOf(r);
+      const backups = (this.backups().get(r.id) ?? []).map((o) => o.name);
+      blocks.push({
+        type: 'list',
+        title: `${t('ai.risk.level.' + r.level)}: ${t('ai.risk.kind.' + r.kind, this.params(r))}`,
+        tone: r.level === 'high' ? 'bad' : r.level === 'medium' ? 'warn' : 'info',
+        items: [
+          ...(steps.length ? steps : [t('ai.risk.advice.' + r.kind)]),
+          ...(backups.length ? [`${t('ai.risk.backups')}: ${backups.join('، ')}`] : []),
+        ],
+        ordered: steps.length > 0,
+      });
+    }
+    const extra = this.plans()?.extra ?? [];
+    if (extra.length) blocks.push({ type: 'list', title: t('ai.risk.extra'), items: extra.map((x) => `${x.risk}: ${x.plan}`) });
+    return {
+      fileName: `${t('ai.tools.risk.title')}-${e.name}`,
+      title: t('ai.tools.risk.title'),
+      subtitle: `${e.name} · ${e.date}`,
+      ...reportMeta(this.i18n),
+      blocks,
+    };
+  };
+
   protected params(r: EventRisk): Record<string, string | number> {
     const p = { ...r.params };
     if (typeof p['status'] === 'string') p['status'] = this.i18n.instant('status.' + p['status']);

@@ -1,6 +1,7 @@
 import { Category, Product, ServiceItem } from '../models';
 import { rentDailyRate } from './rent-price.utils';
 import { foldText } from './text.utils';
+import type { EventStyle } from './ai-plan.utils';
 /** ما يستخرجه النموذج من رسالة التسوق. النموذج لا يخترع منتجات: يعطي معايير فقط. */
 export interface ShoppingIntent {
   reply: string;
@@ -9,6 +10,37 @@ export interface ShoppingIntent {
   maxPrice: number | null;
   offer: 'sale' | 'rent' | 'any';
   quantity: number | null;
+  /**
+   * تجهيز فعالية كاملة (حفلة، عرس…): كل بند مطلوب بكلماته بالعربية والإنجليزية،
+   * فيُبحث عن أفضل منتج لكل بند. فارغ أو غائب = طلب منتج واحد.
+   */
+  needs?: string[][];
+  /** أولوية الفعالية: اقتصادي (الأرخص أولاً)، فاخر (الأعلى سعراً وتقييماً)، أنيق (الطابع الأنيق). */
+  style?: EventStyle;
+}
+
+/** ينظّف بنود الفعالية: كلمات بلا أرقام، بحد أقصى 8 بنود. */
+export function normalizeNeeds(raw: unknown): string[][] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((n) => {
+      const words: unknown[] =
+        n && typeof n === 'object' && !Array.isArray(n)
+          ? Object.values(n as Record<string, unknown>)
+          : Array.isArray(n)
+            ? n
+            : [n];
+      return [
+        ...new Set(
+          words
+            .filter((w): w is string => typeof w === 'string')
+            .map((w) => w.trim().toLowerCase())
+            .filter((w) => w.length > 1 && !/\d/.test(w)),
+        ),
+      ];
+    })
+    .filter((w) => w.length)
+    .slice(0, 8);
 }
 
 /**
@@ -63,6 +95,7 @@ export function normalizeIntent(
     maxPrice,
     offer,
     quantity,
+    needs: normalizeNeeds((raw as { needs?: unknown }).needs),
   };
 }
 
@@ -155,7 +188,74 @@ export function rankProducts(
   const textual = scored.filter((s) => s.text > 0);
   const pool = preferText && intent.keywords.length && textual.length ? textual : scored;
   pool.sort(
-    (a, b) => b.cat - a.cat || b.text - a.text || (b.p.ratingAvg ?? 0) - (a.p.ratingAvg ?? 0),
+    (a, b) =>
+      b.cat - a.cat ||
+      b.text - a.text ||
+      styleOrder(a.p, b.p, intent) ||
+      (b.p.ratingAvg ?? 0) - (a.p.ratingAvg ?? 0),
   );
   return pool.slice(0, limit).map((s) => s.p);
+}
+
+const ELEGANT_WORDS = ['elegant', 'gold', 'crystal', 'white', 'tiffany', 'chiavari', 'velvet', 'satin', 'انيق', 'ذهبي', 'كريستال', 'ابيض', 'تيفاني', 'مخمل', 'ساتان', 'راقي'];
+
+/**
+ * ترتيب حسب أولوية الفعالية بين منتجين بنفس درجة التطابق. سالب = a أولاً.
+ * economy: الأرخص، luxury: الأغلى، elegant: ما في اسمه أو وصفه طابع أنيق.
+ */
+export function styleOrder(a: Product, b: Product, intent: Pick<ShoppingIntent, 'style' | 'offer'>): number {
+  if (!intent.style) return 0;
+  if (intent.style === 'elegant') {
+    const score = (p: Product) => wordMatches([p.name, p.description, ...(p.keywords ?? [])].join(' '), ELEGANT_WORDS);
+    return score(b) - score(a);
+  }
+  const pa = referencePrice(a, intent.offer) ?? Number.POSITIVE_INFINITY;
+  const pb = referencePrice(b, intent.offer) ?? Number.POSITIVE_INFINITY;
+  if (pa === pb) return 0;
+  if (intent.style === 'economy') return pa - pb;
+  // luxury: السعر المجهول يأتي أخيراً
+  if (!Number.isFinite(pa)) return 1;
+  if (!Number.isFinite(pb)) return -1;
+  return pb - pa;
+}
+
+/**
+ * منتجات تشبه صورة: النموذج يعطي نوع القطعة أولاً (إنجليزي ثم عربي) ثم اللون والخامة.
+ * كل منتج من النوع نفسه يظهر (كل الكراسي لا كرسي واحد)، الأقرب وصفاً أولاً. إن قلّت
+ * النتائج عن MIN_VISUAL نكمّل بما في التصنيف نفسه. عبارة من كلمتين تُفكَّك إلى كلمات.
+ */
+const MIN_VISUAL = 4;
+export function rankVisualMatches(
+  products: Product[],
+  intent: ShoppingIntent,
+  categories: Pick<Category, 'id' | 'nameAr' | 'nameEn'>[],
+  limit = 12,
+): Product[] {
+  if (!intent.keywords.length && !intent.categoryIds.length) return [];
+  const words = [
+    ...new Set(intent.keywords.flatMap((k) => k.split(/\s+/)).filter((w) => w.length > 1)),
+  ];
+  const base: ShoppingIntent = {
+    ...intent,
+    keywords: words,
+    categoryIds: intent.categoryIds.length ? intent.categoryIds : inferCategoryIds(words, categories),
+    offer: 'any',
+    maxPrice: null,
+    quantity: null,
+  };
+  const head = [
+    ...new Set(intent.keywords.slice(0, 2).flatMap((k) => k.split(/\s+/)).filter((w) => w.length > 1)),
+  ];
+  const typed = head.length
+    ? products.filter((p) =>
+        wordMatches([p.name, p.description, ...(p.keywords ?? [])].join(' '), head),
+      )
+    : [];
+  const exact = rankProducts(typed, base, limit);
+  if (exact.length >= MIN_VISUAL) return exact;
+  // التكملة من التصنيف نفسه فقط، لا من كلمة لون صادفت منتجاً آخر.
+  const rest = rankProducts(products, base, limit).filter(
+    (p) => !exact.includes(p) && base.categoryIds.includes(p.categoryId),
+  );
+  return [...exact, ...rest].slice(0, limit);
 }

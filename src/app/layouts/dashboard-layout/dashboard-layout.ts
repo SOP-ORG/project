@@ -1,4 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { AiSecretaryComponent } from '../../shared/components/ai-secretary/ai-secretary.component';
 import { Component, computed, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -30,6 +31,7 @@ const PANEL_TITLE: Partial<Record<Role, string>> = {
 @Component({
   selector: 'app-dashboard-layout',
   imports: [
+    AiSecretaryComponent,
     RouterOutlet,
     RouterLink,
     MatSidenavModule,

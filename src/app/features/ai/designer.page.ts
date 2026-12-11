@@ -1,4 +1,6 @@
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -6,7 +8,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ReportDoc } from '../../core/utils/report.utils';
+import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
 import { forkJoin, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Product } from '../../core/models';
 import { aiErrorKey, stripDataUrl } from '../../core/services/ai.service';
@@ -39,6 +43,8 @@ interface DesignLine extends BudgetLineRaw {
 @Component({
   selector: 'app-designer-page',
   imports: [
+    VoiceFillDirective,
+    VoiceFillComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,
@@ -47,17 +53,19 @@ interface DesignLine extends BudgetLineRaw {
     MatInputModule,
     MatProgressSpinnerModule,
     TranslatePipe,
+    ReportDownloadComponent,
     MoneyPipe,
     RequirementsDraftComponent,
     FloorPlanComponent,
   ],
   template: `
-    <section class="container page">
+    <section class="container page" appVoiceFill>
       <a class="back" routerLink="/ai"
         ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
       >
       <h1>{{ 'ai.tools.designer.title' | translate }}</h1>
       <p class="muted">{{ 'ai.designer.intro' | translate }}</p>
+      <app-voice-fill />
 
       <form class="fields-grid" (submit)="$event.preventDefault(); design()">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
@@ -297,6 +305,7 @@ interface DesignLine extends BudgetLineRaw {
             </a>
           }
         </div>
+        <app-report-download [build]="buildReport" />
         <app-requirements-draft [draft]="requirementDraft()" [eventId]="event()" />
         <a mat-stroked-button routerLink="/ai/budget" [queryParams]="{ guests, event: event() }">
           <mat-icon>savings</mat-icon>{{ 'ai.designer.toBudget' | translate }}
@@ -315,6 +324,54 @@ export class DesignerPage {
   private readonly toast = inject(ToastService);
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly ordersApi = inject(OrdersApiService);
+  private readonly i18n = inject(TranslateService);
+
+  /** تقرير PDF: الفكرة والألوان وتوزيع القاعة (مع صورة المخطط) وقائمة الاحتياجات بمنتجاتها. */
+  protected readonly buildReport = async (): Promise<ReportDoc | null> => {
+    const r = this.result();
+    if (!r) return null;
+    const t = (k: string) => this.i18n.instant(k) as string;
+    const blocks: ReportDoc['blocks'] = [
+      { type: 'text', title: t('ai.designer.theme'), text: r.theme, tone: 'info' },
+    ];
+    if (r.colors.length) blocks.push({ type: 'list', title: t('ai.designer.colors'), items: r.colors.map((c) => this.colorName(c)) });
+    blocks.push({ type: 'text', title: t('ai.designer.layout'), text: r.layout });
+    if (r.tips.length) blocks.push({ type: 'list', title: t('ai.layout.tips'), items: r.tips });
+    const el = document.querySelector('app-floor-plan') as HTMLElement | null;
+    if (el && this.plan()) {
+      try {
+        const html2canvas = (await import('html2canvas')).default;
+        const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false });
+        blocks.push({ type: 'image', title: t('ai.designer.floorPlan'), src: canvas.toDataURL('image/png') });
+      } catch {
+        // التقرير يبقى مفيداً بدون صورة المخطط.
+      }
+    }
+    blocks.push({
+      type: 'table',
+      title: t('ai.designer.needs'),
+      head: [t('ai.room.col.item'), t('ai.room.col.qty'), t('ai.room.col.products')],
+      rows: this.lines().map((l) => [
+        l.note ? `${l.item} (${l.note})` : l.item,
+        String(l.quantity),
+        l.products.length
+          ? l.products
+              .map((p) => {
+                const rp = l.rent ? rentDisplay(p) : null;
+                return `${p.name} (${rp ? `${rp.amount} ${this.i18n.instant(rp.unit)}` : (p.salePrice ?? '—')})`;
+              })
+              .join('، ')
+          : t('ai.room.noProducts'),
+      ]),
+    });
+    return {
+      fileName: t('ai.tools.designer.title'),
+      title: t('ai.tools.designer.title'),
+      subtitle: [this.eventType, this.guests ? `${this.guests}` : ''].filter(Boolean).join(' · ') || undefined,
+      ...reportMeta(this.i18n),
+      blocks,
+    };
+  };
 
   protected description = '';
   protected guests = 50;

@@ -1,13 +1,21 @@
 import { inject, Injectable } from '@angular/core';
-import { map, Observable } from 'rxjs';
+import { catchError, map, Observable, of, switchMap } from 'rxjs';
 import { Category } from '../models';
 import { BudgetLineRaw, normalizeBudgetLines } from '../utils/ai-budget.utils';
 import { DesignZone, normalizeZones, ZONE_KINDS } from '../utils/ai-layout.utils';
 import { normalizeRoomPlan, RoomPlan } from '../utils/ai-room.utils';
 import { normalizeIntent, ShoppingIntent } from '../utils/ai-shopping.utils';
-import { ContractLine } from '../utils/ai-tools.utils';
+import {
+  ContractLine,
+  keepAnalysisLanguage,
+  normalizeRentOrBuyAnalysis,
+  RentOrBuyAnalysis,
+} from '../utils/ai-tools.utils';
+import { MAX_CONTRACT_CHARS } from '../utils/contract-text.utils';
+import { indexesOutsideLanguage, isInLanguage, OutputLang } from '../utils/text-lang.utils';
 import { AiService } from './ai.service';
 import { AiFeaturesService, categoryList } from './ai-features.service';
+import { LanguageService } from './language.service';
 
 /**
  * أدوات الذكاء الاصطناعي في صفحات /ai (ماسح القاعة، الميزانية، المصمم، البحث بالصورة،
@@ -18,6 +26,7 @@ import { AiFeaturesService, categoryList } from './ai-features.service';
 export class AiToolsService {
   private readonly ai = inject(AiService);
   private readonly features = inject(AiFeaturesService);
+  private readonly language = inject(LanguageService);
 
   // ===== (9) ماسح القاعة =====
   static readonly roomSchema = {
@@ -111,19 +120,24 @@ export class AiToolsService {
     notes: string,
     categories: Category[],
   ): Observable<{ advice: string; lines: BudgetLineRaw[] }> {
+    const lang = this.features.uiLangName();
     const system = [
+      // اللغة أولاً: النموذج المحلي الصغير ينجرف للإنجليزية مع Prompt طويل بالإنجليزية.
+      `OUTPUT LANGUAGE: ${lang}. The values of "item", "note" and "advice" MUST be written in ${lang}, never in another language. Only "keywords" are bilingual (English and Arabic).`,
       'Plan the COMPLETE event budget: venue, equipment, catering, decoration, photography and other relevant services.',
       'Return 4 to 10 distinct budget lines. itemType must be product, service, venue or catering. Do not describe a venue or catering as a product.',
-      'For each line: item (short name), keywords (2-4 search words in English and Arabic),',
+      `For each line: item (short specific name in ${lang}, e.g. a concrete thing, not a bare category), keywords (2-4 search words in English and Arabic),`,
       'weight = relative importance of its cost (e.g. venue setup 5, chairs 3, decoration 2); NOT money,',
       'quantity = how many units for the given number of guests, rent = true unless people usually buy it,',
-      'note = one short tip to save money on this line.',
-      'Use these real categories (English / Arabic):',
-      categories.map((c) => `${c.nameEn} / ${c.nameAr}`).join('\n'),
-      'advice: 1-2 sentences of general advice for this budget. Never output prices or currency amounts.',
+      `note = one short tip in ${lang} to save money on this line.`,
+      'Use these real categories to choose keywords (English / Arabic):',
+      categories
+        .map((c) => (lang === 'Arabic' ? `${c.nameAr} / ${c.nameEn}` : `${c.nameEn} / ${c.nameAr}`))
+        .join('\n'),
+      `advice: 1-2 sentences of general advice for this budget, in ${lang}. Never output prices or currency amounts.`,
       this.features.langInstruction(),
     ].join('\n');
-    const user = `Event type: ${eventType || 'general event'}. Guests: ${guests}. Notes: ${notes || '(none)'}`;
+    const user = `Event type: ${eventType || 'general event'}. Guests: ${guests}. Notes: ${notes || '(none)'}\nRespond in ${lang}.`;
     return this.ai
       .ask<{ advice?: unknown; lines?: unknown[] }>(system, user, AiToolsService.budgetSchema)
       .pipe(
@@ -251,28 +265,59 @@ export class AiToolsService {
   }
 
   // ===== (3) شراء أم تأجير؟ =====
-  static readonly adviceSchema = {
+  static readonly rentOrBuySchema = {
     type: 'object',
-    properties: { advice: { type: 'string' } },
-    required: ['advice'],
+    properties: {
+      verdict: { type: 'string' },
+      summary: { type: 'string' },
+      buyPros: { type: 'array', items: { type: 'string' } },
+      buyCons: { type: 'array', items: { type: 'string' } },
+      rentPros: { type: 'array', items: { type: 'string' } },
+      rentCons: { type: 'array', items: { type: 'string' } },
+      tips: { type: 'array', items: { type: 'string' } },
+    },
+    required: ['verdict', 'summary', 'buyPros', 'buyCons', 'rentPros', 'rentCons', 'tips'],
   };
 
-  /** شرح قصير لنتيجة محسوبة سلفاً. الأرقام من الكود، والنموذج لا يغيّرها. */
-  rentOrBuyAdvice(productName: string, facts: string): Observable<string> {
+  /**
+   * تحليل مفصّل لنتيجة محسوبة سلفاً. الأرقام من الكود والنموذج يفسّرها فقط:
+   * لا يعيد حسابها ولا يخترع أرقاماً أخرى. اللغة أولاً في الـ Prompt لأن النموذج المحلي ينجرف للإنجليزية.
+   */
+  rentOrBuyAnalysis(productFacts: string, numbers: string): Observable<RentOrBuyAnalysis> {
+    const lang = this.features.uiLangName();
     const system = [
-      'You advise an event organizer whether to rent or buy equipment.',
-      'The numbers below were computed exactly. Do NOT change or recompute them.',
-      'Write 2-3 short sentences: which option is better and why, and one non-price factor',
-      '(storage, maintenance, transport, resale, how often styles change).',
+      `OUTPUT LANGUAGE: ${lang}. Every text value you return MUST be written in ${lang}.`,
+      'You advise an event organizer whether to rent or buy a piece of equipment.',
+      'The numbers were computed exactly by the system. Do NOT recompute them and NEVER invent other numbers; you may quote the given numbers (amounts are in JOD).',
+      'verdict: ONE complete sentence (at least 8 words) with the clear recommendation (buy, rent, or rent first then buy).',
+      'summary: 3-4 sentences explaining why, using the given cost per use, break-even point and savings.',
+      'buyPros, buyCons, rentPros, rentCons: 2-3 short concrete points each, grounded in the product facts',
+      '(storage space, maintenance, transport, resale value, changing styles, deposit, availability, setup).',
+      'If an option is not available for this product, return an empty list for its pros and cons.',
+      'tips: 2-4 practical tips for this exact case (when to switch, how to save, what to check before booking).',
       this.features.langInstruction(),
     ].join('\n');
-    return this.ai
-      .ask<{ advice?: unknown }>(
-        system,
-        `Item: ${productName}\n${facts}`,
-        AiToolsService.adviceSchema,
-      )
-      .pipe(map((raw) => String(raw.advice ?? '').trim()));
+    const ask = (strict: boolean) =>
+      this.ai
+        .ask<Partial<Record<keyof RentOrBuyAnalysis, unknown>>>(
+          strict
+            ? `${system}\nSTRICT: use ONLY ${lang} script. No Chinese, Cyrillic or words from any other language.`
+            : system,
+          `${productFacts}\n${numbers}\nRespond in ${lang}.`,
+          AiToolsService.rentOrBuySchema,
+        )
+        .pipe(map((raw) => keepAnalysisLanguage(normalizeRentOrBuyAnalysis(raw), lang)));
+    // رد فيه كلمات بلغة أخرى: نعيد الطلب مرة بتعليمات أشد، ونحتفظ بالأفضل.
+    return ask(false).pipe(
+      switchMap((first) =>
+        first.dropped
+          ? ask(true).pipe(
+              map((second) => (second.dropped ? first : second).analysis),
+              catchError(() => of(first.analysis)),
+            )
+          : of(first.analysis),
+      ),
+    );
   }
 
   // ===== (7) محلل العقود والعروض =====
@@ -319,25 +364,46 @@ export class AiToolsService {
 
   /** يستخرج البنود والمبالغ كما وردت في النص، والتكاليف المخفية والمخاطر. الكود يتحقق من المجموع. */
   contractAnalysis(text: string): Observable<ContractAnalysis> {
+    return this.runContractAnalysis(text.slice(0, MAX_CONTRACT_CHARS), 'text');
+  }
+
+  /** ملف ممسوح ضوئياً أو صورة: نموذج الرؤية يقرأ الصفحات ويحلّلها. لا نص حرفي لتمييزه. */
+  contractAnalysisFromImages(imagesBase64: string[]): Observable<ContractAnalysis> {
+    return this.runContractAnalysis(
+      'Read the contract or quote in the attached image(s) and analyze it.',
+      'images',
+      imagesBase64,
+    );
+  }
+
+  private runContractAnalysis(
+    text: string,
+    source: 'text' | 'images',
+    images?: string[],
+  ): Observable<ContractAnalysis> {
     const system = [
       'You review a contract or price quote for event services or equipment on behalf of the customer.',
-      'Extract ONLY what is written in the text. Never invent amounts.',
+      'Extract ONLY what is written in the document. Never invent amounts.',
       'summary: 2 sentences. lines: each priced item with amount as a number exactly as written (null if not stated).',
-      'statedTotal: the total written in the text, or null.',
+      'statedTotal: the total written in the document, or null.',
       'hiddenCosts: fees or conditions that may add cost (delivery, overtime, damage, taxes, deposits).',
-      'risks: unclear or unfair terms for the customer. cancellation: the cancellation/refund terms, or "not stated".',
+      'risks: unclear or unfair terms for the customer. cancellation: the cancellation/refund terms, or "not stated" (translated).',
       'missing: important things a good contract should state but this one does not (dates, times, quantities, deposit refund, liability).',
-      'highlights: for each hidden cost or risky term, copy the exact words from the text (3-15 words, verbatim, no changes) as quote, with kind "cost" or "risk".',
+      source === 'text'
+        ? 'highlights: for each hidden cost or risky term, copy the exact words from the text (3-15 words, verbatim, in the ORIGINAL language, never translated) as quote, with kind "cost" or "risk".'
+        : 'highlights: return an empty list.',
       this.features.langInstruction(),
+      'Exception: highlights.quote is never translated.',
     ].join('\n');
     return this.ai
       .ask<Partial<ContractAnalysis> & { lines?: unknown[] }>(
         system,
-        text.slice(0, 8000),
+        text,
         AiToolsService.contractSchema,
+        images,
       )
       .pipe(
-        map((raw) => ({
+        map((raw): ContractAnalysis => ({
           summary: String(raw.summary ?? '').trim(),
           lines: (raw.lines ?? [])
             .map((l) => l as { description?: unknown; amount?: unknown })
@@ -364,6 +430,51 @@ export class AiToolsService {
               kind: h.kind === 'risk' ? ('risk' as const) : ('cost' as const),
             })),
         })),
+        switchMap((a) => this.localizeContract(a)),
+      );
+  }
+
+  /**
+   * النموذج الصغير ينسخ لغة العقد في الملخص والملاحظات (عقد إنجليزي وواجهة عربية).
+   * ما ليس بلغة الواجهة يُترجَم في طلب ثانٍ قصير. فشل الترجمة لا يُسقط التحليل. الاقتباسات لا تُترجَم.
+   */
+  private localizeContract(a: ContractAnalysis): Observable<ContractAnalysis> {
+    const lang: OutputLang = this.language.lang() === 'ar' ? 'Arabic' : 'English';
+    const texts = [a.summary, a.cancellation, ...a.hiddenCosts, ...a.risks, ...a.missing];
+    const bad = indexesOutsideLanguage(texts, lang);
+    if (!bad.length) return of(a);
+    const system = [
+      `OUTPUT LANGUAGE: ${lang}. You translate short notes about a contract into ${lang}.`,
+      'Keep numbers, names and currency codes such as JOD or USD exactly as written: never translate or transliterate a currency code. Return one translation per input, in the same order and count.',
+    ].join('\n');
+    return this.ai
+      .ask<{ items?: unknown[] }>(
+        system,
+        // رمز العملة يُكتب بالعربية قبل الترجمة، وإلا ترجمه النموذج الصغير لعملة أخرى («دينار جزائري»).
+        JSON.stringify(bad.map((i) => (lang === 'Arabic' ? texts[i].replace(/\bJOD\b/g, 'دينار أردني') : texts[i]))),
+        { type: 'object', properties: { items: { type: 'array', items: { type: 'string' } } }, required: ['items'] },
+      )
+      .pipe(
+        map((r) => {
+          const items = (r.items ?? []).map(String);
+          if (items.length !== bad.length) return a;
+          const next = [...texts];
+          bad.forEach((i, k) => {
+            if (items[k].trim() && isInLanguage(items[k], lang)) next[i] = items[k].trim();
+          });
+          const [summary, cancellation] = next;
+          let at = 2;
+          const take = (n: number) => next.slice(at, (at += n));
+          return {
+            ...a,
+            summary,
+            cancellation,
+            hiddenCosts: take(a.hiddenCosts.length),
+            risks: take(a.risks.length),
+            missing: take(a.missing.length),
+          };
+        }),
+        catchError(() => of(a)),
       );
   }
 

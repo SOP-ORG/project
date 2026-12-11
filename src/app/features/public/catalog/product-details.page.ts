@@ -40,6 +40,7 @@ import { rentDisplay } from '../../../core/utils/rent-price.utils';
 import { EquipmentProductCardComponent } from '../../../shared/components/equipment-product-card/equipment-product-card.component';
 import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 import { CartService } from '../../../core/services/cart.service';
+import { SharedCartService } from '../../../core/services/shared-cart.service';
 import {
   calculateRentalCost,
   dailyRateOf,
@@ -114,6 +115,7 @@ export class ProductDetailsPage {
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly ordersApi = inject(OrdersApiService);
   private readonly cart = inject(CartService);
+  protected readonly sharedCartSession = inject(SharedCartService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
@@ -386,9 +388,12 @@ export class ProductDetailsPage {
     return false;
   }
 
-  /** الزائر يُحوَّل للدخول أولاً ثم يعود إلى المنتج. */
+  /**
+   * الزائر يُحوَّل للدخول أولاً ثم يعود إلى المنتج. إلا من دخل برابط سلة مشتركة: يختار
+   * بالكود فقط بلا حساب، وصاحب السلة هو من يسجّل الدخول ويدفع.
+   */
   private ensureCustomer(): boolean {
-    if (this.auth.isLoggedIn()) return true;
+    if (this.auth.isLoggedIn() || this.sharedCartSession.guest()) return true;
     void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
     return false;
   }

@@ -1,4 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -6,7 +8,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ReportDoc } from '../../core/utils/report.utils';
+import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
 import { Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Product } from '../../core/models';
 import { aiErrorKey, stripDataUrl } from '../../core/services/ai.service';
@@ -34,6 +38,8 @@ interface PlacementView extends RoomPlacement {
 @Component({
   selector: 'app-room-scanner-page',
   imports: [
+    VoiceFillDirective,
+    VoiceFillComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,
@@ -42,15 +48,17 @@ interface PlacementView extends RoomPlacement {
     MatInputModule,
     MatProgressSpinnerModule,
     TranslatePipe,
+    ReportDownloadComponent,
     MoneyPipe,
   ],
   template: `
-    <section class="container page">
+    <section class="container page" appVoiceFill>
       <a class="back" routerLink="/ai"
         ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
       >
       <h1>{{ 'ai.tools.roomScanner.title' | translate }}</h1>
       <p class="muted">{{ 'ai.room.intro' | translate }}</p>
+      <app-voice-fill />
 
       <div class="fields-grid">
         <label class="upload">
@@ -205,6 +213,9 @@ interface PlacementView extends RoomPlacement {
                   </li>
                 }
               </ol>
+              @if (placements().length) {
+                <app-report-download [build]="buildReport" />
+              }
             </div>
           }
         </div>
@@ -447,6 +458,7 @@ interface PlacementView extends RoomPlacement {
 })
 export class RoomScannerPage {
   protected readonly rentOf = rentDisplay;
+  private readonly i18n = inject(TranslateService);
   private readonly ai = inject(AiToolsService);
   private readonly catalogService = inject(CatalogService);
 
@@ -523,6 +535,45 @@ export class RoomScannerPage {
     this.view.set('compare');
     this.split.set(50);
   }
+
+  /** تقرير PDF: صورة «بعد» بالعلامات، الملخص، وكل قطعة مقترحة مع منتجاتها الحقيقية. */
+  protected readonly buildReport = async (): Promise<ReportDoc | null> => {
+    const pl = this.plan();
+    const src = this.image();
+    if (!pl || !src || !this.placements().length) return null;
+    const t = (k: string) => this.i18n.instant(k) as string;
+    const blocks: ReportDoc['blocks'] = [];
+    if (pl.summary) blocks.push({ type: 'text', text: pl.summary });
+    try {
+      blocks.push({ type: 'image', title: t('ai.room.view.after'), src: await renderAfterImage(src, this.placements()) });
+    } catch {
+      // التقرير يبقى مفيداً بقائمة القطع حتى لو تعذّر رسم الصورة.
+    }
+    blocks.push({
+      type: 'table',
+      head: [t('ai.room.col.item'), t('ai.room.col.qty'), t('ai.room.col.why'), t('ai.room.col.products')],
+      rows: this.placements().map((p) => [
+        p.item,
+        String(p.quantity),
+        p.reason,
+        p.products.length
+          ? p.products
+              .map((prod) => {
+                const rp = rentDisplay(prod);
+                return `${prod.name} (${rp ? `${rp.amount} ${this.i18n.instant(rp.unit)}` : (prod.salePrice ?? '—')})`;
+              })
+              .join('، ')
+          : t('ai.room.noProducts'),
+      ]),
+    });
+    return {
+      fileName: t('ai.tools.roomScanner.title'),
+      title: t('ai.tools.roomScanner.title'),
+      subtitle: this.eventType.trim() || undefined,
+      ...reportMeta(this.i18n),
+      blocks,
+    };
+  };
 
   /** صورة «بعد» بالعلامات وأسماء القطع، للتنزيل. */
   protected async download(): Promise<void> {

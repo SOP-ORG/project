@@ -11,6 +11,7 @@ import {
   AiService,
   hasForeignScript,
   replyLanguage,
+  declaredLanguage,
   matchesAiSchema,
   parseAiJson,
   stripDataUrl,
@@ -164,6 +165,13 @@ describe('reply language', () => {
     expect(replyLanguage('100 gold chairs please', 'ar')).toBe('en');
     expect(replyLanguage('{"name":"chair"}', 'ar')).toBe('ar');
     expect(replyLanguage('120', 'en')).toBe('en');
+  });
+
+  it('a tool prompt that declares its output language beats the language of generated facts', () => {
+    // «Event type: Other. Guests: 50» إنجليزي مولَّد من الكود، والواجهة عربية
+    expect(declaredLanguage('OUTPUT LANGUAGE: Arabic. Write every user-facing text value')).toBe('ar');
+    expect(declaredLanguage('You plan.\nOUTPUT LANGUAGE: English.')).toBe('en');
+    expect(declaredLanguage('Reply in the same language the user wrote in.')).toBeNull();
   });
 
   it('detects foreign scripts anywhere in the reply', () => {

@@ -1,9 +1,10 @@
-<section class="container page">
+<section class="container page" appVoiceFill>
   <a class="back" routerLink="/ai"
     ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
   >
   <h1>{{ 'ai.tools.risk.title' | translate }}</h1>
   <p class="muted">{{ 'ai.risk.intro' | translate }}</p>
+  <app-voice-fill />
 
   @if (loaded() && !events().length) {
     <div class="empty-block">
@@ -142,6 +143,7 @@
     }
     @if (list.length) {
       <p class="muted small note">{{ 'ai.risk.weatherNote' | translate }}</p>
+      <app-report-download [build]="buildReport" />
     }
   }
 </section>

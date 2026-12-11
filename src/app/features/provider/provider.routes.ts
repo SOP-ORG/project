@@ -48,6 +48,11 @@ export const PROVIDER_ROUTES: Routes = [
       import('../owner/availability-calendar.page').then((m) => m.AvailabilityCalendarPage),
   },
   {
+    path: 'opportunities',
+    loadComponent: () =>
+      import('../owner/market-opportunities.page').then((m) => m.MarketOpportunitiesPage),
+  },
+  {
     path: 'rfqs',
     loadComponent: () => import('../rfq/open-rfqs.page').then((m) => m.OpenRfqsPage),
   },

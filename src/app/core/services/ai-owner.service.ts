@@ -12,8 +12,8 @@ export class AiOwnerService {
   private readonly language = inject(LanguageService);
   private get lang(): string {
     return this.language.lang() === 'ar'
-      ? 'Write user-facing text in Arabic.'
-      : 'Write user-facing text in English.';
+      ? 'OUTPUT LANGUAGE: Arabic. Write user-facing text in Arabic.'
+      : 'OUTPUT LANGUAGE: English. Write user-facing text in English.';
   }
 
   pricingReasons(facts: PricingAdvice) {

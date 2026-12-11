@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
+import { MarketSignalsService } from '../../../core/services/market-signals.service';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -65,6 +66,8 @@ export class SearchPage {
   private readonly catalog = inject(CatalogService);
   private readonly servicesApi = inject(ServicesApiService);
   private readonly router = inject(Router);
+  private readonly market = inject(MarketSignalsService);
+  private missTimer?: ReturnType<typeof setTimeout>;
   protected readonly currency = inject(CurrencyService);
 
   /** من الرابط ?q= */
@@ -200,6 +203,17 @@ export class SearchPage {
   constructor() {
     this.load();
     liveRefresh(() => this.load());
+    // بحث بلا أي نتيجة (وبلا فلاتر): يُسجَّل إشارةً لـ«فرص السوق» بعد توقف الكتابة.
+    effect(() => {
+      const text = this.text().trim();
+      const empty = this.loaded() && !this.hasFilters() && this.results().length === 0;
+      clearTimeout(this.missTimer);
+      if (!empty || text.length < 3) return;
+      this.missTimer = setTimeout(
+        () => this.market.log({ query: text, items: [], source: 'search', kind: 'missing' }),
+        2500,
+      );
+    });
     // نص البحث يُحفظ في الرابط ليمكن مشاركته والرجوع إليه.
     effect(() => {
       const t = this.text().trim();

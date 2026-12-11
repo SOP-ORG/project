@@ -3,13 +3,16 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ReportDoc } from '../../core/utils/report.utils';
+import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
 import { Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Product } from '../../core/models';
 import { aiErrorKey, stripDataUrl } from '../../core/services/ai.service';
 import { AiToolsService } from '../../core/services/ai-tools.service';
 import { Catalog, CatalogService } from '../../core/services/catalog.service';
-import { rankProducts, ShoppingIntent } from '../../core/utils/ai-shopping.utils';
+import { rankVisualMatches, ShoppingIntent } from '../../core/utils/ai-shopping.utils';
+import { AssistantBridgeService } from '../../core/services/assistant-bridge.service';
 import {
   ItemCardComponent,
   ItemCardPrice,
@@ -29,6 +32,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
     MatIconModule,
     MatProgressSpinnerModule,
     TranslatePipe,
+    ReportDownloadComponent,
     ItemCardComponent,
   ],
   template: `
@@ -81,6 +85,12 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
                   <span class="chip">{{ k }}</span>
                 }
               </div>
+              <div class="to-chat">
+                <button mat-flat-button type="button" (click)="continueInChat()">
+                  <mat-icon>chat</mat-icon>{{ 'ai.visual.toChat' | translate }}
+                </button>
+                <app-report-download [build]="buildReport" />
+              </div>
             </div>
           }
         </div>
@@ -117,6 +127,12 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
       border: 1px solid var(--border);
       background: var(--surface);
     }
+    .to-chat {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin-top: var(--space-3);
+    }
     .items {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
@@ -127,6 +143,8 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
 export class VisualSearchPage {
   private readonly ai = inject(AiToolsService);
   private readonly catalogService = inject(CatalogService);
+  private readonly bridge = inject(AssistantBridgeService);
+  private readonly i18n = inject(TranslateService);
 
   protected readonly image = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -178,7 +196,9 @@ export class VisualSearchPage {
               this.intent.set(intent);
               // لا كلمات ولا تصنيف = الصورة ليست معدات: لا نعرض «مشابهاً» عشوائياً
               const empty = !intent.keywords.length && !intent.categoryIds.length;
-              this.results.set(empty ? [] : rankProducts(catalog.items, intent, 12));
+              this.results.set(
+                empty ? [] : rankVisualMatches(catalog.items, intent, catalog.categories, 12),
+              );
             }),
           ),
         ),
@@ -192,10 +212,51 @@ export class VisualSearchPage {
       });
   }
 
+  /** يفتح المساعد ويرسل الصورة فيه تلقائياً ليكمل العميل الحديث عنها. */
+  protected continueInChat(): void {
+    const src = this.image();
+    if (src) this.bridge.open({ image: src });
+  }
+
   protected cancel(): void {
     this.running?.unsubscribe();
     this.busy.set(false);
   }
+
+  /** تقرير PDF: الصورة المرفوعة، ما رآه النموذج، والمنتجات المطابقة بأسعارها. */
+  protected readonly buildReport = (): ReportDoc | null => {
+    const i = this.intent();
+    const src = this.image();
+    if (!i || !src) return null;
+    const t = (k: string, o?: Record<string, unknown>) => this.i18n.instant(k, o) as string;
+    const blocks: ReportDoc['blocks'] = [
+      { type: 'image', src },
+      { type: 'text', title: t('ai.visual.seen'), text: i.reply, tone: 'info' },
+    ];
+    if (i.keywords.length) blocks.push({ type: 'list', title: t('ai.visual.keywords'), items: i.keywords });
+    const rows = this.results();
+    blocks.push(
+      rows.length
+        ? {
+            type: 'table',
+            title: t('ai.visual.results', { n: rows.length }),
+            head: [t('ai.availability.product'), t('ai.availability.price')],
+            rows: rows.map((p) => [
+              p.name,
+              this.prices(p)
+                .map((x) => (x.unit ? `${x.amount} ${t(x.unit)}` : String(x.amount)))
+                .join(' / ') || '—',
+            ]),
+          }
+        : { type: 'text', text: t('ai.assistant.noMatch') },
+    );
+    return {
+      fileName: t('ai.tools.visualSearch.title'),
+      title: t('ai.tools.visualSearch.title'),
+      ...reportMeta(this.i18n),
+      blocks,
+    };
+  };
 
   protected prices(p: Product): ItemCardPrice[] {
     const prices: ItemCardPrice[] = [];

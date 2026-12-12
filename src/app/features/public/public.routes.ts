@@ -325,6 +325,10 @@ export const PUBLIC_ROUTES: Routes = [
     loadComponent: () => import('./static/about.page').then((m) => m.AboutPage),
   },
   {
+    path: 'powered-by',
+    loadComponent: () => import('./static/powered-by.page').then((m) => m.PoweredByPage),
+  },
+  {
     path: 'contact',
     loadComponent: () => import('./static/contact.page').then((m) => m.ContactPage),
   },

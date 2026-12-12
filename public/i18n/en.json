@@ -1,4 +1,21 @@
 {
+  "poweredBy": {
+    "team": {
+      "title": "The team",
+      "hint": "Drag a card, throw it, or click it to flip it over.",
+      "back": "Built with care in Jordan",
+      "label": "Team badge",
+      "members": {
+        "m1": { "name": "Osama Banihani", "role": "Quality Assurance" },
+        "m2": { "name": "Haya Ahmad", "role": "Scrum Master" },
+        "m3": { "name": "Mohammad Mustafa", "role": "Developer" },
+        "m4": { "name": "Lujain Emad Okour", "role": "Developer" },
+        "m5": { "name": "Wessam Khraisat", "role": "Product Owner" },
+        "m6": { "name": "Yasmeen Talafha", "role": "Developer" },
+        "m7": { "name": "Amneh Alhazaimeh", "role": "Developer" }
+      }
+    }
+  },
   "productCard": {
     "offer": "Offer type",
     "compare": "Compare",
@@ -474,6 +491,7 @@
       "madeFor": "Equipment · Services · Experiences"
     },
     "rights": "Training project. All rights reserved.",
+    "poweredBy": "Powered by",
     "explore": "Explore",
     "company": "Platform",
     "plan": "Plan your event",

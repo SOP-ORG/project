@@ -335,6 +335,22 @@ mat-icon {
   font-size: 0.75rem;
   line-height: 1.8;
 }
+.bottom-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.powered-by {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.powered-by:hover {
+  text-decoration-thickness: 2px;
+}
 @media (max-width: 1000px) {
   .content-grid {
     grid-template-columns: minmax(0, 1fr) minmax(220px, 1fr);

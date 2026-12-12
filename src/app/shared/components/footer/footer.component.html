@@ -178,7 +178,10 @@
     <div class="wordmark" aria-hidden="true" dir="ltr">RATTIVA</div>
     <div class="bottom">
       <p>© {{ year }} {{ 'app.name' | translate }}. {{ 'footer.rights' | translate }}</p>
-      <span>{{ 'footer.poster.madeFor' | translate }}</span>
+      <span class="bottom-meta">
+        <a routerLink="/powered-by" class="powered-by">{{ 'footer.poweredBy' | translate }}</a>
+        <span>{{ 'footer.poster.madeFor' | translate }}</span>
+      </span>
     </div>
   </div>
 </footer>

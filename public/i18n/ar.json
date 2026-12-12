@@ -1,4 +1,21 @@
 {
+  "poweredBy": {
+    "team": {
+      "title": "الفريق",
+      "hint": "اسحب البطاقة أو ارمِها أو اضغط عليها لتقلبها.",
+      "back": "صُنع بعناية في الأردن",
+      "label": "بطاقة عضو الفريق",
+      "members": {
+        "m1": { "name": "Osama Banihani", "role": "ضمان الجودة (QA)" },
+        "m2": { "name": "Haya Ahmad", "role": "سكرم ماستر" },
+        "m3": { "name": "Mohammad Mustafa", "role": "مطوّر" },
+        "m4": { "name": "Lujain Emad Okour", "role": "مطوّر" },
+        "m5": { "name": "Wessam Khraisat", "role": "مالك المنتج" },
+        "m6": { "name": "Yasmeen Talafha", "role": "مطوّر" },
+        "m7": { "name": "Amneh Alhazaimeh", "role": "مطوّر" }
+      }
+    }
+  },
   "productCard": {
     "offer": "نوع العرض",
     "compare": "مقارنة",
@@ -474,6 +491,7 @@
       "madeFor": "معدات · خدمات · تجارب"
     },
     "rights": "مشروع تدريبي. جميع الحقوق محفوظة.",
+    "poweredBy": "مدعوم بواسطة",
     "explore": "استكشف",
     "company": "المنصة",
     "plan": "خطّط فعاليتك",

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="150" viewBox="0 0 1000 150" role="img" aria-labelledby="title">
+  <title id="title">Rattiva brand palette: Wine, Silver, Bright White, Ink and Muted</title>
+  <rect x="1" y="1" width="998" height="148" rx="12" fill="#FCFCFD" stroke="#DBD8DE"/>
+  <g font-family="Arial,sans-serif" font-size="14">
+    <rect x="20" y="18" width="176" height="70" rx="8" fill="#4C2030"/>
+    <text x="20" y="113" fill="#26232B">Wine</text><text x="20" y="134" fill="#615C69">#4C2030</text>
+    <rect x="216" y="18" width="176" height="70" rx="8" fill="#C5C9CE"/>
+    <text x="216" y="113" fill="#26232B">Silver</text><text x="216" y="134" fill="#615C69">#C5C9CE</text>
+    <rect x="412" y="18" width="176" height="70" rx="8" fill="#FCFCFD" stroke="#DBD8DE"/>
+    <text x="412" y="113" fill="#26232B">Bright White</text><text x="412" y="134" fill="#615C69">#FCFCFD</text>
+    <rect x="608" y="18" width="176" height="70" rx="8" fill="#26232B"/>
+    <text x="608" y="113" fill="#26232B">Ink</text><text x="608" y="134" fill="#615C69">#26232B</text>
+    <rect x="804" y="18" width="176" height="70" rx="8" fill="#615C69"/>
+    <text x="804" y="113" fill="#26232B">Muted</text><text x="804" y="134" fill="#615C69">#615C69</text>
+  </g>
+</svg>

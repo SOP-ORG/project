@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-labelledby="title description">
+  <title id="title">Rattiva — Smart Events Platform</title>
+  <desc id="description">Wine, silver and white banner for Rattiva, an event planning and marketplace project.</desc>
+  <rect width="1280" height="360" rx="24" fill="#4C2030"/>
+  <path d="M910 0H1280V360H1050L1018 340L1033 315L998 292L1011 267L979 242L992 218L955 191L971 164L937 141L951 115L917 87L932 61L901 32Z" fill="#C5C9CE"/>
+  <path d="M1113 34V294M1143 34V294M1173 34V294" stroke="#4C2030" stroke-opacity=".16"/>
+  <text x="64" y="101" font-family="Arial,sans-serif" font-size="58" font-weight="700" letter-spacing="4" fill="#FCFCFD">RATTIVA</text>
+  <text x="66" y="147" font-family="Arial,sans-serif" font-size="24" fill="#D6D9DE">Smart Events Platform</text>
+  <path d="M66 174H734" stroke="#C5C9CE" stroke-opacity=".5"/>
+  <text x="66" y="217" font-family="Arial,sans-serif" font-size="22" fill="#FCFCFD">Plan the occasion. Find the people. Bring it together.</text>
+  <g font-family="Arial,sans-serif" font-size="14" fill="#FCFCFD">
+    <rect x="66" y="254" width="154" height="40" rx="8" fill="none" stroke="#C5C9CE"/>
+    <text x="91" y="279">Marketplace</text>
+    <rect x="236" y="254" width="154" height="40" rx="8" fill="none" stroke="#C5C9CE"/>
+    <text x="262" y="279">Event Planning</text>
+    <rect x="406" y="254" width="154" height="40" rx="8" fill="none" stroke="#C5C9CE"/>
+    <text x="433" y="279">AI Assistance</text>
+    <rect x="576" y="254" width="154" height="40" rx="8" fill="none" stroke="#C5C9CE"/>
+    <text x="600" y="279">Delivery Flow</text>
+  </g>
+  <text x="1106" y="194" text-anchor="middle" font-family="Georgia,serif" font-size="106" fill="#4C2030">R</text>
+</svg>

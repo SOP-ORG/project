@@ -14,6 +14,7 @@ export interface StripeQuote {
 }
 export type PaymentPurpose = 'initial' | 'due';
 export interface PaymentOutcome {
+  receipt?: { amountUsd: string; capturedAt: string };
   state: 'paid' | 'pending' | 'cancelled';
   kind: RequestKind;
   requestId: string;

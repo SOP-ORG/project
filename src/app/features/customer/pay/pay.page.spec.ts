@@ -29,7 +29,10 @@ describe('payment route initialization', () => {
         provideRouter([]),
         provideTranslateService(),
         { provide: AuthService, useValue: { currentUser: () => ({ id: '11' }) } },
-        { provide: PaymentService, useValue: { methodsFor: () => ['Card', 'Stripe'] } },
+        {
+          provide: PaymentService,
+          useValue: { methodsFor: () => ['Card', 'Stripe', 'Wallet', 'CashOnDelivery'] },
+        },
         {
           provide: StripeCheckoutService,
           useValue: { config: async () => ({ configured: false }) },
@@ -90,7 +93,8 @@ describe('payment route initialization', () => {
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('button.full')?.disabled).toBe(false);
     });
-    expect(fixture.nativeElement.textContent).toContain('pay.stripeAmount');
+    expect(fixture.nativeElement.textContent).not.toContain('pay.stripeAmount');
+    expect(fixture.nativeElement.textContent).not.toContain('pay.stripeSandbox');
     fixture.nativeElement.querySelector('button.full').click();
     await vi.waitFor(() =>
       expect(navigate).toHaveBeenCalledWith(['/pay/success'], {
@@ -98,6 +102,85 @@ describe('payment route initialization', () => {
       }),
     );
     expect(create).toHaveBeenCalledWith('booking', '1', 'initial');
+  });
+
+  it('offers cash on delivery for purchases and confirms without a card charge', async () => {
+    const settle = vi.fn().mockResolvedValue({ state: 'paid' });
+    TestBed.overrideProvider(OrdersApiService, {
+      useValue: { getById: () => of({ ...request, deliveryFee: 0 }) },
+    });
+    TestBed.overrideProvider(StripeCheckoutService, {
+      useValue: { managed: true, config: async () => ({ configured: false }), settle },
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(PayPage);
+    fixture.componentRef.setInput('kind', 'order');
+    fixture.componentRef.setInput('id', '1');
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const cash = root.querySelectorAll<HTMLButtonElement>('button.choice')[1];
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(cash.disabled).toBe(false);
+    });
+    expect(cash.textContent).toContain('pay.CashOnDelivery');
+    expect(root.textContent).not.toContain('pay.fakeNote');
+    cash.click();
+    fixture.detectChanges();
+    expect(settle).not.toHaveBeenCalled();
+    root.querySelector<HTMLButtonElement>('button.full:not(.choice)')!.click();
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith('/pay/success', {
+        state: { kind: 'order', cash: true },
+      }),
+    );
+    expect(settle).toHaveBeenCalledWith('order', '1', 'initial', 'CashOnDelivery');
+  });
+
+  it('offers only Stripe and Card and requires confirmation for simulated Card payments', () => {
+    const fixture = TestBed.createComponent(PayPage);
+    fixture.componentRef.setInput('kind', 'booking');
+    fixture.componentRef.setInput('id', '1');
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const choices = root.querySelectorAll<HTMLButtonElement>('button.choice');
+    expect(choices.length).toBe(2);
+    expect(choices[0].textContent).toContain('Stripe');
+    expect(choices[1].textContent).toContain('pay.Card');
+    expect(root.textContent).not.toContain('pay.confirm');
+    choices[1].click();
+    fixture.detectChanges();
+    expect(root.textContent).toContain('pay.confirm');
+  });
+
+  it('shows a checkout error and lets the customer return to the methods', async () => {
+    TestBed.overrideProvider(StripeCheckoutService, {
+      useValue: {
+        managed: true,
+        config: async () => ({ configured: true }),
+        quote: async () => ({ amountUsd: '28.20', amountJod: '20.00', usdRate: 1.41 }),
+        create: async () => {
+          throw new Error('STRIPE_UNAVAILABLE');
+        },
+      },
+    });
+    const fixture = TestBed.createComponent(PayPage);
+    fixture.componentRef.setInput('kind', 'booking');
+    fixture.componentRef.setInput('id', '1');
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('button.choice').disabled).toBe(false);
+    });
+    fixture.nativeElement.querySelector('button.choice').click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-payment-card')?.dataset.state).toBe('error');
+    });
+    fixture.nativeElement.querySelector('.checkout-head button').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.choice').length).toBe(2);
+    expect(fixture.nativeElement.querySelector('app-payment-card')).toBeNull();
   });
 
   it('mounts the card form on the payment page and verifies only after completion', async () => {
@@ -136,6 +219,17 @@ describe('payment route initialization', () => {
       expect.any(Function),
     );
     expect(fixture.nativeElement.contains(checkout.mount.mock.calls[0][0])).toBe(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-payment-card').dataset.state).toBe('ready');
+    expect(fixture.nativeElement.querySelector('.choice')).toBeNull();
+    const frame = document.createElement('iframe');
+    fixture.nativeElement.querySelector('.stripe-mount').appendChild(frame);
+    frame.focus();
+    window.dispatchEvent(new Event('blur'));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.payment-grid.editing')).toBeTruthy();
+    });
     expect(navigate).not.toHaveBeenCalled();
     complete?.();
     expect(checkout.destroy).toHaveBeenCalledOnce();

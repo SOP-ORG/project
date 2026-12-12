@@ -9,357 +9,160 @@ import {
   input,
   NgZone,
 } from '@angular/core';
-import {
-  flapOpen,
-  flapPoly,
-  introYs,
-  makeTear,
-  polyD,
-  rng,
-  XS,
-} from '../../../shared/components/footer/footer-tear.utils';
 
 type PaperTone = 'page' | 'soft' | 'wine';
-const WIDTH = 1200;
-const HEIGHT = 180;
+type TransitionStyle =
+  'fold' | 'thread' | 'arches' | 'paper' | 'signal' | 'curtain' | 'steps' | 'seal';
 
-/** Subpixel fibres over a smooth, densely sampled ridge, rather than visible polygon corners. */
-function sheetD(ys: number[], width: number, height: number, offsets?: number[]): string {
-  const random = rng(641);
-  const points: string[] = [];
-  for (let i = 0; i < ys.length - 1; i++) {
-    const a = ys[Math.max(0, i - 1)];
-    const b = ys[i];
-    const c = ys[i + 1];
-    const d = ys[Math.min(ys.length - 1, i + 2)];
-    for (let k = 0; k < 6; k++) {
-      const t = k / 6;
-      const y =
-        0.5 *
-        (2 * b +
-          (-a + c) * t +
-          (2 * a - 5 * b + 4 * c - d) * t * t +
-          (-a + 3 * b - 3 * c + d) * t * t * t);
-      const x = (XS[i] + (XS[i + 1] - XS[i]) * t) * width;
-      const rim = offsets ? offsets[i] + (offsets[i + 1] - offsets[i]) * t : 0;
-      points.push(`${x.toFixed(1)} ${(y * height - rim + (random() - 0.5) * 1.1).toFixed(1)}`);
-    }
-  }
-  points.push(
-    `${(XS[ys.length - 1] * width).toFixed(1)} ${(ys[ys.length - 1] * height - (offsets?.[ys.length - 1] ?? 0)).toFixed(1)}`,
-  );
-  return `M-20 -20L${width + 20} -20L${points.reverse().join('L')}Z`;
-}
-
-/** The footer's paper material, re-torn at each chapter; content never waits behind an overlay. */
 @Component({
   selector: 'app-section-transition',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     'aria-hidden': 'true',
-    '[style.--paper-from]': 'tone(from())',
-    '[style.--paper-to]': 'tone(to())',
+    '[attr.data-style]': 'motion()',
+    '[style.--transition-from]': 'tone(from())',
+    '[style.--transition-to]': 'tone(to())',
   },
   template: `
-    @if (motion() === 'paper') {
-      <div class="paper-scene">
-        <svg
-          #paper
-          class="paper"
-          viewBox="0 0 1200 180"
-          preserveAspectRatio="none"
-          focusable="false"
-        >
-          <defs>
-            <linearGradient [attr.id]="id + '-curl'" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" class="curl-shade" />
-              <stop offset=".38" class="curl-light" />
-              <stop offset="1" class="curl-tip" />
-            </linearGradient>
-          </defs>
-          <rect width="1200" height="180" class="lower-page" />
-          <g class="paper-edge">
-            <path data-backing class="paper-backing" [attr.d]="backing()" />
-            <path data-rim class="paper-rim" [attr.d]="rim()" />
-            <path data-sheet class="paper-sheet" [attr.d]="sheet()" />
-            @for (path of flaps(); track $index) {
-              <path
-                data-flap
-                class="paper-curl"
-                [attr.d]="path"
-                [attr.fill]="'url(#' + id + '-curl)'"
-              />
-            }
-            <path data-fibres class="paper-fibres" [attr.d]="fibres()" />
-          </g>
+    <div class="transition-stage">
+      <svg
+        class="transition-art"
+        viewBox="0 0 1440 110"
+        preserveAspectRatio="none"
+        focusable="false"
+      >
+        @switch (motion()) {
+          @case ('fold') {
+            <path class="silver" d="M0 16L966 81L1440 16L1440 29L966 94Z" />
+            <path class="ink" d="M0 16L926 52L1440 16L966 85Z" />
+            <path class="wine" d="M966 85L926 52L1440 16Z" />
+            <path class="trace fine" pathLength="1" d="M0 6L930 38L1440 6" />
+          }
+          @case ('thread') {
+            <path
+              class="trace"
+              pathLength="1"
+              d="M0 46C260 46 490 96 665 63C777 42 740 2 720 38C700 2 663 42 775 63C950 96 1180 46 1440 46"
+            />
+            <path
+              class="trace fine"
+              pathLength="1"
+              d="M0 56Q250 58 500 81T940 81Q1190 58 1440 56"
+            />
+          }
+          @case ('arches') {
+            <path class="ink" d="M0 0H1440V92Q1210 5 980 78Q720 -34 460 78Q230 5 0 92Z" />
+            <path class="face" d="M0 0V86Q230 5 460 63Q720 -36 980 63Q1210 5 1440 86V0Z" />
+            <path
+              class="trace fine"
+              pathLength="1"
+              d="M0 104Q230 17 460 90Q720 -22 980 90Q1210 17 1440 104"
+            />
+          }
+          @case ('paper') {
+            <path class="ink" [attr.d]="shape()" transform="translate(0 10)" />
+            <path class="silver" [attr.d]="shape()" transform="translate(0 3)" />
+            <path class="face" [attr.d]="shape()" />
+            <path class="paper-fibres" [attr.d]="fibres()" />
+          }
+          @case ('signal') {
+            <path class="face" d="M0 0H1440V74H980L890 28H550L460 74H0Z" />
+            <path class="trace" pathLength="1" d="M0 86H470L562 40H878L970 86H1440" />
+            <path class="trace fine" pathLength="1" d="M0 58H450L540 12H900L990 58H1440" />
+          }
+          @case ('curtain') {
+            <path class="silver" d="M0 0H1440V98Q1160 108 720 14Q280 108 0 98Z" />
+            <path class="face" d="M0 0H1440V85Q1160 98 720 10Q280 98 0 85Z" />
+          }
+          @case ('steps') {
+            <path class="face" d="M0 0H1440V20H1080V40H720V60H360V80H0Z" />
+            <path
+              class="trace"
+              pathLength="1"
+              d="M0 80H340Q350 80 360 70T380 60H700Q710 60 720 50T740 40H1060Q1070 40 1080 30T1100 20H1440"
+            />
+          }
+          @case ('seal') {
+            <path class="face" d="M0 0H1440V55H0Z" />
+            <path class="trace fine" pathLength="1" d="M0 55H1440" />
+          }
+        }
+      </svg>
+      @if (motion() === 'seal' || motion() === 'signal') {
+        <svg class="emblem" viewBox="0 0 64 64" focusable="false">
+          @if (motion() === 'signal') {
+            <path
+              fill="currentColor"
+              d="M30 6Q32 30 55 33Q32 36 30 60Q27 36 4 33Q27 30 30 6M51 2Q52 12 62 13Q52 14 51 24Q50 14 40 13Q50 12 51 2"
+            />
+          } @else {
+            <g stroke="currentColor" stroke-width="1.6" fill="none">
+              <circle cx="32" cy="32" r="30" />
+              <path d="M11 32L25 18L39 32L25 46ZM25 32L39 18L53 32L39 46Z" />
+            </g>
+          }
         </svg>
-      </div>
-    }
+      }
+    </div>
   `,
   styleUrl: './section-transition.scss',
 })
 export class SectionTransitionComponent {
   readonly target = input.required<string>();
-  readonly motion = input<'paper' | 'cascade' | 'image' | 'lift' | 'steps'>('cascade');
+  readonly motion = input<TransitionStyle>('fold');
   readonly from = input<PaperTone>('page');
   readonly to = input<PaperTone>('page');
-  private static count = 0;
-  protected readonly id = `home-paper-${SectionTransitionComponent.count++}`;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly zone = inject(NgZone);
-  protected readonly tear = computed(() => {
-    const seed = [...this.target()].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 29);
-    const tear = makeTear(seed);
-    const random = rng(seed + 11);
-    return {
-      ...tear,
-      // A broad, irregular rip rather than the footer's taller central mountain.
-      ys: tear.ys.map(
-        (y, i) => 0.34 + y * 0.36 + Math.sin(i * 1.7) * 0.012 + (random() - 0.5) * 0.02,
-      ),
-      flaps: tear.flaps.map((flap) => ({ ...flap, len: flap.len * 0.5 })),
-    };
+  private readonly destroy = inject(DestroyRef);
+  private readonly ridge = computed(() => {
+    const seed = [...this.target()].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+    return Array.from({ length: 181 }, (_, i) => {
+      const rough = Math.sin(i * 2.7 + seed) * 1.2 + Math.sin(i * 1.13) * 1.8;
+      return {
+        x: i * 8,
+        y: 48 + Math.sin((i / 180) * Math.PI) * 17 + Math.sin(i * 0.065 + seed) * 6 + rough,
+      };
+    });
   });
-  protected readonly sheet = computed(() => sheetD(this.tear().ys, WIDTH, HEIGHT, this.tear().rim));
-  protected readonly rim = computed(() => sheetD(this.tear().ys, WIDTH, HEIGHT));
-  protected readonly backing = computed(() =>
-    sheetD(
-      this.tear().ys.map((y, i) => y + 0.03 + Math.sin(i * 0.13) * 0.01),
-      WIDTH,
-      HEIGHT,
-    ),
+  protected readonly shape = computed(
+    () =>
+      'M' +
+      this.ridge()
+        .map((p) => p.x + ',' + p.y.toFixed(2))
+        .join('L') +
+      ' L1440,-15 L0,-15 Z',
   );
-  protected readonly flaps = computed(() =>
-    this.tear().flaps.map((flap) => polyD(flapPoly(this.tear().ys, flap, WIDTH, HEIGHT, 1))),
+  protected readonly fibres = computed(() =>
+    this.ridge()
+      .filter((_, i) => i % 3 === 0)
+      .map((p, i) => {
+        const y = p.y;
+        return 'M' + p.x + ',' + y.toFixed(2) + ' l' + (i % 2 ? 2 : -2) + ',' + (3 + (i % 5));
+      })
+      .join(' '),
   );
-  protected readonly fibres = computed(() => this.fibrePath(this.tear().ys));
-
-  protected tone(value: PaperTone): string {
-    return value === 'wine'
+  protected tone(tone: PaperTone): string {
+    return tone === 'wine'
       ? 'var(--brand-wine)'
-      : value === 'soft'
+      : tone === 'soft'
         ? 'var(--neutral-soft)'
         : 'var(--bg)';
   }
-
-  private fibrePath(ys: number[]): string {
-    return ys
-      .flatMap((y, i) =>
-        i % 3
-          ? []
-          : [
-              `M${(XS[i] * WIDTH).toFixed(1)} ${(y * HEIGHT - 2).toFixed(1)}l${i % 2 ? 2 : -2} ${4 + (i % 7)}`,
-            ],
-      )
-      .join('');
-  }
-
   constructor() {
-    const destroyRef = inject(DestroyRef);
     afterNextRender(() =>
       this.zone.runOutsideAngular(() => {
-        const svg = this.host.querySelector('svg');
-        const section = document.getElementById(this.target());
-        if (!section) return;
-        const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-        let frame = 0;
-        const animations: Animation[] = [];
-        let observer: IntersectionObserver | null = null;
-        let mutations: MutationObserver | null = null;
-        const tear = this.tear();
-        const paint = (progress: number) => {
-          if (!svg) return;
-          const ys = introYs(tear, progress);
-          svg.querySelector('[data-sheet]')?.setAttribute('d', sheetD(ys, WIDTH, HEIGHT, tear.rim));
-          svg.querySelector('[data-rim]')?.setAttribute('d', sheetD(ys, WIDTH, HEIGHT));
-          svg.querySelector('[data-backing]')?.setAttribute(
-            'd',
-            sheetD(
-              ys.map((y, i) => y + 0.03 + Math.sin(i * 0.13) * 0.01),
-              WIDTH,
-              HEIGHT,
-            ),
-          );
-          svg
-            .querySelectorAll('[data-flap]')
-            .forEach((path, i) =>
-              path.setAttribute(
-                'd',
-                polyD(
-                  flapPoly(
-                    ys,
-                    tear.flaps[i],
-                    WIDTH,
-                    HEIGHT,
-                    flapOpen(tear, tear.flaps[i], progress),
-                  ),
-                ),
-              ),
-            );
-          svg.querySelector('[data-fibres]')?.setAttribute('d', this.fibrePath(ys));
-        };
-        const settle = () => {
-          cancelAnimationFrame(frame);
-          frame = 0;
-          paint(1);
-          animations.forEach((animation) => animation.cancel());
-        };
-        const rip = () => {
-          this.host.dataset['paperRevealed'] = 'true';
-          if (media.matches || document.hidden) return;
-          const start = performance.now();
-          const tick = (now: number) => {
-            const progress = Math.min(1, (now - start) / 1050);
-            if (media.matches || document.hidden) {
-              settle();
-              return;
-            }
-            paint(progress);
-            frame = progress < 1 ? requestAnimationFrame(tick) : 0;
-          };
-          frame = requestAnimationFrame(tick);
-        };
-        const animate = (element: Element, frames: Keyframe[], delay = 0, duration = 700) => {
-          animations.push(
-            element.animate(frames, {
-              duration,
-              delay,
-              easing: 'cubic-bezier(.16,1,.3,1)',
-              // No backwards fill: cards remain usable before their turn.
-            }),
-          );
-        };
-        const rtl = document.documentElement.dir === 'rtl';
-        const mode = this.motion();
-        const selector =
-          mode === 'image'
-            ? '.service-mood, .inspiration-shot'
-            : mode === 'steps'
-              ? '.steps > li'
-              : mode === 'cascade'
-                ? '.market-grid > :not(.card-skeleton), .package-grid > *, .jordan-card'
-                : mode === 'lift'
-                  ? '.popular-list > li, .company-grid > *, .jordan-card'
-                  : '.planning-copy, .planning-tools > li';
-        const seen = new WeakSet<Element>();
-        const refresh = () => {
-          if (media.matches) return;
-          section.querySelectorAll(selector).forEach((element) => {
-            if (seen.has(element)) return;
-            seen.add(element);
-            observer?.observe(element);
-          });
-        };
-        if (!media.matches && typeof IntersectionObserver !== 'undefined') {
-          observer = new IntersectionObserver(
-            (entries) => {
-              for (const entry of entries) {
-                if (!entry.isIntersecting || media.matches) continue;
-                observer?.unobserve(entry.target);
-                if (entry.target === this.host) {
-                  rip();
-                  continue;
-                }
-                const element = entry.target;
-                const index = Array.from(section.querySelectorAll(selector)).indexOf(element);
-                const delay = Math.min(Math.max(index, 0) * 75, 225);
-                if (mode === 'image') {
-                  const gallery = element.classList.contains('inspiration-shot');
-                  animate(
-                    element,
-                    [
-                      {
-                        clipPath: gallery
-                          ? 'inset(0 0 85% 0 round 12px)'
-                          : rtl
-                            ? 'inset(0 0 0 90% round 12px)'
-                            : 'inset(0 90% 0 0 round 12px)',
-                      },
-                      { clipPath: 'inset(0 0 0 0 round 12px)' },
-                    ],
-                    delay,
-                    950,
-                  );
-                  element
-                    .querySelectorAll('img')
-                    .forEach((image) =>
-                      animate(
-                        image,
-                        [{ transform: 'scale(1.07)' }, { transform: 'scale(1)' }],
-                        delay,
-                        1100,
-                      ),
-                    );
-                } else if (mode === 'steps') {
-                  animate(
-                    element,
-                    [
-                      { transform: `translateX(${rtl ? 24 : -24}px)`, opacity: 0.35 },
-                      { transform: 'translateX(0)', opacity: 1 },
-                    ],
-                    delay,
-                    600,
-                  );
-                } else if (mode === 'lift') {
-                  animate(
-                    element,
-                    [
-                      {
-                        transform: 'perspective(1000px) rotateX(5deg) translateY(22px)',
-                        transformOrigin: '50% 100%',
-                        opacity: 0.55,
-                      },
-                      {
-                        transform: 'perspective(1000px) rotateX(0deg) translateY(0)',
-                        transformOrigin: '50% 100%',
-                        opacity: 1,
-                      },
-                    ],
-                    delay,
-                    750,
-                  );
-                } else {
-                  animate(
-                    element,
-                    [
-                      { transform: 'translateY(30px)', opacity: 0.4 },
-                      { transform: 'translateY(0)', opacity: 1 },
-                    ],
-                    delay,
-                  );
-                }
-              }
-            },
-            { threshold: 0.12, rootMargin: '0px 0px -5% 0px' },
-          );
-          if (svg) observer.observe(this.host);
-          refresh();
-          // API-loaded cards and gallery pages can arrive after first render.
-          mutations = new MutationObserver(refresh);
-          mutations.observe(section, { childList: true, subtree: true });
-        }
-        const onFocus = () => {
-          observer?.disconnect();
-          mutations?.disconnect();
-          settle();
-        };
-        const onMotionChange = () => {
-          if (media.matches) {
-            observer?.disconnect();
-            mutations?.disconnect();
-            settle();
-          }
-        };
-        section?.addEventListener('focusin', onFocus);
-        media.addEventListener('change', onMotionChange);
-        destroyRef.onDestroy(() => {
-          observer?.disconnect();
-          mutations?.disconnect();
-          cancelAnimationFrame(frame);
-          animations.forEach((animation) => animation.cancel());
-          section?.removeEventListener('focusin', onFocus);
-          media.removeEventListener('change', onMotionChange);
-        });
+        if (typeof IntersectionObserver === 'undefined') return;
+        const observer = new IntersectionObserver(
+          (entries) => {
+            if (!entries.some((entry) => entry.isIntersecting)) return;
+            this.host.classList.add('entered');
+            observer.disconnect();
+          },
+          { threshold: 0.4 },
+        );
+        observer.observe(this.host);
+        this.destroy.onDestroy(() => observer.disconnect());
       }),
     );
   }

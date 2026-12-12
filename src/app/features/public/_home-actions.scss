@@ -1,0 +1,55 @@
+// Shared only by the landing page and its embedded catalogues.
+@mixin arrow-action($size: 32px) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 100px;
+  min-block-size: max(44px, $size + 12px);
+  padding: 5px;
+  padding-inline-start: clamp(14px, 1.45vw, 22px);
+  gap: clamp(10px, 1.1vw, 18px);
+  text-decoration: none;
+  line-height: 1.4;
+  font-weight: 700;
+  > mat-icon {
+    display: grid;
+    place-items: center;
+    inline-size: $size;
+    block-size: $size;
+    border-radius: 50%;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    font-size: 18px;
+  }
+  &:hover {
+    text-decoration: none;
+  }
+  &:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 4px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background 0.22s,
+      color 0.22s,
+      box-shadow 0.22s,
+      translate 0.22s;
+    > mat-icon {
+      transition:
+        background 0.22s,
+        color 0.22s,
+        scale 0.22s;
+    }
+    &:active {
+      translate: 0 1px;
+    }
+    @media (hover: hover) {
+      &:hover {
+        translate: 0 -2px;
+        box-shadow: 0 6px 16px #2408171c;
+        > mat-icon {
+          scale: 1.05;
+        }
+      }
+    }
+  }
+}

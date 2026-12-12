@@ -52,10 +52,10 @@ const BUCKETS: StatusBucket[] = [
       </a>
     </header>
 
-    <app-quick-access [role]="role()" />
+    <app-quick-access data-secretary-tour="quick" [role]="role()" />
 
     @if (overview(); as o) {
-      <div class="stats">
+      <div class="stats" data-secretary-tour="summary">
         <app-stat-card
           icon="payments"
           color="var(--accent-ink, var(--primary))"
@@ -86,7 +86,7 @@ const BUCKETS: StatusBucket[] = [
       </div>
 
       @if (o.stats.total) {
-        <div class="charts">
+        <div class="charts" data-secretary-tour="charts">
           <app-chart-card
             [title]="'reports.requestsByStatus' | translate"
             type="doughnut"
@@ -110,7 +110,7 @@ const BUCKETS: StatusBucket[] = [
           </section>
         </div>
 
-        <app-request-explorer [requests]="o.requests" [viewAll]="requestsLink()" />
+        <app-request-explorer data-secretary-tour="requests" [requests]="o.requests" [viewAll]="requestsLink()" />
       } @else {
         <app-empty-state icon="insights" message="reports.noData" />
       }

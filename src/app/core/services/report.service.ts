@@ -35,7 +35,8 @@ export class ReportService {
     host.style.cssText = `position:fixed;top:0;left:-10000px;box-sizing:border-box;width:${RENDER_W}px;padding:0 ${Math.round(MARGIN * 3.78)}px;background:#fff;color:#0f172a;font-family:inherit;pointer-events:none`;
     document.body.appendChild(host);
     try {
-      const parts = [headerHtml(doc), ...doc.blocks.map(blockHtml), footerHtml(doc)];
+      const parts = [headerHtml(doc), ...doc.blocks.map(b => blockHtml(b)), footerHtml(doc)]
+        .map(html => doc.brand === 'rattiva' ? html.replaceAll('#4f46e5', '#4c2030').replaceAll('#f1f5f9', '#f4f0f2') : html);
       const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
       let y = MARGIN;
       for (const html of parts) {

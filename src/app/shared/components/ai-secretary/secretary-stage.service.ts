@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 export type DockEdge = 'bottom' | 'left' | 'right';
-export type CueKind = 'hello' | 'grip' | 'hurt' | 'peek' | 'fly' | 'giggle' | 'spin';
+export type CueKind = 'hello' | 'grip' | 'hurt' | 'peek' | 'fly' | 'giggle' | 'spin' | 'pull';
 
 export interface Cue {
   kind: CueKind;
@@ -15,6 +15,8 @@ export interface Cue {
  */
 @Injectable({ providedIn: 'root' })
 export class SecretaryStageService {
+  readonly centerRequest = signal(0);
+  readonly hideRequest = signal(0);
   /** الحافة التي تطلّ منها برأسها، أو null إن كانت ظاهرة بالكامل. */
   readonly edge = signal<DockEdge | null>(null);
   readonly cue = signal<Cue | null>(null);

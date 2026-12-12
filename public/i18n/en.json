@@ -3885,6 +3885,26 @@
     "rating": "{{avg}} out of 5, {{n}} reviews"
   },
   "secretary": {
+    "darkApplied": "Dark mode is on.",
+    "lightApplied": "Light mode is on.",
+    "languageApplied": "The website language is now English.",
+    "preferencesApplied": "The language and appearance have been updated.",
+    "reportPreparing": "Preparing a PDF report from the displayed page data…",
+    "reportReady": "The report is ready and the download has started. You can download it again using the link here.",
+    "reportEmpty": "There is no displayed data to export yet. Open a page with data and try again.",
+    "reportDownload": "Download page report · PDF",
+    "wakeOn": "Listen for Rettivea in English or Arabic — continuously uses the microphone on this page",
+    "wakeOff": "Stop listening for Rettivea",
+    "wakeGreeting": "How can I help you, {{name}}?",
+    "wakeFailed": "Wake listening could not start. Allow microphone access and use a browser with speech recognition support.",
+    "pickElement": "Point at an element and ask Riva",
+    "pickerHint": "Point at a page element and click to select it. Press Esc to cancel.",
+    "tour": {
+      "quick": "Let's start with quick access. These shortcuts take you to the main management pages. Choose the page you need here.",
+      "summary": "This is your dashboard summary. Each card shows a current activity metric. Read its label alongside the value, and select linked metrics to open their details.",
+      "charts": "These charts help you compare activity and understand how requests are distributed. Hover over a point or segment to see its details.",
+      "requests": "This section lets you follow your requests. Use search and filters to find the requests you need, then review each request's status and details."
+    },
     "ouch": "Ouch!",
     "name": "Riva, your AI secretary",
     "title": "Riva",

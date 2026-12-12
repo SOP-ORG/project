@@ -628,7 +628,10 @@ export class SecretaryAvatarComponent {
       const gesture = live ? Math.sin(t * 7) : 0;
       const sway = live ? drift(t, 2) * 0.03 + inertiaX * 0.2 : 0;
       // يمين المشاهد: تلوّح عند التنبيه، وترتفع للأذن عند الاستماع. يساره: تلمس الذقن عند التفكير.
-      const right = giggle
+      const pulling = cueOn && cue.kind === 'pull' && age > 240 && age < 890;
+      const right = pulling
+        ? [0.72, 0.57 - 0.48 * Math.min(1, Math.max(0, (age - 490) / 220)), 0.32]
+        : giggle
         ? [0.42, 0.18, 0.34]
         : spin
           ? [0.74, -0.08, 0.1]
@@ -664,8 +667,8 @@ export class SecretaryAvatarComponent {
           : [-0.47 - sway, -0.55 + breath * 0.012, 0.06];
       move(p.spin, spin ? Math.PI * 2 * (gu < 0.15 ? 0 : gu > 0.85 ? 1 : (gu - 0.15) / 0.7) : p.spin.x > 3 ? Math.PI * 2 : 0, spin ? 60 : 200, spin ? 11 : 30);
       if (!spin && p.spin.x > 6) p.spin.x -= Math.PI * 2;
-      const stiff = waving ? 260 : 95;
-      const damp = waving ? 17 : 11.5;
+      const stiff = pulling ? 440 : waving ? 260 : 95;
+      const damp = pulling ? 32 : waving ? 17 : 11.5;
       move(p.rx, right[0], stiff, damp);
       move(p.ry, right[1] + (live ? inertiaY * 0.4 : 0), stiff, damp);
       move(p.rz, right[2], stiff, damp);

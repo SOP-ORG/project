@@ -1,4 +1,4 @@
-import { DestroyRef, Directive, ElementRef, afterNextRender, inject } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, afterNextRender, inject, effect } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { DockEdge, SecretaryStageService } from './secretary-stage.service';
 
@@ -143,6 +143,24 @@ export class SecretaryDragDirective {
   private readonly still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
   constructor() {
+    effect((cleanup) => {
+      const center = this.stage.centerRequest();
+      const hide = this.stage.hideRequest();
+      if (!center && !hide) return;
+      // Allow the greeting bubble to render before measuring the whole dock.
+      const frame = requestAnimationFrame(() => {
+        if (hide) {
+          this.stage.hideRequest.set(0);
+          if (!this.panelOpen()) this.dock(this.homeDock(), !this.still);
+          return;
+        }
+        this.stage.centerRequest.set(0);
+        const view = this.view();
+        const size = this.size();
+        this.free(this.clampedFor({ left: (view.w-size.w)/2, bottom: (view.h-size.h)/2 }), !this.still);
+      });
+      cleanup(() => cancelAnimationFrame(frame));
+    });
     // في طور الالتقاط حتى يسبق معالج (click) الخاص بفتح السكرتيرة.
     const click = (e: Event) => {
       if (this.swallow) {
@@ -307,9 +325,12 @@ export class SecretaryDragDirective {
 
   // ===== التثبيت على الحافة =====
 
+  private homeDock(): Docked {
+    return this.load() ?? { edge: 'bottom', along: window.innerWidth - 240 };
+  }
+
   private enter(): void {
-    const saved = this.load() ?? { edge: 'bottom' as DockEdge, along: window.innerWidth - 240 };
-    this.dock(saved, false);
+    this.dock(this.homeDock(), false);
     this.reveal('enter');
   }
 

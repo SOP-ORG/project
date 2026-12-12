@@ -13,6 +13,7 @@ export type ReportBlock =
   | { type: 'image'; title?: string; src: string };
 
 export interface ReportDoc {
+  brand?: 'rattiva';
   /** اسم الملف بلا امتداد. */
   fileName: string;
   title: string;
@@ -93,7 +94,7 @@ export function blockHtml(b: ReportBlock): string {
 }
 
 export function headerHtml(d: ReportDoc): string {
-  return `<div style="padding:18px 20px;border-radius:12px;background:${ACCENT};color:#fff"><div style="font-size:20px;font-weight:700">${escapeHtml(d.title)}</div>${
+  return `<div style="padding:18px 20px;border-radius:12px;background:${ACCENT};color:#fff">${d.brand === 'rattiva' ? '<div style="margin-bottom:14px"><img src="/images/rattiva-logo.png" alt="Rattiva" style="width:112px;height:auto;background:white;border-radius:8px;padding:8px"></div>' : ''}<div style="font-size:20px;font-weight:700">${escapeHtml(d.title)}</div>${
     d.subtitle ? `<div style="font-size:13px;opacity:.9;margin-top:4px">${escapeHtml(d.subtitle)}</div>` : ''
   }<div style="font-size:11px;opacity:.8;margin-top:6px">${escapeHtml(d.generated)}</div></div>`;
 }

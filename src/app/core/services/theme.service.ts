@@ -33,6 +33,14 @@ export class ThemeService {
     this.setTheme(next);
   }
 
+  /** Explicit selection also cancels an in-progress theme transition. */
+  set(theme: AppTheme): void {
+    this.revision++;
+    this.stopTransition();
+    this.requestedTheme = null;
+    this.setTheme(theme);
+  }
+
   /** Reveal the new theme from the actual button position; every toggle remains interruptible. */
   async toggleFrom(button: HTMLElement): Promise<void> {
     const next = this.opposite(this.requestedTheme ?? this.theme());

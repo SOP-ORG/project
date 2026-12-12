@@ -55,10 +55,10 @@ const BUCKETS: StatusBucket[] = [
       </a>
     </app-kit-hero>
 
-    <app-quick-access role="Admin" />
+    <app-quick-access data-secretary-tour="quick" role="Admin" />
 
     @if (overview(); as o) {
-      <div class="stats">
+      <div class="stats" data-secretary-tour="summary">
         <app-chart-stat
           label="reports.users"
           link="/admin/users"
@@ -84,7 +84,7 @@ const BUCKETS: StatusBucket[] = [
       </div>
 
       @if (o.totalRequests) {
-        <div class="charts">
+        <div class="charts" data-secretary-tour="charts">
           <app-chart-card
             [title]="'reports.topBusinesses' | translate"
             type="bar"
@@ -99,7 +99,7 @@ const BUCKETS: StatusBucket[] = [
             [series]="statusSeries()"
           />
         </div>
-        <app-request-explorer [requests]="o.requests" [owners]="o.businessNames" />
+        <app-request-explorer data-secretary-tour="requests" [requests]="o.requests" [owners]="o.businessNames" />
       } @else {
         <app-empty-state icon="insights" message="reports.noData" />
       }

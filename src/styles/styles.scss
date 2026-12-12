@@ -514,3 +514,17 @@ textarea {
     animation: none !important;
   }
 }
+/* Spoken dashboard tour uses an outline so section dimensions stay unchanged. */
+[data-secretary-tour] {
+  scroll-margin-block: 100px;
+}
+.secretary-tour-active {
+  outline: 3px solid var(--primary);
+  outline-offset: 6px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 10px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.secretary-picking :not(app-ai-secretary, app-ai-secretary *) {
+  cursor: crosshair !important;
+}

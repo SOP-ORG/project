@@ -74,9 +74,6 @@ export function plot(points: StatPoint[]): { x: number; y: number }[] {
         } @else {
           {{ label() | translate }}
         }
-        @if (active(); as p) {
-          · {{ p.label }}
-        }
       </span>
       <span class="line">
         <span class="value">{{
@@ -95,6 +92,9 @@ export function plot(points: StatPoint[]): { x: number; y: number }[] {
 
     @if (points().length) {
       <div class="spark" (mouseleave)="hover.set(null)">
+        @if (active(); as p) {
+          <span class="point-date" role="tooltip" [title]="p.label">{{ p.label }}</span>
+        }
         <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient [attr.id]="fillId" x1="0" y1="0" x2="0" y2="1">
@@ -193,6 +193,25 @@ export function plot(points: StatPoint[]): { x: number; y: number }[] {
       block-size: 52px;
       /* لون المشروع: خمري في الفاتح وفضي في الداكن. */
       color: var(--primary);
+    }
+    .point-date {
+      position: absolute;
+      inset-block-end: calc(100% + 6px);
+      inset-inline: 0;
+      z-index: 2;
+      box-sizing: border-box;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.7rem;
+      line-height: 1.4;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
     }
     svg {
       position: absolute;

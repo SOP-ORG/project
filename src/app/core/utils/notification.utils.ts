@@ -25,8 +25,11 @@ export const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   ChangeApplied: 'event_available',
   AccountApproved: 'verified_user',
   AccountSuspended: 'block',
+  AccountRejected: 'cancel',
   NewBusinessPending: 'store',
   EventReminder: 'event',
+  ScheduleChanged: 'schedule',
+  TeamMessage: 'forum',
   DeliveryRequested: 'local_shipping',
   DeliveryAccepted: 'check_circle',
   DeliveryRejected: 'block',
@@ -34,6 +37,10 @@ export const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   DeliveryPickedUp: 'inventory',
   DeliveryCancelled: 'cancel',
   DeliveryAvailable: 'local_shipping',
+  MissingDemand: 'production_quantity_limits',
+  RfqSent: 'outgoing_mail',
+  SharedCartUpdated: 'group',
+  MarketSignal: 'insights',
 };
 
 export function notificationIcon(type: NotificationType): string {

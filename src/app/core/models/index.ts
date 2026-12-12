@@ -8,13 +8,14 @@
 // ===== أنواع مشتركة =====
 export type Role =
   'Customer' | 'Company' | 'ServiceProvider' | 'DeliveryCompany' | 'DeliveryWorker' | 'Admin';
-export type AccountStatus = 'Pending' | 'Approved' | 'Suspended';
+export type AccountStatus = 'Pending' | 'Approved' | 'Suspended' | 'Rejected';
 
 export type RequestStatus =
   | 'Pending'
   | 'AwaitingPayment'
   | 'Confirmed'
   | 'Delivered'
+  // بقايا طلبات إرجاع مبكر قديمة: الميزة أُلغيت، وتُعامل كتأجير مُسلَّم يُستلم إرجاعه عادياً.
   | 'EarlyReturnRequested'
   | 'Returned'
   | 'Completed'
@@ -22,9 +23,9 @@ export type RequestStatus =
   | 'Expired'
   | 'Cancelled';
 
-export type PaymentMethod = 'Card' | 'Wallet' | 'CashOnDelivery' | 'PayPal';
+export type PaymentMethod = 'Card' | 'Wallet' | 'CashOnDelivery' | 'Stripe';
 
-export interface PayPalPayment {
+export interface StripePayment {
   orderId: string;
   captureId: string;
   currency: 'USD';
@@ -64,6 +65,7 @@ export interface User {
   avatarUrl?: string;
   role: Role;
   status: AccountStatus;
+  rejectReason?: string; // سبب رفض الأدمن لحساب الشركة أو المزوّد أو شركة التوصيل
   faceToken?: string; // من Face++
   addresses: Address[];
   wishlist: WishlistItem[];
@@ -122,6 +124,10 @@ export interface Product {
   salePrice?: number;
   dailyPrice?: number;
   weeklyPrice?: number;
+  /** سعر 30 يوماً. للتأجير يكفي سعر واحد على الأقل من اليومي أو الأسبوعي أو الشهري. */
+  monthlyPrice?: number;
+  /** غرامة كل يوم تأخير للوحدة. غيابها = السعر اليومي (أو ما يعادله). */
+  lateFeePerDay?: number;
   deposit: number;
   /** شركات التوصيل المسموحة لهذا المنتج (واحدة على الأقل). التوصيل الذاتي غير مسموح. */
   deliveryCompanyIds: string[];
@@ -129,7 +135,6 @@ export interface Product {
   setupFee?: number;
   /** حجم المنتج للتوصيل: يحدد أصغر مركبة تصلح له. غائب = medium. */
   deliverySize?: DeliverySize;
-  earlyReturnFeePercent: number;
   totalQuantity: number;
   soldQuantity: number;
   condition: 'New' | 'Excellent' | 'Good' | 'Fair';
@@ -161,6 +166,8 @@ export interface ServiceItem {
   maxGuests?: number; // سعة القاعة
   minOrder?: number; // الحد الأدنى للتموين بالأشخاص
   amenities?: string[]; // مرافق القاعة
+  /** أنواع الفعاليات المناسبة للقاعة. غيابه = مناسبة لكل الأنواع. */
+  eventTypes?: EventType[];
   menu?: { name: string; pricePerPerson: number; items: string[] }[];
   tiers: { name: string; price: number; features: string[] }[]; // باقات داخلية
   coveredAreas: string[];
@@ -176,8 +183,8 @@ export interface ServiceItem {
 
 /** حقول الربط المشتركة بين الطلبات الثلاثة. [ملحق §6.4، §9، §10] */
 export interface RequestLinks {
-  paypalPayment?: PayPalPayment;
-  paypalDuePayment?: PayPalPayment;
+  stripePayment?: StripePayment;
+  stripeDuePayment?: StripePayment;
   packageId?: string; // [ملحق §9] الباقة التي جاء منها الطلب
   bundleId?: string; // [ملحق §9، §10] نص مشترك بين طلبات الكتلة الواحدة
   rfqId?: string; // [ملحق §10]
@@ -222,10 +229,13 @@ export interface Order extends RequestLinks {
 // ===== 6. rentals =====
 /** نسخة ثابتة من أسعار المنتج وقت الطلب. [ملحق §4.1] */
 export interface RentalPricingSnapshot {
+  /** 0 = لا يؤجَّر باليوم (تُقرَّب المدة لأصغر وحدة متاحة). */
   dailyPrice: number;
+  /** 0 = لا يوجد سعر أسبوعي. */
   weeklyPrice: number;
+  monthlyPrice?: number;
+  lateFeePerDay?: number;
   deposit: number; // للوحدة
-  earlyReturnFeePercent: number;
 }
 
 export interface ConditionCheck {
@@ -263,9 +273,7 @@ export interface Rental extends RequestLinks {
   };
   conditionCheckOut?: ConditionCheck; // عند التسليم
   conditionCheckIn?: ConditionCheck; // عند الإرجاع
-  requestedReturnDate?: string;
   actualReturnDate?: string;
-  earlyReturnFee?: number;
   refundAmount?: number;
   depositRefunded?: number;
   rejectReason?: string;
@@ -330,6 +338,8 @@ export interface EventRequirement {
   categoryId: string;
   quantity: number;
   status: 'Needed' | 'Linked' | 'Done';
+  /** العنصر الحقيقي من الموقع الذي اقترحه الذكاء الاصطناعي لهذا الاحتياج (قبل الطلب والربط). */
+  item?: { type: 'product' | 'service' | 'venue' | 'catering'; id: string; name: string; image?: string };
   linkedType?: RequestKind;
   linkedId?: string;
 }
@@ -364,6 +374,13 @@ export interface EventScheduleItem {
   speaker?: string;
 }
 
+export interface EventChatMessage {
+  senderId: string;
+  senderName: string;
+  text: string;
+  createdAt: string;
+}
+
 export interface EventPlan {
   id: string;
   customerId: string;
@@ -383,6 +400,10 @@ export interface EventPlan {
   tasks: EventTask[];
   team: EventTeamMember[];
   schedule: EventScheduleItem[];
+  /** الميزة 30: دروس مستفادة يكتبها فريق الفعالية. */
+  lessons?: string;
+  /** الميزة 26: محادثة فريق الفعالية. */
+  chat?: EventChatMessage[];
   createdAt: string;
 }
 
@@ -443,6 +464,8 @@ export type NotificationType =
   | 'NewQuote'
   | 'AccountApproved'
   | 'EventReminder'
+  | 'ScheduleChanged'
+  | 'TeamMessage'
   // [ملحق §12.2]
   | 'RequestCancelled'
   | 'Delivered'
@@ -451,6 +474,7 @@ export type NotificationType =
   | 'Completed'
   | 'RefundIssued'
   | 'AccountSuspended'
+  | 'AccountRejected'
   | 'NewBusinessPending'
   | 'QuoteAccepted'
   | 'QuoteRejected'
@@ -463,7 +487,15 @@ export type NotificationType =
   | 'DeliveryAssigned'
   | 'DeliveryPickedUp'
   | 'DeliveryCancelled'
-  | 'DeliveryAvailable';
+  | 'DeliveryAvailable'
+  // طلب عميل لم يجد له مساعد التسوق مطابقاً أو كمية كافية (للأدمن)
+  | 'MissingDemand'
+  // للعميل: أرسل المساعد طلب عرض سعر باكيج نيابة عنه
+  | 'RfqSent'
+  // لصاحب السلة: اختار شخص شاركه الرابط منتجات لسلته
+  | 'SharedCartUpdated'
+  // سجل صامت (لا يراه أحد كإشعار): بحث أو طلب لم يجد نتيجة، لتحليل فرص السوق للمورّدين
+  | 'MarketSignal';
 
 export interface AppNotification {
   id: string;

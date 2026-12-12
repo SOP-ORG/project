@@ -1,8 +1,6 @@
-.shell {
+.dashboard-shell {
   height: 100vh;
-  // خلفية ملوّنة ناعمة خلف الأسطح الزجاجية
-  background: var(--wallpaper) var(--bg);
-  --mat-sidenav-content-background-color: transparent;
+  background-color: var(--bg);
 }
 
 .sidebar {
@@ -14,53 +12,121 @@
   border-inline-end: 1px solid var(--border);
 }
 
-.brand {
-  display: flex;
+.dashboard-drawer {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  block-size: 100%;
+  gap: 8px;
+}
+
+.dashboard-drawer app-sidebar {
+  display: block;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.sidebar-tools,
+.drawer-menu {
+  // حافة الزجاج بيضاء في الوضع الفاتح فتختفي، لذا نستخدم لون الحدود كإطار الروابط فوقه.
+  border: 1px solid var(--border);
+  background: var(--glass-frost, var(--surface));
+  backdrop-filter: var(--glass-blur, blur(22px));
+}
+
+.sidebar-tools {
+  border-radius: 20px;
+  margin: 0 4px 4px;
+}
+
+.sidebar-tools summary {
+  display: grid;
+  place-items: center;
+  min-block-size: 44px;
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+
+.sidebar-tools summary::-webkit-details-marker {
+  display: none;
+}
+
+.sidebar-actions {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: center;
-  gap: var(--space-2);
-  height: var(--header-height);
-  padding-inline: var(--space-4);
-  color: var(--primary);
-  font-weight: 700;
-  text-decoration: none;
-  border-block-end: 1px solid var(--border);
+  padding: 4px 4px 8px;
 }
 
-.topbar {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 5;
-  gap: var(--space-1);
-  height: var(--header-height);
-  // شريط زجاجي مصنفر (macOS)
-  background: var(--surface);
-  backdrop-filter: var(--glass);
-  -webkit-backdrop-filter: var(--glass);
-  box-shadow: var(--highlight);
-  color: var(--text);
-  border-block-end: 1px solid var(--border);
+.sidebar-actions > * {
+  display: grid;
+  place-items: center;
+  min-inline-size: 0;
+  block-size: 40px;
 }
 
-.title {
+/* ستة أزرار من مكوّنات مختلفة: مقاس واحد ومركز واحد. */
+.sidebar-actions ::ng-deep :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+}
+
+.sidebar-actions ::ng-deep :is(a, button) mat-icon {
   margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: 600;
 }
 
-.spacer {
-  flex: 1;
+.drawer-menu {
+  margin-block-end: 12px;
 }
 
-.content {
-  max-width: 1280px;
-  padding: var(--space-7) var(--space-8) var(--space-12);
-}
-
-@media (max-width: 600px) {
-  .title {
-    display: none;
+@media (min-width: 961px) {
+  .dashboard-shell {
+    --dashboard-rail-size: 76px;
+    --dashboard-rail-label-opacity: 0;
+    --dashboard-rail-motion: 240ms cubic-bezier(0.2, 0.65, 0.3, 1);
   }
-  .content {
-    padding: var(--space-4);
+
+  .dashboard-shell:has(.sidebar:hover),
+  .dashboard-shell:has(.sidebar:focus-within),
+  .dashboard-shell:has(.sidebar-tools[open]) {
+    --dashboard-rail-size: 250px;
+    --dashboard-rail-label-opacity: 1;
   }
+
+  .dashboard-shell .sidebar {
+    inline-size: var(--dashboard-rail-size);
+    padding: 10px 8px;
+    background: transparent;
+    border: 0;
+    backdrop-filter: none;
+    transition: inline-size var(--dashboard-rail-motion);
+  }
+
+  .dashboard-shell > mat-sidenav-content {
+    // Material sets inline margins as the drawer opens. Use the animated rail size on desktop.
+    margin-inline: var(--dashboard-rail-size) 0 !important;
+    transition: margin-inline-start var(--dashboard-rail-motion);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-shell {
+    --dashboard-rail-motion: 0s;
+  }
+}
+
+// صفحات اللوحة تملأ المساحة: بعضها يحدّ عرضه ويتمركز (ويُشارك أنماطه مع صفحات العميل)،
+// فنلغي الحدّ داخل اللوحة فقط، على الصفحة وغلافها المباشر.
+.content ::ng-deep > router-outlet ~ *,
+.content ::ng-deep > router-outlet ~ * > .page {
+  inline-size: 100%;
+  max-inline-size: none !important;
+  max-width: none !important;
+  margin-inline: 0 !important;
+  box-sizing: border-box;
 }

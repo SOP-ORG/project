@@ -35,7 +35,6 @@ const product: Product = {
   dailyPrice: 2,
   deposit: 5,
   deliveryCompanyIds: ['d1'],
-  earlyReturnFeePercent: 20,
   totalQuantity: 10,
   soldQuantity: 1,
   condition: 'New',
@@ -106,19 +105,32 @@ describe('listing form validators', () => {
   const productGroup = (v: Record<string, unknown>) =>
     new FormGroup(
       Object.fromEntries(
-        ['offerType', 'salePrice', 'dailyPrice', 'availableFrom', 'availableTo'].map((k) => [
-          k,
-          new FormControl(v[k] ?? null),
-        ]),
+        [
+          'offerType',
+          'salePrice',
+          'dailyPrice',
+          'weeklyPrice',
+          'monthlyPrice',
+          'lateFeePerDay',
+          'availableFrom',
+          'availableTo',
+        ].map((k) => [k, new FormControl(v[k] ?? null)]),
       ),
     );
 
   it('requires the prices that match the offer type', () => {
     expect(offerPricesValidator(productGroup({ offerType: 'sale', salePrice: 10 }))).toBeNull();
     expect(offerPricesValidator(productGroup({ offerType: 'rent' }))).toEqual({
-      dailyRequired: true,
+      rentRequired: true,
+      lateFeeRequired: true,
     });
-    expect(offerPricesValidator(productGroup({ offerType: 'both', dailyPrice: 2 }))).toEqual({
+    // سعر أسبوعي أو شهري وحده يكفي، وغرامة التأخير صفر مسموحة.
+    expect(
+      offerPricesValidator(productGroup({ offerType: 'rent', monthlyPrice: 90, lateFeePerDay: 0 })),
+    ).toBeNull();
+    expect(
+      offerPricesValidator(productGroup({ offerType: 'both', dailyPrice: 2, lateFeePerDay: 3 })),
+    ).toEqual({
       saleRequired: true,
     });
   });

@@ -29,16 +29,15 @@ interface DetectResponse {
   faces?: { face_token: string }[];
 }
 
-interface AddFaceResponse {
+interface EnrollmentResponse {
   request_id?: string;
   face_added?: number;
   failure_detail?: { face_token: string; reason: string }[];
 }
 
-interface SearchResponse {
-  results?: { face_token: string; confidence: number }[];
+interface CompareResponse {
+  confidence?: number;
   thresholds?: Record<string, number>;
-  faces?: unknown[];
 }
 
 /** يزيل البادئة data:image/jpeg;base64, لأن Face++ يريد Base64 خاماً. */
@@ -47,17 +46,17 @@ export function stripDataUrl(image: string): string {
   return i >= 0 ? image.slice(i + 'base64,'.length) : image;
 }
 
-/**
- * أقل نسبة ثقة (0–100) لقبول الدخول بالوجه.
- * 60 أسهل من عتبات Face++ الجاهزة (1e-3 ≈ 62، 1e-5 ≈ 74): رفض أقل لصاحب الوجه، وقبول خاطئ أكثر.
- * مناسبة لمشروع تدريبي، والبريد وكلمة المرور يبقيان متاحين.
- */
-export const FACE_MATCH_MIN_CONFIDENCE = 60;
-
-/** المطابقة مقبولة إذا كانت confidence >= FACE_MATCH_MIN_CONFIDENCE. */
-export function bestMatch(res: SearchResponse): string | null {
-  const best = res.results?.[0];
-  return best && best.confidence >= FACE_MATCH_MIN_CONFIDENCE ? best.face_token : null;
+/** Accept only a valid comparison at Face++'s strict 1e-5 threshold. */
+export function isFaceMatch({ confidence, thresholds }: CompareResponse): boolean {
+  const threshold = thresholds?.['1e-5'];
+  return (
+    typeof threshold === 'number' &&
+    threshold > 0 &&
+    threshold <= 100 &&
+    typeof confidence === 'number' &&
+    confidence >= threshold &&
+    confidence <= 100
+  );
 }
 
 /**
@@ -72,23 +71,21 @@ export class FaceAuthService {
 
   /** التسجيل: صورة ← face_token مضاف إلى الـ FaceSet (وإلا ينتهي بعد 72 ساعة). */
   enroll(imageDataUrl: string): Observable<string> {
-    return this.post<DetectResponse>('detect', { image_base64: stripDataUrl(imageDataUrl) }).pipe(
-      map((res) => {
-        const count = res.faces?.length ?? 0;
-        if (count === 0) throw new FaceError('NO_FACE');
-        if (count > 1) throw new FaceError('MANY_FACES');
-        return res.faces![0].face_token;
-      }),
+    return this.detectOne(imageDataUrl).pipe(
       switchMap((token) =>
-        this.post<AddFaceResponse>('faceset/addface', {
+        this.post<EnrollmentResponse>('faceset/create', {
           outer_id: this.cfg.outerId,
           face_tokens: token,
+          force_merge: '1',
         }).pipe(
           map((res) => {
             // Face++ يرجع 200 حتى لو لم يُضف الوجه، ويضع السبب في failure_detail.
             if (!res.face_added) {
               const reason = res.failure_detail?.[0]?.reason ?? 'UNKNOWN';
-              console.warn('[Face++] addface failed', { reason, requestId: res.request_id });
+              console.warn('[Face++] face enrollment failed', {
+                reason,
+                requestId: res.request_id,
+              });
               throw new FaceError(
                 reason === 'INTERNAL_ERROR' ? 'INTERNAL_ERROR' : 'ENROLLMENT_FAILED',
                 reason,
@@ -97,7 +94,7 @@ export class FaceAuthService {
             }
             return token;
           }),
-          // Retry only an explicit provider internal error; never repeat face detection or an ambiguous network failure.
+          // Retry an explicit provider error without re-detecting or retrying an ambiguous write.
           retry({
             count: 2,
             delay: (error, index) =>
@@ -110,16 +107,27 @@ export class FaceAuthService {
     );
   }
 
-  /** الدخول: صورة ← face_token المطابق، أو خطأ NO_MATCH. */
-  identify(imageDataUrl: string): Observable<string> {
-    return this.post<SearchResponse>('search', {
-      image_base64: stripDataUrl(imageDataUrl),
-      outer_id: this.cfg.outerId,
-    }).pipe(
-      map((res) => {
-        const token = bestMatch(res);
-        if (!token) throw new FaceError('NO_MATCH');
-        return token;
+  verify(imageDataUrl: string, enrolledToken: string): Observable<void> {
+    return this.detectOne(imageDataUrl).pipe(
+      switchMap((token) =>
+        this.post<CompareResponse>('compare', {
+          face_token1: enrolledToken,
+          face_token2: token,
+        }),
+      ),
+      map((response) => {
+        if (!isFaceMatch(response)) throw new FaceError('NO_MATCH');
+      }),
+    );
+  }
+
+  private detectOne(imageDataUrl: string): Observable<string> {
+    return this.post<DetectResponse>('detect', { image_base64: stripDataUrl(imageDataUrl) }).pipe(
+      map(({ faces = [] }) => {
+        if (faces.length === 0) throw new FaceError('NO_FACE');
+        if (faces.length > 1) throw new FaceError('MANY_FACES');
+        if (!faces[0].face_token) throw new FaceError('SERVICE');
+        return faces[0].face_token;
       }),
     );
   }
@@ -139,12 +147,12 @@ function toFaceError(err: unknown): FaceError {
   if (err instanceof FaceError) return err;
   if (err instanceof HttpErrorResponse) {
     const msg = String(err.error?.error_message ?? '');
-    // الرسالة الأصلية من Face++ للتشخيص (لا تحتوي المفاتيح).
-    console.warn('[Face++]', err.status, msg || err.message);
+    // بعض رسائل المزوّد تتضمّن معرّف الوجه، لذلك نسجّل رمز الخطأ فقط.
+    const code = /^[A-Z0-9_]+/.exec(msg)?.[0];
+    console.warn('[Face++]', err.status, code ?? 'SERVICE');
     if (err.status === 403 && msg.includes('CONCURRENCY_LIMIT')) return new FaceError('RATE_LIMIT');
     if (msg.includes('NO_FACE') || msg.includes('IMAGE_ERROR')) return new FaceError('NO_FACE');
-    // search على FaceSet فارغ يرجع خطأ: نعامله كعدم تطابق.
-    if (msg.includes('EMPTY_FACESET')) return new FaceError('NO_MATCH');
+    if (msg.includes('INVALID_FACE_TOKEN')) return new FaceError('NO_MATCH');
   }
   return new FaceError('SERVICE');
 }

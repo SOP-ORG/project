@@ -1,0 +1,16 @@
+$kind: http-request
+name: Reject foreign origin
+order: 4000
+method: POST
+url: '{{base_url}}/api/tts'
+headers:
+  Content-Type: application/json
+  Origin: 'https://example.com'
+body:
+  type: json
+  content: '{"text":"مرحبا","lang":"ar"}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('403 forbidden', () => { pm.response.to.have.status(403); pm.expect(pm.response.json().error).to.eql('FORBIDDEN'); });

@@ -42,6 +42,7 @@ interface ReportRow extends Record<string, unknown> {
         dateKey="date"
         [fileName]="fileName()"
         pdfTitle="Business report"
+        [watermark]="auth.currentUser()?.business?.name ?? null"
         [pdfColumns]="pdfColumns"
         [chartTitle]="'reports.revenueMonthly' | translate"
         chartType="bar"
@@ -55,7 +56,7 @@ interface ReportRow extends Record<string, unknown> {
   `,
 })
 export class BusinessReportsPage implements OnInit {
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly stats = inject(StatsService);
   private readonly translate = inject(TranslateService);
 
@@ -77,7 +78,7 @@ export class BusinessReportsPage implements OnInit {
     { key: 'date', header: this.translate.instant('reports.colDate') },
   ]);
 
-  /** أعمدة PDF بالإنجليزية لأن خطوط jsPDF لا تشكّل العربية. */
+  /** أعمدة PDF المختصرة للواجهة الإنجليزية. */
   protected readonly pdfColumns: ExportColumn<ReportRow>[] = [
     { key: 'id', header: '#' },
     { key: 'kind', header: 'Type' },

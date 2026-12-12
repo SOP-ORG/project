@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
+import { isDevMode } from '@angular/core';
 import { authGuard, roleGuard, statusGuard } from './core/guards/auth.guards';
-import { DashboardLayout } from './layouts/dashboard-layout/dashboard-layout';
 import { PublicLayout } from './layouts/public-layout/public-layout';
 
 /**
@@ -8,18 +8,32 @@ import { PublicLayout } from './layouts/public-layout/public-layout';
  * كل مسار محمي يمرّ بـ authGuard ثم statusGuard ثم roleGuard (الملحق: statusGuard إلزامي).
  */
 const dashboardGuards = [authGuard, statusGuard, roleGuard];
+// قالب اللوحات لا يحتاجه الزائر، فلا يدخل في الحزمة الأولى.
+const dashboard = () =>
+  import('./layouts/dashboard-layout/dashboard-layout').then((m) => m.DashboardLayout);
 
 export const routes: Routes = [
+  ...(isDevMode()
+    ? [
+        {
+          path: '__preview/auth-truck',
+          loadComponent: () =>
+            import('./features/auth/scene/auth-scene.preview').then(
+              (m) => m.AuthScenePreviewComponent,
+            ),
+        },
+      ]
+    : []),
   {
     path: 'company',
-    component: DashboardLayout,
+    loadComponent: dashboard,
     canActivate: dashboardGuards,
     data: { roles: ['Company'] },
     loadChildren: () => import('./features/company/company.routes').then((m) => m.COMPANY_ROUTES),
   },
   {
     path: 'provider',
-    component: DashboardLayout,
+    loadComponent: dashboard,
     canActivate: dashboardGuards,
     data: { roles: ['ServiceProvider'] },
     loadChildren: () =>
@@ -27,7 +41,7 @@ export const routes: Routes = [
   },
   {
     path: 'delivery',
-    component: DashboardLayout,
+    loadComponent: dashboard,
     canActivate: dashboardGuards,
     data: { roles: ['DeliveryCompany'] },
     loadChildren: () =>
@@ -35,14 +49,14 @@ export const routes: Routes = [
   },
   {
     path: 'worker',
-    component: DashboardLayout,
+    loadComponent: dashboard,
     canActivate: dashboardGuards,
     data: { roles: ['DeliveryWorker'] },
     loadChildren: () => import('./features/delivery/worker.routes').then((m) => m.WORKER_ROUTES),
   },
   {
     path: 'admin',
-    component: DashboardLayout,
+    loadComponent: dashboard,
     canActivate: dashboardGuards,
     data: { roles: ['Admin'] },
     loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),

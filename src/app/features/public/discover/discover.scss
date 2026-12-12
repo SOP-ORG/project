@@ -1,0 +1,207 @@
+:host {
+  display: block;
+  color: var(--text);
+}
+.directory-page {
+  inline-size: min(1280px, calc(100% - 64px));
+  margin: auto;
+  padding-block: 160px 88px;
+}
+h1,
+h2 {
+  font-family: 'Libre Baskerville', 'Noto Serif Arabic', serif;
+  font-weight: 400;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(2.2rem, 4vw, 3.6rem);
+  line-height: 1.4;
+  margin: 0 0 22px;
+  letter-spacing: -0.025em;
+}
+h2 {
+  font-size: clamp(1.6rem, 2.5vw, 2.2rem);
+  margin: 0 0 28px;
+}
+p {
+  line-height: 1.9;
+}
+a {
+  color: var(--primary);
+  text-underline-offset: 5px;
+}
+.directory-heading {
+  max-inline-size: 800px;
+  margin-block-end: 44px;
+}
+.directory-heading p {
+  max-inline-size: 65ch;
+  color: var(--muted);
+}
+.directory-controls {
+  border-block: 1px solid var(--border, #dbd8de);
+  padding-block: 24px;
+}
+.directory-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-inline-size: 550px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+input {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border, #847b89);
+  border-radius: 8px;
+  padding: 15px;
+  font: inherit;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block-start: 22px;
+}
+button {
+  padding: 11px 17px;
+  min-block-size: 44px;
+  font: inherit;
+  font-size: 0.85rem;
+  background: var(--bg);
+  border: 1px solid var(--border, #dbd8de);
+  border-radius: 8px;
+  color: var(--text);
+  cursor: pointer;
+}
+button[aria-pressed='true'] {
+  background: var(--brand-wine);
+  color: white;
+  border-color: var(--brand-wine);
+}
+button:hover {
+  border-color: var(--primary);
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--focus-color, #735373);
+  outline-offset: 4px;
+}
+.results-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-block: 22px;
+}
+.back-link {
+  display: inline-block;
+  padding-block: 12px;
+  margin-block-end: 24px;
+}
+.detail-layout {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 64px;
+  align-items: start;
+}
+.detail-image img {
+  inline-size: 100%;
+  block-size: auto;
+  max-block-size: 680px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+small {
+  display: block;
+  margin-block-start: 10px;
+  font-size: 0.7rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.detail-copy h1 {
+  font-size: clamp(2rem, 3.2vw, 3.1rem);
+}
+.detail-copy p {
+  color: var(--muted);
+}
+.location {
+  font-size: 0.85rem;
+}
+.detail-price {
+  display: block;
+  font-size: 1.7rem;
+  font-weight: 600;
+  margin-block-start: 28px;
+}
+.fine-print {
+  font-size: 0.75rem;
+}
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+  margin-block: 28px;
+}
+.primary-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  background: var(--brand-wine);
+  color: white;
+  padding: 16px 22px;
+  min-block-size: 24px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.primary-link:hover {
+  background: var(--brand-wine-hover);
+}
+.phone-link {
+  padding-block: 12px;
+}
+.source-note {
+  border-block-start: 1px solid var(--border, #dbd8de);
+  padding-block-start: 20px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.page-note {
+  margin-block-start: 44px;
+  max-inline-size: 85ch;
+}
+.related {
+  margin-block-start: 88px;
+}
+@media (max-width: 800px) {
+  .detail-layout {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+}
+@media (max-width: 600px) {
+  .directory-page {
+    inline-size: calc(100% - 32px);
+    padding-block: 120px 64px;
+  }
+  .directory-heading {
+    margin-block-end: 28px;
+  }
+  .detail-image img {
+    max-block-size: 440px;
+  }
+  nav {
+    gap: 8px;
+  }
+  button {
+    padding-inline: 12px;
+  }
+}

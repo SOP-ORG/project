@@ -1,4 +1,4 @@
-<a class="card" [routerLink]="link()">
+<a class="card" [routerLink]="link()" [class.out-of-stock]="outOfStock()">
   <div class="photo">
     <div class="fallback" aria-hidden="true">
       <svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9" /></svg
@@ -10,29 +10,38 @@
       [alt]="title()"
       loading="lazy"
     />
+    @if (imageCaption()) {
+      <span class="photo-caption">{{ imageCaption()! | translate }}</span>
+    }
     @if (badge()) {
       <span class="badge">{{ badge()! | translate }}</span>
     }
-    @if (ratingCount() > 0) {
-      <span class="rating"
-        ><svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z" /></svg
-        ><b>{{ rating().toFixed(1) }}</b
-        ><small>({{ ratingCount() }})</small></span
-      >
+    @if (logo()) {
+      <img class="logo" appImageFallback [src]="logo()" alt="" loading="lazy" />
+    }
+    @if (outOfStock()) {
+      <span class="stock-label">{{ 'catalog.outOfStock' | translate }}</span>
+    }
+    @if (ribbon()) {
+      <div class="ribbon">
+        <span>{{ ribbon()! | translate }}</span>
+      </div>
     }
   </div>
   <div class="body">
-    <h2>{{ title() }}</h2>
     @if (subtitle()) {
-      <p class="owner">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M4 21h16M6 21V5l6-2v18M12 8h6v13M9 7v.01M9 11v.01M9 15v.01M15 12v.01M15 16v.01"
-          /></svg
-        ><span>{{ subtitle() }}</span>
-      </p>
+      <p class="owner">{{ subtitle() }}</p>
     }
+    <h2>{{ title() }}</h2>
+    @if (ratingCount() > 0) {
+      <div class="stars">
+        <app-star-rating [value]="rating()" [readonly]="true" /><span>{{
+          rating().toFixed(1)
+        }}</span
+        ><span>({{ ratingCount() }})</span>
+      </div>
+    }
+    <ng-content select="[cardExtra]" />
     @if (description()) {
       <p class="description">{{ description() }}</p>
     }

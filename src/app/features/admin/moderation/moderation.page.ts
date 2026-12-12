@@ -1,14 +1,19 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { filter, switchMap } from 'rxjs';
 import { Comment, Review } from '../../../core/models';
+import { LanguageService } from '../../../core/services/language.service';
 import { ModerationService } from '../../../core/services/moderation.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { openConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import {
+  KitHeroComponent,
+  KitKpi,
+  KitOption,
+  KitSegmentedComponent,
+} from '../../../shared/admin-kit';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
 
@@ -18,86 +23,141 @@ type Tab = 'reviews' | 'comments';
 @Component({
   selector: 'app-moderation-page',
   imports: [
-    MatButtonModule,
-    MatButtonToggleModule,
     MatIconModule,
     TranslatePipe,
     LocalDatePipe,
     EmptyStateComponent,
+    KitHeroComponent,
+    KitSegmentedComponent,
   ],
   template: `
-    <header class="head">
-      <h2>{{ 'sidebar.moderation' | translate }}</h2>
-      <mat-button-toggle-group [value]="tab()" (change)="tab.set($event.value)">
-        <mat-button-toggle value="reviews"
-          >{{ 'moderation.reviews' | translate }} ({{ reviews().length }})</mat-button-toggle
-        >
-        <mat-button-toggle value="comments"
-          >{{ 'moderation.comments' | translate }} ({{ comments().length }})</mat-button-toggle
-        >
-      </mat-button-toggle-group>
-    </header>
+    <app-kit-hero
+      [title]="'sidebar.moderation' | translate"
+      [subtitle]="'moderation.subtitle' | translate"
+      [kpis]="kpis()"
+    />
+
+    <div class="bar">
+      <app-kit-segmented
+        [options]="options()"
+        [value]="tab()"
+        (valueChange)="tab.set($any($event))"
+      />
+    </div>
 
     @if (loaded()) {
-      @if (tab() === 'reviews') {
-        @for (r of reviews(); track r.id) {
-          <article class="card">
-            <div class="info">
-              <h3>
-                {{ '★'.repeat(r.rating) }}<span class="muted">{{ '★'.repeat(5 - r.rating) }}</span>
-              </h3>
-              <p class="desc">{{ r.comment || '—' }}</p>
-              <p class="muted small">
-                {{ 'moderation.target.' + r.targetType | translate }} #{{ r.targetId }} ·
-                {{ r.createdAt | localDate }}
-              </p>
-            </div>
-            <div class="side">
-              <button
-                mat-stroked-button
-                class="danger"
-                [disabled]="busyId() === r.id"
-                (click)="deleteReview(r)"
-              >
-                <mat-icon>delete</mat-icon>{{ 'common.remove' | translate }}
-              </button>
-            </div>
-          </article>
-        } @empty {
-          <app-empty-state icon="reviews" />
+      <div class="kit-grid">
+        @if (tab() === 'reviews') {
+          @for (r of reviews(); track r.id) {
+            <article class="kit-card kit-glass" [class.kit-attn]="r.rating <= 2">
+              <header class="top">
+                <span class="stars" [attr.aria-label]="(r.rating || 0) + ' / 5'">
+                  {{ '★'.repeat(r.rating || 0)
+                  }}<span class="off">{{ '★'.repeat(5 - (r.rating || 0)) }}</span>
+                </span>
+                <span class="kit-pill">{{
+                  'moderation.target.' + (r.targetType || 'unknown') | translate
+                }}</span>
+              </header>
+              <p class="text">{{ r.comment || '—' }}</p>
+              <footer>
+                <span class="meta"
+                  ><span><mat-icon aria-hidden="true">tag</mat-icon>{{ r.targetId }}</span>
+                  <span
+                    ><mat-icon aria-hidden="true">calendar_month</mat-icon
+                    >{{ r.createdAt | localDate }}</span
+                  ></span
+                >
+                <button
+                  type="button"
+                  class="kit-btn danger"
+                  [disabled]="busyId() === r.id"
+                  (click)="deleteReview(r)"
+                >
+                  <mat-icon>delete</mat-icon>{{ 'common.remove' | translate }}
+                </button>
+              </footer>
+            </article>
+          } @empty {
+            <app-empty-state icon="reviews" />
+          }
+        } @else {
+          @for (c of comments(); track c.id) {
+            <article class="kit-card kit-glass">
+              <header class="top">
+                <span class="kit-avatar kit-tint kit-t-info">{{
+                  c.userName.slice(0, 2).toUpperCase()
+                }}</span>
+                <h3>{{ c.userName }}</h3>
+                <span class="kit-pill">{{ 'moderation.target.' + c.targetType | translate }}</span>
+              </header>
+              <p class="text">{{ c.text }}</p>
+              <footer>
+                <span class="meta"
+                  ><span><mat-icon aria-hidden="true">tag</mat-icon>{{ c.targetId }}</span>
+                  <span
+                    ><mat-icon aria-hidden="true">calendar_month</mat-icon
+                    >{{ c.createdAt | localDate }}</span
+                  >
+                  @if (c.parentId) {
+                    <span
+                      ><mat-icon aria-hidden="true">reply</mat-icon
+                      >{{ 'moderation.reply' | translate }}</span
+                    >
+                  }
+                </span>
+                <button
+                  type="button"
+                  class="kit-btn danger"
+                  [disabled]="busyId() === c.id"
+                  (click)="deleteComment(c)"
+                >
+                  <mat-icon>delete</mat-icon>{{ 'common.remove' | translate }}
+                </button>
+              </footer>
+            </article>
+          } @empty {
+            <app-empty-state icon="forum" />
+          }
         }
-      } @else {
-        @for (c of comments(); track c.id) {
-          <article class="card">
-            <div class="info">
-              <h3>{{ c.userName }}</h3>
-              <p class="desc">{{ c.text }}</p>
-              <p class="muted small">
-                {{ 'moderation.target.' + c.targetType | translate }} #{{ c.targetId }} ·
-                {{ c.createdAt | localDate }}
-                @if (c.parentId) {
-                  · {{ 'moderation.reply' | translate }}
-                }
-              </p>
-            </div>
-            <div class="side">
-              <button
-                mat-stroked-button
-                class="danger"
-                [disabled]="busyId() === c.id"
-                (click)="deleteComment(c)"
-              >
-                <mat-icon>delete</mat-icon>{{ 'common.remove' | translate }}
-              </button>
-            </div>
-          </article>
-        } @empty {
-          <app-empty-state icon="forum" />
-        }
-      }
+      </div>
     }
   `,
-  styleUrl: '../../owner/owner-list.scss',
+  styles: `
+    :host {
+      display: grid;
+      gap: 18px;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .top h3 {
+      flex: 1;
+    }
+    .stars {
+      color: var(--accent);
+      font-size: 1.25rem;
+      letter-spacing: 2px;
+    }
+    .off {
+      color: var(--border);
+    }
+    .text {
+      color: var(--text);
+      line-height: 1.8;
+      overflow-wrap: anywhere;
+    }
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+  `,
 })
 export class ModerationPage implements OnInit {
   private readonly moderation = inject(ModerationService);
@@ -109,6 +169,53 @@ export class ModerationPage implements OnInit {
   protected readonly comments = signal<Comment[]>([]);
   protected readonly loaded = signal(false);
   protected readonly busyId = signal<string | null>(null);
+  private readonly translate = inject(TranslateService);
+  private readonly language = inject(LanguageService);
+
+  protected readonly options = computed<KitOption[]>(() => {
+    this.language.lang();
+    return [
+      {
+        value: 'reviews',
+        label: this.translate.instant('moderation.reviews'),
+        icon: 'reviews',
+        badge: this.reviews().length,
+      },
+      {
+        value: 'comments',
+        label: this.translate.instant('moderation.comments'),
+        icon: 'forum',
+        badge: this.comments().length,
+      },
+    ];
+  });
+
+  protected readonly kpis = computed<KitKpi[]>(() => {
+    this.language.lang();
+    const t = (k: string) => this.translate.instant(k);
+    const rs = this.reviews();
+    // سجلات ناقصة بلا تقييم (بيانات تجريبية) تبقى قابلة للحذف ولا تدخل المتوسط.
+    const rated = rs.filter((r) => Number.isFinite(r.rating));
+    const avg = rated.length
+      ? (rated.reduce((n, r) => n + r.rating, 0) / rated.length).toFixed(1)
+      : '—';
+    return [
+      { label: t('moderation.reviews'), icon: 'reviews', tone: 'kit-t-accent', value: rs.length },
+      {
+        label: t('moderation.comments'),
+        icon: 'forum',
+        tone: 'kit-t-info',
+        value: this.comments().length,
+      },
+      { label: t('moderation.avgRating'), icon: 'star', tone: 'kit-t-warn', value: avg },
+      {
+        label: t('moderation.lowRated'),
+        icon: 'sentiment_dissatisfied',
+        tone: 'kit-t-danger',
+        value: rs.filter((r) => r.rating <= 2).length,
+      },
+    ];
+  });
 
   ngOnInit(): void {
     this.moderation.reviews().subscribe((list) => {

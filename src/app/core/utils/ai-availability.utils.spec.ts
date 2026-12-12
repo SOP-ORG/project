@@ -24,7 +24,6 @@ function product(over: Partial<Product>): Product {
     dailyPrice: 2,
     deposit: 5,
     deliveryCompanyIds: ['d'],
-    earlyReturnFeePercent: 10,
     totalQuantity: 50,
     soldQuantity: 0,
     condition: 'New',

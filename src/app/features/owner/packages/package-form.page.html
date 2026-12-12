@@ -80,7 +80,7 @@
                     <mat-option [value]="p.id">
                       {{ p.name }} ·
                       {{
-                        (form.controls.offerType.value === 'rent' ? p.dailyPrice : p.salePrice) ?? 0
+                        (form.controls.offerType.value === 'rent' ? dailyRate(p) : p.salePrice) ?? 0
                           | money
                       }}
                     </mat-option>

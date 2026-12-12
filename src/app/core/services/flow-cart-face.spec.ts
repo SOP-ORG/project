@@ -1,7 +1,7 @@
 import { Booking, Order, Rental } from '../models';
 import { canTransition } from '../utils/request.utils';
 import { cartTotal, shipmentsOf, groupByCompany, CartItem } from './cart.service';
-import { bestMatch, stripDataUrl } from './face-auth.service';
+import { isFaceMatch, stripDataUrl } from './face-auth.service';
 import { computePaymentDeadline, lazyTransitionFor } from './request-flow.service';
 
 describe('request transitions [ملحق §2]', () => {
@@ -9,7 +9,10 @@ describe('request transitions [ملحق §2]', () => {
     expect(canTransition('order', 'Pending', 'AwaitingPayment')).toBe(true);
     expect(canTransition('order', 'Pending', 'Confirmed')).toBe(false);
     expect(canTransition('booking', 'Confirmed', 'Delivered')).toBe(false);
-    expect(canTransition('rental', 'Delivered', 'EarlyReturnRequested')).toBe(true);
+    expect(canTransition('rental', 'Delivered', 'EarlyReturnRequested')).toBe(false);
+    expect(canTransition('rental', 'Delivered', 'Returned')).toBe(true);
+    // طلبات إرجاع مبكر قديمة تبقى قابلة للاستلام كإرجاع عادي
+    expect(canTransition('rental', 'EarlyReturnRequested', 'Returned')).toBe(true);
     expect(canTransition('order', 'Completed', 'Cancelled')).toBe(false);
   });
 });
@@ -83,7 +86,7 @@ describe('lazy transitions [ملحق §2]', () => {
 });
 
 describe('cart [الدليل §7]', () => {
-  const pricing = { dailyPrice: 2, weeklyPrice: 10, deposit: 5, earlyReturnFeePercent: 20 };
+  const pricing = { dailyPrice: 2, weeklyPrice: 10, deposit: 5 };
   const items: CartItem[] = [
     {
       key: 'a',
@@ -151,11 +154,12 @@ describe('face helpers', () => {
     expect(stripDataUrl('AAAB')).toBe('AAAB');
   });
 
-  it('accepts a match at 60% confidence or more', () => {
+  it('requires a valid score at the strict provider threshold', () => {
     const thresholds = { '1e-3': 62, '1e-4': 69, '1e-5': 74 };
-    expect(bestMatch({ results: [{ face_token: 't', confidence: 80 }], thresholds })).toBe('t');
-    expect(bestMatch({ results: [{ face_token: 't', confidence: 60 }], thresholds })).toBe('t');
-    expect(bestMatch({ results: [{ face_token: 't', confidence: 59.9 }], thresholds })).toBeNull();
-    expect(bestMatch({ results: [] })).toBeNull();
+    expect(isFaceMatch({ confidence: 80, thresholds })).toBe(true);
+    expect(isFaceMatch({ confidence: 74, thresholds })).toBe(true);
+    expect(isFaceMatch({ confidence: 73.9, thresholds })).toBe(false);
+    expect(isFaceMatch({ confidence: 99 })).toBe(false);
+    expect(isFaceMatch({ confidence: 101, thresholds })).toBe(false);
   });
 });

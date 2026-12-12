@@ -1,0 +1,5 @@
+$kind: collection
+name: Reva TTS
+description: Live local checks through the Angular proxy. Requires both local servers.
+variables:
+  base_url: 'http://localhost:4200'

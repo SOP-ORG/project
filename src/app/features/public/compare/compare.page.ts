@@ -1,4 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,6 +9,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Product } from '../../../core/models';
 import { AiFeaturesService } from '../../../core/services/ai-features.service';
+import { AiToolsService } from '../../../core/services/ai-tools.service';
 import { aiErrorKey } from '../../../core/services/ai.service';
 import { Catalog, CatalogService } from '../../../core/services/catalog.service';
 import { CompareService } from '../../../core/services/compare.service';
@@ -14,6 +17,7 @@ import {
   COMPARE_FOCUSES,
   CompareCriteria,
   CompareFocus,
+  CompareContext,
   compareProducts,
   DEFAULT_CRITERIA,
   MAX_COMPARE_DAYS,
@@ -24,9 +28,19 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
 /** مقارنة المنتجات (الصفحة 8 + الميزة 4): جدول من بيانات حقيقية، وترتيب وأسباب من الكود. */
+import { forkJoin } from 'rxjs';
+import { OrdersApiService, RentalsApiService } from '../../../core/services/api';
+import { DeliveryService } from '../../../core/services/delivery.service';
+import { todayLocal } from '../../../core/utils/date.utils';
+import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
+import { CityNamePipe } from '../../../shared/pipes/city-name.pipe';
+
 @Component({
   selector: 'app-compare-page',
   imports: [
+    CityNamePipe,
+    VoiceFillDirective,
+    VoiceFillComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,
@@ -51,7 +65,11 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
           <a mat-flat-button routerLink="/products">{{ 'compare.browse' | translate }}</a>
         </p>
       } @else {
-        <form class="criteria" (ngSubmit)="applyText()">
+        @if (contextFailed()) {
+          <p role="alert">{{ 'compare.contextFailed' | translate }}</p>
+        }
+                <form appVoiceFill class="criteria" (ngSubmit)="applyText()">
+          <app-voice-fill />
           <div class="fields">
             <label class="field">
               <span>{{ 'compare.mode' | translate }}</span>
@@ -71,11 +89,38 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
                 name="qty"
                 min="1"
                 [max]="maxQty"
+                #qty
                 [ngModel]="criteria().quantity"
                 (ngModelChange)="patch({ quantity: $event })"
+                (blur)="qty.value = '' + criteria().quantity"
               />
             </label>
+            <label class="field">
+              <span>{{ 'compare.city' | translate }}</span>
+              <select
+                name="city"
+                [ngModel]="criteria().city"
+                (ngModelChange)="patch({ city: $event })"
+              >
+                <option value="">{{ 'compare.noCity' | translate }}</option>
+                @for (c of cities; track c) {
+                  <option [value]="c">{{ c | cityName | translate }}</option>
+                }
+              </select>
+            </label>
             @if (criteria().mode === 'rent') {
+              <label class="field">
+                <span>{{ 'compare.startDate' | translate }}</span>
+                <input
+                  type="date"
+                  name="startDate"
+                  [min]="today"
+                  #start
+                  [ngModel]="criteria().startDate"
+                  (ngModelChange)="patch({ startDate: $event })"
+                  (blur)="start.value = criteria().startDate"
+                />
+              </label>
               <label class="field">
                 <span>{{ 'compare.days' | translate }}</span>
                 <input
@@ -83,8 +128,10 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
                   name="days"
                   min="1"
                   [max]="maxDays"
+                  #days
                   [ngModel]="criteria().days"
                   (ngModelChange)="patch({ days: $event })"
+                  (blur)="days.value = '' + criteria().days"
                 />
               </label>
             }
@@ -105,6 +152,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
             <input
               name="text"
               [(ngModel)]="text"
+              [attr.aria-label]="'compare.askButton' | translate"
               [placeholder]="'compare.askPlaceholder' | translate"
               [disabled]="busy()"
               autocomplete="off"
@@ -138,6 +186,16 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
             }
             @if (!best.enough) {
               <p class="warn">{{ 'compare.noneEnough' | translate }}</p>
+            }
+            @if (explaining()) {
+              <p class="hint"><mat-spinner diameter="16" /> {{ 'ai.thinking' | translate }}</p>
+            } @else {
+              <button mat-stroked-button type="button" (click)="explain()">
+                <mat-icon>auto_awesome</mat-icon>{{ 'compare.explain' | translate }}
+              </button>
+            }
+            @if (explanation()) {
+              <p>{{ explanation() }}</p>
             }
           </aside>
         } @else {
@@ -216,12 +274,42 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
                   <td>{{ r.setupFee ? (r.setupFee | money) : ('compare.none' | translate) }}</td>
                 }
               </tr>
+              @if (criteria().city) {
+                <tr>
+                  <th scope="row">{{ 'compare.deliveryFee' | translate }}</th>
+                  @for (r of result().rows; track r.product.id) {
+                    <td [class.bad]="!r.deliverable">
+                      @if (r.deliveryFee !== null) {
+                        {{ r.deliveryFee | money }}
+                      } @else {
+                        {{ (r.deliverable ? 'compare.none' : 'compare.notServed') | translate }}
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+              <tr>
+                <th scope="row">{{ 'compare.total' | translate }}</th>
+                @for (r of result().rows; track r.product.id) {
+                  <td>
+                    @if (r.total !== null) {
+                      <strong>{{ r.total | money }}</strong>
+                    } @else {
+                      —
+                    }
+                  </td>
+                }
+              </tr>
               <tr>
                 <th scope="row">{{ 'compare.stock' | translate }}</th>
                 @for (r of result().rows; track r.product.id) {
                   <td [class.bad]="!r.enough">
-                    {{ r.stock }}
-                    {{ (r.enough ? 'compare.enough' : 'compare.notEnough') | translate }}
+                    @if (r.outOfPeriod) {
+                      {{ 'compare.outOfPeriod' | translate }}
+                    } @else {
+                      {{ r.stock }}
+                      {{ (r.enough ? 'compare.enough' : 'compare.notEnough') | translate }}
+                    }
                   </td>
                 }
               </tr>
@@ -430,12 +518,50 @@ export class ComparePage {
       .map((id) => items.find((p) => p.id === id))
       .filter((p): p is Product => !!p);
   });
-  protected readonly result = computed(() => compareProducts(this.products(), this.criteria()));
+  protected readonly cities = JORDAN_CITIES;
+  protected readonly today = todayLocal();
+  private readonly context = signal<CompareContext>({});
+  protected readonly contextFailed = signal(false);
+  protected readonly result = computed(() =>
+    compareProducts(this.products(), this.criteria(), this.context()),
+  );
+  private readonly tools = inject(AiToolsService);
+  protected readonly explaining = signal(false);
+  private readonly explained = signal({ facts: '', text: '' });
+  private readonly facts = computed(() => {
+    const { rows, best } = this.result();
+    return JSON.stringify({
+      criteria: this.criteria(),
+      best: best?.product.name,
+      offers: rows
+        .filter((r) => r.comparable)
+        .map((r) => ({
+          name: r.product.name,
+          total: r.total,
+          deposit: r.deposit,
+          enoughStock: r.enough,
+          outOfPeriod: r.outOfPeriod,
+          rating: r.product.ratingAvg,
+        })),
+    });
+  });
+  /** يختفي الشرح إن تغيّرت المعطيات التي كُتب عنها. */
+  protected readonly explanation = computed(() =>
+    this.explained().facts === this.facts() ? this.explained().text : '',
+  );
 
   constructor() {
     inject(CatalogService)
       .products()
       .subscribe((c) => this.catalog.set(c));
+    forkJoin({
+      companies: inject(DeliveryService).companies(),
+      rentals: inject(RentalsApiService).getAll(),
+      orders: inject(OrdersApiService).getAll(),
+    }).subscribe({
+      next: (context) => this.context.set(context),
+      error: () => this.contextFailed.set(true),
+    });
   }
 
   protected ownerName(id: string): string {
@@ -459,6 +585,22 @@ export class ComparePage {
       rating: r.product.ratingAvg.toFixed(1),
       deposit: r.deposit.toFixed(2),
     };
+  }
+
+  protected explain(): void {
+    const facts = this.facts();
+    this.explaining.set(true);
+    this.errorKey.set('');
+    this.tools.explainResult('which of the compared offers is best and why', facts).subscribe({
+      next: (text) => {
+        this.explained.set({ facts, text });
+        this.explaining.set(false);
+      },
+      error: (err) => {
+        this.errorKey.set(aiErrorKey(err));
+        this.explaining.set(false);
+      },
+    });
   }
 
   protected applyText(): void {

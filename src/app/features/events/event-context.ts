@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, switchMap, tap } from 'rxjs';
-import { EventPlan, User } from '../../core/models';
+import { EventPlan, User, RequestKind } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
 import {
   canDo,
@@ -9,6 +9,7 @@ import {
   EventPlanningService,
   EventRequest,
   EventRole,
+  titleKey,
 } from '../../core/services/event-planning.service';
 import { ToastService } from '../../core/services/toast.service';
 import { flowErrorKey } from '../../core/utils/request.utils';
@@ -76,8 +77,8 @@ export class EventContext {
     if (e) this.planning.requestsOf(e).subscribe((list) => this.setRequests(list));
   }
 
-  titleOf(id: string | undefined): string {
-    return (id && this.titles().get(id)) || '';
+  titleOf(kind: RequestKind | undefined, id: string | undefined): string {
+    return (id && this.titles().get(titleKey(kind, id))) || '';
   }
 
   private setRequests(list: EventRequest[]): void {

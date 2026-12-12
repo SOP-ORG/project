@@ -1,3 +1,4 @@
+import { CityNamePipe } from '../../../shared/pipes/city-name.pipe';
 import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
 import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
 import { DetailIconComponent } from '../../../shared/components/detail-icon/detail-icon.component';
@@ -50,6 +51,7 @@ import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
 @Component({
   selector: 'app-package-request-page',
   imports: [
+    CityNamePipe,
     LocalDatePipe,
     ImageFallbackDirective,
     DetailIconComponent,

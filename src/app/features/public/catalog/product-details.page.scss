@@ -1,0 +1,169 @@
+// معرض صور المنتج: الصورة كاملة دون قص فوق خلفية مموّهة منها، وتكبير بمودال عند الضغط.
+.product-gallery .media-stage {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--text) 6%, transparent);
+}
+.product-gallery .backdrop {
+  position: absolute;
+  inset: -24px;
+  z-index: -1;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  object-fit: cover;
+  filter: blur(24px) saturate(1.1);
+  opacity: 0.45;
+  pointer-events: none;
+}
+.product-gallery .main {
+  object-fit: contain;
+  transition: transform 300ms ease;
+}
+.product-gallery .zoom-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.product-gallery .zoom-hit:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -4px;
+  border-radius: 24px;
+}
+.product-gallery .zoom-chip,
+.product-gallery .stage-counter,
+.product-gallery .stage-nav,
+.product-gallery .stock-label {
+  position: absolute;
+  z-index: 2;
+}
+.product-gallery .zoom-chip {
+  top: 14px;
+  inset-inline-end: 14px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 12%, transparent);
+  pointer-events: none;
+  opacity: 0.85;
+  transition:
+    opacity 200ms ease,
+    transform 200ms ease;
+}
+.product-gallery .zoom-chip mat-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+.product-gallery .stage-counter {
+  bottom: 14px;
+  inset-inline-end: 14px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #000 55%, transparent);
+  color: #fff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.product-gallery .stock-label {
+  top: 14px;
+  inset-inline-start: 14px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.product-gallery .stage-nav {
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--text);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--text) 14%, transparent);
+  cursor: pointer;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition:
+    opacity 200ms ease,
+    background 150ms ease;
+}
+.product-gallery .stage-nav.prev {
+  inset-inline-start: 12px;
+}
+.product-gallery .stage-nav.next {
+  inset-inline-end: 12px;
+}
+:host-context([dir='rtl']) .product-gallery .stage-nav mat-icon {
+  transform: scaleX(-1);
+}
+.product-gallery .media-stage:hover .stage-nav,
+.product-gallery .stage-nav:focus-visible {
+  opacity: 1;
+}
+.product-gallery .media-stage:hover .zoom-chip {
+  opacity: 1;
+  transform: scale(1.08);
+}
+.product-gallery .media-stage.has-image:hover .main {
+  transform: scale(1.02);
+}
+.product-gallery .thumbs button {
+  border-radius: 10px;
+  opacity: 0.7;
+  transition:
+    opacity 150ms ease,
+    border-color 150ms ease;
+}
+.product-gallery .thumbs button:hover,
+.product-gallery .thumbs button.active {
+  opacity: 1;
+}
+.product-gallery .thumbs img {
+  width: 88px;
+  height: 66px;
+  border-radius: 6px;
+}
+// شاشات اللمس: الأسهم ظاهرة دائماً (لا يوجد hover).
+@media (hover: none) {
+  .product-gallery .stage-nav {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-gallery .main,
+  .product-gallery .zoom-chip {
+    transition: none;
+  }
+  .product-gallery .media-stage.has-image:hover .main {
+    transform: none;
+  }
+}
+
+// منتجات مشابهة
+.similar {
+  margin-block: 40px 8px;
+}
+.similar h2 {
+  margin: 0 0 16px;
+}
+.similar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 20px;
+}

@@ -16,7 +16,6 @@ function product(over: Partial<Product>): Product {
     weeklyPrice: 10,
     deposit: 5,
     deliveryCompanyIds: ['d'],
-    earlyReturnFeePercent: 10,
     totalQuantity: 100,
     soldQuantity: 0,
     condition: 'New',
@@ -30,9 +29,61 @@ function product(over: Partial<Product>): Product {
   } as Product;
 }
 
-const buy = { mode: 'buy', quantity: 10, days: 1, focus: 'balanced' } as const;
+const buy = {
+  mode: 'buy',
+  quantity: 10,
+  days: 1,
+  focus: 'balanced',
+  city: '',
+  startDate: '',
+} as const;
 
 describe('ai-compare.utils', () => {
+  it('ranks by the total with delivery, and skips offers that do not reach the city', () => {
+    const company = (id: string, fee: number) =>
+      ({
+        id,
+        role: 'DeliveryCompany',
+        status: 'Approved',
+        business: { deliveryZones: [{ city: 'عمّان', fee }] },
+      }) as never;
+    const near = product({ id: 'near', salePrice: 21, deliveryCompanyIds: ['cheap'] });
+    const far = product({ id: 'far', salePrice: 20, deliveryCompanyIds: ['dear'] });
+    const none = product({ id: 'none', salePrice: 1, deliveryCompanyIds: ['x'] });
+    const r = compareProducts(
+      [far, near, none],
+      { ...buy, focus: 'price', city: 'عمّان' },
+      { companies: [company('cheap', 5), company('dear', 40)] },
+    );
+    expect(r.rows.find((x) => x.product.id === 'near')?.total).toBe(215);
+    expect(r.rows.find((x) => x.product.id === 'far')?.total).toBe(240);
+    expect(r.rows.find((x) => x.product.id === 'none')?.deliverable).toBe(false);
+    expect(r.best?.product.id).toBe('near');
+  });
+
+  it('uses the stock left in the chosen rental period', () => {
+    const rental = {
+      id: 'r',
+      productId: 'p',
+      quantity: 95,
+      status: 'Confirmed',
+      startDate: '2099-01-02',
+      endDate: '2099-01-04',
+    } as never;
+    const criteria = { ...buy, mode: 'rent', days: 2, startDate: '2099-01-01' } as const;
+    const r = compareProducts([product({})], criteria, { rentals: [rental], orders: [] });
+    expect(r.rows[0].stock).toBe(5);
+    expect(r.rows[0].enough).toBe(false);
+  });
+
+  it('flags a rental period outside the product availability window', () => {
+    const criteria = { ...buy, mode: 'rent', days: 3, startDate: '2099-01-01' } as const;
+    const check = (availableTo: string) =>
+      compareProducts([product({ availableTo })], criteria, { rentals: [], orders: [] }).rows[0];
+    expect(check('2099-01-02').outOfPeriod).toBe(true);
+    expect(check('2099-01-03').outOfPeriod).toBe(false);
+  });
+
   it('normalizeCriteria clamps numbers and rejects unknown values', () => {
     const c = normalizeCriteria({ mode: 'rent', quantity: 99999, days: -3, focus: 'x' });
     expect(c.mode).toBe('rent');
@@ -40,6 +91,8 @@ describe('ai-compare.utils', () => {
     expect(c.days).toBe(1);
     expect(c.focus).toBe('balanced');
     expect(normalizeCriteria(null)).toEqual({
+      city: '',
+      startDate: '',
       mode: 'buy',
       quantity: 1,
       days: 1,
@@ -83,6 +136,8 @@ describe('ai-compare.utils', () => {
     const both = product({ id: 'b' });
     const r = compareProducts([sale, both], {
       mode: 'rent',
+      city: '',
+      startDate: '',
       quantity: 2,
       days: 3,
       focus: 'balanced',
@@ -96,6 +151,8 @@ describe('ai-compare.utils', () => {
   it('rent cost uses the real rental pricing and the deposit for the quantity', () => {
     const r = compareProducts([product({})], {
       mode: 'rent',
+      city: '',
+      startDate: '',
       quantity: 2,
       days: 3,
       focus: 'balanced',
@@ -107,6 +164,8 @@ describe('ai-compare.utils', () => {
   it('returns no best when nothing is comparable', () => {
     const r = compareProducts([product({ offerType: 'sale', dailyPrice: undefined })], {
       mode: 'rent',
+      city: '',
+      startDate: '',
       quantity: 1,
       days: 1,
       focus: 'balanced',

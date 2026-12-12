@@ -1,14 +1,23 @@
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { Router, RouterLink } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ReportDoc } from '../../core/utils/report.utils';
+import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
 import { forkJoin, Subscription } from 'rxjs';
 import { Order, Product, Rental } from '../../core/models';
 import { OrdersApiService, RentalsApiService } from '../../core/services/api';
 import { AiFeaturesService } from '../../core/services/ai-features.service';
+import { AiToolsService } from '../../core/services/ai-tools.service';
+import { AuthService } from '../../core/services/auth.service';
+import { CartService } from '../../core/services/cart.service';
+import { pricingSnapshotOf } from '../../core/services/pricing.service';
+import { ToastService } from '../../core/services/toast.service';
 import { aiErrorKey } from '../../core/services/ai.service';
 import { Catalog, CatalogService } from '../../core/services/catalog.service';
 import {
@@ -20,6 +29,7 @@ import {
 } from '../../core/utils/ai-availability.utils';
 import { addDays, todayLocal } from '../../core/utils/date.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { rentDisplay } from '../../core/utils/rent-price.utils';
 
 /**
  * مساعد التوفّر (الميزة 8). النموذج يفهم الجملة ويملأ الحقول، والتوفّر والتقسيم بين الشركات
@@ -28,26 +38,31 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 @Component({
   selector: 'app-availability-page',
   imports: [
+    VoiceFillDirective,
+    VoiceFillComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
     TranslatePipe,
+    ReportDownloadComponent,
     MoneyPipe,
   ],
   template: `
-    <section class="container page">
+    <section class="container page" appVoiceFill>
       <a class="back" routerLink="/ai"
         ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
       >
       <h1>{{ 'ai.tools.availability.title' | translate }}</h1>
       <p class="muted">{{ 'ai.availability.intro' | translate }}</p>
+      <app-voice-fill />
 
       <form class="controls" (ngSubmit)="understand()">
         <input
           class="ask"
           name="text"
+          [attr.aria-label]="'ai.tools.availability.title' | translate"
           [(ngModel)]="text"
           [placeholder]="'ai.availability.placeholder' | translate"
           [disabled]="busy()"
@@ -71,7 +86,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
       }
 
       @if (request(); as r) {
-        <div class="controls fields">
+        <div class="fields-grid fields">
           <label class="field">
             <span>{{ 'ai.availability.what' | translate }}</span>
             <input
@@ -183,49 +198,70 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
                 <p>{{ 'ai.availability.noMatchText' | translate }}</p>
               }
             }
+            @if (p.status === 'split' && canOrder()) {
+              <button mat-flat-button type="button" (click)="addSplit()">
+                <mat-icon>add_shopping_cart</mat-icon>{{ 'ai.availability.addSplit' | translate }}
+              </button>
+            }
+            @if (explaining()) {
+              <span class="busy"><mat-spinner diameter="16" />{{ 'ai.thinking' | translate }}</span>
+            } @else if (p.status !== 'noMatch') {
+              <button mat-stroked-button type="button" (click)="explain()">
+                <mat-icon>auto_awesome</mat-icon>{{ 'ai.availability.explain' | translate }}
+              </button>
+            }
+            @if (explanation()) {
+              <p>{{ explanation() }}</p>
+            }
           </div>
 
           @if (p.offers.length) {
             <div class="panel">
               <h3>{{ 'ai.availability.offers' | translate }}</h3>
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">{{ 'ai.availability.product' | translate }}</th>
-                    <th scope="col">{{ 'ai.availability.company' | translate }}</th>
-                    <th scope="col">{{ 'ai.availability.price' | translate }}</th>
-                    <th scope="col">{{ 'ai.availability.available' | translate }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (o of p.offers; track o.product.id) {
+              <div class="table-scroll">
+                <table>
+                  <thead>
                     <tr>
-                      <td>
-                        <a [routerLink]="['/products', o.product.id]">{{ o.product.name }}</a>
-                      </td>
-                      <td>{{ ownerName(o.product.companyId) }}</td>
-                      <td>
-                        @if (r.mode === 'rent' && o.product.dailyPrice) {
-                          {{ o.product.dailyPrice | money }} {{ 'price.perDay' | translate }}
-                        } @else if (r.mode === 'buy' && o.product.salePrice) {
-                          {{ o.product.salePrice | money }}
-                        } @else {
-                          —
-                        }
-                      </td>
-                      <td
-                        [class.warn]="o.available < r.quantity"
-                        [class.ok]="o.available >= r.quantity"
-                      >
-                        {{ o.available }}
-                      </td>
+                      <th scope="col">{{ 'ai.availability.product' | translate }}</th>
+                      <th scope="col">{{ 'ai.availability.company' | translate }}</th>
+                      <th scope="col">{{ 'ai.availability.price' | translate }}</th>
+                      <th scope="col">{{ 'ai.availability.available' | translate }}</th>
                     </tr>
-                  }
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    @for (o of p.offers; track o.product.id) {
+                      <tr>
+                        <td>
+                          <a [routerLink]="['/products', o.product.id]">{{ o.product.name }}</a>
+                          <span class="match" [class.exact]="o.exact">{{
+                            (o.exact ? 'ai.availability.exact' : 'ai.availability.similar') | translate
+                          }}</span>
+                        </td>
+                        <td>{{ ownerName(o.product.companyId) }}</td>
+                        <td>
+                          @if (r.mode === 'rent' && rentOf(o.product); as rp) {
+                            {{ rp.amount | money }} {{ rp.unit | translate }}
+                          } @else if (r.mode === 'buy' && o.product.salePrice) {
+                            {{ o.product.salePrice | money }}
+                          } @else {
+                            —
+                          }
+                        </td>
+                        <td
+                          [class.warn]="o.available < r.quantity"
+                          [class.ok]="o.available >= r.quantity"
+                        >
+                          {{ o.available }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
               <p class="muted small">{{ 'ai.availability.note' | translate }}</p>
             </div>
           }
+          <app-report-download [build]="buildReport" />
         }
       } @else if (!data()) {
         <mat-spinner diameter="28" />
@@ -234,6 +270,19 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
   `,
   styleUrl: './ai-tool.scss',
   styles: `
+    .match {
+      display: inline-block;
+      margin-inline-start: 6px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: var(--fs-xs, 0.75rem);
+      background: var(--surface-2, rgba(127, 127, 127, 0.12));
+      color: var(--muted);
+    }
+    .match.exact {
+      background: var(--success-soft, #e7f6ec);
+      color: var(--success, #1b7f3b);
+    }
     .ask {
       flex: 1;
       min-width: 240px;
@@ -253,8 +302,17 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
       gap: var(--space-1);
       font-size: 0.85rem;
     }
-    .field input[type='number'] {
-      width: 7rem;
+    .field input,
+    .field select {
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .table-scroll {
+      overflow-x: auto;
+    }
+    .table-scroll table {
+      min-width: 520px;
     }
     table {
       width: 100%;
@@ -272,10 +330,12 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
   `,
 })
 export class AvailabilityPage implements OnInit {
+  protected readonly rentOf = rentDisplay;
   private readonly features = inject(AiFeaturesService);
   private readonly catalogs = inject(CatalogService);
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly ordersApi = inject(OrdersApiService);
+  private readonly i18n = inject(TranslateService);
 
   protected readonly today = todayLocal();
   protected readonly maxQty = MAX_AVAIL_QUANTITY;
@@ -305,6 +365,129 @@ export class AvailabilityPage implements OnInit {
       ? planAvailability(d.catalog.items, d.rentals, d.orders, r)
       : null;
   });
+
+  /** تقرير PDF: الحكم، توزيع الكمية بين الشركات، وجدول كل العروض مع المتاح لكل منها. */
+  protected readonly buildReport = (): ReportDoc | null => {
+    const r = this.request();
+    const p = this.plan();
+    if (!r || !p) return null;
+    const t = (k: string, o?: Record<string, unknown>) => this.i18n.instant(k, o) as string;
+    const tone = p.status === 'full' ? 'good' : p.status === 'noMatch' || p.status === 'none' ? 'bad' : 'warn';
+    const verdict =
+      p.status === 'full'
+        ? t('ai.availability.fullText', { n: p.singles.length, qty: r.quantity })
+        : p.status === 'split'
+          ? t('ai.availability.splitText', { n: p.split.length })
+          : p.status === 'partial'
+            ? t('ai.availability.partialText', { total: p.totalAvailable, qty: r.quantity })
+            : p.status === 'none'
+              ? t('ai.availability.noneText')
+              : t('ai.availability.noMatchText');
+    const blocks: ReportDoc['blocks'] = [
+      { type: 'text', title: t('ai.availability.status.' + p.status), text: verdict, tone },
+    ];
+    if (p.alternativeStart) blocks.push({ type: 'text', text: t('ai.availability.altDate', { date: p.alternativeStart }), tone: 'good' });
+    if (p.split.length)
+      blocks.push({ type: 'list', title: t('ai.availability.status.split'), items: p.split.map((a) => `${a.take} × ${a.product.name} · ${this.ownerName(a.product.companyId)}`) });
+    if (p.offers.length)
+      blocks.push({
+        type: 'table',
+        title: t('ai.availability.offers'),
+        head: [t('ai.availability.product'), t('ai.availability.company'), t('ai.availability.price'), t('ai.availability.available')],
+        rows: p.offers.map((o) => {
+          const rp = r.mode === 'rent' ? rentDisplay(o.product) : null;
+          const price = rp ? `${rp.amount} ${t(rp.unit)}` : r.mode === 'buy' && o.product.salePrice ? String(o.product.salePrice) : '—';
+          return [o.product.name, this.ownerName(o.product.companyId), price, String(o.available)];
+        }),
+      });
+    return {
+      fileName: t('ai.tools.availability.title'),
+      title: t('ai.tools.availability.title'),
+      subtitle: `${r.quantity} × ${(r.keywords ?? []).join('، ')}${r.start ? ` · ${r.start}${r.end ? ' → ' + r.end : ''}` : ''}`,
+      ...reportMeta(this.i18n),
+      blocks,
+    };
+  };
+
+  private readonly tools = inject(AiToolsService);
+  private readonly cart = inject(CartService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  protected readonly explaining = signal(false);
+  private readonly explained = signal({ facts: '', text: '' });
+  private readonly facts = computed(() => {
+    const p = this.plan();
+    return JSON.stringify({
+      request: this.request(),
+      status: p?.status,
+      totalAvailable: p?.totalAvailable,
+      alternativeStart: p?.alternativeStart,
+      split: p?.split.map((a) => ({
+        name: a.product.name,
+        company: this.ownerName(a.product.companyId),
+        take: a.take,
+      })),
+    });
+  });
+  protected readonly explanation = computed(() =>
+    this.explained().facts === this.facts() ? this.explained().text : '',
+  );
+  /** الزائر يُحوَّل للدخول، وحسابات الأعمال تتصفح فقط. */
+  protected readonly canOrder = () => !this.auth.isLoggedIn() || this.auth.role() === 'Customer';
+
+  protected explain(): void {
+    const facts = this.facts();
+    this.explaining.set(true);
+    this.error.set(null);
+    this.tools
+      .explainResult('whether the requested quantity is available, and how to split it', facts)
+      .subscribe({
+        next: (text) => {
+          this.explained.set({ facts, text });
+          this.explaining.set(false);
+        },
+        error: (err: unknown) => {
+          this.error.set(aiErrorKey(err));
+          this.explaining.set(false);
+        },
+      });
+  }
+
+  /** يضيف التقسيمة المحسوبة للسلة. تكرار الضغط لا يضاعف الكمية. */
+  protected addSplit(): void {
+    const plan = this.plan();
+    const req = this.request();
+    if (!plan || plan.status !== 'split' || !req) return;
+    if (!this.auth.isLoggedIn()) {
+      this.toast.info('cart.loginFirst');
+      void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      return;
+    }
+    for (const { product: p, take } of plan.split) {
+      const base = {
+        productId: p.id,
+        companyId: p.companyId,
+        name: p.name,
+        image: p.images[0],
+        quantity: take,
+        deliveryCompanyIds: p.deliveryCompanyIds,
+        setupFee: p.setupFee ?? 0,
+      };
+      const key = req.mode === 'rent' ? `rent:${p.id}:${req.start}:${req.end}` : `buy:${p.id}`;
+      if (this.cart.items().some((i) => i.key === key)) this.cart.setQuantity(key, take);
+      else if (req.mode === 'rent')
+        this.cart.add({
+          ...base,
+          kind: 'rent',
+          startDate: req.start!,
+          endDate: req.end!,
+          pricing: pricingSnapshotOf(p),
+        });
+      else this.cart.add({ ...base, kind: 'buy', unitPrice: p.salePrice!, setup: false });
+    }
+    this.toast.success('cart.added');
+  }
 
   ngOnInit(): void {
     this.text = this.q()?.slice(0, 500) ?? '';

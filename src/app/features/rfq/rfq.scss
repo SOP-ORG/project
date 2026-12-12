@@ -177,3 +177,64 @@ form {
     padding-block: var(--space-5) var(--space-12);
   }
 }
+
+.owner-rfqs {
+  min-inline-size: 0;
+  margin-inline: auto;
+  padding-block-start: 0;
+
+  .card {
+    gap: 16px;
+    padding: clamp(14px, 2.4vw, 24px);
+    min-inline-size: 0;
+  }
+
+  .top h3 {
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
+  }
+
+  .request-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+    gap: 8px;
+    margin: 0;
+
+    div {
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      background: var(--neutral-soft);
+      overflow-wrap: anywhere;
+    }
+
+    dt {
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    dd {
+      margin: 4px 0 0;
+      font-weight: 650;
+    }
+  }
+
+  .request-description {
+    display: grid;
+    gap: 5px;
+    overflow-wrap: anywhere;
+
+    span {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    p {
+      line-height: 1.6;
+    }
+  }
+
+  .card > .actions {
+    border-block-start: 1px solid var(--border);
+    padding-block-start: 10px;
+  }
+}

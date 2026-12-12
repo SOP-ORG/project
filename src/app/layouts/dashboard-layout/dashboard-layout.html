@@ -1,33 +1,39 @@
-<mat-sidenav-container class="shell">
+<mat-sidenav-container class="dashboard-shell">
   <mat-sidenav
     class="sidebar"
     [mode]="isMobile() ? 'over' : 'side'"
     [opened]="!isMobile()"
-    [position]="language.dir() === 'rtl' ? 'end' : 'start'"
+    [attr.aria-label]="panelTitle() | translate"
   >
-    <a routerLink="/" class="brand">
-      <mat-icon>celebration</mat-icon>
-      <span>{{ 'app.name' | translate }}</span>
-    </a>
-    <app-sidebar [role]="auth.role()" />
+    <div class="dashboard-drawer">
+      <app-sidebar [role]="auth.role()" [compact]="!isMobile()" />
+      <details class="sidebar-tools">
+        <summary [attr.aria-label]="'settings.controls' | translate">
+          <mat-icon>tune</mat-icon>
+        </summary>
+        <div class="sidebar-actions">
+          <a mat-icon-button routerLink="/" [attr.aria-label]="'app.name' | translate">
+            <mat-icon>celebration</mat-icon>
+          </a>
+          <app-notification-bell />
+          <app-language-switcher [compact]="true" />
+          <app-currency-switcher />
+          <app-theme-toggle />
+          <app-user-menu [compact]="true" />
+        </div>
+      </details>
+    </div>
   </mat-sidenav>
 
   <mat-sidenav-content>
-    <mat-toolbar class="topbar">
-      <button mat-icon-button (click)="toggleSidebar()" [attr.aria-label]="'nav.menu' | translate">
-        <mat-icon>menu</mat-icon>
-      </button>
-      <h1 class="title">{{ panelTitle() | translate }}</h1>
-      <span class="spacer"></span>
-      <app-notification-bell />
-      <app-language-switcher />
-      <app-currency-switcher />
-      <app-theme-toggle />
-      <app-user-menu />
-    </mat-toolbar>
-
     <main class="content">
+      @if (isMobile()) {
+        <button mat-icon-button class="drawer-menu" (click)="toggleSidebar()" [attr.aria-label]="'nav.menu' | translate">
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
       <router-outlet />
     </main>
   </mat-sidenav-content>
 </mat-sidenav-container>
+<app-ai-secretary />

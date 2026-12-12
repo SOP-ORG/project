@@ -1,13 +1,11 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { catchError, filter, forkJoin, of, switchMap } from 'rxjs';
 import { Category } from '../../../core/models';
 import {
@@ -15,8 +13,17 @@ import {
   ProductsApiService,
   ServicesApiService,
 } from '../../../core/services/api';
+import { matchesText } from '../../../core/services/catalog.service';
+import { LanguageService } from '../../../core/services/language.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { openConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import {
+  KitHeroComponent,
+  KitKpi,
+  KitOption,
+  KitSegmentedComponent,
+  KitToolbarComponent,
+} from '../../../shared/admin-kit';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 
 type AppliesTo = Category['appliesTo'];
@@ -35,101 +42,175 @@ const name = () =>
   selector: 'app-manage-categories-page',
   imports: [
     ReactiveFormsModule,
-    MatButtonModule,
-    MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatSelectModule,
     TranslatePipe,
     EmptyStateComponent,
+    KitHeroComponent,
+    KitSegmentedComponent,
+    KitToolbarComponent,
   ],
   template: `
-    <header class="head">
-      <h2>{{ 'sidebar.categories' | translate }}</h2>
-      <mat-button-toggle-group [value]="kind()" (change)="kind.set($event.value)">
-        @for (k of kinds; track k) {
-          <mat-button-toggle [value]="k">{{
-            'categoriesAdmin.kind.' + k | translate
-          }}</mat-button-toggle>
-        }
-      </mat-button-toggle-group>
-    </header>
+    <app-kit-hero
+      [title]="'sidebar.categories' | translate"
+      [subtitle]="'categoriesAdmin.subtitle' | translate"
+      [kpis]="kpis()"
+    />
 
-    <form class="card form" [formGroup]="form" (ngSubmit)="save()" novalidate>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'categoriesAdmin.nameAr' | translate }}</mat-label>
-        <input matInput formControlName="nameAr" dir="rtl" />
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'categoriesAdmin.nameEn' | translate }}</mat-label>
-        <input matInput formControlName="nameEn" dir="ltr" />
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'categoriesAdmin.appliesTo' | translate }}</mat-label>
-        <mat-select formControlName="appliesTo">
-          @for (k of kinds; track k) {
-            <mat-option [value]="k">{{ 'categoriesAdmin.kind.' + k | translate }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'categoriesAdmin.icon' | translate }}</mat-label>
-        <input matInput formControlName="icon" dir="ltr" placeholder="chair" />
-        <mat-icon matSuffix>{{ form.controls.icon.value || 'category' }}</mat-icon>
-      </mat-form-field>
-      <div class="actions">
-        <button mat-flat-button type="submit" [disabled]="form.invalid || busy()">
-          {{ (editingId() ? 'common.save' : 'categoriesAdmin.add') | translate }}
-        </button>
-        @if (editingId()) {
-          <button mat-button type="button" (click)="reset()">
-            {{ 'common.cancel' | translate }}
+    <app-kit-toolbar
+      [searchLast]="true"
+      [placeholder]="'categoriesAdmin.search' | translate"
+      [q]="q()"
+      (qChange)="q.set($event)"
+    >
+      <app-kit-segmented
+        [options]="options()"
+        [value]="kind()"
+        (valueChange)="kind.set($any($event))"
+      />
+    </app-kit-toolbar>
+
+    <form class="form kit-glass" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <h3>
+        <mat-icon aria-hidden="true">{{ editingId() ? 'edit' : 'add_circle' }}</mat-icon>
+        {{ (editingId() ? 'common.edit' : 'categoriesAdmin.quickAdd') | translate }}
+      </h3>
+      <div class="fields">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'categoriesAdmin.nameAr' | translate }}</mat-label>
+          <input matInput formControlName="nameAr" dir="rtl" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'categoriesAdmin.nameEn' | translate }}</mat-label>
+          <input matInput formControlName="nameEn" dir="ltr" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'categoriesAdmin.appliesTo' | translate }}</mat-label>
+          <mat-select formControlName="appliesTo">
+            @for (k of kinds; track k) {
+              <mat-option [value]="k">{{ 'categoriesAdmin.kind.' + k | translate }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <div class="actions">
+          <button type="submit" class="kit-btn primary" [disabled]="form.invalid || busy()">
+            {{ (editingId() ? 'common.save' : 'categoriesAdmin.add') | translate }}
           </button>
-        }
+          @if (editingId()) {
+            <button type="button" class="kit-btn" (click)="reset()">
+              {{ 'common.cancel' | translate }}
+            </button>
+          }
+        </div>
       </div>
     </form>
 
     @if (loaded()) {
-      @for (c of visible(); track c.id) {
-        <article class="card">
-          <mat-icon class="icon">{{ c.icon || 'category' }}</mat-icon>
-          <div class="info">
-            <h3>{{ c.nameAr }} / {{ c.nameEn }}</h3>
-            <p class="muted small">
-              {{ 'categoriesAdmin.used' | translate: { n: usage().get(c.id) ?? 0 } }}
-            </p>
-          </div>
-          <div class="side actions">
-            <button mat-icon-button (click)="edit(c)" [attr.aria-label]="'common.edit' | translate">
-              <mat-icon>edit</mat-icon>
-            </button>
-            <button
-              mat-icon-button
-              (click)="remove(c)"
-              [disabled]="busy() || (usage().get(c.id) ?? 0) > 0"
-              [attr.aria-label]="'common.remove' | translate"
+      <div class="kit-grid">
+        @for (c of visible(); track c.id) {
+          <article class="kit-card kit-glass row">
+            <span class="kit-tint soft kit-t-accent ico"
+              ><mat-icon>{{ c.icon || 'category' }}</mat-icon></span
             >
-              <mat-icon>delete</mat-icon>
-            </button>
-          </div>
-        </article>
-      } @empty {
-        <app-empty-state icon="category" />
-      }
+            <div class="info">
+              <h3>{{ c.nameAr }}</h3>
+              <p class="en" dir="ltr">{{ c.nameEn }}</p>
+              @if (kind() === 'All') {
+                <span class="kit-pill">{{
+                  'categoriesAdmin.kind.' + c.appliesTo | translate
+                }}</span>
+              }
+              <span class="kit-pill">
+                {{ 'categoriesAdmin.used' | translate: { n: usage().get(c.id) ?? 0 } }}
+              </span>
+            </div>
+            <div class="btns">
+              <button
+                type="button"
+                class="kit-more"
+                (click)="edit(c)"
+                [attr.aria-label]="'common.edit' | translate"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                type="button"
+                class="kit-more del"
+                (click)="remove(c)"
+                [disabled]="busy() || (usage().get(c.id) ?? 0) > 0"
+                [attr.aria-label]="'common.remove' | translate"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            </div>
+          </article>
+        } @empty {
+          <app-empty-state icon="category" />
+        }
+      </div>
     }
   `,
-  styleUrl: '../../owner/owner-list.scss',
   styles: `
-    .form {
+    :host {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-      gap: var(--space-2);
-      align-items: center;
-      margin-bottom: var(--space-4);
+      gap: 18px;
     }
-    .icon {
-      color: var(--primary);
+    .form {
+      padding: 20px 22px;
+      display: grid;
+      gap: 14px;
+    }
+    .form h3 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      font-size: 1.1rem;
+    }
+    .form h3 mat-icon {
+      color: var(--accent);
+    }
+    .fields {
+      display: grid;
+      grid-template-columns: 1.3fr 1.3fr 1fr 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+    @media (max-width: 1100px) {
+      .fields {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      }
+    }
+    .row {
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+    }
+    .ico {
+      width: 56px;
+      height: 56px;
+    }
+    .info {
+      display: grid;
+      gap: 6px;
+      justify-items: start;
+      min-width: 0;
+    }
+    .en {
+      font-size: 0.9rem;
+    }
+    .btns {
+      display: flex;
+      gap: 8px;
+    }
+    .del:hover:not(:disabled) {
+      border-color: var(--danger);
+      color: var(--danger);
     }
   `,
 })
@@ -141,7 +222,7 @@ export class ManageCategoriesPage implements OnInit {
   private readonly toast = inject(ToastService);
 
   protected readonly kinds = KINDS;
-  protected readonly kind = signal<AppliesTo>('product');
+  protected readonly kind = signal<AppliesTo | 'All'>('All');
   protected readonly categories = signal<Category[]>([]);
   /** عدد العناصر في كل تصنيف. */
   protected readonly usage = signal(new Map<string, number>());
@@ -149,18 +230,58 @@ export class ManageCategoriesPage implements OnInit {
   protected readonly busy = signal(false);
   protected readonly editingId = signal<string | null>(null);
 
+  private readonly translate = inject(TranslateService);
+  private readonly language = inject(LanguageService);
+
+  protected readonly q = signal('');
+
   protected readonly visible = computed(() =>
-    this.categories().filter((c) => c.appliesTo === this.kind()),
+    this.categories()
+      .filter((c) => this.kind() === 'All' || c.appliesTo === this.kind())
+      .filter((c) => matchesText(this.q(), c.nameAr, c.nameEn)),
   );
+
+  private count(kind: AppliesTo): number {
+    return this.categories().filter((c) => c.appliesTo === kind).length;
+  }
+
+  protected readonly options = computed<KitOption[]>(() => {
+    this.language.lang();
+    const all: KitOption = {
+      value: 'All',
+      label: this.translate.instant('common.all'),
+      badge: this.categories().length,
+    };
+    return [
+      all,
+      ...this.kinds.map((k) => ({
+        value: k,
+        label: this.translate.instant('categoriesAdmin.kind.' + k),
+        badge: this.count(k),
+      })),
+    ];
+  });
+
+  protected readonly kpis = computed<KitKpi[]>(() => {
+    this.language.lang();
+    const icons: Record<AppliesTo, [string, string]> = {
+      product: ['inventory_2', 'kit-t-accent'],
+      service: ['design_services', 'kit-t-info'],
+      venue: ['apartment', 'kit-t-success'],
+      catering: ['restaurant', 'kit-t-warn'],
+    };
+    return this.kinds.map((k) => ({
+      label: this.translate.instant('categoriesAdmin.kind.' + k),
+      icon: icons[k][0],
+      tone: icons[k][1],
+      value: this.count(k),
+    }));
+  });
 
   protected readonly form = new FormGroup({
     nameAr: name(),
     nameEn: name(),
     appliesTo: new FormControl<AppliesTo>('product', { nonNullable: true }),
-    icon: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.pattern(/^[a-z_0-9]*$/)],
-    }),
   });
 
   ngOnInit(): void {
@@ -185,13 +306,16 @@ export class ManageCategoriesPage implements OnInit {
       nameAr: c.nameAr,
       nameEn: c.nameEn,
       appliesTo: c.appliesTo,
-      icon: c.icon ?? '',
     });
   }
 
   protected reset(): void {
     this.editingId.set(null);
-    this.form.reset({ nameAr: '', nameEn: '', appliesTo: this.kind(), icon: '' });
+    this.form.reset({
+      nameAr: '',
+      nameEn: '',
+      appliesTo: this.kind() === 'All' ? 'product' : (this.kind() as AppliesTo),
+    });
   }
 
   protected save(): void {
@@ -201,8 +325,6 @@ export class ManageCategoriesPage implements OnInit {
       nameAr: v.nameAr.trim(),
       nameEn: v.nameEn.trim(),
       appliesTo: v.appliesTo,
-      // نص فارغ (لا undefined) حتى يمسح الأيقونة القديمة عند الدمج في patch
-      icon: v.icon.trim(),
     };
     const id = this.editingId();
     this.busy.set(true);
@@ -212,7 +334,7 @@ export class ManageCategoriesPage implements OnInit {
         this.categories.update((list) =>
           id ? list.map((c) => (c.id === saved.id ? saved : c)) : [...list, saved],
         );
-        this.kind.set(saved.appliesTo);
+        if (this.kind() !== 'All') this.kind.set(saved.appliesTo);
         this.busy.set(false);
         this.reset();
         this.toast.success('me.saved');

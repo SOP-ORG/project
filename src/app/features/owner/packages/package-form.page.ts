@@ -41,6 +41,7 @@ import {
   PackageCandidate,
   PackageDraft,
 } from '../../../core/utils/ai-package.utils';
+import { dailyRateOf } from '../../../core/services/pricing.service';
 
 type OwnerRole = Package['ownerRole'];
 type ItemGroup = FormGroup<{ itemId: FormControl<string>; quantity: FormControl<number> }>;
@@ -86,6 +87,7 @@ export function uniqueItemsValidator(items: AbstractControl): ValidationErrors |
   styleUrl: '../listing-form.scss',
 })
 export class PackageFormPage implements OnInit, HasUnsavedChanges {
+  protected readonly dailyRate = dailyRateOf;
   private readonly auth = inject(AuthService);
   private readonly packages = inject(PackageService);
   private readonly listings = inject(ListingService);
@@ -169,7 +171,7 @@ export class PackageFormPage implements OnInit, HasUnsavedChanges {
             itemId: p.id,
             itemType: 'product' as const,
             name: p.name,
-            unitPrice: (this.value().offerType === 'rent' ? p.dailyPrice : p.salePrice) ?? 0,
+            unitPrice: (this.value().offerType === 'rent' ? dailyRateOf(p) : p.salePrice) ?? 0,
             quantityLimit: Math.max(0, p.totalQuantity - p.soldQuantity),
           }))
           .filter((p) => p.quantityLimit > 0 && p.unitPrice > 0)

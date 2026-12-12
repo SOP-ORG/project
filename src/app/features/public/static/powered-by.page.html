@@ -1,0 +1,63 @@
+<section class="team" aria-labelledby="pb-team">
+  <div class="container">
+    <h1 id="pb-team">{{ 'poweredBy.team.title' | translate }}</h1>
+    <p class="hint">{{ 'poweredBy.team.hint' | translate }}</p>
+    <ul class="cards">
+      @for (card of cards(); track card.id; let i = $index) {
+        <li>
+          <span class="sr-only">{{ card.name }}, {{ card.role }}</span>
+          <div class="stage" aria-hidden="true">
+            @if (card.front) {
+              <app-lanyard
+                [frontImage]="card.front"
+                [backImage]="card.back"
+                cardColor="#4c2030"
+                strapColor="#3b1724"
+                metal="silver"
+                finish="glossy"
+                [size]="0.62"
+                [strapLength]="0.45"
+                [intro]="true"
+                [breeze]="0.4"
+              />
+            }
+          </div>
+          <ul class="links">
+            @if (card.contact.linkedin; as url) {
+              <li>
+                <a [href]="url" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path
+                      d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.75h4V21H3zM9.5 9.75h3.8v1.54h.05c.53-1 1.82-2.05 3.75-2.05 4 0 4.75 2.63 4.75 6.05V21h-4v-5.07c0-1.21-.02-2.77-1.69-2.77-1.69 0-1.95 1.32-1.95 2.68V21h-4z"
+                    />
+                  </svg>
+                  <span class="sr-only">LinkedIn: {{ card.name }}</span>
+                </a>
+              </li>
+            }
+            @if (card.contact.github; as url) {
+              <li>
+                <a [href]="url" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path
+                      d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"
+                    />
+                  </svg>
+                  <span class="sr-only">GitHub: {{ card.name }}</span>
+                </a>
+              </li>
+            }
+            @if (card.contact.email; as mail) {
+              <li>
+                <a [href]="'mailto:' + mail">
+                  <mat-icon aria-hidden="true">mail</mat-icon>
+                  <span class="sr-only">Email: {{ card.name }}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        </li>
+      }
+    </ul>
+  </div>
+</section>

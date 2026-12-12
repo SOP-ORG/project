@@ -17,7 +17,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Category, ServiceItem, ServiceType } from '../../../core/models';
+import { Category, EventType, ServiceItem, ServiceType } from '../../../core/models';
 import { HasUnsavedChanges } from '../../../core/guards/unsaved-changes.guard';
 import { CategoriesApiService, ServicesApiService } from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
@@ -25,6 +25,7 @@ import { ListingService, ServiceInput } from '../../../core/services/listing.ser
 import { ToastService } from '../../../core/services/toast.service';
 import { flowErrorKey } from '../../../core/utils/request.utils';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { VoiceFillDirective } from '../../../shared/components/voice-fill/voice-fill.directive';
 import { ImageUploaderComponent } from '../../../shared/components/image-uploader/image-uploader.component';
 import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 import { positivePriceValidator, timeRangeValidator } from '../../../shared/validators';
@@ -81,6 +82,7 @@ const menuGroup = () =>
 @Component({
   selector: 'app-service-form-page',
   imports: [
+    VoiceFillDirective,
     PricingAdvisorComponent,
     ReactiveFormsModule,
     RouterLink,
@@ -96,7 +98,7 @@ const menuGroup = () =>
     EmptyStateComponent,
   ],
   templateUrl: './service-form.page.html',
-  styleUrl: '../../owner/listing-form.scss',
+  styleUrls: ['../../owner/listing-form.scss', './service-form.page.scss'],
 })
 export class ServiceFormPage implements OnInit, HasUnsavedChanges {
   private readonly auth = inject(AuthService);
@@ -112,9 +114,25 @@ export class ServiceFormPage implements OnInit, HasUnsavedChanges {
   private readonly allCategories = signal<Category[]>([]);
   protected readonly notFound = signal(false);
   protected readonly saving = signal(false);
+  protected readonly activeStage = signal(0);
+  protected readonly stages = [
+    'listing.basics',
+    'listing.pricing',
+    'catalog.tiers',
+    'listing.schedule',
+    'listing.images',
+  ] as const;
   private saved = false;
 
   protected readonly types: ServiceType[] = ['service', 'venue', 'catering'];
+  protected readonly eventTypeOptions: EventType[] = [
+    'Wedding',
+    'Conference',
+    'Exhibition',
+    'Birthday',
+    'Graduation',
+    'Other',
+  ];
   protected readonly models: PricingModel[] = ['perBooking', 'perHour', 'perPerson'];
   /** 0 = الأحد. الأسماء من Intl حسب لغة الصفحة. */
   protected readonly days = [0, 1, 2, 3, 4, 5, 6].map((d) => ({
@@ -153,6 +171,8 @@ export class ServiceFormPage implements OnInit, HasUnsavedChanges {
         Validators.pattern(/^\d+$/),
       ]),
       amenities: text(500),
+      /** أنواع الفعاليات المناسبة للقاعة (اختياري؛ فارغ = كل الأنواع). */
+      eventTypes: new FormControl<EventType[]>([], { nonNullable: true }),
       coveredAreas: text(500),
       workingDays: new FormControl<number[]>([0, 1, 2, 3, 4], { nonNullable: true }),
       openTime: new FormControl('09:00', { nonNullable: true, validators: Validators.required }),
@@ -209,6 +229,7 @@ export class ServiceFormPage implements OnInit, HasUnsavedChanges {
           maxGuests: s.maxGuests ?? null,
           minOrder: s.minOrder ?? null,
           amenities: (s.amenities ?? []).join('، '),
+          eventTypes: s.eventTypes ?? [],
           coveredAreas: s.coveredAreas.join('، '),
           bookingTerms: s.bookingTerms ?? '',
           tiers: s.tiers.map((t) => ({ ...t, features: t.features.join('، ') })),
@@ -259,6 +280,10 @@ export class ServiceFormPage implements OnInit, HasUnsavedChanges {
     this.form.markAsDirty();
   }
 
+  protected selectStage(index: number): void {
+    this.activeStage.set(index);
+  }
+
   protected submit(): void {
     const me = this.auth.currentUser();
     if (!me) return;
@@ -302,6 +327,7 @@ export class ServiceFormPage implements OnInit, HasUnsavedChanges {
       maxGuests: v.type === 'venue' ? Number(v.maxGuests) : undefined,
       minOrder: v.type === 'catering' ? Number(v.minOrder) : undefined,
       amenities: v.type === 'venue' ? splitList(v.amenities) : undefined,
+      eventTypes: v.type === 'venue' && v.eventTypes.length ? v.eventTypes : undefined,
       menu:
         v.type === 'catering'
           ? v.menu.map((m) => ({

@@ -1,0 +1,15 @@
+$kind: http-request
+name: Reject empty text
+order: 3000
+method: POST
+url: '{{base_url}}/api/tts'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"text":"   ","lang":"ar"}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('400 invalid text', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.eql('INVALID_TEXT'); });

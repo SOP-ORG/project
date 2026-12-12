@@ -1,0 +1,129 @@
+<article
+  class="product-card"
+  [attr.data-product-id]="product().id"
+  [class.sold-out]="stock() === 0"
+>
+  <div class="media">
+    <a
+      class="photo-link"
+      [routerLink]="['/products', product().id]"
+      [attr.aria-label]="product().name"
+    >
+      <img
+        appImageFallback
+        src="{{ product().images[0] || 'images/placeholder.svg' }}"
+        [alt]="product().name"
+        loading="lazy"
+        decoding="async"
+        draggable="false"
+      />
+    </a>
+    <div class="ribbon" aria-hidden="false">
+      <span
+        class="stock-pill"
+        [class.low]="stock() > 0 && stock() <= 3"
+        [class.none]="stock() === 0"
+        role="status"
+      >
+        {{
+          (stock() === 0
+            ? 'productCard.pillOut'
+            : stock() <= 3
+              ? 'productCard.pillLow'
+              : 'productCard.pillIn'
+          ) | translate: { n: stock() }
+        }}
+      </span>
+    </div>
+    <label class="compare-box"
+      ><input
+        type="checkbox"
+        [checked]="compare.has(product().id)"
+        (change)="toggleCompare($event)"
+      /><span>{{ 'productCard.compare' | translate }}</span></label
+    >
+  </div>
+  <div class="body">
+    <div class="identity">
+      @if (merchant()) {
+        <p class="merchant">{{ merchant() }}</p>
+      }
+      <h3>
+        <a [routerLink]="['/products', product().id]">{{ product().name }}</a>
+      </h3>
+      <div class="rating">
+        @if (product().ratingCount > 0) {
+          <app-star-rating [value]="product().ratingAvg" [readonly]="true" /><span>{{
+            product().ratingAvg.toFixed(1)
+          }}</span
+          ><span>({{ product().ratingCount }})</span>
+        } @else {
+          <span>{{ 'shelf.noReviews' | translate }}</span>
+        }
+      </div>
+    </div>
+    @if (price(); as price) {
+      <div class="price">
+        <strong>{{ price.amount | money }}</strong>
+        @if (price.unit) {
+          <span>{{ price.unit | translate }}</span>
+        }
+      </div>
+    }
+    @if (offers().length > 1) {
+      <fieldset class="variants">
+        <legend>
+          {{ 'productCard.offer' | translate }}
+          <span>{{ 'offer.' + selectedOffer() | translate }}</span>
+        </legend>
+        <div class="options">
+          @for (offer of offers(); track offer) {
+            <label [class.selected]="selectedOffer() === offer"
+              ><input
+                type="radio"
+                [name]="instance"
+                [value]="offer"
+                [checked]="selectedOffer() === offer"
+                (change)="select(offer)"
+              /><span>{{ 'offer.' + offer | translate }}</span></label
+            >
+          }
+        </div>
+      </fieldset>
+    }
+    <div class="availability">
+      <p class="shipping">{{ 'productCard.availabilityHint' | translate }}</p>
+    </div>
+    <button
+      class="order-button"
+      type="button"
+      [disabled]="stock() === 0 || offers().length === 0 || state() === 'opening'"
+      (click)="order()"
+      [attr.aria-busy]="state() === 'opening'"
+      [class.added]="state() === 'added'"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        @if (state() === 'added') {
+          <path d="m5 12 4 4 10-10" />
+        } @else {
+          <path d="M3 3h2l2 12h11l3-8H6M9 20h.01M17 20h.01" />
+        }
+      </svg>
+      <span aria-live="polite">{{
+        (stock() === 0
+          ? 'catalog.outOfStock'
+          : state() === 'opening'
+            ? 'common.loading'
+            : state() === 'added'
+              ? 'cart.added'
+              : selectedOffer() === 'rent'
+                ? 'productCard.rentAction'
+                : 'productCard.buyAction'
+        ) | translate
+      }}</span>
+    </button>
+    @if (error()) {
+      <p class="error" role="alert">{{ 'productCard.failed' | translate }}</p>
+    }
+  </div>
+</article>

@@ -1,0 +1,166 @@
+<a class="back" routerLink="/admin/users"
+  ><mat-icon>arrow_back</mat-icon>{{ 'sidebar.users' | translate }}</a
+>
+
+@if (user(); as u) {
+  <!-- رأس الحساب -->
+  <section class="hero kit-glass">
+    <span class="kit-avatar kit-tint big" [class]="roleTones[u.role]">{{
+      initials(u.fullName)
+    }}</span>
+    <div class="who">
+      <h1>{{ u.fullName }}</h1>
+      @if (u.business?.name) {
+        <p class="muted">{{ u.business!.name }}</p>
+      }
+      <div class="tags">
+        <span class="kit-pill"
+          ><mat-icon aria-hidden="true">{{ roleIcons[u.role] }}</mat-icon
+          >{{ 'role.' + u.role | translate }}</span
+        >
+        <app-status-badge [status]="u.status" />
+        <span class="muted small"
+          >{{ 'admin.registeredAt' | translate }} {{ u.createdAt | localDate }}</span
+        >
+      </div>
+    </div>
+    <div class="hero-actions">
+      @if (publicProfile()) {
+        <a mat-stroked-button [routerLink]="['/businesses', u.id]">
+          <mat-icon>storefront</mat-icon>{{ 'adminUser.publicProfile' | translate }}
+        </a>
+      }
+      @if (!readOnly()) {
+        @switch (u.status) {
+          @case ('Pending') {
+            <a mat-flat-button routerLink="/admin/businesses">
+              <mat-icon>fact_check</mat-icon>{{ 'admin.review' | translate }}
+            </a>
+          }
+          @case ('Approved') {
+            <button mat-stroked-button class="danger" [disabled]="busy()" (click)="suspend()">
+              <mat-icon>block</mat-icon>{{ 'admin.suspend' | translate }}
+            </button>
+          }
+          @case ('Suspended') {
+            <button mat-flat-button [disabled]="busy()" (click)="reactivate()">
+              <mat-icon>lock_open</mat-icon>{{ 'admin.reactivate' | translate }}
+            </button>
+          }
+        }
+      }
+    </div>
+  </section>
+
+  @if (u.status === 'Rejected' && u.rejectReason) {
+    <p class="note danger">{{ 'adminUser.rejectReason' | translate }}: {{ u.rejectReason }}</p>
+  }
+
+  <!-- النشاط -->
+  @if (activity(); as list) {
+    @if (list.length) {
+      <section class="activity" [attr.aria-label]="'adminUser.activity' | translate">
+        @for (a of list; track a.key) {
+          <div class="stat kit-glass">
+            <mat-icon aria-hidden="true">{{ a.icon }}</mat-icon>
+            <b>{{ a.value }}</b>
+            <span>{{ a.key | translate }}</span>
+          </div>
+        }
+      </section>
+    }
+  }
+
+  <div class="cols">
+    <!-- التعديل -->
+    <form class="panel kit-glass" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <h2>{{ 'adminUser.details' | translate }}</h2>
+      @if (readOnly()) {
+        <p class="note">{{ 'adminUser.readOnly' | translate }}</p>
+      }
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'me.fullName' | translate }}</mat-label>
+        <input matInput formControlName="fullName" maxlength="80" />
+        @if (form.controls.fullName.invalid) {
+          <mat-error>{{ 'validation.required' | translate }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'me.phone' | translate }}</mat-label>
+        <input matInput formControlName="phone" type="tel" maxlength="20" dir="ltr" />
+        @if (form.controls.phone.invalid) {
+          <mat-error>{{ 'me.phoneInvalid' | translate }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'admin.colEmail' | translate }}</mat-label>
+        <input matInput [value]="u.email" disabled dir="ltr" />
+        <mat-hint>{{ 'adminUser.emailHint' | translate }}</mat-hint>
+      </mat-form-field>
+
+      @if (isBusiness()) {
+        <h3>{{ 'adminUser.business' | translate }}</h3>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'adminUser.businessName' | translate }}</mat-label>
+          <input matInput formControlName="businessName" maxlength="100" />
+          @if (form.controls.businessName.invalid) {
+            <mat-error>{{ 'validation.required' | translate }}</mat-error>
+          }
+        </mat-form-field>
+        <div class="row">
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'adminUser.city' | translate }}</mat-label>
+            <input matInput formControlName="city" maxlength="60" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'adminUser.location' | translate }}</mat-label>
+            <input matInput formControlName="location" maxlength="120" />
+          </mat-form-field>
+        </div>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'biz.website' | translate }}</mat-label>
+          <input matInput formControlName="website" type="url" maxlength="200" dir="ltr" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'adminUser.description' | translate }}</mat-label>
+          <textarea matInput formControlName="description" rows="4" maxlength="1500"></textarea>
+        </mat-form-field>
+      }
+
+      @if (!readOnly()) {
+        <div class="form-actions">
+          <button mat-flat-button type="submit" [disabled]="busy() || form.pristine">
+            {{ 'common.save' | translate }}
+          </button>
+        </div>
+      }
+    </form>
+
+    <!-- العناوين -->
+    @if (u.role === 'Customer') {
+      <section class="panel kit-glass">
+        <h2>{{ 'adminUser.addresses' | translate }}</h2>
+        @for (a of u.addresses; track a.id) {
+          <div class="address">
+            <mat-icon aria-hidden="true">location_on</mat-icon>
+            <span
+              ><b>{{ a.label }}</b
+              ><br />{{ a.city | cityName | translate }} — {{ a.street }}
+              @if (a.details) {
+                <br /><span class="muted">{{ a.details }}</span>
+              }
+            </span>
+          </div>
+        } @empty {
+          <p class="muted">{{ 'adminUser.noAddresses' | translate }}</p>
+        }
+      </section>
+    }
+  </div>
+} @else if (notFound()) {
+  <app-empty-state icon="person_off" message="adminUser.notFound">
+    <a mat-stroked-button routerLink="/admin/users">{{ 'sidebar.users' | translate }}</a>
+  </app-empty-state>
+} @else {
+  <div class="loading" role="status" aria-busy="true">{{ 'common.loading' | translate }}</div>
+}

@@ -1,21 +1,75 @@
 <section [class]="isOwner() ? '' : 'container page'">
+  @if (detail()) {
+    <a class="back-link" [routerLink]="listUrl()"
+      ><mat-icon>arrow_back</mat-icon
+      >{{ 'requests.' + kind() + (isOwner() ? 'OwnerTitle' : 'Title') | translate }}</a
+    >
+  }
   <header class="head">
-    @if (isOwner()) {
+    @if (detail()) {
+      <h1>{{ 'requestDetail.' + kind() + 'Title' | translate: { id: id() } }}</h1>
+    } @else if (isOwner()) {
       <h2>{{ 'requests.' + kind() + 'OwnerTitle' | translate }}</h2>
     } @else {
       <h1>{{ 'requests.' + kind() + 'Title' | translate }}</h1>
     }
-    <mat-button-toggle-group [value]="filter()" (change)="filter.set($event.value)">
-      <mat-button-toggle value="open">{{ 'requests.open' | translate }}</mat-button-toggle>
-      <mat-button-toggle value="all">{{ 'common.all' | translate }}</mat-button-toggle>
-    </mat-button-toggle-group>
+    @if (!detail()) {
+      <mat-button-toggle-group [value]="filter()" (change)="filter.set($event.value)">
+        <mat-button-toggle value="open">{{ 'requests.open' | translate }}</mat-button-toggle>
+        <mat-button-toggle value="all">{{ 'common.all' | translate }}</mat-button-toggle>
+        @if (statusFilter(); as st) {
+          <mat-button-toggle [value]="st">{{ 'status.' + st | translate }}</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+    }
   </header>
 
+  @if (isCompanyOwner() && kind() === 'rental' && !detail()) {
+    <section class="card" [attr.aria-label]="'companyPreview.rentals' | translate">
+      <div class="info">
+        <h3>{{ 'companyPreview.rentals' | translate }}</h3>
+        <p class="muted">{{ 'companyPreview.readOnly' | translate }}</p>
+      </div>
+      <button
+        mat-button
+        type="button"
+        (click)="showPreview.set(!showPreview())"
+        [attr.aria-expanded]="showPreview()"
+      >
+        {{ (showPreview() ? 'companyPreview.hide' : 'companyPreview.show') | translate }}
+      </button>
+    </section>
+    @if (showPreview()) {
+      @for (sample of previewRentals; track sample.id) {
+        <article class="card">
+          <div class="info">
+            <h3>{{ sample.title }}</h3>
+            <p class="muted">
+              {{ sample.start | localDate }} – {{ sample.end | localDate }} ·
+              {{ 'catalog.quantity' | translate }}: {{ sample.quantity }}
+            </p>
+          </div>
+          <div class="side">
+            <app-status-badge [status]="sample.status" />
+            <span class="amount">{{ sample.total | money }}</span>
+          </div>
+        </article>
+      }
+    }
+  }
+
   @if (loaded()) {
+    <div [class.cards]="isOwner() && !detail()">
     @for (row of visible(); track row.r.id) {
       <article class="card">
         <div class="info">
-          <h3>{{ row.title }}</h3>
+          @if (detail()) {
+            <h3>{{ row.title }}</h3>
+          } @else {
+            <h3>
+              <a class="title-link" [routerLink]="[row.r.id]">{{ row.title }}</a>
+            </h3>
+          }
           @if (bundleOf(row.r); as b) {
             <p class="bundle small">
               <mat-icon inline>redeem</mat-icon>
@@ -56,22 +110,11 @@
           }
           @if (kind() === 'rental') {
             @let x = asRental(row.r);
-            @if (x.requestedReturnDate && x.status === 'EarlyReturnRequested') {
-              <p class="muted">
-                {{
-                  'rentalFlow.requestedOn'
-                    | translate: { date: (x.requestedReturnDate | localDate) }
-                }}
-              </p>
-            }
             @if (x.actualReturnDate) {
               <p class="muted small">
                 {{
                   'rentalFlow.returnedOn' | translate: { date: (x.actualReturnDate | localDate) }
                 }}
-                @if (x.refundAmount) {
-                  · {{ 'rentalFlow.earlyRefund' | translate }}: {{ x.refundAmount | money }}
-                }
                 · {{ 'rentalFlow.depositRefunded' | translate }}:
                 {{ x.depositRefunded ?? 0 | money }}
                 @if (x.lateFee) {
@@ -113,7 +156,10 @@
               </button>
             </p>
             @if (trackingOpen(row.r.id, d)) {
-              <app-delivery-tracker [delivery]="d" />
+              <app-delivery-tracker
+                [delivery]="trackedDelivery(row.r, d)"
+                [compact]="isCompanyOwner()"
+              />
             }
           }
           @if (deliveryOf(row.r, 'pickup'); as pu) {
@@ -138,6 +184,11 @@
           <app-status-badge [status]="row.r.status" />
           <span class="amount">{{ row.r.totalCost | money }}</span>
           <div class="actions">
+            @if (!detail()) {
+              <a mat-button [routerLink]="[row.r.id]">
+                <mat-icon>receipt_long</mat-icon>{{ 'requestDetail.view' | translate }}
+              </a>
+            }
             @if (isOwner() && row.r.status === 'Pending') {
               <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="approve(row)">
                 {{ 'requests.approve' | translate }}
@@ -178,15 +229,6 @@
                 <mat-icon>description</mat-icon>{{ 'contract.view' | translate }}
               </button>
             }
-            @if (canRequestEarly(row.r)) {
-              <button
-                mat-stroked-button
-                [disabled]="busyId() === row.r.id"
-                (click)="requestEarly(row)"
-              >
-                {{ 'rentalFlow.requestEarly' | translate }}
-              </button>
-            }
             @if (!isOwner() && hasUnpaidDue(row.r)) {
               <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="payDue(row)">
                 {{ 'rentalFlow.payDue' | translate }}
@@ -195,16 +237,6 @@
             @if (canReceive(row.r)) {
               <button mat-flat-button [disabled]="busyId() === row.r.id" (click)="receive(row)">
                 <mat-icon>qr_code_scanner</mat-icon>{{ 'rentalFlow.receive' | translate }}
-              </button>
-            }
-            @if (isOwner() && row.r.status === 'EarlyReturnRequested') {
-              <button
-                mat-stroked-button
-                class="danger"
-                [disabled]="busyId() === row.r.id"
-                (click)="rejectEarly(row)"
-              >
-                {{ 'rentalFlow.rejectEarly' | translate }}
               </button>
             }
             @if (canComplete(row.r)) {
@@ -225,17 +257,269 @@
           </div>
         </div>
       </article>
+      @if (detail()) {
+        @let r = row.r;
+        <div class="detail-grid">
+          <!-- البنود أو العنصر المطلوب -->
+          <section class="panel">
+            <h2>{{ 'requestDetail.items' | translate }}</h2>
+            @switch (kind()) {
+              @case ('order') {
+                <table class="lines">
+                  <thead>
+                    <tr>
+                      <th>{{ 'requestDetail.product' | translate }}</th>
+                      <th>{{ 'requestDetail.qty' | translate }}</th>
+                      <th>{{ 'requestDetail.unitPrice' | translate }}</th>
+                      <th>{{ 'requestDetail.lineTotal' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (it of asOrder(r).items; track $index) {
+                      <tr>
+                        <td>
+                          <a [routerLink]="['/products', it.productId]">{{ it.name }}</a>
+                          @if (it.setupFee) {
+                            <small class="muted"
+                              >{{ 'requestDetail.setupPerUnit' | translate }}
+                              {{ it.setupFee | money }}</small
+                            >
+                          }
+                        </td>
+                        <td>{{ it.quantity }}</td>
+                        <td>{{ it.unitPrice | money }}</td>
+                        <td>{{ it.quantity * it.unitPrice | money }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              }
+              @case ('rental') {
+                @let x = asRental(r);
+                <dl class="facts">
+                  <dt>{{ 'requestDetail.product' | translate }}</dt>
+                  <dd>
+                    <a [routerLink]="itemLink(r)">{{ row.title }}</a>
+                  </dd>
+                  <dt>{{ 'requestDetail.qty' | translate }}</dt>
+                  <dd>{{ x.quantity }}</dd>
+                  <dt>{{ 'requestDetail.period' | translate }}</dt>
+                  <dd>
+                    {{ x.startDate | localDate }} ← {{ x.endDate | localDate }}
+                    <span class="muted"
+                      >({{
+                        'cost.days' | translate: { n: daysInclusive(x.startDate, x.endDate) }
+                      }})</span
+                    >
+                  </dd>
+                  @if (x.pricing; as pr) {
+                    @if (pr.dailyPrice) {
+                      <dt>{{ 'requestDetail.daily' | translate }}</dt>
+                      <dd>{{ pr.dailyPrice | money }}</dd>
+                    }
+                    @if (pr.weeklyPrice) {
+                      <dt>{{ 'requestDetail.weekly' | translate }}</dt>
+                      <dd>{{ pr.weeklyPrice | money }}</dd>
+                    }
+                    @if (pr.monthlyPrice) {
+                      <dt>{{ 'requestDetail.monthly' | translate }}</dt>
+                      <dd>{{ pr.monthlyPrice | money }}</dd>
+                    }
+                    @if (pr.lateFeePerDay) {
+                      <dt>{{ 'requestDetail.lateFeePerDay' | translate }}</dt>
+                      <dd>{{ pr.lateFeePerDay | money }}</dd>
+                    }
+                  }
+                </dl>
+              }
+              @case ('booking') {
+                @let b = asBooking(r);
+                <dl class="facts">
+                  <dt>{{ 'requestDetail.service' | translate }}</dt>
+                  <dd>
+                    <a [routerLink]="itemLink(r)">{{ row.title }}</a>
+                  </dd>
+                  <dt>{{ 'booking.date' | translate }}</dt>
+                  <dd>{{ b.date | localDate }}</dd>
+                  <dt>{{ 'requestDetail.time' | translate }}</dt>
+                  <dd dir="ltr" class="start">{{ b.startTime }} – {{ b.endTime }}</dd>
+                  <dt>{{ 'booking.guests' | translate }}</dt>
+                  <dd>{{ b.guests }}</dd>
+                  @if (b.tierName) {
+                    <dt>{{ 'requestDetail.tier' | translate }}</dt>
+                    <dd>{{ b.tierName }}</dd>
+                  }
+                  @if (b.menuName) {
+                    <dt>{{ 'requestDetail.menu' | translate }}</dt>
+                    <dd>{{ b.menuName }}</dd>
+                  }
+                  @if (b.unitPrice) {
+                    <dt>{{ 'requestDetail.unitPrice' | translate }}</dt>
+                    <dd>{{ b.unitPrice | money }}</dd>
+                  }
+                  @if (b.location) {
+                    <dt>{{ 'booking.location' | translate }}</dt>
+                    <dd>{{ b.location }}</dd>
+                  }
+                  @if (b.notes) {
+                    <dt>{{ 'booking.notes' | translate }}</dt>
+                    <dd class="pre">{{ b.notes }}</dd>
+                  }
+                </dl>
+              }
+            }
+          </section>
+
+          <!-- التكلفة والدفع -->
+          <section class="panel">
+            <h2>{{ 'requestDetail.costs' | translate }}</h2>
+            <dl class="facts money">
+              @for (l of costLines(kind(), r); track l.key) {
+                <dt [class.total]="l.total">{{ l.key | translate }}</dt>
+                <dd [class.total]="l.total">{{ l.refund ? '−' : '' }}{{ l.amount | money }}</dd>
+              }
+            </dl>
+            <h3>{{ 'requestDetail.payment' | translate }}</h3>
+            <dl class="facts">
+              <dt>{{ 'pay.method' | translate }}</dt>
+              <dd>{{ r.paymentMethod ? ('pay.' + r.paymentMethod | translate) : '—' }}</dd>
+              <dt>{{ 'requestDetail.paidAt' | translate }}</dt>
+              <dd>
+                {{
+                  r.paidAt
+                    ? (r.paidAt | localDate: 'dateTime')
+                    : ('requestDetail.notPaid' | translate)
+                }}
+              </dd>
+              @if (r.paymentDeadline && r.status === 'AwaitingPayment') {
+                <dt>{{ 'requestDetail.deadline' | translate }}</dt>
+                <dd>{{ r.paymentDeadline | localDate: 'dateTime' }}</dd>
+              }
+            </dl>
+          </section>
+
+          <!-- الأطراف والعنوان -->
+          <section class="panel">
+            <h2>
+              {{ (isOwner() ? 'requestDetail.customer' : 'requestDetail.supplier') | translate }}
+            </h2>
+            @if (counterpart(); as u) {
+              <dl class="facts">
+                <dt>{{ 'requestDetail.name' | translate }}</dt>
+                <dd>
+                  @if (isOwner()) {
+                    {{ u.fullName }}
+                  } @else {
+                    <a [routerLink]="['/businesses', u.id]">{{ u.business?.name || u.fullName }}</a>
+                  }
+                </dd>
+                @if (u.phone) {
+                  <dt>{{ 'biz.phone' | translate }}</dt>
+                  <dd dir="ltr" class="start">
+                    <a [href]="'tel:' + u.phone">{{ u.phone }}</a>
+                  </dd>
+                }
+                @if (u.email) {
+                  <dt>{{ 'biz.email' | translate }}</dt>
+                  <dd dir="ltr" class="start">
+                    <a [href]="'mailto:' + u.email">{{ u.email }}</a>
+                  </dd>
+                }
+              </dl>
+            } @else {
+              <p class="muted">—</p>
+            }
+            @if (kind() !== 'booking') {
+              <h3>{{ 'requestDetail.address' | translate }}</h3>
+              @if (addressOf(r); as a) {
+                <p>
+                  <b>{{ a.label }}</b><br />
+                  {{ a.city | cityName | translate }} — {{ a.street }}
+                  @if (a.details) {
+                    <br /><span class="muted">{{ a.details }}</span>
+                  }
+                </p>
+              } @else {
+                <p>{{ asOrder(r).deliveryCity | cityName | translate }}</p>
+              }
+            }
+          </section>
+
+          @if (kind() === 'rental') {
+            @let x = asRental(r);
+            @for (
+              c of [
+                { key: 'requestDetail.conditionOut', check: x.conditionCheckOut },
+                { key: 'requestDetail.conditionIn', check: x.conditionCheckIn },
+              ];
+              track c.key
+            ) {
+              @if (c.check) {
+                <section class="panel">
+                  <h2>{{ c.key | translate }}</h2>
+                  @if (c.check.notes) {
+                    <p class="pre">{{ c.check.notes }}</p>
+                  }
+                  @if (c.check.images.length) {
+                    <div class="thumbs">
+                      @for (img of c.check.images; track $index) {
+                        <a [href]="img" target="_blank" rel="noopener"
+                          ><img appImageFallback [src]="img" alt="" loading="lazy"
+                        /></a>
+                      }
+                    </div>
+                  }
+                </section>
+              }
+            }
+          }
+
+          @if (kind() === 'booking' && asBooking(r).changes.length) {
+            <section class="panel">
+              <h2>{{ 'requestDetail.changeHistory' | translate }}</h2>
+              <ul class="changes">
+                @for (c of asBooking(r).changes; track $index) {
+                  <li>
+                    <b>{{ 'chat.intentLabel.' + c.type | translate }}</b>:
+                    <span dir="auto">{{ c.oldValue }} → {{ c.newValue }}</span>
+                    <span class="muted small">
+                      · {{ c.at | localDate: 'dateTime' }} · {{ c.extraCost | money }} ·
+                      {{
+                        (c.reverted
+                          ? 'requestDetail.reverted'
+                          : c.paid
+                            ? 'requestDetail.paid'
+                            : 'requestDetail.unpaid'
+                        ) | translate
+                      }}
+                    </span>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        </div>
+      }
     } @empty {
-      <app-empty-state
-        icon="receipt_long"
-        [message]="filter() === 'open' ? 'requests.noneOpen' : 'requests.none'"
-      >
-        @if (!isOwner()) {
-          <a mat-stroked-button [routerLink]="kind() === 'booking' ? '/services' : '/products'">
-            {{ 'requests.browse' | translate }}
-          </a>
-        }
-      </app-empty-state>
+      @if (detail()) {
+        <app-empty-state icon="receipt_long" message="requestDetail.notFound">
+          <a mat-stroked-button [routerLink]="listUrl()">{{
+            'requests.' + kind() + (isOwner() ? 'OwnerTitle' : 'Title') | translate
+          }}</a>
+        </app-empty-state>
+      } @else {
+        <app-empty-state
+          icon="receipt_long"
+          [message]="filter() === 'open' ? 'requests.noneOpen' : 'requests.none'"
+        >
+          @if (!isOwner()) {
+            <a mat-stroked-button [routerLink]="kind() === 'booking' ? '/services' : '/products'">
+              {{ 'requests.browse' | translate }}
+            </a>
+          }
+        </app-empty-state>
+      }
     }
+    </div>
   }
 </section>

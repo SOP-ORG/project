@@ -32,6 +32,7 @@ import {
   RentalsApiService,
 } from './api';
 import { NotificationService } from './notification.service';
+import { environment } from '../../../environments/environment';
 
 /** مدة «المعالجة» في الدفع الوهمي. */
 export const FAKE_PAYMENT_DELAY_MS = 1200;
@@ -53,12 +54,17 @@ export class PaymentService {
   /** الطرق المسموحة لكل نوع. */
   methodsFor(kind: RequestKind): PaymentMethod[] {
     return kind === 'order'
-      ? ['Card', 'Wallet', 'PayPal', 'CashOnDelivery']
-      : ['Card', 'Wallet', 'PayPal'];
+      ? ['Card', 'Wallet', 'Stripe', 'CashOnDelivery']
+      : ['Card', 'Wallet', 'Stripe'];
   }
 
   pay(kind: RequestKind, id: string, method: PaymentMethod): Observable<AnyRequest> {
-    if (method === 'PayPal' || !this.methodsFor(kind).includes(method)) {
+    if (
+      environment.stripeTestPayments ||
+      environment.stripePrimaryPayments ||
+      method === 'Stripe' ||
+      !this.methodsFor(kind).includes(method)
+    ) {
       return throwError(() => new FlowError('METHOD_NOT_ALLOWED'));
     }
     const api = this.apiFor(kind);
@@ -145,7 +151,8 @@ export class PaymentService {
 
   /** دفع المبلغ المستحق بعد إرجاع متأخر أو ضرر، قبل Completed. [ملحق §7.3] */
   payDue(id: string, method: PaymentMethod): Observable<Rental> {
-    if (method === 'PayPal' || !this.methodsFor('rental').includes(method)) {
+    if (environment.stripeTestPayments || environment.stripePrimaryPayments ||
+        method === 'Stripe' || !this.methodsFor('rental').includes(method)) {
       return throwError(() => new FlowError('METHOD_NOT_ALLOWED'));
     }
     const check = (r: Rental) => {

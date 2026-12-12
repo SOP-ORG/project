@@ -21,8 +21,11 @@
       </div>
     </header>
     <div class="details">
-      <div class="gallery">
-        <div class="media-stage">
+      <div class="gallery product-gallery">
+        <div class="media-stage" [class.has-image]="!!p.images[imageIndex()]">
+          @if (p.images[imageIndex()]; as src) {
+            <img class="backdrop" [src]="src" alt="" aria-hidden="true" />
+          }
           <img
             class="main"
             appImageFallback
@@ -32,6 +35,39 @@
           <div class="photo-fallback">
             <app-detail-icon name="camera" /><span>{{ 'marketDesign.noImage' | translate }}</span>
           </div>
+          @if (p.images.length) {
+            <button
+              type="button"
+              class="zoom-hit"
+              (click)="openViewer()"
+              [attr.aria-label]="'catalog.zoomImage' | translate"
+            ></button>
+            <span class="zoom-chip" aria-hidden="true"><mat-icon>zoom_out_map</mat-icon></span>
+          }
+          @if (outOfStock()) {
+            <span class="stock-label">{{ 'catalog.outOfStock' | translate }}</span>
+          }
+          @if (p.images.length > 1) {
+            <button
+              type="button"
+              class="stage-nav prev"
+              (click)="stepImage(-1)"
+              [attr.aria-label]="'catalog.prevImage' | translate"
+            >
+              <mat-icon>chevron_left</mat-icon>
+            </button>
+            <button
+              type="button"
+              class="stage-nav next"
+              (click)="stepImage(1)"
+              [attr.aria-label]="'catalog.nextImage' | translate"
+            >
+              <mat-icon>chevron_right</mat-icon>
+            </button>
+            <span class="stage-counter" dir="ltr"
+              >{{ imageIndex() + 1 }} / {{ p.images.length }}</span
+            >
+          }
         </div>
         @if (p.images.length > 1) {
           <div class="thumbs">
@@ -88,7 +124,7 @@
                   <p class="available" [class.none]="saleAvailable() === 0">
                     {{ 'catalog.availableNow' | translate: { n: saleAvailable() } }}
                   </p>
-                  <form [formGroup]="buyForm" (ngSubmit)="addToCartBuy()">
+                  <form [formGroup]="buyForm" #buyFd="ngForm" (ngSubmit)="addToCartBuy(buyFd)">
                     <div class="field">
                       <label id="product-details-quantity-1-label" for="product-details-quantity-1"
                         >{{ 'catalog.quantity' | translate }}
@@ -141,19 +177,27 @@
                 >
                 <div class="panel">
                   <div class="rental-rates">
-                    <p class="price-line">
-                      {{ p.dailyPrice | money }}<small>{{ 'price.perDay' | translate }}</small>
-                    </p>
-                    @if (p.weeklyPrice) {
-                      <p class="weekly-rate">
-                        <span>{{ 'detailDesign.weeklyRate' | translate }}</span><strong
-                          >{{ p.weeklyPrice | money }}
-                          <small>{{ 'price.perWeek' | translate }}</small></strong
-                        >
-                      </p>
+                    @for (r of rates(); track r.unit; let first = $first) {
+                      @if (first) {
+                        <p class="price-line">
+                          {{ r.amount | money }}<small>{{ r.label | translate }}</small>
+                        </p>
+                      } @else {
+                        <p class="weekly-rate">
+                          <span>{{ 'rentUnit.' + r.unit | translate }}</span><strong
+                            >{{ r.amount | money }} <small>{{ r.label | translate }}</small></strong
+                          >
+                        </p>
+                      }
                     }
+                    <p class="weekly-rate">
+                      <span>{{ 'listing.lateFee' | translate }}</span><strong
+                        >{{ lateFee() | money }}
+                        <small>{{ 'listing.perUnitDay' | translate }}</small></strong
+                      >
+                    </p>
                   </div>
-                  <form [formGroup]="rentForm" (ngSubmit)="addToCartRent()">
+                  <form [formGroup]="rentForm" #rentFd="ngForm" (ngSubmit)="addToCartRent(rentFd)">
                     <div class="two">
                       <div class="field">
                         <label
@@ -280,6 +324,20 @@
         }
       </div>
     </div>
+
+    @if (similar().length) {
+      <section class="similar" aria-labelledby="similar-title">
+        <h2 id="similar-title">{{ 'catalog.similarProducts' | translate }}</h2>
+        <div class="similar-grid">
+          @for (sp of similar(); track sp.id) {
+            <app-equipment-product-card
+              [product]="sp"
+              [merchant]="similarOwnerName(sp.companyId)"
+            />
+          }
+        </div>
+      </section>
+    }
 
     <div class="feedback">
       <app-reviews-section targetType="product" [targetId]="p.id" />

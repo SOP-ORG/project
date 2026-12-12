@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,9 +20,11 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
   ],
   template: `
     @if (auth.currentUser(); as user) {
-      <button mat-button [matMenuTriggerFor]="menu" class="user-button">
+      <button mat-button [matMenuTriggerFor]="menu" class="user-button" [attr.aria-label]="user.fullName">
         <mat-icon>account_circle</mat-icon>
-        <span class="name">{{ user.fullName }}</span>
+        @if (!compact()) {
+          <span class="name">{{ user.fullName }}</span>
+        }
       </button>
       <mat-menu #menu="matMenu">
         <div class="menu-header">
@@ -37,6 +39,9 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
           <a mat-menu-item routerLink="/me/wishlist">
             <mat-icon>favorite</mat-icon>{{ 'me.wishlist' | translate }}
           </a>
+          <a mat-menu-item routerLink="/me/reviews">
+            <mat-icon>rate_review</mat-icon>{{ 'me.reviews' | translate }}
+          </a>
           <a mat-menu-item routerLink="/me/rfqs">
             <mat-icon>request_quote</mat-icon>{{ 'nav.myRfqs' | translate }}
           </a>
@@ -44,8 +49,8 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
             <mat-icon>celebration</mat-icon>{{ 'nav.myEvents' | translate }}
           </a>
         } @else {
-          <a mat-menu-item [routerLink]="home()">
-            <mat-icon>dashboard</mat-icon>{{ 'nav.dashboard' | translate }}
+          <a mat-menu-item [routerLink]="home() + '/profile'">
+            <mat-icon>person</mat-icon>{{ 'me.profile' | translate }}
           </a>
         }
         <button mat-menu-item (click)="logout()">
@@ -76,6 +81,7 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
   `,
 })
 export class UserMenuComponent {
+  readonly compact = input(false);
   protected readonly auth = inject(AuthService);
   protected readonly home = computed(() => homeRouteFor(this.auth.role()));
 

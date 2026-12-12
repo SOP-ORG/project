@@ -1,0 +1,346 @@
+.contact {
+  max-width: 1080px;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: var(--fs-sm);
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: var(--space-4);
+}
+.card {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.mailbox {
+  position: relative;
+  perspective: 1400px;
+}
+// ورقة رسالة: ثابتة اللون في الوضعين لأنها «ورق».
+.letter {
+  --ink: #2b1d24;
+  --faded: #7d6f76;
+  --rule: #e6dfe2;
+  --paper: #fbf8f2;
+  display: grid;
+  gap: 14px;
+  padding: clamp(18px, 3vw, 36px);
+  border-radius: 8px;
+  color: var(--ink);
+  background: repeating-linear-gradient(var(--paper) 0 31px, var(--rule) 31px 32px);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.16);
+  transform-origin: center;
+}
+.letter p {
+  margin: 0;
+}
+.letter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  color: var(--faded);
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.stamp {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 76px;
+  padding: 12px 8px;
+  border: 3px solid #fff;
+  outline: 1px solid var(--rule);
+  background: linear-gradient(150deg, var(--brand-wine), var(--brand-rose));
+  color: var(--brand-white);
+  font-size: 0.68rem;
+  font-weight: 700;
+  rotate: 4deg;
+}
+.dear {
+  font-family: 'Segoe Script', 'Bradley Hand', cursive;
+  font-size: 1.7rem;
+}
+.line {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.line span {
+  color: var(--faded);
+  font-size: 0.78rem;
+}
+.line :is(input, textarea) {
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 4px 2px;
+  border: 0;
+  border-bottom: 1px dashed #b9aab1;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+.line textarea {
+  resize: vertical;
+  line-height: 32px;
+  border-bottom-style: none;
+}
+.line :is(input, textarea):focus {
+  border-bottom: 2px solid var(--brand-wine);
+}
+.line small {
+  color: #b3261e;
+}
+.sign {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 14px;
+}
+.letter-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--faded);
+  font-size: 0.78rem;
+}
+.fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-inline-start: auto;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--brand-wine);
+  color: var(--brand-white);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgb(0 0 0 / 0.2);
+}
+.fold:hover mat-icon {
+  translate: 4px -3px;
+}
+.fold mat-icon {
+  transition: translate 0.2s;
+}
+.fold:focus-visible {
+  outline: 3px solid var(--brand-rose);
+  outline-offset: 3px;
+}
+:host-context([dir='rtl']) :is(.fold mat-icon, .stamp mat-icon, .sent svg) {
+  transform: scaleX(-1);
+}
+
+// أثناء الطيران تختفي الورقة، ويرسم paper-plane.ts نسختها وهي تنطوي.
+.flying .letter {
+  visibility: hidden;
+}
+.sent svg {
+  fill: var(--brand-rose);
+  stroke: var(--brand-wine);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.sent {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding-block: 56px;
+  text-align: center;
+  animation: arrive 0.45s ease-out;
+}
+.sent svg {
+  width: 72px;
+  height: 72px;
+}
+.sent h2,
+.sent p {
+  margin: 0;
+}
+@keyframes arrive {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+.details {
+  display: grid;
+  gap: 16px;
+}
+.details h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.detail {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.detail > mat-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 22px;
+  line-height: 40px;
+  text-align: center;
+}
+.detail > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.value {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+a.value {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+a.value:hover {
+  text-decoration: underline;
+}
+.details > a {
+  justify-self: start;
+}
+
+.faq {
+  margin-top: 40px;
+}
+.faq-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.faq-head h2 {
+  margin: 0 0 4px;
+}
+.faq-head p {
+  margin: 0;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 340px);
+  padding: 0 14px;
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.search:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.group {
+  margin-top: 20px;
+}
+.group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.group h3 mat-icon {
+  color: var(--primary);
+}
+.qa {
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.qa summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 12px;
+}
+.qa summary::-webkit-details-marker {
+  display: none;
+}
+.qa summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.qa summary:hover {
+  color: var(--primary);
+}
+.chev {
+  flex: none;
+  color: var(--muted);
+  transition: transform 150ms ease;
+}
+.qa[open] .chev {
+  transform: rotate(180deg);
+}
+.qa p {
+  margin: 0;
+  padding: 0 16px 14px;
+  color: var(--muted);
+  line-height: 1.8;
+  white-space: pre-line;
+}
+.none {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 32px 0;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chev,
+  .fold mat-icon {
+    transition: none;
+  }
+  .sent {
+    animation: none;
+  }
+}
+@media (max-width: 800px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}

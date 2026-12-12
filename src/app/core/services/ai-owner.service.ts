@@ -2,7 +2,11 @@ import { inject, Injectable } from '@angular/core';
 import { map } from 'rxjs';
 import { AiService } from './ai.service';
 import { LanguageService } from './language.service';
-import { normalizePackageDraft, PackageCandidate } from '../utils/ai-package.utils';
+import {
+  budgetFromNotes,
+  normalizePackageDraft,
+  PackageCandidate,
+} from '../utils/ai-package.utils';
 import { normalizeCondition } from '../utils/ai-condition.utils';
 import { PricingAdvice } from '../utils/ai-pricing.utils';
 
@@ -12,13 +16,14 @@ export class AiOwnerService {
   private readonly language = inject(LanguageService);
   private get lang(): string {
     return this.language.lang() === 'ar'
-      ? 'Write user-facing text in Arabic.'
-      : 'Write user-facing text in English.';
+      ? 'OUTPUT LANGUAGE: Arabic. Write user-facing text in Arabic.'
+      : 'OUTPUT LANGUAGE: English. Write user-facing text in English.';
   }
 
   pricingReasons(facts: PricingAdvice) {
     const allowed = [
-      'market',
+      // بلا عروض مقارنة لا يُقال إن التقدير مبني على أسعار السوق.
+      ...(facts.sampleCount ? ['market'] : []),
       ...(facts.trend !== null ? ['demand'] : []),
       ...(facts.seasonal !== null ? ['seasonality'] : []),
       ...(facts.occupancy !== null ? ['availability'] : []),
@@ -35,6 +40,8 @@ export class AiOwnerService {
         'Select up to three most relevant explanation topics from the allowed enum for these already computed pricing facts. Do not output numbers or change the price.',
         JSON.stringify(facts),
         schema,
+        undefined,
+        '',
       )
       .pipe(
         map((raw) =>
@@ -75,6 +82,7 @@ export class AiOwnerService {
           : 'Inspect the visible equipment condition. Write the summary and defects in English.',
         schema,
         [imageBase64],
+        '',
       )
       .pipe(map(normalizeCondition));
   }
@@ -105,6 +113,8 @@ export class AiOwnerService {
       'Suggest an event package using ONLY the owner catalogue IDs below. Never invent items or prices.',
       'Select at most 10 distinct items. Product quantities must not exceed quantityLimit; a service appears once.',
       'Consider event type and attendees. Output no monetary values. Explain scope without guaranteeing availability.',
+      'Include only items relevant to what the notes ask for; fewer items are better than unrelated ones.',
+      'If the notes state a budget, keep the sum of unitPrice × quantity within it.',
       this.lang,
     ].join('\n');
     return this.ai
@@ -112,7 +122,9 @@ export class AiOwnerService {
         system,
         JSON.stringify({ eventType, attendees, notes, catalogue: candidates.slice(0, 100) }),
         schema,
+        undefined,
+        '',
       )
-      .pipe(map((raw) => normalizePackageDraft(raw, candidates)));
+      .pipe(map((raw) => normalizePackageDraft(raw, candidates, budgetFromNotes(notes))));
   }
 }

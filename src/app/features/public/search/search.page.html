@@ -1,0 +1,205 @@
+<section class="container equipment-page">
+  <header class="catalog-header">
+    <div class="heading-group">
+      <span class="heading-icon" aria-hidden="true"><mat-icon>manage_search</mat-icon></span>
+      <div>
+        <h1>{{ 'search.advancedTitle' | translate }}</h1>
+        <p>{{ 'search.advancedSubtitle' | translate }}</p>
+      </div>
+    </div>
+  </header>
+  <app-jordan-catalog [query]="text()" [intro]="true" [limit]="6" />
+  <h2 class="marketplace-section-title">{{ 'directory.marketplace' | translate }}</h2>
+
+  <div class="filter-panel">
+    <div class="filter-fields">
+      <label class="search-control">
+        <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="7.5" />
+          <path d="m16 16 5 5" />
+        </svg>
+        <span class="search-copy">
+          <span class="control-label">{{ 'equipmentDesign.searchLabel' | translate }}</span>
+          <input
+            type="search"
+            [placeholder]="'search.placeholder' | translate"
+            [(ngModel)]="text"
+          />
+        </span>
+      </label>
+      <div class="select-control sort-field">
+        <mat-icon aria-hidden="true">sort</mat-icon>
+        <div class="select-copy">
+          <span class="control-label">{{ 'catalog.sort' | translate }}</span>
+          <mat-select [(ngModel)]="sort" [aria-label]="'catalog.sort' | translate">
+            @for (s of sorts; track s) {
+              <mat-option [value]="s">{{ 'search.sort_' + s | translate }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
+    </div>
+
+    <div class="kinds" role="group" [attr.aria-label]="'search.kinds' | translate">
+      <mat-button-toggle-group
+        multiple
+        hideMultipleSelectionIndicator
+        [(ngModel)]="kinds"
+        [attr.aria-label]="'search.kinds' | translate"
+      >
+        @for (k of kindOptions; track k) {
+          <mat-button-toggle [value]="k">
+            {{ 'search.kind_' + k | translate }}
+            <span class="kind-count">{{ kindCounts()[k] }}</span>
+          </mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+    </div>
+
+    <div class="more-filters">
+      <div class="select-control price-field">
+        <mat-icon aria-hidden="true">payments</mat-icon>
+        <div class="select-copy">
+          <span class="control-label" id="search-price-label">{{
+            'catalog.priceRange' | translate: { currency: currency.currency() }
+          }}</span>
+          <div class="range" role="group" aria-labelledby="search-price-label">
+            <input
+              type="number"
+              min="0"
+              inputmode="decimal"
+              dir="ltr"
+              [placeholder]="'catalog.min' | translate"
+              [attr.aria-label]="'catalog.minPrice' | translate"
+              [value]="minPrice() ?? ''"
+              (input)="setPrice('min', $any($event.target).value)"
+            />
+            <span aria-hidden="true">–</span>
+            <input
+              type="number"
+              min="0"
+              inputmode="decimal"
+              dir="ltr"
+              [placeholder]="'catalog.max' | translate"
+              [attr.aria-label]="'catalog.maxPrice' | translate"
+              [value]="maxPrice() ?? ''"
+              (input)="setPrice('max', $any($event.target).value)"
+            />
+          </div>
+        </div>
+      </div>
+      <div class="select-control">
+        <mat-icon aria-hidden="true">star</mat-icon>
+        <div class="select-copy">
+          <span class="control-label">{{ 'catalog.rating' | translate }}</span>
+          <mat-select [(ngModel)]="minRating" [aria-label]="'catalog.rating' | translate">
+            <mat-option [value]="0">{{ 'common.all' | translate }}</mat-option>
+            @for (r of ratings; track r) {
+              <mat-option [value]="r">{{
+                'catalog.ratingAtLeast' | translate: { n: r }
+              }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
+      <div class="select-control">
+        <mat-icon aria-hidden="true">location_on</mat-icon>
+        <div class="select-copy">
+          <span class="control-label">{{ 'catalog.location' | translate }}</span>
+          <mat-select [(ngModel)]="city" [aria-label]="'catalog.location' | translate">
+            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+            @for (c of cities(); track c) {
+              <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
+    </div>
+
+    <div class="filter-bottom">
+      @if (loaded()) {
+        <p class="result-count" aria-live="polite">
+          {{ 'search.count' | translate: { n: results().length } }}
+        </p>
+      }
+      <button
+        class="reset-filters"
+        type="button"
+        [disabled]="!hasFilters()"
+        (click)="resetFilters()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
+        {{ 'equipmentDesign.resetFilters' | translate }}
+      </button>
+    </div>
+  </div>
+
+  @if (loaded()) {
+    <div class="equipment-grid">
+      @for (h of visible(); track h.kind + h.id) {
+        @switch (h.kind) {
+          @case ('product') {
+            @if (product(h.id); as p) {
+              <app-equipment-product-card [product]="p" [merchant]="ownerName(p.companyId)" />
+            }
+          }
+          @case ('company') {
+            @if (owner(h.id); as u) {
+              <app-market-card
+                [link]="['/businesses', u.id]"
+                [title]="u.business?.name ?? ''"
+                [subtitle]="u.business?.city ?? '' | cityName | translate"
+                [image]="u.business?.coverUrl || u.business?.logoUrl"
+                [description]="u.business?.description"
+                [badge]="'search.kind_company'"
+                [tags]="['role.' + u.role | translate]"
+                [rating]="h.rating"
+                [ratingCount]="h.ratingCount"
+                action="marketDesign.viewProfile"
+              />
+            }
+          }
+          @default {
+            @if (service(h.id); as s) {
+              <app-market-card
+                [link]="serviceLink(s)"
+                [title]="s.name"
+                [subtitle]="ownerName(s.providerId)"
+                [image]="s.images[0]"
+                [description]="s.description"
+                [prices]="servicePrices(s)"
+                [badge]="'search.kind_' + s.type"
+                [rating]="s.ratingAvg"
+                [ratingCount]="s.ratingCount"
+              />
+            }
+          }
+        }
+      } @empty {
+        <div class="empty-results">
+          <app-empty-state icon="search_off" message="catalog.noResults" />
+        </div>
+      }
+    </div>
+    @if (visible().length < results().length) {
+      <div class="load-more">
+        <button mat-stroked-button type="button" (click)="limit.set(limit() + 24)">
+          {{ 'common.loadMore' | translate }}
+        </button>
+      </div>
+    }
+  } @else if (failed()) {
+    <app-empty-state icon="cloud_off" message="errors.generic" />
+  } @else {
+    <div
+      class="equipment-grid loading-grid"
+      role="status"
+      [attr.aria-label]="'common.loading' | translate"
+      aria-busy="true"
+    >
+      @for (placeholder of [1, 2, 3, 4]; track placeholder) {
+        <div class="loading-card" aria-hidden="true"></div>
+      }
+    </div>
+  }
+</section>

@@ -1,4 +1,6 @@
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
+import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -6,28 +8,37 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
-import { forkJoin, Observable, of, Subscription, switchMap, tap } from 'rxjs';
-import { Product } from '../../core/models';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ReportDoc } from '../../core/utils/report.utils';
+import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
+import { forkJoin, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { Category, Product, ServiceItem } from '../../core/models';
 import { aiErrorKey, stripDataUrl } from '../../core/services/ai.service';
 import { AiToolsService, EventDesign } from '../../core/services/ai-tools.service';
 import { OrdersApiService, RentalsApiService } from '../../core/services/api';
 import { availableForPeriod, availableForSale } from '../../core/services/availability.service';
 import { CartService } from '../../core/services/cart.service';
-import { Catalog, CatalogService } from '../../core/services/catalog.service';
+import { CatalogService } from '../../core/services/catalog.service';
+import { DemandAlertService } from '../../core/services/demand-alert.service';
 import { pricingSnapshotOf } from '../../core/services/pricing.service';
 import { ToastService } from '../../core/services/toast.service';
-import { BudgetLineRaw } from '../../core/utils/ai-budget.utils';
+import { BudgetLineRaw, CatalogMatch, matchCatalogLines } from '../../core/utils/ai-budget.utils';
 import { layoutRoom, RoomLayout } from '../../core/utils/ai-layout.utils';
-import { inferCategoryIds, rankProducts } from '../../core/utils/ai-shopping.utils';
 import { addDays, todayLocal } from '../../core/utils/date.utils';
+import { explicitPeriod, isEvening, rentOnly } from '../../core/utils/ai-facts.utils';
+import { RefinedLine, refineDesignLines, refineTips } from '../../core/utils/designer.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { RequirementsDraftComponent } from '../../shared/components/requirements-draft/requirements-draft.component';
+import { FloorPlanComponent } from './floor-plan.component';
 import { loadAndDownscale } from './image-load';
+import { canRent, rentDisplay } from '../../core/utils/rent-price.utils';
 
-interface DesignLine extends BudgetLineRaw {
-  products: Product[];
-}
+type DesignLine = RefinedLine & {
+  /** خدمات أو قاعات أو تموين حقيقية من الموقع. */
+  services: ServiceItem[];
+  /** أول خيار حقيقي: هو ما يُربط بالفعالية كاقتراح. */
+  first: CatalogMatch['options'][number];
+};
 
 /**
  * مصمم الفعالية (الميزة 1). وصف حر وصورة اختيارية للمكان ← فكرة وألوان ومناطق توزيع
@@ -37,6 +48,8 @@ interface DesignLine extends BudgetLineRaw {
 @Component({
   selector: 'app-designer-page',
   imports: [
+    VoiceFillDirective,
+    VoiceFillComponent,
     FormsModule,
     RouterLink,
     MatButtonModule,
@@ -45,18 +58,21 @@ interface DesignLine extends BudgetLineRaw {
     MatInputModule,
     MatProgressSpinnerModule,
     TranslatePipe,
+    ReportDownloadComponent,
     MoneyPipe,
     RequirementsDraftComponent,
+    FloorPlanComponent,
   ],
   template: `
-    <section class="container page">
+    <section class="container page" appVoiceFill>
       <a class="back" routerLink="/ai"
         ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
       >
       <h1>{{ 'ai.tools.designer.title' | translate }}</h1>
       <p class="muted">{{ 'ai.designer.intro' | translate }}</p>
+      <app-voice-fill />
 
-      <form class="controls" (submit)="$event.preventDefault(); design()">
+      <form class="fields-grid" (submit)="$event.preventDefault(); design()">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
           <mat-label>{{ 'ai.designer.describe' | translate }}</mat-label>
           <textarea
@@ -91,7 +107,7 @@ interface DesignLine extends BudgetLineRaw {
             name="designBudget"
         /></mat-form-field>
         <label class="upload">
-          <input type="file" accept="image/*" (change)="pick($event)" hidden />
+          <input type="file" accept="image/*" (change)="pick($event)" class="file-input" />
           <mat-icon>add_a_photo</mat-icon>
           {{ (image() ? 'ai.room.change' : 'ai.designer.photo') | translate }}
         </label>
@@ -132,11 +148,19 @@ interface DesignLine extends BudgetLineRaw {
             <h2>{{ 'ai.designer.theme' | translate }}</h2>
             <p class="highlight">{{ r.theme }}</p>
             @if (r.colors.length) {
-              <div class="chips">
+              <ul class="palette" [attr.aria-label]="'ai.designer.colors' | translate">
                 @for (c of r.colors; track c) {
-                  <span class="chip">{{ c }}</span>
+                  <li>
+                    @if (hexOf(c); as hex) {
+                      <span class="swatch" [style.background]="hex" aria-hidden="true"></span>
+                    }
+                    <span class="swatch-name">{{ colorName(c) }}</span>
+                    @if (hexOf(c); as hex) {
+                      <span class="swatch-hex" dir="ltr">{{ hex }}</span>
+                    }
+                  </li>
                 }
-              </div>
+              </ul>
             }
           </div>
           <div class="panel">
@@ -156,7 +180,7 @@ interface DesignLine extends BudgetLineRaw {
         <div class="panel">
           <h2>{{ 'ai.designer.floorPlan' | translate }}</h2>
           <p class="muted small">{{ 'ai.designer.floorHint' | translate }}</p>
-          <div class="controls">
+          <div class="fields-grid compact">
             <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
               <mat-label>{{ 'ai.designer.width' | translate }}</mat-label>
               <input
@@ -208,104 +232,10 @@ interface DesignLine extends BudgetLineRaw {
               />
             </mat-form-field>
           </div>
-          <ul class="zones">
-            @for (z of r.zones; track $index) {
-              <li><span class="dot" [attr.data-k]="z.kind"></span>{{ z.name }} · {{ z.share }}%</li>
-            }
-          </ul>
-          @if (plan(); as pl) {
-            <figure class="floor">
-              <svg
-                [attr.viewBox]="'-0.5 -0.5 ' + (pl.width + 1) + ' ' + (pl.length + 2)"
-                role="img"
-                [attr.aria-label]="'ai.designer.floorPlan' | translate"
-              >
-                @for (z of pl.zones; track $index) {
-                  <rect
-                    class="zone"
-                    [attr.data-k]="z.kind"
-                    [attr.x]="z.x"
-                    [attr.y]="z.y"
-                    [attr.width]="z.w"
-                    [attr.height]="z.h"
-                  />
-                }
-                @for (t of pl.tables; track $index) {
-                  <circle class="table" [attr.cx]="t.x" [attr.cy]="t.y" [attr.r]="t.r" />
-                }
-                <rect
-                  class="aisle"
-                  [attr.x]="pl.aisle.x"
-                  [attr.y]="pl.aisle.y"
-                  [attr.width]="pl.aisle.w"
-                  [attr.height]="pl.aisle.h"
-                />
-                @for (a of pl.accessible; track $index) {
-                  <rect
-                    class="accessible-space"
-                    [attr.x]="a.x"
-                    [attr.y]="a.y"
-                    [attr.width]="a.w"
-                    [attr.height]="a.h"
-                  />
-                }
-                @for (z of pl.zones; track $index) {
-                  <text
-                    class="label"
-                    [attr.x]="z.x + z.w / 2"
-                    [attr.y]="z.y + labelY(z.h, pl)"
-                    [attr.font-size]="labelSize(pl)"
-                  >
-                    {{ z.name }}
-                  </text>
-                }
-                <rect
-                  class="outline"
-                  x="0"
-                  y="0"
-                  [attr.width]="pl.width"
-                  [attr.height]="pl.length"
-                />
-                <line
-                  class="door"
-                  [attr.x1]="pl.width / 2 - Math.min(1, pl.width / 8)"
-                  [attr.x2]="pl.width / 2 + Math.min(1, pl.width / 8)"
-                  [attr.y1]="pl.length"
-                  [attr.y2]="pl.length"
-                />
-                <text
-                  class="dims"
-                  [attr.x]="pl.width / 2"
-                  [attr.y]="pl.length + 1.2"
-                  [attr.font-size]="labelSize(pl)"
-                >
-                  ▲ {{ 'ai.designer.entrance' | translate }}
-                </text>
-              </svg>
-              <figcaption dir="ltr">{{ pl.width }} × {{ pl.length }} m</figcaption>
-            </figure>
-            <p [class]="pl.capacity >= guestCount() ? 'ok' : 'warn'" aria-live="polite">
-              {{
-                (pl.capacity >= guestCount() ? 'ai.designer.fits' : 'ai.designer.tooSmall')
-                  | translate
-                    : { tables: pl.tables.length, seats: pl.capacity, guests: guestCount() }
-              }}
-            </p>
-            <p class="muted small">
-              {{
-                'ai.designer.accessSummary'
-                  | translate: { width: pl.aisle.w, count: pl.accessible.length }
-              }}
-            </p>
-            @if (pl.accessible.length < pl.accessibleRequested) {
-              <p class="warn">{{ 'ai.designer.accessShortage' | translate }}</p>
-            }
-            <p class="muted small">{{ 'ai.designer.planningOnly' | translate }}</p>
-          } @else {
-            <p class="muted">{{ 'ai.designer.enterDims' | translate }}</p>
-          }
+          <app-floor-plan [zones]="r.zones" [plan]="plan()" [guests]="guestCount()" />
         </div>
 
+        @if (lines().length) {
         <div class="panel">
           <h2>{{ 'ai.designer.needs' | translate }}</h2>
           <div class="controls">
@@ -324,10 +254,19 @@ interface DesignLine extends BudgetLineRaw {
           <ol>
             @for (l of lines(); track $index; let i = $index) {
               <li>
-                <strong>{{ l.item }}</strong> × {{ l.quantity }}
-                <span class="muted"
-                  >· {{ (l.rent ? 'ai.budget.rent' : 'ai.budget.buy') | translate }}</span
-                >
+                <div class="line-head">
+                  <strong>{{ l.item }}</strong>
+                  <span class="qty">× {{ l.quantity }}</span>
+                  <!-- تأجير/شراء يخص المعدات فقط، لا الخدمات والقاعات والضيافة -->
+                  @if (!l.itemType || l.itemType === 'product') {
+                    <span class="kind-tag">{{
+                      (l.rent ? 'ai.budget.rent' : 'ai.budget.buy') | translate
+                    }}</span>
+                  }
+                </div>
+                @if (l.assumption; as a) {
+                  <div class="muted small">{{ a.key | translate: a.params }}</div>
+                }
                 @if (l.note) {
                   <div class="muted small">{{ l.note }}</div>
                 }
@@ -338,8 +277,8 @@ interface DesignLine extends BudgetLineRaw {
                         <a [routerLink]="['/products', p.id]">{{ p.name }}</a>
                         <span class="buy">
                           <span class="muted">
-                            @if (l.rent && p.dailyPrice) {
-                              {{ p.dailyPrice | money }} {{ 'price.perDay' | translate }}
+                            @if (l.rent && rentOf(p); as rp) {
+                              {{ rp.amount | money }} {{ rp.unit | translate }}
                             } @else if (p.salePrice) {
                               {{ p.salePrice | money }}
                             }
@@ -364,8 +303,16 @@ interface DesignLine extends BudgetLineRaw {
                       </li>
                     }
                   </ul>
-                } @else {
-                  <div class="muted small">{{ 'ai.room.noProducts' | translate }}</div>
+                }
+                @if (l.services.length) {
+                  <ul class="products">
+                    @for (sv of l.services; track sv.id) {
+                      <li>
+                        <a [routerLink]="[serviceRoot(sv), sv.id]">{{ sv.name }}</a>
+                        <span class="muted">{{ sv.basePrice | money }}</span>
+                      </li>
+                    }
+                  </ul>
                 }
               </li>
             }
@@ -376,6 +323,8 @@ interface DesignLine extends BudgetLineRaw {
             </a>
           }
         </div>
+        }
+        <app-report-download [build]="buildReport" />
         <app-requirements-draft [draft]="requirementDraft()" [eventId]="event()" />
         <a mat-stroked-button routerLink="/ai/budget" [queryParams]="{ guests, event: event() }">
           <mat-icon>savings</mat-icon>{{ 'ai.designer.toBudget' | translate }}
@@ -386,6 +335,7 @@ interface DesignLine extends BudgetLineRaw {
   styleUrls: ['./ai-tool.scss', './designer.page.scss'],
 })
 export class DesignerPage {
+  protected readonly rentOf = rentDisplay;
   readonly event = input<string>();
   private readonly ai = inject(AiToolsService);
   private readonly catalogService = inject(CatalogService);
@@ -393,8 +343,55 @@ export class DesignerPage {
   private readonly toast = inject(ToastService);
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly ordersApi = inject(OrdersApiService);
+  private readonly i18n = inject(TranslateService);
+  private readonly demand = inject(DemandAlertService);
 
-  protected readonly Math = Math;
+  /** تقرير PDF: الفكرة والألوان وتوزيع القاعة (مع صورة المخطط) وقائمة الاحتياجات بمنتجاتها. */
+  protected readonly buildReport = async (): Promise<ReportDoc | null> => {
+    const r = this.result();
+    if (!r) return null;
+    const t = (k: string) => this.i18n.instant(k) as string;
+    const blocks: ReportDoc['blocks'] = [
+      { type: 'text', title: t('ai.designer.theme'), text: r.theme, tone: 'info' },
+    ];
+    if (r.colors.length) blocks.push({ type: 'list', title: t('ai.designer.colors'), items: r.colors.map((c) => this.colorName(c)) });
+    blocks.push({ type: 'text', title: t('ai.designer.layout'), text: r.layout });
+    if (r.tips.length) blocks.push({ type: 'list', title: t('ai.layout.tips'), items: r.tips });
+    const el = document.querySelector('app-floor-plan') as HTMLElement | null;
+    if (el && this.plan()) {
+      try {
+        const html2canvas = (await import('html2canvas')).default;
+        const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false });
+        blocks.push({ type: 'image', title: t('ai.designer.floorPlan'), src: canvas.toDataURL('image/png') });
+      } catch {
+        // التقرير يبقى مفيداً بدون صورة المخطط.
+      }
+    }
+    blocks.push({
+      type: 'table',
+      title: t('ai.designer.needs'),
+      head: [t('ai.room.col.item'), t('ai.room.col.qty'), t('ai.room.col.products')],
+      rows: this.lines().map((l) => [
+        l.note ? `${l.item} (${l.note})` : l.item,
+        String(l.quantity),
+        [
+          ...l.products.map((p) => {
+            const rp = l.rent ? rentDisplay(p) : null;
+            return `${p.name} (${rp ? `${rp.amount} ${this.i18n.instant(rp.unit)}` : (p.salePrice ?? '—')})`;
+          }),
+          ...l.services.map((sv) => `${sv.name} (${sv.basePrice})`),
+        ].join('، '),
+      ]),
+    });
+    return {
+      fileName: t('ai.tools.designer.title'),
+      title: t('ai.tools.designer.title'),
+      subtitle: [this.eventType, this.guests ? `${this.guests}` : ''].filter(Boolean).join(' · ') || undefined,
+      ...reportMeta(this.i18n),
+      blocks,
+    };
+  };
+
   protected description = '';
   protected guests = 50;
   protected eventType = '';
@@ -418,9 +415,21 @@ export class DesignerPage {
   protected readonly result = signal<EventDesign | null>(null);
   protected readonly lines = signal<DesignLine[]>([]);
   protected readonly requirementDraft = computed(() =>
-    this.lines()
-      .filter((l) => l.products.length)
-      .map((l) => ({ title: l.item, quantity: l.quantity, categoryId: l.products[0].categoryId })),
+    this.lines().map((l) => {
+      const f = l.first.product;
+      const isService = 'basePrice' in f;
+      return {
+        title: l.item,
+        quantity: l.quantity,
+        categoryId: f.categoryId,
+        item: {
+          type: isService ? (f as ServiceItem).type : ('product' as const),
+          id: f.id,
+          name: f.name,
+          ...(f.images?.[0] ? { image: f.images[0] } : {}),
+        },
+      };
+    }),
   );
 
   // ===== محسّن التوزيع: الأبعاد بالمتر، والمخطط يُعاد حسابه فور تغييرها =====
@@ -456,21 +465,26 @@ export class DesignerPage {
   protected readonly added = signal(new Set<string>());
   protected readonly adding = signal<string | null>(null);
 
-  private catalog: Catalog<Product> | null = null;
+  /** لون النموذج «الاسم #rrggbb»: الرمز للعيّنة، والاسم للنص (أو الرمز إن لم يكن اسم). */
+  protected hexOf(color: string): string | null {
+    return color.match(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/i)?.[0] ?? null;
+  }
+  protected colorName(color: string): string {
+    const name = color.replace(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/i, '').trim();
+    return name || color.trim();
+  }
+
+  /** سطر خدمة أو قاعة أو ضيافة: رابط قائمتها (المصمم يطابق المنتجات فقط). */
+  protected serviceRoot(s: ServiceItem): string {
+    return { service: '/services', venue: '/venues', catering: '/catering' }[s.type];
+  }
+
+  private catalog: { products: Product[]; services: ServiceItem[]; categories: Category[] } | null =
+    null;
   private running?: Subscription;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
-  }
-
-  protected labelSize(pl: RoomLayout): number {
-    return Math.max(0.45, Math.min(pl.width, pl.length) * 0.045);
-  }
-
-  /** اسم المنطقة في أعلاها (فوق الطاولات) إن كانت عالية، وفي منتصفها إن كانت شريطاً ضيقاً. */
-  protected labelY(h: number, pl: RoomLayout): number {
-    const size = this.labelSize(pl);
-    return h > size * 3 ? size * 0.9 : h / 2;
   }
 
   protected async pick(event: Event): Promise<void> {
@@ -494,6 +508,14 @@ export class DesignerPage {
     if (this.busy() || !this.validDesign()) return;
     const guests = Math.max(1, Math.round(Number(this.guests)));
     const image = this.image();
+    // وقائع صريحة في الوصف يستخرجها الكود: التاريخ يملأ حقله، والمساء والتأجير فقط قيود.
+    const text = `${this.description} ${this.eventType}`;
+    const facts = {
+      date: explicitPeriod(text, todayLocal())?.start ?? null,
+      evening: isEvening(text),
+      rentOnly: rentOnly(text),
+    };
+    if (facts.date && facts.date >= this.minRentDate && !this.eventDate) this.eventDate = facts.date;
     this.busy.set(true);
     this.error.set(null);
     this.running = this.loadCatalog()
@@ -509,30 +531,55 @@ export class DesignerPage {
                 eventType: this.eventType.trim(),
                 style: this.preferredStyle.trim(),
                 budget: this.designBudget,
+                date: facts.date,
+                evening: facts.evening,
+                rentOnly: facts.rentOnly,
               },
             )
             .pipe(
               tap((r) => {
                 this.guestCount.set(guests);
                 this.added.set(new Set());
-                this.result.set(r);
-                this.lines.set(
-                  r.lines.map((l) => ({
-                    ...l,
-                    products: rankProducts(
-                      catalog.items,
-                      {
-                        reply: '',
-                        keywords: l.keywords,
-                        categoryIds: inferCategoryIds(l.keywords, catalog.categories),
-                        maxPrice: null,
-                        offer: l.rent ? 'rent' : 'any',
-                        quantity: null,
-                      },
-                      3,
-                    ),
-                  })),
+                this.result.set({ ...r, tips: refineTips(r.tips, facts) });
+                // ما ليس في الموقع لا يُعرض للعميل: يُبلَّغ به الأدمن بصمت.
+                const m = matchCatalogLines(
+                  r.lines.map((l) =>
+                    facts.rentOnly && (!l.itemType || l.itemType === 'product')
+                      ? { ...l, rent: true }
+                      : l,
+                  ),
+                  catalog.products,
+                  catalog.categories,
+                  catalog.services,
+                  { guests },
                 );
+                this.lines.set(
+                  refineDesignLines(
+                    m.matched.map(({ line, rent, options }) => ({
+                      ...line,
+                      rent,
+                      first: options[0],
+                      products: options
+                        .filter((o) => !('basePrice' in o.product))
+                        .slice(0, 3)
+                        .map((o) => o.product as Product),
+                      services: options
+                        .filter((o) => 'basePrice' in o.product)
+                        .slice(0, 3)
+                        .map((o) => o.product as ServiceItem),
+                    })),
+                    { guests, evening: facts.evening, rentOnly: facts.rentOnly },
+                  ),
+                );
+                if (m.unmatched.length)
+                  this.demand.report({
+                    query: [this.eventType.trim(), this.description.trim()]
+                      .filter(Boolean)
+                      .join(' - '),
+                    missing: m.unmatched.map((l) => l.item),
+                    kind: 'missing',
+                    quantity: guests,
+                  });
               }),
             ),
         ),
@@ -551,7 +598,7 @@ export class DesignerPage {
    * والشراء إن كان المنتج لا يؤجَّر. نفس فحوص صفحة المنتج: المتاح ناقص ما في السلة.
    */
   protected addToCart(l: DesignLine, p: Product, index: number): void {
-    const rent = l.rent && p.offerType !== 'sale' && !!p.dailyPrice;
+    const rent = l.rent && canRent(p);
     const buy = !rent && p.offerType !== 'rent' && !!p.salePrice;
     const date = this.eventDate;
     if (!rent && !buy) {
@@ -619,8 +666,29 @@ export class DesignerPage {
     this.busy.set(false);
   }
 
-  private loadCatalog(): Observable<Catalog<Product>> {
+  private loadCatalog(): Observable<{
+    products: Product[];
+    services: ServiceItem[];
+    categories: Category[];
+  }> {
     if (this.catalog) return of(this.catalog);
-    return this.catalogService.products().pipe(tap((c) => (this.catalog = c)));
+    return forkJoin({
+      products: this.catalogService.products(),
+      service: this.catalogService.services('service'),
+      venue: this.catalogService.services('venue'),
+      catering: this.catalogService.services('catering'),
+    }).pipe(
+      map((c) => ({
+        products: c.products.items,
+        services: [...c.service.items, ...c.venue.items, ...c.catering.items],
+        categories: [
+          ...c.products.categories,
+          ...c.service.categories,
+          ...c.venue.categories,
+          ...c.catering.categories,
+        ],
+      })),
+      tap((c) => (this.catalog = c)),
+    );
   }
 }

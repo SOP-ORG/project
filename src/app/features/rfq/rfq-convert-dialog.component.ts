@@ -1,3 +1,4 @@
+import { CityNamePipe } from '../../shared/pipes/city-name.pipe';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -59,6 +60,7 @@ function rentRange(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-rfq-convert-dialog',
   imports: [
+    CityNamePipe,
     MatCheckboxModule,
     DeliveryPickerComponent,
     ReactiveFormsModule,
@@ -151,7 +153,9 @@ function rentRange(group: AbstractControl): ValidationErrors | null {
             <mat-label>{{ 'rfq.address' | translate }}</mat-label>
             <mat-select formControlName="addressId">
               @for (a of addresses(); track a.id) {
-                <mat-option [value]="a.id">{{ a.label }} — {{ a.city }}، {{ a.street }}</mat-option>
+                <mat-option [value]="a.id"
+                  >{{ a.label }} — {{ a.city | cityName | translate }}، {{ a.street }}</mat-option
+                >
               }
             </mat-select>
           </mat-form-field>

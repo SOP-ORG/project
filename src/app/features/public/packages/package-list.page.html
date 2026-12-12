@@ -9,7 +9,54 @@
       <p>{{ 'packages.subtitle' | translate }}</p>
     </div>
   </header>
-  <div class="filter-panel">
+  <app-jordan-catalog kind="service" [query]="text()" [intro]="true" [limit]="6" />
+  <h2 class="marketplace-section-title">{{ 'directory.marketplace' | translate }}</h2>
+
+  <div class="filter-panel all-visible">
+    <div class="filter-fields">
+      <label class="search-control"
+        ><svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="7.5" />
+          <path d="m16 16 5 5" /></svg
+        ><span class="control-copy"
+          ><span class="control-label">{{ 'common.search' | translate }}</span
+          ><input
+            type="search"
+            [placeholder]="'catalog.searchPlaceholder' | translate"
+            [ngModel]="text()"
+            (ngModelChange)="text.set($event)" /></span
+      ></label>
+      <div class="select-control">
+        <div class="control-copy">
+          <span class="control-label">{{ 'packages.eventType' | translate }}</span><mat-select
+            [value]="eventType()"
+            (selectionChange)="eventType.set($event.value)"
+            [aria-label]="'packages.eventType' | translate"
+            ><mat-option value="">{{ 'common.all' | translate }}</mat-option>
+            @for (t of eventTypes; track t) {
+              <mat-option [value]="t">{{ 'eventType.' + t | translate }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
+      <div class="select-control">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 6h16M4 12h10M4 18h4M18 11v10m-3-3 3 3 3-3" />
+        </svg>
+        <div class="select-copy">
+          <span class="control-label">{{ 'catalog.sort' | translate }}</span>
+          <mat-select
+            [value]="sort()"
+            (valueChange)="sort.set($event)"
+            [aria-label]="'catalog.sort' | translate"
+          >
+            @for (o of sorts; track o) {
+              <mat-option [value]="o">{{ 'catalog.sort_' + o | translate }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
+    </div>
     <mat-button-toggle-group
       [value]="kind()"
       (change)="kind.set($event.value)"
@@ -21,45 +68,114 @@
         'packages.services' | translate
       }}</mat-button-toggle></mat-button-toggle-group
     >
-    <div class="select-control wide">
-      <div class="control-copy">
-        <span class="control-label">{{ 'packages.eventType' | translate }}</span><mat-select
-          [value]="eventType()"
-          (selectionChange)="eventType.set($event.value)"
-          [aria-label]="'packages.eventType' | translate"
-          ><mat-option value="">{{ 'common.all' | translate }}</mat-option>
-          @for (t of eventTypes; track t) {
-            <mat-option [value]="t">{{ 'eventType.' + t | translate }}</mat-option>
-          }
-        </mat-select>
+    <button
+      type="button"
+      class="more-toggle"
+      [class.open]="showMore()"
+      [attr.aria-expanded]="showMore()"
+      aria-controls="more-filters"
+      (click)="showMore.set(!showMore())"
+    >
+      <mat-icon aria-hidden="true">tune</mat-icon>{{ 'catalog.moreFilters' | translate }}
+      @if (extraCount()) {
+        <span class="count">{{ extraCount() }}</span>
+      }
+    </button>
+    <div class="more-filters" id="more-filters" [class.closed]="!showMore()">
+      <div class="select-control">
+        <mat-icon aria-hidden="true">storefront</mat-icon>
+        <div class="select-copy">
+          <span class="control-label">{{ 'filters.provider' | translate }}</span>
+          <mat-select
+            [value]="ownerId()"
+            (valueChange)="ownerId.set($event)"
+            [aria-label]="'filters.provider' | translate"
+          >
+            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+            @for (p of providers(); track p.id) {
+              <mat-option [value]="p.id">{{ p.name }}</mat-option>
+            }
+          </mat-select>
+        </div>
       </div>
+      <div class="select-control">
+        <mat-icon aria-hidden="true">payments</mat-icon>
+        <div class="select-copy">
+          <span class="control-label" id="pkg-price">{{
+            'catalog.priceRange' | translate: { currency: currency.currency() }
+          }}</span>
+          <div class="range" role="group" aria-labelledby="pkg-price">
+            <input
+              type="number"
+              min="0"
+              dir="ltr"
+              [value]="minPrice() ?? ''"
+              [placeholder]="'catalog.min' | translate"
+              [attr.aria-label]="'catalog.minPrice' | translate"
+              (input)="minPrice.set(toNumber($any($event.target).value))"
+            />
+            <span aria-hidden="true">–</span>
+            <input
+              type="number"
+              min="0"
+              dir="ltr"
+              [value]="maxPrice() ?? ''"
+              [placeholder]="'catalog.max' | translate"
+              [attr.aria-label]="'catalog.maxPrice' | translate"
+              (input)="maxPrice.set(toNumber($any($event.target).value))"
+            />
+          </div>
+        </div>
+      </div>
+      <label class="select-control">
+        <mat-icon aria-hidden="true">groups</mat-icon>
+        <span class="select-copy">
+          <span class="control-label">{{ 'filters.guests' | translate }}</span>
+          <input
+            type="number"
+            min="1"
+            dir="ltr"
+            [value]="guests() ?? ''"
+            (input)="guests.set(toNumber($any($event.target).value))"
+          />
+        </span>
+      </label>
+      <fieldset class="filter-group">
+        <legend>{{ 'filters.offerType' | translate }}</legend>
+        <div class="pick-chips">
+          @for (o of offerTypes; track o) {
+            <button
+              type="button"
+              [attr.aria-pressed]="offers().includes(o)"
+              (click)="toggleOffer(o)"
+            >
+              {{ 'offer.' + o | translate }}
+            </button>
+          }
+        </div>
+      </fieldset>
     </div>
-    @if (data()) {
-      <p class="result-count" aria-live="polite">
-        {{ 'catalog.resultCount' | translate: { n: visible().length } }}
-      </p>
-    }
+    <div class="filter-summary">
+      @if (data()) {
+        <p class="result-count" aria-live="polite">
+          {{ 'catalog.resultCount' | translate: { n: visible().length } }}
+        </p>
+      }
+      <button
+        class="reset-filters"
+        type="button"
+        [disabled]="!hasFilters()"
+        (click)="resetFilters()"
+      >
+        <mat-icon aria-hidden="true">restart_alt</mat-icon>
+        {{ 'equipmentDesign.resetFilters' | translate }}
+      </button>
+    </div>
   </div>
   @if (data(); as d) {
     <div class="market-grid">
       @for (p of visible(); track p.id) {
-        <app-market-card
-          [link]="['/packages', p.id]"
-          [title]="p.name"
-          [subtitle]="ownerName(d.owners, p.ownerId)"
-          [image]="p.images[0]"
-          [prices]="pricesOf(p)"
-          [description]="p.description"
-          [facts]="
-            p.attendees
-              ? [
-                  'marketDesign.bundleItems' | translate: { n: p.items.length },
-                  'marketDesign.upToGuests' | translate: { n: p.attendees },
-                ]
-              : ['marketDesign.bundleItems' | translate: { n: p.items.length }]
-          "
-          [badge]="'eventType.' + p.eventType"
-        />
+        <app-package-card [pkg]="p" [owner]="ownerName(d.owners, p.ownerId)" />
       } @empty {
         <div class="empty-results"><app-empty-state icon="redeem" message="packages.none" /></div>
       }

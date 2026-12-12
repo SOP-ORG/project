@@ -96,6 +96,11 @@ export function availableForPeriod(
 }
 
 /** المتاح للبيع = الأقل في أي يوم من اليوم فصاعداً. */
+/** No units left at all (every unit sold). Cheap check for lists without orders/rentals. */
+export function isOutOfStock(p: Pick<Product, 'totalQuantity' | 'soldQuantity'>): boolean {
+  return (p.totalQuantity ?? 0) - (p.soldQuantity ?? 0) <= 0;
+}
+
 export function availableForSale(
   p: Product,
   rentals: Rental[],

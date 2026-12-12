@@ -5,10 +5,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
-import { EventScheduleItem } from '../../../core/models';
+import { EventPlan, EventScheduleItem } from '../../../core/models';
 import { timeToMinutes } from '../../../core/utils/date.utils';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { timeRangeValidator } from '../../../shared/validators';
+import { EventPlanningService } from '../../../core/services/event-planning.service';
 import { EventContext } from '../event-context';
 import { ScheduleApply, ScheduleGeneratorComponent } from './schedule-generator.component';
 
@@ -95,6 +96,7 @@ import { ScheduleApply, ScheduleGeneratorComponent } from './schedule-generator.
 })
 export class ScheduleTab {
   protected readonly ctx = inject(EventContext);
+  private readonly planning = inject(EventPlanningService);
 
   protected readonly items = computed(() =>
     [...(this.ctx.event()?.schedule ?? [])].sort(
@@ -136,7 +138,10 @@ export class ScheduleTab {
     };
     this.ctx
       .save('edit', (current) => ({ schedule: [...current.schedule, item] }))
-      .subscribe(() => this.form.reset({ start: v.end, end: '', title: '', speaker: '' }));
+      .subscribe((updated) => {
+        this.form.reset({ start: v.end, end: '', title: '', speaker: '' });
+        this.notify(updated);
+      });
   }
 
   protected applyDraft(d: ScheduleApply): void {
@@ -144,7 +149,7 @@ export class ScheduleTab {
       .save('edit', (current) => ({
         schedule: d.replace ? d.items : [...current.schedule, ...d.items],
       }))
-      .subscribe();
+      .subscribe((updated) => this.notify(updated));
   }
 
   protected remove(s: EventScheduleItem): void {
@@ -160,6 +165,11 @@ export class ScheduleTab {
         );
         return { schedule: i < 0 ? current.schedule : current.schedule.filter((_, j) => j !== i) };
       })
-      .subscribe();
+      .subscribe((updated) => this.notify(updated));
+  }
+
+  private notify(event: EventPlan): void {
+    const user = this.ctx.user;
+    if (user) this.planning.notifyTeam(event, user.id, 'ScheduleChanged').subscribe();
   }
 }

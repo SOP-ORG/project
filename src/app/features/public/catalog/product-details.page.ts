@@ -8,22 +8,22 @@ import {
   effect,
   inject,
   input,
-  OnInit,
   Signal,
   signal,
   untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatDialog } from '@angular/material/dialog';
 import { MatTabsModule } from '@angular/material/tabs';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { forkJoin, map, of, startWith, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, startWith, switchMap } from 'rxjs';
 import { Order, Product, Rental, User } from '../../../core/models';
 import {
   OrdersApiService,
@@ -33,14 +33,26 @@ import {
 } from '../../../core/services/api';
 import { AuthService } from '../../../core/services/auth.service';
 import { availableForPeriod, availableForSale } from '../../../core/services/availability.service';
+import { CatalogService } from '../../../core/services/catalog.service';
+import { similarProducts } from '../../../core/utils/similar-products.utils';
+import { isOutOfStock } from '../../../core/services/availability.service';
+import { rentDisplay } from '../../../core/utils/rent-price.utils';
+import { EquipmentProductCardComponent } from '../../../shared/components/equipment-product-card/equipment-product-card.component';
+import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 import { CartService } from '../../../core/services/cart.service';
-import { calculateRentalCost, pricingSnapshotOf } from '../../../core/services/pricing.service';
+import { SharedCartService } from '../../../core/services/shared-cart.service';
+import {
+  calculateRentalCost,
+  dailyRateOf,
+  pricingSnapshotOf,
+} from '../../../core/services/pricing.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { addDays, todayLocal } from '../../../core/utils/date.utils';
 import {
   CostBreakdownComponent,
   CostRow,
 } from '../../../shared/components/cost-breakdown/cost-breakdown.component';
+import { openImageLightbox } from '../../../shared/components/image-lightbox/image-lightbox.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
@@ -59,6 +71,7 @@ interface ProductData {
  * التقييمات والتعليقات: المرحلة 3.
  */
 import { WishlistButtonComponent } from '../../../shared/components/wishlist-button/wishlist-button.component';
+import { canRent as canRentProduct, rentRates } from '../../../core/utils/rent-price.utils';
 @Component({
   selector: 'app-product-details-page',
   imports: [
@@ -80,19 +93,37 @@ import { WishlistButtonComponent } from '../../../shared/components/wishlist-but
     ImageFallbackDirective,
     CostBreakdownComponent,
     EmptyStateComponent,
+    EquipmentProductCardComponent,
   ],
   templateUrl: './product-details.page.html',
-  styleUrls: ['../detail-page.scss', '../detail-fields.scss'],
+  styleUrls: ['../detail-page.scss', '../detail-fields.scss', './product-details.page.scss'],
 })
-export class ProductDetailsPage implements OnInit {
+export class ProductDetailsPage {
+  /** أسعار التأجير التي حددها المالك (يومي/أسبوعي/شهري). */
+  protected readonly rates = computed(() => {
+    const p = this.product();
+    return p ? rentRates(p) : [];
+  });
+  /** غرامة يوم التأخير للوحدة: المحددة، وإلا ما يعادل اليوم. */
+  protected readonly lateFee = computed(() => {
+    const p = this.product();
+    return p ? (p.lateFeePerDay ?? dailyRateOf(p)) : 0;
+  });
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly productsApi = inject(ProductsApiService);
   private readonly usersApi = inject(UsersApiService);
   private readonly rentalsApi = inject(RentalsApiService);
   private readonly ordersApi = inject(OrdersApiService);
   private readonly cart = inject(CartService);
+  protected readonly sharedCartSession = inject(SharedCartService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
+  private readonly catalog = inject(CatalogService);
+
+  /** منتجات مشابهة (نفس التصنيف أو كلمات مشتركة). */
+  protected readonly similar = signal<Product[]>([]);
+  private readonly similarOwners = signal<Map<string, User>>(new Map());
   protected readonly auth = inject(AuthService);
 
   readonly id = input.required<string>();
@@ -108,7 +139,7 @@ export class ProductDetailsPage implements OnInit {
   });
   protected readonly canRent = computed(() => {
     const p = this.product();
-    return !!p && p.offerType !== 'sale' && !!p.dailyPrice;
+    return !!p && canRentProduct(p);
   });
   /** الشركة والمزوّد والأدمن يتصفحون فقط. */
   protected readonly canOrder = computed(
@@ -204,40 +235,97 @@ export class ProductDetailsPage implements OnInit {
     ];
   });
 
-  ngOnInit(): void {
-    this.productsApi
-      .getById(this.id())
+  constructor() {
+    // الصفحة نفسها تُعاد استخدامها عند الانتقال لمنتج آخر (مثل «منتجات مشابهة»)، فالتحميل يتبع id.
+    toObservable(this.id)
       .pipe(
-        switchMap((product) =>
-          forkJoin({
-            product: of(product),
-            owner: this.usersApi.getById(product.companyId).pipe(map((u) => u as User | null)),
-            rentals: this.rentalsApi.getAll({ productId: product.id }),
-            orders: this.ordersApi.getAll({ companyId: product.companyId }),
-          }),
-        ),
+        switchMap((id) => {
+          this.data.set(null);
+          this.notFound.set(false);
+          this.similar.set([]);
+          this.imageIndex.set(0);
+          this.buySetup.set(false);
+          this.buyForm.reset();
+          this.rentForm.reset();
+          return this.productsApi.getById(id).pipe(
+            switchMap((product) =>
+              forkJoin({
+                product: of(product),
+                owner: this.usersApi.getById(product.companyId).pipe(map((u) => u as User | null)),
+                rentals: this.rentalsApi.getAll({ productId: product.id }),
+                orders: this.ordersApi.getAll({ companyId: product.companyId }),
+              }),
+            ),
+            catchError(() => of(null)),
+          );
+        }),
+        takeUntilDestroyed(),
       )
-      .subscribe({
-        next: (d) => {
-          // عنصر شركة غير معتمدة لا يُعرض. [ملحق §3.1]
-          if (d.owner?.status !== 'Approved') {
-            this.notFound.set(true);
-            return;
-          }
-          this.data.set(d);
-          this.buyForm.controls.quantity.updateValueAndValidity();
-          this.rentForm.updateValueAndValidity();
-        },
-        error: () => this.notFound.set(true),
+      .subscribe((d) => {
+        // عنصر شركة غير معتمدة لا يُعرض. [ملحق §3.1]
+        if (!d || d.owner?.status !== 'Approved') {
+          this.notFound.set(true);
+          return;
+        }
+        this.data.set(d);
+        this.buyForm.controls.quantity.updateValueAndValidity();
+        this.rentForm.updateValueAndValidity();
+        this.loadSimilar(d.product);
       });
   }
+
+  /** منتجات مشابهة من الكتالوج المعتمد؛ فشلها لا يؤثر على الصفحة. */
+  private loadSimilar(product: Product): void {
+    this.catalog
+      .products()
+      .pipe(catchError(() => of(null)))
+      .subscribe((c) => {
+        if (!c || this.product()?.id !== product.id) return;
+        this.similarOwners.set(c.owners);
+        this.similar.set(similarProducts(product, c.items, 4));
+      });
+  }
+
+  /** No unit free right now (sold out, or every unit is reserved/rented). */
+  protected readonly outOfStock = computed(() => !!this.data() && this.saleAvailable() === 0);
+
+  protected stepImage(delta: number): void {
+    const n = this.product()?.images.length ?? 0;
+    if (n > 1) this.imageIndex.set((this.imageIndex() + delta + n) % n);
+  }
+
+  protected openViewer(): void {
+    const p = this.product();
+    if (!p?.images.length) return;
+    openImageLightbox(this.dialog, {
+      images: p.images,
+      index: this.imageIndex(),
+      alt: p.name,
+      onIndex: (i) => this.imageIndex.set(i),
+    });
+  }
+
+  protected similarOwnerName(id: string): string {
+    const o = this.similarOwners().get(id);
+    return o?.business?.name ?? o?.fullName ?? '';
+  }
+
+  protected similarPrices(p: Product): ItemCardPrice[] {
+    const prices: ItemCardPrice[] = [];
+    if (p.offerType !== 'rent' && p.salePrice) prices.push({ amount: p.salePrice });
+    const rent = rentDisplay(p);
+    if (rent) prices.push(rent);
+    return prices;
+  }
+
+  protected readonly isOutOfStock = isOutOfStock;
 
   protected ownerName(): string {
     const o = this.data()?.owner;
     return o?.business?.name ?? o?.fullName ?? '';
   }
 
-  protected addToCartBuy(): void {
+  protected addToCartBuy(form?: FormGroupDirective): void {
     const p = this.product();
     if (!p || this.buyForm.invalid || !this.ensureCustomer()) return;
     const quantity = this.buyForm.getRawValue().quantity;
@@ -255,9 +343,13 @@ export class ProductDetailsPage implements OnInit {
       setup: this.buySetup() && (p.setupFee ?? 0) > 0,
     });
     this.toast.success('cart.added');
+    // reset يعيد القيم الأولية (الكمية 1) ويمسح حالة «أُرسل» فلا تظهر أخطاء.
+    if (form) form.resetForm();
+    else this.buyForm.reset();
+    this.buySetup.set(false);
   }
 
-  protected addToCartRent(): void {
+  protected addToCartRent(form?: FormGroupDirective): void {
     const p = this.product();
     if (!p || this.rentForm.invalid || !this.ensureCustomer()) return;
     const v = this.rentForm.getRawValue();
@@ -284,6 +376,8 @@ export class ProductDetailsPage implements OnInit {
       pricing: pricingSnapshotOf(p),
     });
     this.toast.success('cart.added');
+    if (form) form.resetForm();
+    else this.rentForm.reset();
   }
 
   /** نفس البند في السلة يُدمج، فالمجموع (الموجود + الجديد) لا يتجاوز المتاح. */
@@ -294,9 +388,13 @@ export class ProductDetailsPage implements OnInit {
     return false;
   }
 
-  /** الزائر يُحوَّل للدخول أولاً ثم يعود إلى المنتج. */
+  /**
+   * الزائر يُحوَّل للدخول أولاً ثم يعود إلى المنتج. إلا من دخل برابط سلة مشتركة: يختار
+   * بالكود فقط بلا حساب، وصاحب السلة هو من يسجّل الدخول ويدفع.
+   */
   private ensureCustomer(): boolean {
-    if (this.auth.isLoggedIn()) return true;
+    if (this.auth.isLoggedIn() || this.sharedCartSession.guest()) return true;
+    this.toast.info('cart.loginFirst');
     void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
     return false;
   }

@@ -6,10 +6,13 @@
   --mat-stepper-line-color: var(--border);
   --mat-stepper-header-icon-background-color: var(--neutral-soft);
   --mat-stepper-header-icon-foreground-color: var(--muted);
+  --mat-stepper-header-selected-state-icon-background-color: var(--accent-ink);
+  --mat-stepper-header-selected-state-icon-foreground-color: var(--surface);
   --mat-stepper-header-selected-state-label-text-weight: 600;
   --mat-form-field-outlined-container-shape: 14px;
   --mat-form-field-outlined-outline-color: var(--field-border);
-  --mat-form-field-outlined-hover-outline-color: var(--primary);
+  --mat-form-field-outlined-hover-outline-color: var(--accent-ink);
+  --mat-form-field-outlined-focus-outline-color: var(--accent-ink);
   --mat-form-field-container-height: 48px;
   --mat-form-field-container-vertical-padding: 12px;
   --mat-button-filled-container-height: 46px;
@@ -24,7 +27,7 @@ h1 {
   margin: 0;
   color: var(--text);
   font-size: clamp(32px, 3.2vw, 48px);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.18;
   letter-spacing: -0.035em;
 }
@@ -70,15 +73,8 @@ h1:dir(rtl) {
   width: 100%;
   min-width: 0;
 }
-mat-icon[matIconPrefix] {
-  color: var(--muted);
-  font-size: 19px;
-  width: 19px;
-  height: 19px;
-}
-.field:focus-within label,
-.field:focus-within mat-icon {
-  color: var(--primary);
+.field:focus-within label {
+  color: var(--accent-ink);
 }
 mat-error,
 .error {
@@ -111,14 +107,25 @@ mat-error,
   background: var(--success-soft);
 }
 .error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   background: var(--danger-soft);
-  border-inline-start: 3px solid var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border));
+}
+.error mat-icon,
+.ok mat-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
 }
 .switch {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
+  justify-content: space-between;
   margin: 22px 0 0;
   padding-top: 16px;
   border-top: 1px solid var(--border);
@@ -127,10 +134,11 @@ mat-error,
 .switch a {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
-  padding-inline: 8px;
+  min-height: 44px;
+  padding-inline: 12px;
   border-radius: var(--radius-sm);
   background: var(--primary-soft);
+  color: var(--accent-ink);
   font-weight: 600;
   text-decoration: none;
 }
@@ -141,7 +149,7 @@ mat-error,
 .auth-form button[mat-flat-button]:not(:disabled):hover {
   --mat-button-filled-container-color: color-mix(in srgb, var(--primary) 88%, var(--text));
 }
-.auth-form :focus-visible {
+.auth-form :focus-visible:not(.mat-mdc-input-element) {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
@@ -152,7 +160,7 @@ mat-error,
     padding: 4px 2px 0;
   }
   .mat-mdc-text-field-wrapper {
-    background: color-mix(in srgb, var(--neutral-soft) 50%, var(--surface));
+    background: color-mix(in srgb, var(--neutral-soft) 36%, var(--surface));
     border-radius: 14px;
   }
   .mat-mdc-text-field-wrapper:focus-within {

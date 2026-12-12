@@ -1,7 +1,9 @@
 import { Routes } from '@angular/router';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { soon } from '../../shared/routing/coming-soon.route';
 
-const adminList = () => import('./lists/admin-list.page').then((m) => m.AdminListPage);
+const adminRequests = () =>
+  import('./requests/admin-requests.page').then((m) => m.AdminRequestsPage);
 
 /** لوحة الأدمن (/admin). الرقم = العضو المسؤول حسب الدليل. */
 export const ADMIN_ROUTES: Routes = [
@@ -15,6 +17,10 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () => import('./users/manage-users.page').then((m) => m.ManageUsersPage),
   },
   {
+    path: 'users/:id',
+    loadComponent: () => import('./users/user-detail.page').then((m) => m.UserDetailPage),
+  },
+  {
     path: 'businesses',
     loadComponent: () =>
       import('./businesses/manage-businesses.page').then((m) => m.ManageBusinessesPage),
@@ -26,23 +32,26 @@ export const ADMIN_ROUTES: Routes = [
   },
   {
     path: 'products',
-    data: { kind: 'products' },
-    loadComponent: adminList,
+    loadComponent: () => import('./products/admin-products.page').then((m) => m.AdminProductsPage),
   },
   {
     path: 'services',
-    data: { kind: 'services' },
-    loadComponent: adminList,
+    loadComponent: () => import('./services/admin-services.page').then((m) => m.AdminServicesPage),
   },
   {
     path: 'orders',
     data: { kind: 'orders' },
-    loadComponent: adminList,
+    loadComponent: adminRequests,
   },
   {
     path: 'bookings',
     data: { kind: 'bookings' },
-    loadComponent: adminList,
+    loadComponent: adminRequests,
+  },
+  {
+    path: 'opportunities',
+    loadComponent: () =>
+      import('../owner/market-opportunities.page').then((m) => m.MarketOpportunitiesPage),
   },
   {
     path: 'moderation',
@@ -51,6 +60,11 @@ export const ADMIN_ROUTES: Routes = [
   {
     path: 'reports',
     loadComponent: () => import('./reports/admin-reports.page').then((m) => m.AdminReportsPage),
+  },
+  {
+    path: 'profile',
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('../account/profile.page').then((m) => m.ProfilePage),
   },
   soon('**', 1),
 ];

@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import type { ProductFormPage } from './products/product-form.page';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { soon } from '../../shared/routing/coming-soon.route';
 
@@ -15,6 +16,7 @@ export const COMPANY_ROUTES: Routes = [
     pathMatch: 'full',
     loadComponent: () => import('../owner/business-home.page').then((m) => m.BusinessHomePage),
   },
+  { path: 'ai', loadComponent: () => import('../owner/ai-tools.page').then((m) => m.AiToolsPage) },
   {
     path: 'profile',
     canDeactivate: [unsavedChangesGuard],
@@ -26,8 +28,16 @@ export const COMPANY_ROUTES: Routes = [
     loadComponent: () =>
       import('./products/manage-products.page').then((m) => m.ManageProductsPage),
   },
-  { path: 'products/new', loadComponent: productForm, canDeactivate: [unsavedChangesGuard] },
-  { path: 'products/:id/edit', loadComponent: productForm, canDeactivate: [unsavedChangesGuard] },
+  {
+    path: 'products/new',
+    loadComponent: productForm,
+    canDeactivate: [(component: ProductFormPage) => component.confirmEditorExit()],
+  },
+  {
+    path: 'products/:id/edit',
+    loadComponent: productForm,
+    canDeactivate: [(component: ProductFormPage) => component.confirmEditorExit()],
+  },
   {
     path: 'inventory',
     loadComponent: () => import('./inventory/inventory.page').then((m) => m.InventoryPage),
@@ -42,9 +52,24 @@ export const COMPANY_ROUTES: Routes = [
   { path: 'orders', data: { kind: 'order', perspective: 'owner' }, loadComponent: requestList },
   { path: 'rentals', data: { kind: 'rental', perspective: 'owner' }, loadComponent: requestList },
   {
+    path: 'orders/:id',
+    data: { kind: 'order', perspective: 'owner' },
+    loadComponent: requestList,
+  },
+  {
+    path: 'rentals/:id',
+    data: { kind: 'rental', perspective: 'owner' },
+    loadComponent: requestList,
+  },
+  {
     path: 'calendar',
     loadComponent: () =>
       import('../owner/availability-calendar.page').then((m) => m.AvailabilityCalendarPage),
+  },
+  {
+    path: 'opportunities',
+    loadComponent: () =>
+      import('../owner/market-opportunities.page').then((m) => m.MarketOpportunitiesPage),
   },
   {
     path: 'rfqs',

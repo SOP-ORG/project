@@ -1,15 +1,27 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import {
+  computed,
+  EnvironmentInjector,
+  inject,
+  Injectable,
+  runInInjectionContext,
+  signal,
+} from '@angular/core';
 import {
   Auth,
   authState,
   createUserWithEmailAndPassword,
   deleteUser,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
+  updatePassword,
 } from '@angular/fire/auth';
 import { Router } from '@angular/router';
 import {
   catchError,
+  defer,
   from,
   map,
   Observable,
@@ -61,6 +73,7 @@ export interface RegisterInput {
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
+  private readonly injector = inject(EnvironmentInjector);
   private readonly auth = inject(Auth);
   private readonly usersApi = inject(UsersApiService);
   private readonly router = inject(Router);
@@ -108,19 +121,106 @@ export class AuthService {
   signIn(email: string, password: string): Observable<User | null> {
     return from(signInWithEmailAndPassword(this.auth, email, password)).pipe(
       switchMap((cred) => this.fetchUser(cred.user.uid)),
+      switchMap((user) => this.syncPassword(user, password)),
       tap((user) => this.setUser(user)),
     );
   }
 
-  /** الدخول بالوجه: صورة ← face_token ← سجل المستخدم ← Firebase. */
-  signInWithFace(imageDataUrl: string): Observable<User | null> {
-    return this.face.identify(imageDataUrl).pipe(
-      switchMap((faceToken) => this.usersApi.getAll({ faceToken })),
+  /**
+   * الدخول بالوجه يستخدم كلمة المرور المحفوظة في MockAPI. بعد استعادتها بالإيميل تبقى القديمة،
+   * فنحدّثها عند أول دخول ناجح بالكلمة الجديدة. فشل التحديث لا يمنع الدخول.
+   */
+  private syncPassword(user: User | null, password: string): Observable<User | null> {
+    if (!user?.password || user.password === password) return of(user);
+    return this.usersApi.patch(user.id, { password }).pipe(catchError(() => of(user)));
+  }
+
+  /**
+   * تغيير كلمة المرور في Firebase وMockAPI معاً. إن فشل حفظ MockAPI تُعاد القديمة في Firebase
+   * حتى لا يتعطل الدخول بالوجه.
+   */
+  changePassword(current: string, next: string): Observable<void> {
+    const identity = this.auth.currentUser;
+    const user = this.currentUser();
+    if (!user || !identity?.email || identity.uid !== user.firebaseUid)
+      return throwError(() => ({ code: 'auth/user-mismatch' }));
+    const inContext = <T>(run: () => Promise<T>) =>
+      defer(() => runInInjectionContext(this.injector, run));
+
+    return inContext(() =>
+      reauthenticateWithCredential(
+        identity,
+        EmailAuthProvider.credential(identity.email!, current),
+      ),
+    ).pipe(
+      switchMap(() => inContext(() => updatePassword(identity, next))),
+      switchMap(() =>
+        this.usersApi
+          .patch(user.id, { password: next })
+          .pipe(
+            catchError((error: unknown) =>
+              inContext(() => updatePassword(identity, current)).pipe(
+                switchMap(() => throwError(() => error)),
+              ),
+            ),
+          ),
+      ),
+      map((updated) => this.setUser(updated)),
+    );
+  }
+
+  /** Firebase's hosted email action completes the reset; never expose account existence. */
+  sendPasswordReset(email: string, language: 'ar' | 'en'): Observable<void> {
+    return defer(() =>
+      runInInjectionContext(this.injector, () => {
+        this.auth.languageCode = language;
+        return sendPasswordResetEmail(this.auth, email.trim());
+      }),
+    ).pipe(
+      catchError((err: unknown) =>
+        (err as { code?: string })?.code === 'auth/user-not-found'
+          ? of(undefined)
+          : throwError(() => err),
+      ),
+    );
+  }
+
+  /** يقارن الوجه بالتسجيل المخزّن لحساب البريد المحدد. */
+  signInWithFace(email: string, imageDataUrl: string): Observable<User | null> {
+    return this.usersApi.getAll({ email }).pipe(
       switchMap((users) => {
-        const user = users[0];
-        // وجه مسجّل في FaceSet دون حساب (تسجيل لم يكتمل): نعامله كعدم تطابق.
-        if (!user) return throwError(() => new FaceError('NO_MATCH'));
-        return this.signIn(user.email, user.password);
+        const [user] = users;
+        if (users.length !== 1 || !user?.faceToken || !user.password)
+          return throwError(() => new FaceError('NO_MATCH'));
+        return this.face
+          .verify(imageDataUrl, user.faceToken)
+          .pipe(switchMap(() => this.signIn(user.email, user.password)));
+      }),
+    );
+  }
+
+  /** ربط أو استبدال الوجه للحساب الحالي بعد إعادة التحقق من كلمة المرور. */
+  enrollCurrentFace(imageDataUrl: string, password: string): Observable<User> {
+    const identity = this.auth.currentUser;
+    const user = this.currentUser();
+    if (!user || !identity?.email || identity.uid !== user.firebaseUid)
+      return throwError(() => new FaceError('NO_MATCH'));
+
+    return from(
+      reauthenticateWithCredential(
+        identity,
+        EmailAuthProvider.credential(identity.email, password),
+      ),
+    ).pipe(
+      switchMap(() => this.face.enroll(imageDataUrl)),
+      switchMap((faceToken) =>
+        this.usersApi.patch(user.id, { faceToken }, (current) => {
+          if (this.auth.currentUser?.uid !== identity.uid || current.firebaseUid !== identity.uid)
+            throw new FaceError('NO_MATCH');
+        }),
+      ),
+      tap((updated) => {
+        if (this.auth.currentUser?.uid === identity.uid) this.setUser(updated);
       }),
     );
   }

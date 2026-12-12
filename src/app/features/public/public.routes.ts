@@ -26,7 +26,22 @@ export const PUBLIC_ROUTES: Routes = [
     loadComponent: () => import('./home/home.page').then((m) => m.HomePage),
   },
 
+  {
+    path: 'discover',
+    loadComponent: () => import('./discover/discover.page').then((m) => m.DiscoverPage),
+  },
+  {
+    path: 'discover/:id',
+    loadComponent: () => import('./discover/discover.page').then((m) => m.DiscoverPage),
+  },
+
   // ===== الدخول والتسجيل =====
+  {
+    path: 'forgot-password',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('../auth/forgot-password/forgot-password.page').then((m) => m.ForgotPasswordPage),
+  },
   {
     path: 'login',
     canActivate: [guestGuard],
@@ -47,6 +62,12 @@ export const PUBLIC_ROUTES: Routes = [
     path: 'account/suspended',
     canActivate: [authGuard],
     data: { kind: 'suspended' },
+    loadComponent: accountStatus,
+  },
+  {
+    path: 'account/rejected',
+    canActivate: [authGuard],
+    data: { kind: 'rejected' },
     loadComponent: accountStatus,
   },
 
@@ -86,6 +107,11 @@ export const PUBLIC_ROUTES: Routes = [
   },
 
   // ===== السلة والطلب والدفع =====
+  {
+    // رابط السلة المشتركة: يكفيه الكود، بلا تسجيل دخول.
+    path: 'shared-cart/:userId',
+    loadComponent: () => import('./shared-cart/shared-cart.page').then((m) => m.SharedCartPage),
+  },
   {
     path: 'cart',
     loadComponent: () => import('../customer/cart/cart.page').then((m) => m.CartPage),
@@ -135,7 +161,18 @@ export const PUBLIC_ROUTES: Routes = [
     loadComponent: () => import('../account/wishlist.page').then((m) => m.WishlistPage),
   },
   {
+    path: 'me/reviews',
+    ...customer,
+    loadComponent: () => import('../account/reviews.page').then((m) => m.MyReviewsPage),
+  },
+  {
     path: 'me/orders',
+    ...customer,
+    data: { ...customer.data, kind: 'order' },
+    loadComponent: requestList,
+  },
+  {
+    path: 'me/orders/:id',
     ...customer,
     data: { ...customer.data, kind: 'order' },
     loadComponent: requestList,
@@ -147,7 +184,19 @@ export const PUBLIC_ROUTES: Routes = [
     loadComponent: requestList,
   },
   {
+    path: 'me/rentals/:id',
+    ...customer,
+    data: { ...customer.data, kind: 'rental' },
+    loadComponent: requestList,
+  },
+  {
     path: 'me/bookings',
+    ...customer,
+    data: { ...customer.data, kind: 'booking' },
+    loadComponent: requestList,
+  },
+  {
+    path: 'me/bookings/:id',
     ...customer,
     data: { ...customer.data, kind: 'booking' },
     loadComponent: requestList,
@@ -157,6 +206,13 @@ export const PUBLIC_ROUTES: Routes = [
     path: 'me/rfqs',
     ...customer,
     loadComponent: () => import('../rfq/my-rfqs.page').then((m) => m.MyRfqsPage),
+  },
+  {
+    // «نفس المناسبة، لكن…»: إعادة بناء طلب مناسبة سابقة بحجم ومدينة وتاريخ جديد.
+    path: 'me/repeat',
+    ...customer,
+    loadComponent: () =>
+      import('../customer/repeat/repeat-event.page').then((m) => m.RepeatEventPage),
   },
   {
     path: 'me/rfqs/new',
@@ -207,6 +263,10 @@ export const PUBLIC_ROUTES: Routes = [
         path: 'requirements',
         loadComponent: () =>
           import('../events/tabs/requirements.tab').then((m) => m.RequirementsTab),
+      },
+      {
+        path: 'chat',
+        loadComponent: () => import('../events/tabs/chat.tab').then((m) => m.ChatTab),
       },
       {
         path: 'team',
@@ -263,6 +323,10 @@ export const PUBLIC_ROUTES: Routes = [
   {
     path: 'about',
     loadComponent: () => import('./static/about.page').then((m) => m.AboutPage),
+  },
+  {
+    path: 'powered-by',
+    loadComponent: () => import('./static/powered-by.page').then((m) => m.PoweredByPage),
   },
   {
     path: 'contact',

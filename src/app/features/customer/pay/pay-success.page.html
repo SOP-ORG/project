@@ -1,0 +1,113 @@
+<section class="container page done" aria-live="polite">
+  @if (verified() && !cash) {
+    <div class="celebration" aria-hidden="true">
+      @for (piece of pieces; track $index) {
+        <i
+          [style.left.%]="piece.x"
+          [style.animation-delay.ms]="piece.delay"
+          [style.animation-duration.ms]="piece.duration"
+          [style.--drift]="piece.drift"
+        ></i>
+      }
+    </div>
+    <article class="ticket">
+      <header>
+        <i aria-hidden="true"></i>
+        <span>{{ 'pay.testReceipt' | translate }}</span>
+      </header>
+      <div class="headline">
+        <svg aria-hidden="true" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="29" stroke="currentColor" stroke-width="2" />
+          <path
+            d="M19 32L28 41L46 22"
+            stroke="currentColor"
+            stroke-width="4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            pathLength="1"
+          />
+        </svg>
+        <h1>{{ 'pay.successTitle' | translate }}</h1>
+        <p>{{ 'pay.successBody' | translate }}</p>
+      </div>
+      <dl>
+        @if (outcome(); as payment) {
+          <div>
+            <dt>{{ 'pay.receiptNumber' | translate }}</dt>
+            <dd>
+              <bdi dir="ltr">#{{ payment.requestId }}</bdi>
+            </dd>
+          </div>
+          @if (payment.receipt; as receipt) {
+            <div>
+              <dt>{{ 'pay.receiptAmount' | translate }}</dt>
+              <dd>
+                <bdi dir="ltr">{{ receipt.amountUsd }} USD</bdi>
+              </dd>
+            </div>
+            <div class="date">
+              <dt>{{ 'pay.receiptTime' | translate }}</dt>
+              <dd>
+                <time [attr.datetime]="receipt.capturedAt">{{
+                  formatTime(receipt.capturedAt)
+                }}</time>
+              </dd>
+            </div>
+          }
+        }
+        <div class="method">
+          <svg
+            width="23"
+            height="23"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <rect x="2" y="5" width="20" height="14" rx="3" />
+            <path d="M2 10h20M6 15h4" />
+          </svg>
+          <dt>{{ 'pay.method' | translate }}</dt>
+          <dd>{{ sessionId ? 'Stripe' : ('pay.Card' | translate) }}</dd>
+        </div>
+      </dl>
+      @if (barcode(); as code) {
+        <div class="stub" aria-hidden="true">
+          <svg [attr.viewBox]="'0 0 ' + code.width + ' 26'" preserveAspectRatio="none">
+            <path [attr.d]="code.path" fill="currentColor" />
+          </svg>
+          <bdi>{{ outcome()?.requestId }}</bdi>
+        </div>
+      }
+    </article>
+  } @else if (verified()) {
+    <mat-icon class="icon">verified</mat-icon>
+    <h1>{{ 'pay.cashConfirmedTitle' | translate }}</h1>
+    <p>{{ 'pay.cashConfirmedBody' | translate }}</p>
+  } @else {
+    @if (sessionId) {
+      <app-payment-card
+        [state]="checking() ? 'opening' : outcome()?.state === 'pending' ? 'pending' : 'error'"
+      />
+    }
+    <h1>{{ 'pay.title' | translate }}</h1>
+    <p role="status">{{ message() | translate }}</p>
+  }
+  <div class="actions">
+    @if (sessionId && !verified() && outcome()?.state !== 'cancelled') {
+      <button mat-stroked-button [disabled]="checking()" (click)="check()">
+        {{ 'pay.stripeRetry' | translate }}
+      </button>
+    }
+    @if (outcome()?.state === 'cancelled' && outcome(); as payment) {
+      <a
+        mat-stroked-button
+        [routerLink]="['/pay', payment.kind, payment.requestId]"
+        [queryParams]="{ purpose: payment.purpose, stripe_cancelled: '1' }"
+        >{{ 'pay.title' | translate }}</a
+      >
+    }
+    <a mat-flat-button [routerLink]="link()">{{ 'pay.backToRequests' | translate }}</a>
+  </div>
+</section>

@@ -1,7 +1,8 @@
 import { Category, Order, Product, Rental } from '../models';
 import { availableForPeriod, availableForSale } from '../services/availability.service';
 import { addDays, daysInclusive, todayLocal } from './date.utils';
-import { inferCategoryIds, rankProducts } from './ai-shopping.utils';
+import { exactMatchIds, inferCategoryIds, rankProducts } from './ai-shopping.utils';
+import { rentDailyRate } from './rent-price.utils';
 
 /**
  * مساعد التوفّر (الميزة 8): النموذج يفهم الطلب فقط (ماذا، كم، متى، شراء أم إيجار).
@@ -89,6 +90,8 @@ export function missingFields(r: AvailabilityRequest): 'dates' | 'what' | null {
 export interface OfferAvailability {
   product: Product;
   available: number;
+  /** يطابق مواصفات الطلب كلها؛ false = بديل من النوع نفسه بمواصفات أخرى. */
+  exact?: boolean;
 }
 
 export interface Allocation {
@@ -113,7 +116,7 @@ export interface AvailabilityPlan {
 }
 
 function priceOf(p: Product, mode: AvailMode): number {
-  return (mode === 'rent' ? p.dailyPrice : p.salePrice) ?? Number.POSITIVE_INFINITY;
+  return (mode === 'rent' ? rentDailyRate(p) : p.salePrice) ?? Number.POSITIVE_INFINITY;
 }
 
 function availableOf(
@@ -196,7 +199,8 @@ export function planAvailability(
     quantity: null,
   };
   // الاسم/التصنيف يحدّدان المرشّحين، وليس الكمية (الكمية هي موضوع الفحص نفسه)
-  const candidates = rankProducts(products, intent, 50);
+  // ما يطابق نصاً أولى: «كراسي» لا تعرض طاولة من نفس التصنيف.
+  const candidates = rankProducts(products, intent, 50, true);
   const empty: AvailabilityPlan = {
     status: 'noMatch',
     offers: [],
@@ -207,10 +211,16 @@ export function planAvailability(
   };
   if (!candidates.length) return empty;
 
-  const offers = offersFor(candidates, req, rentals, orders, req.start, req.end, now);
-  const singles = offers
-    .filter((o) => o.available >= req.quantity)
-    .sort((a, b) => priceOf(a.product, req.mode) - priceOf(b.product, req.mode));
+  // المطابق لوصف العميل أولاً، ثم ما يكفي الكمية، ثم الأرخص: الترتيب المعلن في الصفحة.
+  const exact = exactMatchIds(candidates, req.keywords);
+  const order = (a: OfferAvailability, b: OfferAvailability) =>
+    Number(!!b.exact) - Number(!!a.exact) ||
+    Number(b.available >= req.quantity) - Number(a.available >= req.quantity) ||
+    priceOf(a.product, req.mode) - priceOf(b.product, req.mode);
+  const offers = offersFor(candidates, req, rentals, orders, req.start, req.end, now)
+    .map((o) => ({ ...o, exact: exact.has(o.product.id) }))
+    .sort(order);
+  const singles = offers.filter((o) => o.available >= req.quantity).sort(order);
   const totalAvailable = offers.reduce((s, o) => s + o.available, 0);
   const base = { offers, singles, totalAvailable };
 

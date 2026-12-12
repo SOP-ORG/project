@@ -13,11 +13,14 @@ interface AiTool {
 export const AI_TOOLS: AiTool[] = [
   { path: '/ai/designer', key: 'designer', icon: 'auto_awesome' },
   { path: '/ai/room-scanner', key: 'roomScanner', icon: 'photo_camera' },
+  { path: '/ai/layout', key: 'layout', icon: 'dashboard' },
   { path: '/ai/budget', key: 'budget', icon: 'savings' },
   { path: '/ai/visual-search', key: 'visualSearch', icon: 'image_search' },
   { path: '/ai/rent-or-buy', key: 'rentOrBuy', icon: 'balance' },
   { path: '/ai/contract', key: 'contract', icon: 'gavel' },
   { path: '/ai/analyzer', key: 'analyzer', icon: 'insights' },
+  { path: '/ai/risk', key: 'risk', icon: 'shield' },
+  { path: '/ai/sustainability', key: 'sustainability', icon: 'eco' },
   { path: '/ai/availability', key: 'availability', icon: 'event_available' },
 ];
 
@@ -44,6 +47,7 @@ export const AI_TOOLS: AiTool[] = [
       </p>
     </section>
   `,
+  styleUrl: './ai-tool.scss',
   styles: `
     .grid {
       display: grid;
@@ -53,7 +57,11 @@ export const AI_TOOLS: AiTool[] = [
     }
     .tool {
       display: grid;
+      align-content: start;
       gap: var(--space-2);
+      transition:
+        border-color 0.15s,
+        transform 0.15s;
       padding: var(--space-5);
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -63,9 +71,41 @@ export const AI_TOOLS: AiTool[] = [
     }
     .tool:hover {
       border-color: var(--primary);
+      transform: translateY(-2px);
+    }
+    .tool:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tool {
+        transition: none;
+      }
+      .tool:hover {
+        transform: none;
+      }
     }
     .tool mat-icon {
       color: var(--primary);
+    }
+    /* على الهاتف: بطاقة مدمجة (الأيقونة بجانب العنوان) بدل 12 بطاقة طويلة */
+    @media (max-width: 599px) {
+      .grid {
+        gap: var(--space-2);
+      }
+      .tool {
+        grid-template-columns: auto 1fr;
+        column-gap: var(--space-3);
+        row-gap: var(--space-1);
+        padding: var(--space-3) var(--space-4);
+      }
+      .tool mat-icon {
+        grid-row: span 2;
+        align-self: center;
+      }
+      .tool .muted {
+        font-size: var(--fs-sm);
+      }
     }
     .muted {
       color: var(--muted);

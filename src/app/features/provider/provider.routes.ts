@@ -15,6 +15,7 @@ export const PROVIDER_ROUTES: Routes = [
     pathMatch: 'full',
     loadComponent: () => import('../owner/business-home.page').then((m) => m.BusinessHomePage),
   },
+  { path: 'ai', loadComponent: () => import('../owner/ai-tools.page').then((m) => m.AiToolsPage) },
   {
     path: 'profile',
     canDeactivate: [unsavedChangesGuard],
@@ -37,9 +38,19 @@ export const PROVIDER_ROUTES: Routes = [
   { path: 'packages/:id/edit', loadComponent: packageForm, canDeactivate: [unsavedChangesGuard] },
   { path: 'bookings', data: { kind: 'booking', perspective: 'owner' }, loadComponent: requestList },
   {
+    path: 'bookings/:id',
+    data: { kind: 'booking', perspective: 'owner' },
+    loadComponent: requestList,
+  },
+  {
     path: 'calendar',
     loadComponent: () =>
       import('../owner/availability-calendar.page').then((m) => m.AvailabilityCalendarPage),
+  },
+  {
+    path: 'opportunities',
+    loadComponent: () =>
+      import('../owner/market-opportunities.page').then((m) => m.MarketOpportunitiesPage),
   },
   {
     path: 'rfqs',

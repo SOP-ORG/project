@@ -1,0 +1,167 @@
+.edit-loading {
+  padding: 24px;
+}
+
+.editor-section[hidden] {
+  display: none;
+}
+
+.staged-editor {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: 100%;
+  max-block-size: 90dvh;
+  background: var(--surface);
+  color: var(--text);
+  overflow: hidden;
+
+  .head,
+  .submit {
+    margin: 0;
+    padding: 12px 20px;
+  }
+
+  .head {
+    border-block-end: 1px solid var(--border);
+  }
+
+  .submit {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-block-start: 1px solid var(--border);
+  }
+
+  fieldset {
+    min-inline-size: 0;
+    margin-block-end: 0;
+    padding: 18px 20px 20px;
+    gap: 14px 16px;
+    background: var(--neutral-soft);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  }
+}
+
+.staged-editor .editor-layout {
+  display: grid;
+  grid-template-columns: minmax(152px, 25%) minmax(0, 1fr);
+  min-block-size: 0;
+}
+
+.staged-editor .editor-body,
+.editor-stages {
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.staged-editor .editor-body {
+  padding: 18px 22px 24px;
+
+  p {
+    margin-block: 6px 10px;
+    line-height: 1.55;
+  }
+
+  .delivery-companies {
+    display: grid;
+    gap: 6px;
+  }
+
+  legend {
+    font-weight: 650;
+  }
+}
+
+.editor-stages {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px;
+  border-inline-end: 1px solid var(--border);
+}
+
+.editor-stage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+
+  span {
+    display: grid;
+    flex: 0 0 24px;
+    place-items: center;
+    block-size: 24px;
+    border-radius: 50%;
+    background: var(--neutral-soft);
+  }
+
+  &:hover {
+    background: var(--neutral-soft);
+    border-color: var(--border);
+  }
+
+  &.active {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-weight: 700;
+  }
+}
+
+@media (max-width: 620px) {
+  .staged-editor .editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .editor-stages {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .editor-stage {
+    padding: 4px;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+}
+
+// صفوف أسعار التأجير: النوع + القيمة + حذف، وزر لإضافة نوع آخر.
+.rent-rows {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.rent-title {
+  margin: 0;
+  font-weight: 600;
+}
+.rent-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  inline-size: 100%;
+}
+.rent-row .danger {
+  margin-block-start: 8px;
+  color: var(--danger);
+}
+@media (max-width: 520px) {
+  .rent-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .rent-row mat-form-field:first-child {
+    grid-column: 1 / -1;
+  }
+}

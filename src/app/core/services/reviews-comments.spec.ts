@@ -161,6 +161,60 @@ describe('ReviewService + CommentService (HTTP)', () => {
     http.expectNone({ method: 'POST' });
   });
 
+  it('lists only the customer reviews, newest first', async () => {
+    const result = firstValueFrom(reviews.mine('u1'));
+    flushGet(api.reviews, [
+      review({ id: 'old', createdAt: '2026-01-01T00:00:00Z' }),
+      review({ id: 'other', customerId: 'u2' }),
+      review({ id: 'new', createdAt: '2026-02-01T00:00:00Z' }),
+    ]);
+    expect((await result).map((r) => r.id)).toEqual(['new', 'old']);
+  });
+
+  it('edits the customer own review and recomputes the product rating', async () => {
+    const result = firstValueFrom(reviews.update('r1', 'u1', 2, ' متوسط '));
+    flushGet(`${api.reviews}/r1`, review({ id: 'r1', rating: 5 }));
+    const put = http.expectOne({ method: 'PUT', url: `${api.reviews}/r1` });
+    expect(put.request.body).toMatchObject({ rating: 2, comment: 'متوسط', customerId: 'u1' });
+    put.flush(put.request.body);
+
+    flushGet(api.reviews, [review({ id: 'r1', rating: 2 }), review({ id: 'r2', rating: 4 })]);
+    flushGet(`${api.products}/p1`, { id: 'p1', ratingAvg: 5, ratingCount: 2 });
+    const putProduct = http.expectOne({ method: 'PUT', url: `${api.products}/p1` });
+    expect(putProduct.request.body).toMatchObject({ ratingAvg: 3, ratingCount: 2 });
+    putProduct.flush(putProduct.request.body);
+    expect((await result).rating).toBe(2);
+  });
+
+  it('refuses to edit or delete another customer review, and invalid ratings', async () => {
+    const edit = firstValueFrom(reviews.update('r1', 'u2', 4, ''));
+    flushGet(`${api.reviews}/r1`, review({ id: 'r1' }));
+    await expect(edit).rejects.toThrow('NOT_ALLOWED');
+
+    const del = firstValueFrom(reviews.remove('r1', 'u2'));
+    flushGet(`${api.reviews}/r1`, review({ id: 'r1' }));
+    await expect(del).rejects.toThrow('NOT_ALLOWED');
+
+    await expect(firstValueFrom(reviews.update('r1', 'u1', 6, ''))).rejects.toThrow(
+      'INVALID_RATING',
+    );
+    http.expectNone({ method: 'PUT' });
+    http.expectNone({ method: 'DELETE' });
+  });
+
+  it('deletes the customer own review and recomputes the service rating', async () => {
+    const result = firstValueFrom(reviews.remove('r1', 'u1'));
+    const own = review({ id: 'r1', targetType: 'service', targetId: 's1' });
+    flushGet(`${api.reviews}/r1`, own);
+    http.expectOne({ method: 'DELETE', url: `${api.reviews}/r1` }).flush(own);
+    flushGet(api.reviews, []);
+    flushGet(`${api.services}/s1`, { id: 's1', ratingAvg: 5, ratingCount: 1 });
+    const put = http.expectOne({ method: 'PUT', url: `${api.services}/s1` });
+    expect(put.request.body).toMatchObject({ ratingAvg: 0, ratingCount: 0 });
+    put.flush(put.request.body);
+    expect((await result).id).toBe('r1');
+  });
+
   it('toggles a like on the server copy, keeping likes added by others meanwhile', async () => {
     const result = firstValueFrom(comments.toggleLike('c1', 'me'));
     flushGet(`${api.comments}/c1`, { id: 'c1', likes: ['other'] });

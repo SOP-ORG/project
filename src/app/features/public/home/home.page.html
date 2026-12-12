@@ -1,0 +1,513 @@
+<app-ensemble-hero />
+
+<div class="home-content">
+  <!-- A quiet bridge from the assembled scene into the real marketplace. -->
+  <section class="discovery" id="home-discovery" aria-labelledby="discovery-title">
+    <div class="home-container">
+      <div class="discovery-intro">
+        <h2 id="discovery-title">{{ 'home.design.discoveryTitle' | translate }}</h2>
+        <div class="discovery-action">
+          <p>{{ 'home.design.discoveryText' | translate }}</p>
+          <form class="home-search" role="search" (submit)="search($event, homeQuery.value)">
+            <mat-icon aria-hidden="true">search</mat-icon>
+            <input
+              #homeQuery
+              type="search"
+              [attr.aria-label]="'home.searchPlaceholder' | translate"
+              [placeholder]="'home.searchPlaceholder' | translate"
+            />
+            <button type="submit">
+              {{ 'home.search' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="occasion-studio">
+        <div class="occasion-picture">
+          @for (current of [occasion()]; track current) {
+            <img [src]="occasionImage()" alt="" loading="lazy" decoding="async" />
+          }
+          <span class="picture-caption">{{ 'home.design.inspirationNote' | translate }}</span>
+        </div>
+        <div class="occasion-copy">
+          <div
+            class="occasion-tabs"
+            role="group"
+            [attr.aria-label]="'home.occasion.choose' | translate"
+          >
+            @for (item of occasions; track item) {
+              <button
+                type="button"
+                [class.selected]="occasion() === item"
+                [attr.aria-pressed]="occasion() === item"
+                (click)="occasion.set(item)"
+              >
+                {{ 'home.occasion.' + item + '.label' | translate }}
+              </button>
+            }
+          </div>
+          <div class="occasion-story" aria-live="polite" aria-atomic="true">
+            @for (current of [occasion()]; track current) {
+              <h3>{{ 'home.occasion.' + occasion() + '.title' | translate }}</h3>
+              <p>{{ 'home.occasion.' + occasion() + '.description' | translate }}</p>
+            }
+          </div>
+          <nav class="occasion-links" [attr.aria-label]="'home.occasion.suggested' | translate">
+            @for (item of occasionLinks(); track item.key) {
+              <a [routerLink]="item.path"
+                >{{ 'home.occasion.services.' + item.key | translate
+                }}<mat-icon aria-hidden="true">north_east</mat-icon></a
+              >
+            }
+          </nav>
+          <a class="action-button light-action" routerLink="/events/new"
+            >{{ 'home.step1' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+          >
+        </div>
+      </div>
+
+      <nav class="category-paths" [attr.aria-label]="'home.categoriesTitle' | translate">
+        @for (item of categoryItems; track item.id) {
+          <a [routerLink]="item.link">
+            <img [src]="item.image" alt="" loading="lazy" decoding="async" />
+            <span>{{ item.titleKey | translate }}</span>
+            <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+          </a>
+        }
+      </nav>
+    </div>
+  </section>
+
+  <app-section-transition target="home-equipment" motion="fold" from="page" to="page" />
+  <section
+    class="home-container home-section equipment-edit"
+    id="home-equipment"
+    aria-labelledby="equipment-title"
+  >
+    <div class="section-head">
+      <div class="section-copy">
+        <h2 id="equipment-title">{{ 'directory.productsTitle' | translate }}</h2>
+        <p>{{ 'directory.equipmentText' | translate }}</p>
+      </div>
+      <div class="catalog-toolbar">
+        <mat-button-toggle-group
+          hideSingleSelectionIndicator
+          [value]="offer()"
+          (change)="offer.set($event.value)"
+          [attr.aria-label]="'directory.productsTitle' | translate"
+        >
+          <mat-button-toggle value="sale">{{ 'offer.sale' | translate }}</mat-button-toggle>
+          <mat-button-toggle value="rent">{{ 'offer.rent' | translate }}</mat-button-toggle>
+        </mat-button-toggle-group>
+        <a class="text-link" routerLink="/products" [queryParams]="{ offer: offer() }"
+          >{{ 'home.seeAll' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+        >
+      </div>
+    </div>
+    <app-jordan-catalog kind="product" [offer]="offer()" [limit]="4" [columns]="4" [shelf]="true" />
+    <p class="shelf-note">
+      <mat-icon aria-hidden="true">info</mat-icon>{{ 'directory.priceNote' | translate }}
+    </p>
+  </section>
+
+  <app-section-transition target="home-services" motion="thread" from="page" to="page" />
+  <section class="home-container home-section" id="home-services" aria-labelledby="services-title">
+    <div class="section-head">
+      <div class="section-copy">
+        <h2 id="services-title">{{ 'home.servicesTitle' | translate }}</h2>
+        <p>{{ 'home.design.servicesText' | translate }}</p>
+      </div>
+      <a
+        class="text-link"
+        [routerLink]="
+          serviceType() === 'venue'
+            ? '/venues'
+            : serviceType() === 'catering'
+              ? '/catering'
+              : '/services'
+        "
+        >{{ 'home.seeAll' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+      >
+    </div>
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      [value]="serviceType()"
+      (change)="serviceType.set($event.value)"
+      [attr.aria-label]="'home.servicesTitle' | translate"
+    >
+      <mat-button-toggle value="venue">{{ 'home.cat_venues' | translate }}</mat-button-toggle>
+      <mat-button-toggle value="service">{{ 'home.cat_services' | translate }}</mat-button-toggle>
+      <mat-button-toggle value="catering">{{ 'home.cat_catering' | translate }}</mat-button-toggle>
+    </mat-button-toggle-group>
+    <div class="services-layout">
+      <div class="service-mood">
+        @for (kind of [serviceType()]; track kind) {
+          <img [src]="serviceMoodImage()" alt="" loading="lazy" decoding="async" />
+        }
+        <div>
+          <h3>
+            {{
+              'home.cat_' +
+                (serviceType() === 'venue'
+                  ? 'venues'
+                  : serviceType() === 'catering'
+                    ? 'catering'
+                    : 'services') | translate
+            }}
+          </h3>
+          <p>{{ 'home.design.inspirationNote' | translate }}</p>
+        </div>
+      </div>
+      <div class="service-selection">
+        <app-jordan-catalog [kind]="serviceType()" [limit]="2" [columns]="2" [serviceList]="true" />
+      </div>
+    </div>
+  </section>
+
+  <app-section-transition target="home-packages" motion="arches" from="page" to="soft" />
+  <section class="packages-section" id="home-packages" aria-labelledby="packages-title">
+    <div class="home-container">
+      <header class="teams-heading">
+        <span>{{ 'directory.teamLocation' | translate }}</span>
+        <h2 id="packages-title">{{ 'directory.planningTitle' | translate }}</h2>
+        <p>{{ 'directory.planningText' | translate }}</p>
+      </header>
+      <div class="teams-gallery">
+        @for (team of planningTeams(); track team.id) {
+          <a class="team" [routerLink]="['/discover', team.id]">
+            <img [src]="team.image" alt="" loading="lazy" decoding="async" />
+            <div class="team-copy">
+              <span class="team-company">{{ team.company }}</span>
+              <h3>{{ team.title }}</h3>
+              <p>{{ team.description }}</p>
+              <span class="team-action">
+                {{ 'directory.teamAction' | translate }}
+                <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+              </span>
+            </div>
+          </a>
+        }
+      </div>
+      <div class="teams-end">
+        <small>{{ 'directory.teamImages' | translate }}</small>
+        <a class="text-link" routerLink="/discover" [queryParams]="{ kind: 'service' }">
+          {{ 'directory.teamAll' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <app-section-transition target="home-inspiration" motion="paper" from="soft" to="page" />
+  <section
+    class="home-container home-section inspiration"
+    id="home-inspiration"
+    aria-labelledby="inspiration-title"
+  >
+    <div class="section-head">
+      <div class="section-copy">
+        <h2 id="inspiration-title">{{ 'home.design.inspirationTitle' | translate }}</h2>
+        <p>{{ 'home.showcaseText' | translate }}</p>
+      </div>
+      <a class="text-link" routerLink="/products"
+        >{{ 'home.seeAll' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+      >
+    </div>
+    <div
+      #gallery
+      class="inspiration-gallery"
+      (mouseenter)="galleryHovered.set(true)"
+      (mouseleave)="galleryHovered.set(false)"
+      (focusin)="galleryFocused.set(true)"
+      (focusout)="galleryFocused.set(false)"
+    >
+      @for (p of showcase(); track p.id) {
+        <a class="inspiration-shot" [routerLink]="p.link">
+          <img [src]="p.src" alt="" loading="lazy" decoding="async" />
+          <span class="shot-tag">{{ p.tag | translate }}</span>
+          <span class="shot-copy"
+            ><b>{{ p.title }}</b
+            ><small>{{ p.sub }}</small></span
+          >
+          <span class="shot-arrow" aria-hidden="true"><mat-icon>north_east</mat-icon></span>
+        </a>
+      }
+    </div>
+    @if (showcasePages() > 1) {
+      <div class="gallery-controls">
+        <span>{{ 'home.design.inspirationNote' | translate }}</span>
+        <div class="gallery-nav" role="group" [attr.aria-label]="'home.showcaseTitle' | translate">
+          <button
+            type="button"
+            (click)="goShowcase(showcasePage() - 1)"
+            [attr.aria-label]="'home.design.galleryPrev' | translate"
+          >
+            <mat-icon aria-hidden="true">arrow_back</mat-icon>
+          </button>
+          <span class="gallery-count" dir="ltr" aria-live="off"
+            >{{ showcasePage() + 1 }} / {{ showcasePages() }}</span
+          >
+          <button
+            type="button"
+            (click)="goShowcase(showcasePage() + 1)"
+            [attr.aria-label]="'home.design.galleryNext' | translate"
+          >
+            <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+          </button>
+          <button
+            type="button"
+            class="playback"
+            (click)="toggleGallery()"
+            [attr.aria-label]="
+              (paused() ? 'home.design.galleryPlay' : 'home.design.galleryPause') | translate
+            "
+          >
+            <mat-icon aria-hidden="true">{{ paused() ? 'play_arrow' : 'pause' }}</mat-icon>
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+
+  <app-section-transition target="home-planning" motion="signal" from="page" to="wine" />
+  <section class="planning-section" id="home-planning" aria-labelledby="planning-title">
+    <div class="home-container planning-layout">
+      <div class="planning-copy">
+        <span class="studio-label"
+          ><mat-icon aria-hidden="true">auto_awesome</mat-icon>Rattiva AI</span
+        >
+        <h2 id="planning-title">{{ 'home.design.planningTitle' | translate }}</h2>
+        <div
+          class="planning-tools"
+          role="group"
+          [attr.aria-label]="'home.design.preview' | translate"
+        >
+          @for (tool of aiTools; track tool.key) {
+            <button
+              type="button"
+              (click)="previewTool.set(tool)"
+              aria-controls="studio-preview"
+              [attr.aria-pressed]="previewTool() === tool"
+            >
+              <mat-icon aria-hidden="true">{{ tool.icon }}</mat-icon>
+              {{ 'ai.tools.' + tool.key + '.title' | translate }}
+              <mat-icon class="tool-arrow" aria-hidden="true">arrow_forward</mat-icon>
+            </button>
+          }
+        </div>
+        <a class="studio-all" routerLink="/ai"
+          >{{ 'home.aiButton' | translate }}
+          <mat-icon aria-hidden="true">north_east</mat-icon>
+        </a>
+      </div>
+      <div id="studio-preview" aria-live="polite" aria-atomic="true">
+        @for (tool of [previewTool()]; track tool.key) {
+          <div class="studio-scene" [attr.data-tool]="tool.key">
+            <img [src]="toolPhotos[tool.key]" alt="" loading="lazy" />
+            <span class="preview-label">{{ 'home.design.preview' | translate }}</span>
+            <div class="annotations">
+              @for (label of ['first', 'second']; track label) {
+                <span class="pin">{{ 'home.design.' + tool.key + '.' + label | translate }}</span>
+              }
+            </div>
+            <div class="studio-caption">
+              <h3>{{ 'ai.tools.' + tool.key + '.title' | translate }}</h3>
+              <p>{{ 'ai.tools.' + tool.key + '.desc' | translate }}</p>
+              <a [routerLink]="tool.path">
+                {{ 'home.design.tryTool' | translate }}
+                <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+              </a>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <app-section-transition target="home-featured" motion="curtain" from="wine" to="page" />
+  <section
+    class="home-container home-section local-companies"
+    id="home-featured"
+    aria-labelledby="featured-title"
+  >
+    <div class="section-head">
+      <div class="section-copy">
+        <h2 id="featured-title">{{ 'directory.companiesTitle' | translate }}</h2>
+        <p>{{ 'directory.companiesText' | translate }}</p>
+      </div>
+      <a class="text-link" routerLink="/businesses"
+        >{{ 'home.seeAll' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+      >
+    </div>
+    <app-jordan-catalog kind="business" [limit]="3" [showcase]="true" />
+  </section>
+
+  <app-section-transition target="home-how" motion="steps" from="page" to="soft" />
+  <section class="how-section" id="home-how" aria-labelledby="how-title">
+    <div class="home-container">
+      <div class="section-head how-heading">
+        <div class="section-copy">
+          <h2 id="how-title">{{ 'home.howTitle' | translate }}</h2>
+          <p>{{ 'home.design.howText' | translate }}</p>
+        </div>
+        <a class="action-button" routerLink="/events/new"
+          >{{ 'home.step1' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+        >
+      </div>
+      <ol #steps class="steps" role="list">
+        @for (step of [1, 2, 3, 4]; track step) {
+          <li [style.--order]="step">
+            <div class="step-art" aria-hidden="true">
+              <svg
+                viewBox="0 0 120 110"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                @switch (step) {
+                  @case (1) {
+                    <rect x="21" y="23" width="71" height="66" rx="9" class="step-fill" />
+                    <path
+                      d="M21 43H92M38 16V30M74 16V30M34 56H40M52 56H58M70 56H76M34 70H40M52 70H58"
+                    />
+                    <path
+                      class="step-accent"
+                      d="M64 83L93 54L103 64L74 93L61 96ZM87 60L97 70M64 83L74 93"
+                    />
+                  }
+                  @case (2) {
+                    <path class="step-fill" d="M20 43L59 61L98 43V79L59 97L20 79Z" />
+                    <path
+                      d="M59 61V97M20 43L9 30L44 15L59 29L74 15L109 30L98 43M20 43L59 29L98 43"
+                    />
+                    <path
+                      class="step-accent"
+                      d="M20 43L59 61L47 76L8 57ZM59 61L98 43L110 57L71 76Z"
+                    />
+                  }
+                  @case (3) {
+                    <rect x="15" y="25" width="83" height="57" rx="9" class="step-fill" />
+                    <path class="step-accent" d="M15 38H98V48H15Z" />
+                    <path d="M27 67H43M51 67H55" />
+                    <path
+                      class="step-accent"
+                      d="M85 54Q94 61 105 62V72Q105 88 85 98Q65 88 65 72V62Q76 61 85 54Z"
+                    />
+                    <path d="M76 74L83 81L95 68" />
+                  }
+                  @case (4) {
+                    <path class="step-fill" d="M15 31H70V81H15ZM70 44H90L106 64V81H70Z" />
+                    <path d="M80 44V64H106M9 45H31M5 55H24M37 62L44 69L58 52" />
+                    <circle cx="34" cy="82" r="10" class="step-accent" />
+                    <circle cx="88" cy="82" r="10" class="step-accent" />
+                    <path d="M82 14Q82 25 94 25Q82 25 82 36Q82 25 70 25Q82 25 82 14Z" />
+                  }
+                }
+              </svg>
+              <span>0{{ step }}</span>
+            </div>
+            <div>
+              <h3>{{ 'home.step' + step | translate }}</h3>
+              <p>{{ 'home.step' + step + '_d' | translate }}</p>
+            </div>
+          </li>
+        }
+      </ol>
+      <div class="trust">
+        <div>
+          <mat-icon aria-hidden="true">local_shipping</mat-icon
+          ><span
+            ><h3>{{ 'home.deliveryTitle' | translate }}</h3>
+            <p>{{ 'home.deliveryText' | translate }}</p></span
+          >
+        </div>
+        <div>
+          <mat-icon aria-hidden="true">verified_user</mat-icon
+          ><span
+            ><h3>{{ 'home.trustTitle' | translate }}</h3>
+            <p>{{ 'home.trustText' | translate }}</p></span
+          >
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <app-section-transition target="home-partner" motion="seal" from="soft" to="page" />
+  <section class="home-container partner-section" id="home-partner" aria-labelledby="partner-title">
+    <div class="partner-copy">
+      <span class="partner-kicker">{{ 'home.partnerLabel' | translate }}</span>
+      <h2 id="partner-title">{{ 'home.ctaTitle' | translate }}</h2>
+      <p>{{ 'home.ctaText' | translate }}</p>
+      <a class="action-button" routerLink="/register">
+        {{ 'home.ctaButton' | translate }}<mat-icon aria-hidden="true">arrow_forward</mat-icon>
+      </a>
+    </div>
+    <svg class="partner-city" viewBox="0 0 620 390" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id="partner-halo">
+          <stop stop-color="#ffcd99" stop-opacity=".44" />
+          <stop offset="1" stop-color="#ffb582" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="partner-moon" x2="0" y2="1">
+          <stop stop-color="#fff0d5" />
+          <stop offset="1" stop-color="#ef9b78" />
+        </linearGradient>
+        <pattern id="partner-windows" width="51" height="38" patternUnits="userSpaceOnUse">
+          <path d="M6 6h5v9H6zM19 6h5v9h-5zM36 24h5v9h-5z" fill="#ffd9a5" opacity=".8" />
+          <path d="M36 6h5v9h-5zM6 24h5v9H6z" fill="#aa6471" />
+        </pattern>
+        <path
+          id="partner-hills"
+          d="M0 390V355H58V326H85V276H135V258H163V270H201V218H259V245H311V263H361V231H415V212H471V245H492V207H555V185H630V400Z"
+        />
+      </defs>
+      <circle cx="345" cy="192" r="205" fill="url(#partner-halo)" />
+      <circle cx="345" cy="192" r="100" fill="url(#partner-moon)" />
+      <g fill="none" stroke="#f4c7ab" opacity=".55">
+        <circle cx="345" cy="192" r="113" />
+        <path d="M37 328Q200 128 407 235T640 160M44 334Q205 140 399 240T635 175" />
+      </g>
+      <path
+        fill="#985466"
+        d="M56 390V314H115V252H155V241H186V199H215V208H232V189H274V212H309V221H375V187H412V168H448V197H486V181H516V153H554V124H586V155H625V395Z"
+      />
+      <g fill="#532334" stroke="#532334" stroke-linejoin="round">
+        <path
+          d="M289 216L292 136H305L307 216ZM328 216L330 136H343L345 216ZM368 218L370 169H383L385 218Z"
+        />
+        <path
+          d="M285 129H350V135H285ZM287 138H309V144H287ZM326 138H347V144H326ZM366 163H387V171H366Z"
+        />
+        <path d="M270 214H398V220H270ZM260 221H410V227H260ZM243 228H432V263H243Z" />
+      </g>
+      <use href="#partner-hills" fill="#633044" />
+      <use href="#partner-hills" fill="url(#partner-windows)" />
+      <g fill="#381424" stroke="#d79383" stroke-width="1.4">
+        <path d="M0 393Q126 266 257 306L345 333Q480 359 627 243V406H0Z" />
+        <path d="M214 394V327H238V383H259V274H419V383H440V327H468V394Z" />
+        <path
+          d="M251 274L339 240L427 274ZM265 390V345A24 24 0 0 1 313 345V390M316 390V329A24 24 0 0 1 364 329V390M368 390V345A24 24 0 0 1 416 345V390"
+        />
+        <path
+          d="M259 287H419M260 295H419M60 388Q151 318 214 342M469 353Q554 331 626 264"
+          fill="none"
+        />
+      </g>
+      <g fill="none" stroke="#ffdfba" stroke-linecap="round">
+        <path d="M20 26Q180 179 312 24Q465 148 632 52" opacity=".6" />
+        <path
+          class="festoon"
+          d="M20 31Q180 184 312 29Q465 153 632 57"
+          stroke-dasharray=".1 26"
+          stroke-width="6"
+        />
+      </g>
+      <path
+        fill="#ffe0ac"
+        d="M20 12q2 14 14 15q-12 1-14 15q-2-14-14-15q12-1 14-15M312 9q2 14 14 15q-12 1-14 15q-2-14-14-15q12-1 14-15M110 153q2 14 14 15q-12 1-14 15q-2-14-14-15q12-1 14-15M495 111q1 10 10 11q-9 1-10 11q-1-10-10-11q9-1 10-11"
+      />
+    </svg>
+  </section>
+</div>

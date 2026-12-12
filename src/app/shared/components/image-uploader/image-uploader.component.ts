@@ -6,6 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { concatMap, from } from 'rxjs';
 import { ToastService } from '../../../core/services/toast.service';
 import { UploadService } from '../../../core/services/upload.service';
+import { ImageFallbackDirective } from '../../directives/image-fallback.directive';
 
 /**
  * رفع عدة صور إلى Cloudinary، مع معاينة وحذف. [الدليل: ImageUploaderComponent]
@@ -13,20 +14,27 @@ import { UploadService } from '../../../core/services/upload.service';
  */
 @Component({
   selector: 'app-image-uploader',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, TranslatePipe],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    TranslatePipe,
+    ImageFallbackDirective,
+  ],
   template: `
     <div class="grid">
       @for (url of images(); track url; let i = $index) {
         <figure>
-          <img [src]="url" [alt]="'upload.image' | translate: { n: i + 1 }" />
+          <img appImageFallback [src]="url" [alt]="'upload.image' | translate: { n: i + 1 }" />
           <button
             mat-icon-button
             type="button"
             class="remove"
             [attr.aria-label]="'upload.remove' | translate"
+            [title]="'upload.remove' | translate"
             (click)="remove(i)"
           >
-            <mat-icon>close</mat-icon>
+            <mat-icon>delete</mat-icon>
           </button>
         </figure>
       }
@@ -87,18 +95,38 @@ import { UploadService } from '../../../core/services/upload.service';
     }
     .remove {
       position: absolute;
-      inset-block-start: 0;
-      inset-inline-end: 0;
-      background: color-mix(in srgb, var(--bg) 80%, transparent);
+      inset-block-start: 4px;
+      inset-inline-end: 4px;
+      --mat-icon-button-state-layer-size: 32px;
+      width: 32px;
+      height: 32px;
+      padding: 4px;
+      border-radius: 50%;
+      background: var(--surface);
+      color: var(--danger);
+      box-shadow: 0 1px 4px color-mix(in srgb, var(--text) 25%, transparent);
     }
+    .remove mat-icon {
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+    }
+    /* الزر ينزل تحت الحقل بعرض كامل عندما يضيق المربع، بدل أن يخرج منه. */
     .link {
       display: flex;
+      flex-wrap: wrap;
       gap: var(--space-2);
       margin-block-start: var(--space-2);
     }
+    .link button {
+      flex: 1 0 auto;
+      min-block-size: 40px;
+    }
     .link input {
-      flex: 1;
+      flex: 999 1 200px;
       min-width: 0;
+      min-height: 40px;
+      box-sizing: border-box;
       padding: var(--space-2) var(--space-3);
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);
@@ -154,7 +182,15 @@ export class ImageUploaderComponent {
     el.value = '';
   }
 
+  /** يزيل الصورة من النموذج فقط (لا يحذفها من Cloudinary)، مع إمكانية التراجع. */
   protected remove(index: number): void {
+    const url = this.images()[index];
+    if (url === undefined) return;
     this.images.update((list) => list.filter((_, i) => i !== index));
+    this.toast.undoable('upload.removed', () =>
+      this.images.update((list) =>
+        list.includes(url) ? list : [...list.slice(0, index), url, ...list.slice(index)],
+      ),
+    );
   }
 }

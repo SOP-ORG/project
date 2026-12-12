@@ -1,11 +1,12 @@
 import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, forkJoin, map, of } from 'rxjs';
-import { RequestStatus, Review } from '../../../core/models';
+import { Rental, RequestStatus, Review, RequestKind } from '../../../core/models';
 import { silentContext } from '../../../core/http/http-context';
 import { ReviewsApiService, UsersApiService } from '../../../core/services/api';
-import { spentOf } from '../../../core/services/event-planning.service';
+import { spentOf, titleKey } from '../../../core/services/event-planning.service';
 import { roundMoney, sumMoney } from '../../../core/utils/money.utils';
 import { ownerIdOf } from '../../../core/utils/request.utils';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -33,7 +34,7 @@ interface SupplierRow {
 /** تقرير الفعالية: المخطط مقابل الفعلي وأداء الموردين ونسب الإنجاز. [الدليل: EventReportTab] */
 @Component({
   selector: 'app-event-report-tab',
-  imports: [TranslatePipe, MoneyPipe, EmptyStateComponent],
+  imports: [MatButtonModule, TranslatePipe, MoneyPipe, EmptyStateComponent],
   template: `
     @if (ctx.event(); as e) {
       <div class="figures">
@@ -61,7 +62,48 @@ interface SupplierRow {
           <strong>{{ percent(tasksDone(), e.tasks.length) }}%</strong>
           <span class="muted small">{{ tasksDone() }} / {{ e.tasks.length }}</span>
         </div>
+        @if (ctx.requests().length) {
+          <div>
+            <span class="muted small">{{ 'events.efficiency' | translate }}</span>
+            <strong>{{ percent(succeeded(), ctx.requests().length) }}%</strong>
+            <span class="muted small">{{ succeeded() }} / {{ ctx.requests().length }}</span>
+          </div>
+        }
       </div>
+
+      <section>
+        <h3>{{ 'events.issues' | translate }}</h3>
+        @for (i of issues(); track i.request + i.id + i.kind) {
+          <article class="row">
+            <span class="chip">{{ 'events.issue.' + i.kind | translate }}</span>
+            <div class="info">
+              <p>{{ ctx.titleOf(i.request, i.id) || '#' + i.id }}</p>
+              @if (i.note) {
+                <p class="muted small">{{ i.note }}</p>
+              }
+            </div>
+            <div class="actions"></div>
+          </article>
+        } @empty {
+          <p class="muted small">{{ 'events.noIssues' | translate }}</p>
+        }
+      </section>
+
+      <section>
+        <h3>{{ 'events.lessons' | translate }}</h3>
+        <textarea
+          #lessons
+          class="lessons"
+          rows="4"
+          maxlength="2000"
+          [value]="e.lessons ?? ''"
+          [placeholder]="'events.lessonsHint' | translate"
+          [attr.aria-label]="'events.lessons' | translate"
+        ></textarea>
+        <button type="button" mat-stroked-button (click)="saveLessons(lessons.value)">
+          {{ 'common.save' | translate }}
+        </button>
+      </section>
 
       <section>
         <h3>{{ 'events.suppliers' | translate }}</h3>
@@ -104,7 +146,9 @@ interface SupplierRow {
             <span class="chip">{{ r.rating }} ★</span>
             <div class="info">
               <p>{{ r.comment || ('events.noComment' | translate) }}</p>
-              <p class="muted small">{{ ctx.titleOf(r.sourceId) || '#' + r.sourceId }}</p>
+              <p class="muted small">
+                {{ ctx.titleOf(r.sourceType, r.sourceId) || '#' + r.sourceId }}
+              </p>
             </div>
             <div class="actions"></div>
           </article>
@@ -115,6 +159,20 @@ interface SupplierRow {
     }
   `,
   styleUrl: './tabs.scss',
+  styles: `
+    .lessons {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      margin-block-end: 0.5rem;
+      padding: 0.75rem;
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border: 1px solid currentColor;
+      border-radius: 8px;
+    }
+  `,
 })
 export class ReportTab {
   protected readonly ctx = inject(EventContext);
@@ -137,6 +195,34 @@ export class ReportTab {
     return e ? roundMoney(e.budget - (this.ctx.budget()?.committed ?? 0)) : 0;
   });
 
+  protected readonly succeeded = computed(
+    () => this.ctx.requests().filter((x) => DONE.includes(x.r.status)).length,
+  );
+
+  /** مشاكل التنفيذ من بيانات الطلبات نفسها: فشل، تأخر إرجاع، أو تلف. */
+  protected readonly issues = computed(() =>
+    this.ctx.requests().flatMap(({ kind: request, r }) => {
+      const x = r as Partial<Rental> & { id: string; status: RequestStatus; rejectReason?: string };
+      const out: {
+        id: string;
+        request: RequestKind;
+        kind: 'failed' | 'late' | 'damage';
+        note: string;
+      }[] = [];
+      if (FAILED.includes(x.status))
+        out.push({ id: x.id, request, kind: 'failed', note: x.rejectReason ?? '' });
+      if (x.lateFee && x.actualReturnDate && x.endDate && x.actualReturnDate > x.endDate)
+        out.push({ id: x.id, request, kind: 'late', note: '' });
+      if (x.damageDeduction)
+        out.push({ id: x.id, request, kind: 'damage', note: x.damageReason ?? '' });
+      return out;
+    }),
+  );
+
+  protected saveLessons(text: string): void {
+    this.ctx.save('edit', () => ({ lessons: text.trim() }), 'me.saved').subscribe();
+  }
+
   protected readonly suppliers = computed<SupplierRow[]>(() => {
     const groups = new Map<string, SupplierRow & { ratings: number[] }>();
     for (const x of this.ctx.requests()) {
@@ -157,7 +243,11 @@ export class ReportTab {
       }
       if (FAILED.includes(x.r.status)) g.failed++;
       const review = this.reviews().find(
-        (r) => r.sourceId === x.r.id && r.targetType === 'business' && r.targetId === ownerId,
+        (r) =>
+          r.sourceType === x.kind &&
+          r.sourceId === x.r.id &&
+          r.targetType === 'business' &&
+          r.targetId === ownerId,
       );
       if (review) g.ratings.push(review.rating);
       groups.set(ownerId, g);
@@ -179,7 +269,7 @@ export class ReportTab {
       const user = this.ctx.user;
       if (!user) return;
       const ownerIds = [...new Set(requests.map((x) => ownerIdOf(x.kind, x.r)))];
-      const sourceIds = new Set(requests.map((x) => x.r.id));
+      const sources = new Set(requests.map((x) => titleKey(x.kind, x.r.id)));
       forkJoin({
         names: ownerIds.length
           ? forkJoin(
@@ -191,7 +281,7 @@ export class ReportTab {
               ),
             )
           : of([] as (readonly [string, string])[]),
-        reviews: sourceIds.size
+        reviews: sources.size
           ? this.reviewsApi
               .getAll({ customerId: user.id }, { context: silentContext() })
               .pipe(catchError(() => of([] as Review[])))
@@ -200,7 +290,7 @@ export class ReportTab {
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe(({ names, reviews }) => {
           this.names.set(new Map(names.filter(([, n]) => n)));
-          this.reviews.set(reviews.filter((r) => sourceIds.has(r.sourceId)));
+          this.reviews.set(reviews.filter((r) => sources.has(titleKey(r.sourceType, r.sourceId))));
         });
     });
   }

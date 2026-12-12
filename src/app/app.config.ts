@@ -1,3 +1,4 @@
+import { ViewportScroller } from '@angular/common';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   ApplicationConfig,
@@ -6,7 +7,7 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { initializeApp, provideFirebaseApp } from '@angular/fire/app';
-import { getAuth, provideAuth } from '@angular/fire/auth';
+import { connectAuthEmulator, getAuth, provideAuth } from '@angular/fire/auth';
 import { MatIconRegistry } from '@angular/material/icon';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
@@ -24,11 +25,24 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       withComponentInputBinding(),
-      withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
+      withInMemoryScrolling({ scrollPositionRestoration: 'top', anchorScrolling: 'enabled' }),
     ),
+    // روابط #قسم: يبقى العنوان ظاهراً تحت الشريط العلوي العائم (ارتفاعه ~74px).
+    provideAppInitializer(() => inject(ViewportScroller).setOffset([0, 96])),
     provideHttpClient(withInterceptors([loadingInterceptor, errorInterceptor])),
     provideFirebaseApp(() => initializeApp(environment.firebase)),
-    provideAuth(() => getAuth()),
+    provideAuth(() => {
+      const auth = getAuth();
+      if (
+        !environment.production &&
+        environment.stripeTestPayments &&
+        environment.firebase.projectId === 'demo-rattiya-stripe' &&
+        window.location.origin === 'http://localhost:4201'
+      ) {
+        connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      }
+      return auth;
+    }),
     provideTranslateService({
       loader: provideTranslateHttpLoader({
         prefix: '/i18n/',

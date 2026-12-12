@@ -16,6 +16,21 @@ export const AI_ROUTES: Routes = [
     loadComponent: () => import('./ai-hub.page').then((m) => m.AiHubPage),
   },
   {
+    path: 'ai/risk',
+    ...customer(7),
+    loadComponent: () => import('./risk-planner.page').then((m) => m.RiskPlannerPage),
+  },
+  {
+    path: 'ai/sustainability',
+    ...customer(7),
+    loadComponent: () => import('./sustainability.page').then((m) => m.SustainabilityPage),
+  },
+  {
+    path: 'ai/layout',
+    ...customer(4),
+    loadComponent: () => import('./layout-optimizer.page').then((m) => m.LayoutOptimizerPage),
+  },
+  {
     path: 'ai/availability',
     ...customer(4),
     loadComponent: () => import('./availability.page').then((m) => m.AvailabilityPage),

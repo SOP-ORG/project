@@ -1,0 +1,149 @@
+<section class="container page" appVoiceFill>
+  <a class="back" routerLink="/ai"
+    ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
+  >
+  <h1>{{ 'ai.tools.risk.title' | translate }}</h1>
+  <p class="muted">{{ 'ai.risk.intro' | translate }}</p>
+  <app-voice-fill />
+
+  @if (loaded() && !events().length) {
+    <div class="empty-block">
+      <mat-icon aria-hidden="true">event_note</mat-icon>
+      <p>{{ 'ai.analyzer.noEvents' | translate }}</p>
+      <div class="empty-actions">
+        <a mat-flat-button routerLink="/events/new">{{ 'footer.planCta.start' | translate }}</a>
+        <a mat-button routerLink="/events">{{ 'ai.analyzer.toEvents' | translate }}</a>
+      </div>
+    </div>
+  } @else {
+    <div class="controls">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
+        <mat-label>{{ 'ai.analyzer.event' | translate }}</mat-label>
+        <mat-select [ngModel]="eventId()" (ngModelChange)="select($event)">
+          @for (e of events(); track e.id) {
+            <mat-option [value]="e.id">{{ e.name }} · {{ e.date }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (busy()) {
+        <span class="busy">
+          <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
+          <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
+        </span>
+      } @else if (risks()?.length) {
+        <button mat-flat-button (click)="plan()">
+          <mat-icon>auto_awesome</mat-icon
+          >{{ (plans() ? 'ai.risk.replan' : 'ai.risk.plan') | translate }}
+        </button>
+      }
+    </div>
+  }
+  @if (error()) {
+    <p class="error">{{ error()! | translate }}</p>
+  }
+
+  @if (analyzing()) {
+    <p class="busy"><mat-spinner diameter="20" />{{ 'ai.risk.checking' | translate }}</p>
+  }
+
+  @if (risks(); as list) {
+    @if (list.length) {
+      <div class="summary" role="status">
+        @for (lv of levels; track lv) {
+          <span class="level-chip" [class]="lv"
+            >{{ 'ai.risk.level.' + lv | translate }}: <b>{{ counts()[lv] }}</b></span
+          >
+        }
+      </div>
+      <ul class="risks">
+        @for (r of list; track r.id) {
+          <li class="risk panel" [class]="r.level">
+            <div class="risk-head">
+              <span class="level-chip" [class]="r.level">{{
+                'ai.risk.level.' + r.level | translate
+              }}</span>
+              <h3>{{ 'ai.risk.kind.' + r.kind | translate: params(r) }}</h3>
+            </div>
+
+            @if (stepsOf(r); as steps) {
+              @if (steps.length) {
+                <h4>{{ 'ai.risk.planTitle' | translate }}</h4>
+                <ol class="steps">
+                  @for (s of steps; track $index) {
+                    <li>{{ s }}</li>
+                  }
+                </ol>
+              } @else {
+                <p class="advice">
+                  <mat-icon aria-hidden="true">lightbulb</mat-icon
+                  >{{ 'ai.risk.advice.' + r.kind | translate }}
+                </p>
+              }
+            }
+
+            @if (backups().get(r.id); as opts) {
+              @if (opts.length) {
+                <h4>{{ 'ai.risk.backups' | translate }}</h4>
+                <ul class="backups">
+                  @for (o of opts; track o.type + o.id) {
+                    <li>
+                      <a [routerLink]="o.link">{{ o.name }}</a>
+                      @if (o.ratingAvg) {
+                        <span class="muted small">★ {{ o.ratingAvg }}</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            }
+
+            <div class="risk-actions">
+              @if (requestLink(r); as link) {
+                <a mat-button [routerLink]="link">
+                  <mat-icon>receipt_long</mat-icon>{{ 'ai.risk.openRequest' | translate }}
+                </a>
+              }
+              @if (r.kind === 'uncovered') {
+                <a mat-button [routerLink]="['/events', eventId(), 'requirements']">
+                  <mat-icon>checklist</mat-icon>{{ 'ai.analyzer.openRequirements' | translate }}
+                </a>
+              }
+              @if (canEdit()) {
+                @if (isAdded(r)) {
+                  <span class="added"
+                    ><mat-icon>check</mat-icon>{{ 'ai.analyzer.taskAdded' | translate }}</span
+                  >
+                } @else {
+                  <button mat-button [disabled]="saving()" (click)="addTasks(r)">
+                    <mat-icon>add_task</mat-icon>{{ 'ai.risk.toTasks' | translate }}
+                  </button>
+                }
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    } @else if (selected()) {
+      <p class="ok-note">
+        <mat-icon aria-hidden="true">verified</mat-icon>{{ 'ai.risk.none' | translate }}
+      </p>
+    }
+
+    @if (plans()?.extra?.length) {
+      <div class="panel">
+        <h3>{{ 'ai.risk.extra' | translate }}</h3>
+        <ul class="extra">
+          @for (x of plans()!.extra; track $index) {
+            <li>
+              <b>{{ x.risk }}</b>: {{ x.plan }}
+            </li>
+          }
+        </ul>
+      </div>
+    }
+    @if (list.length) {
+      <p class="muted small note">{{ 'ai.risk.weatherNote' | translate }}</p>
+      <app-report-download [build]="buildReport" />
+    }
+  }
+</section>

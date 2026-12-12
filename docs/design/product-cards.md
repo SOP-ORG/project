@@ -1,0 +1,11 @@
+# Equipment product cards
+
+Adapts the user-supplied chatcn ProductCard reference to Angular and the approved Rattiva wine/silver/bright-white tokens. It replaces the discarded equipment shelf trial and appears in home equipment, most-requested items, home offers, product catalog, product search results and similar products. The shared card preserves a 4:3 image, offer badge, real shared compare checkbox, merchant, linked name, rating, selected price, offer options, inventory status and primary action. Service, venue and company cards retain their separate presentation.
+
+Sale/rental options replace the reference's clothing variants because these are actual catalog fields. Prices and currencies use the existing formatter; no sizes, discounts, crossed-out prices, preorder dates or shipping promises are invented. Inventory balance is labeled separately from final availability. The actual order controller checks quantity, dates, approved ownership, role and existing cart limits before addition.
+
+The primary action opens a lazy-loaded, accessible Material dialog for quantity/date selection. `ProductOrderViewComponent` reuses `ProductDetailsPage` logic and reports successful CartService additions. Only that success closes the dialog with an added result; cancellation never shows an added state. Guests retain a `/products/:id` destination at sign-in. Navigating away closes the originating card's dialog. Comparison uses the existing four-item CompareService limit.
+
+The card preserves a user's sale/rental choice across live catalog price refreshes, while a new product or changed parent filter selects the appropriate option. Touch controls and primary actions have comfortable targets; focus and reduced-motion states follow the existing theme.
+
+44 focused tests pass for cards, order controller, availability/pricing, home offer selection and translation parity. Browser checks cover Arabic/English, both themes, 1440/360/320px layouts, sale/rental selection, comparison, modal focus, guest return URL and navigation through catalog/search. Production build succeeds with budget and dependency warnings. No new runtime dependency or detector suppression was added; the obsolete shelf-template suppression was removed.

@@ -41,7 +41,7 @@ type View = 'open' | 'mine';
     EmptyStateComponent,
   ],
   template: `
-    <section class="page">
+    <section class="page owner-rfqs">
       <header class="head">
         <h1>{{ 'rfq.businessTitle' | translate }}</h1>
         <mat-button-toggle-group
@@ -69,20 +69,23 @@ type View = 'open' | 'mine';
             @let q = myQuote(r);
             <article class="card" [class.focus]="r.id === focusId">
               <div class="top">
-                <h3>{{ r.title }}</h3>
+                <h3><bdi>{{ r.title }}</bdi></h3>
                 <span class="status" [attr.data-s]="r.status">{{
                   'rfq.status.' + r.status | translate
                 }}</span>
               </div>
-              <div class="meta">
-                <span>{{ 'rfq.eventDate' | translate }}: {{ r.eventDate | localDate }}</span>
-                <span>{{ 'rfq.deadline' | translate }}: {{ r.deadline | localDate }}</span>
+              <dl class="request-facts">
+                <div><dt>{{ 'rfq.eventDate' | translate }}</dt><dd>{{ r.eventDate | localDate }}</dd></div>
+                <div><dt>{{ 'rfq.deadline' | translate }}</dt><dd>{{ r.deadline | localDate }}</dd></div>
                 @if (r.budget) {
-                  <span>{{ 'rfq.budget' | translate }}: {{ r.budget | money }}</span>
+                  <div><dt>{{ 'rfq.budget' | translate }}</dt><dd>{{ r.budget | money }}</dd></div>
                 }
-                <span>{{ 'rfq.quotesN' | translate: { n: r.quotes.length } }}</span>
+                <div><dt>{{ 'rfq.quoteCount' | translate }}</dt><dd>{{ r.quotes.length }}</dd></div>
+              </dl>
+              <div class="request-description">
+                <span>{{ 'listing.description' | translate }}</span>
+                <p class="description" dir="auto">{{ r.description }}</p>
               </div>
-              <p class="description">{{ r.description }}</p>
 
               @if (q) {
                 <div class="quote" [class.won]="q.status === 'Accepted'">

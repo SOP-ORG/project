@@ -9,7 +9,12 @@
 # Node
 /node_modules
 /server/.env.local
+/server/.venv-tts/
+/server/__pycache__/
 /server/.data/
+/src/environments/environment.stripe-test.local.ts
+/src/environments/environment.stripe-primary.local.ts
+/firebase-debug.log
 npm-debug.log
 yarn-error.log
 
@@ -44,3 +49,4 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+server/env.local

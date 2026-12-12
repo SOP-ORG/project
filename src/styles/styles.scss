@@ -1,5 +1,9 @@
 @use '@angular/material' as mat;
 @use './themes';
+@use './material-palette' as brand;
+@use './admin-kit';
+@use './theme-transition';
+@use 'maplibre-gl/dist/maplibre-gl.css';
 
 // خط الموقع كاملاً: Cairo للعربية، ثم Manrope
 $font: 'Cairo', 'Manrope', sans-serif;
@@ -10,8 +14,8 @@ html {
   @include mat.theme(
     (
       color: (
-        primary: mat.$cyan-palette,
-        tertiary: mat.$orange-palette,
+        primary: brand.$primary-palette,
+        tertiary: brand.$tertiary-palette,
         theme-type: color-scheme,
       ),
       typography: (
@@ -38,7 +42,7 @@ html {
   --mat-sys-secondary-container: var(--primary-soft);
   --mat-sys-on-secondary-container: var(--text);
   --mat-sys-tertiary: var(--accent);
-  --mat-sys-on-tertiary: var(--on-primary);
+  --mat-sys-on-tertiary: var(--on-accent);
   --mat-sys-background: var(--bg);
   --mat-sys-on-background: var(--text);
   --mat-sys-surface: var(--surface-solid);
@@ -53,6 +57,16 @@ html {
   --mat-sys-outline: var(--field-border);
   --mat-sys-outline-variant: var(--border);
   --mat-sys-error: var(--danger);
+  --mat-sys-on-error: var(--on-danger);
+  --mat-sys-error-container: var(--danger-soft);
+  --mat-sys-on-error-container: var(--danger);
+  --mat-sys-tertiary-container: var(--accent-soft);
+  --mat-sys-on-tertiary-container: var(--text);
+  --mat-sys-surface-dim: var(--neutral-soft);
+  --mat-sys-surface-bright: var(--surface-solid);
+  --mat-sys-inverse-surface: var(--text);
+  --mat-sys-inverse-on-surface: var(--bg);
+  --mat-sys-surface-tint: var(--primary);
   --mat-sys-corner-extra-small: var(--radius-sm);
   --mat-sys-corner-small: var(--radius-sm);
   --mat-sys-corner-medium: var(--radius);
@@ -206,7 +220,7 @@ small {
 // شريط التمرير النحيف
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(127 127 120 / 0.45) transparent;
+  scrollbar-color: var(--field-border) transparent;
 }
 
 // العنصر النشط في القوائم: كبسولة برتقالية متدرّجة بنص أبيض (لمسة حيوية)
@@ -279,15 +293,25 @@ a {
 
 // Toast (ToastService)
 .mat-mdc-snack-bar-container {
-  &.toast-success {
-    --mat-snack-bar-container-color: var(--success);
-    --mat-snack-bar-supporting-text-color: #fff;
-    --mat-snack-bar-button-color: #fff;
+  // بطاقة النجاح ترسم نفسها، فالحاوية شفافة بلا حشو.
+  &.toast-card {
+    --mat-snack-bar-container-color: transparent;
+    max-width: none;
+
+    .mdc-snackbar__surface {
+      min-width: 0;
+      padding: 0;
+      box-shadow: none;
+    }
+
+    .mat-mdc-snack-bar-label {
+      padding: 0;
+    }
   }
   &.toast-error {
     --mat-snack-bar-container-color: var(--danger);
-    --mat-snack-bar-supporting-text-color: #fff;
-    --mat-snack-bar-button-color: #fff;
+    --mat-snack-bar-supporting-text-color: var(--on-danger);
+    --mat-snack-bar-button-color: var(--on-danger);
   }
 }
 
@@ -304,4 +328,189 @@ a {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+// عارض صور المنتج بملء الشاشة (image-lightbox)
+.image-lightbox-panel .mat-mdc-dialog-surface {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+::selection {
+  background: var(--brand-silver);
+  color: var(--brand-ink);
+}
+input,
+textarea {
+  caret-color: var(--primary);
+}
+
+/* زر الإعجاب (like-toggle): يستجيب للتحويم والضغط، ويحتفل بالإعجاب (like-pop)، ويذبل عند الإلغاء (like-drop). */
+.like-toggle {
+  position: relative;
+  overflow: visible;
+
+  mat-icon {
+    position: relative;
+    overflow: visible;
+    transition:
+      scale 0.15s ease,
+      rotate 0.2s ease;
+  }
+  &:hover:enabled mat-icon {
+    animation: like-beat 0.9s ease-in-out infinite;
+  }
+  &:active:enabled mat-icon {
+    scale: 0.7;
+    rotate: -12deg;
+    animation: none;
+  }
+}
+.like-toggle.like-pop {
+  mat-icon,
+  &:hover mat-icon {
+    animation: like-bounce 0.8s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  mat-icon::before,
+  mat-icon::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    border-radius: 50%;
+    translate: -50% -50%;
+    pointer-events: none;
+  }
+  mat-icon::before {
+    width: 100%;
+    height: 100%;
+    border: 3px solid currentColor;
+    opacity: 0;
+    animation: like-ring 0.65s ease-out;
+  }
+  /* شرارات بلونين حول القلب */
+  mat-icon::after {
+    width: 5px;
+    height: 5px;
+    opacity: 0;
+    box-shadow:
+      0 -20px currentColor,
+      14px -14px var(--brand-silver),
+      20px 0 currentColor,
+      14px 14px var(--brand-silver),
+      0 20px currentColor,
+      -14px 14px var(--brand-silver),
+      -20px 0 currentColor,
+      -14px -14px var(--brand-silver);
+    animation: like-sparks 0.75s ease-out;
+  }
+  /* قلوب صغيرة تطير للأعلى */
+  &::after {
+    content: '♥';
+    position: absolute;
+    inset: 0 auto auto 50%;
+    translate: -50% 0;
+    font-size: 13px;
+    line-height: 1;
+    color: var(--danger);
+    text-shadow:
+      -16px 10px var(--brand-rose),
+      15px 6px var(--danger);
+    pointer-events: none;
+    opacity: 0;
+    animation: like-float 1.1s ease-out;
+  }
+}
+.like-toggle.like-drop {
+  mat-icon,
+  &:hover mat-icon {
+    animation: like-sink 0.5s ease-in-out;
+  }
+}
+@keyframes like-beat {
+  0%,
+  100% {
+    scale: 1;
+  }
+  15% {
+    scale: 1.2;
+  }
+  30% {
+    scale: 1.05;
+  }
+  45% {
+    scale: 1.2;
+  }
+}
+@keyframes like-bounce {
+  0% {
+    scale: 0.2;
+    rotate: -30deg;
+  }
+  45% {
+    scale: 1.55;
+    rotate: 12deg;
+  }
+  70% {
+    scale: 0.9;
+    rotate: -6deg;
+  }
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+@keyframes like-ring {
+  0% {
+    scale: 0.3;
+    opacity: 0.9;
+  }
+  100% {
+    scale: 2.3;
+    opacity: 0;
+  }
+}
+@keyframes like-sparks {
+  0% {
+    scale: 0.3;
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    scale: 1.5;
+    opacity: 0;
+  }
+}
+@keyframes like-float {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.5);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px) scale(1.2);
+  }
+}
+@keyframes like-sink {
+  30% {
+    scale: 0.7;
+    rotate: -18deg;
+    translate: 0 3px;
+  }
+  60% {
+    rotate: 10deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .like-toggle mat-icon,
+  .like-toggle mat-icon::before,
+  .like-toggle mat-icon::after,
+  .like-toggle::after {
+    animation: none !important;
+  }
 }

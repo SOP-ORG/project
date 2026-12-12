@@ -1,0 +1,159 @@
+<section class="container page contact">
+  <header>
+    <h1>{{ 'contact.title' | translate }}</h1>
+    <p class="muted">{{ 'contact.lead' | translate }}</p>
+  </header>
+
+  <div class="layout">
+    <div class="mailbox" [class.flying]="phase() === 'flying'">
+      @if (phase() === 'sent') {
+        <div class="sent card" role="status">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 30 60 6 44 56 30 42 22 52 21 37 60 6 12 34Z" /></svg>
+          <h2>{{ 'contact.sentTitle' | translate }}</h2>
+          <p>{{ 'contact.sentText' | translate: { email } }}</p>
+          <button mat-flat-button type="button" (click)="writeAnother()">
+            {{ 'contact.again' | translate }}
+          </button>
+        </div>
+      } @else {
+      <form #letter class="letter" [formGroup]="form" (ngSubmit)="send()" novalidate>
+        <div class="letter-head">
+          <div>
+            <p>{{ 'contact.to' | translate }} · {{ 'contact.team' | translate }}</p>
+            <p>{{ today() }}</p>
+          </div>
+          <div class="stamp" aria-hidden="true">
+            <mat-icon>send</mat-icon>
+            <span>{{ 'contact.stamp' | translate }}</span>
+          </div>
+        </div>
+        <p class="dear">{{ 'contact.dear' | translate }}</p>
+        <label class="line subject">
+          <span>{{ 'contact.subject' | translate }}</span>
+          <input formControlName="subject" maxlength="120"
+            [attr.aria-invalid]="form.controls.subject.touched && form.controls.subject.invalid" />
+          @if (form.controls.subject.touched && form.controls.subject.invalid) {
+            <small role="alert">{{ 'validation.required' | translate }}</small>
+          }
+        </label>
+        <label class="line message">
+          <span>{{ 'contact.message' | translate }}</span>
+          <textarea formControlName="message" rows="6" maxlength="2000"
+            [attr.aria-invalid]="form.controls.message.touched && form.controls.message.invalid"></textarea>
+          @if (form.controls.message.touched && form.controls.message.invalid) {
+            <small role="alert">@if (form.controls.message.hasError('minlength')) { {{ 'validation.minLength' | translate: { n: 10 } }} } @else { {{ 'validation.required' | translate }} }</small>
+          }
+        </label>
+        <div class="sign">
+        <label class="line name">
+          <span>{{ 'contact.name' | translate }}</span>
+          <input formControlName="name" maxlength="80" autocomplete="name"
+            [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid" />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <small role="alert">{{ 'validation.required' | translate }}</small>
+          }
+        </label>
+        <label class="line email">
+          <span>{{ 'contact.email' | translate }}</span>
+          <input formControlName="email" type="email" dir="ltr" maxlength="120" autocomplete="email" inputmode="email"
+            [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid" />
+          @if (form.controls.email.touched && form.controls.email.invalid) {
+            <small role="alert">@if (form.controls.email.hasError('required')) { {{ 'validation.required' | translate }} } @else { {{ 'validation.email' | translate }} }</small>
+          }
+        </label>
+        </div>
+        <div class="letter-foot">
+          <p>{{ 'contact.hint' | translate: { email } }}</p>
+          <button type="submit" class="fold" [disabled]="phase() !== 'write'">
+            {{ 'contact.fold' | translate }}
+            <mat-icon aria-hidden="true">send</mat-icon>
+          </button>
+        </div>
+      </form>
+      }
+    </div>
+
+    <aside class="card details" [attr.aria-label]="'contact.details' | translate">
+      <h2>{{ 'contact.details' | translate }}</h2>
+      <div class="detail">
+        <mat-icon aria-hidden="true">alternate_email</mat-icon>
+        <div>
+          <span class="muted small">{{ 'contact.emailUs' | translate }}</span>
+          <a class="value" dir="ltr" [href]="'mailto:' + email">{{ email }}</a>
+        </div>
+        <button
+          mat-icon-button
+          type="button"
+          (click)="copyEmail()"
+          [attr.aria-label]="'contact.copy' | translate"
+        >
+          <mat-icon>content_copy</mat-icon>
+        </button>
+      </div>
+      <div class="detail">
+        <mat-icon aria-hidden="true">smart_toy</mat-icon>
+        <div>
+          <span class="muted small">{{ 'contact.assistant' | translate }}</span>
+          <span class="value">{{ 'contact.assistantText' | translate }}</span>
+        </div>
+      </div>
+      <div class="detail">
+        <mat-icon aria-hidden="true">receipt_long</mat-icon>
+        <div>
+          <span class="muted small">{{ 'contact.aboutRequest' | translate }}</span>
+          <span class="value">{{ 'contact.aboutRequestText' | translate }}</span>
+        </div>
+      </div>
+      <a mat-stroked-button routerLink="/about">
+        <mat-icon>info</mat-icon>{{ 'contact.aboutLink' | translate }}
+      </a>
+    </aside>
+  </div>
+
+  <section id="faq" class="faq" aria-labelledby="faq-title">
+    <div class="faq-head">
+      <div>
+        <h2 id="faq-title">{{ 'faq.title' | translate }}</h2>
+        <p class="muted">{{ 'faq.lead' | translate }}</p>
+      </div>
+      <label class="search">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input
+          type="search"
+          [value]="query()"
+          (input)="query.set($any($event.target).value)"
+          [placeholder]="'faq.search' | translate"
+          [attr.aria-label]="'faq.search' | translate"
+        />
+      </label>
+    </div>
+
+    @if (query()) {
+      <p class="muted small" aria-live="polite">
+        {{ 'faq.results' | translate: { n: faqCount() } }}
+      </p>
+    }
+
+    @for (g of groups(); track g.key) {
+      <div class="group">
+        <h3>
+          <mat-icon aria-hidden="true">{{ g.icon }}</mat-icon>{{ g.key | translate }}
+        </h3>
+        @for (i of g.items; track i.id) {
+          <details class="qa" [open]="!!query()">
+            <summary>
+              <span>{{ i.q | translate }}</span>
+              <mat-icon class="chev" aria-hidden="true">expand_more</mat-icon>
+            </summary>
+            <p>{{ i.a | translate: params }}</p>
+          </details>
+        }
+      </div>
+    } @empty {
+      <div class="none">
+        <mat-icon aria-hidden="true">help_outline</mat-icon>
+        <p>{{ 'faq.none' | translate }}</p>
+      </div>
+    }
+  </section>
+</section>

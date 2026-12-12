@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
@@ -6,8 +6,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, forkJoin, map, Observable, of, switchMap, tap } from 'rxjs';
-import { Booking, Order, Rental, RequestKind, RequestStatus } from '../../core/models';
+import { Booking, Order, Rental, RequestKind, RequestStatus, User } from '../../core/models';
 import { silentContext } from '../../core/http/http-context';
+import { liveRefresh } from '../../core/utils/live-refresh';
 import { bundleStatus } from '../../core/services/package.service';
 import {
   BaseApiService,
@@ -16,6 +17,7 @@ import {
   ProductsApiService,
   RentalsApiService,
   ServicesApiService,
+  UsersApiService,
 } from '../../core/services/api';
 import { AuthService } from '../../core/services/auth.service';
 import { BookingChangeService, pendingChange } from '../../core/services/booking-change.service';
@@ -34,14 +36,21 @@ import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { openReviewDialog } from './review-dialog/review-dialog.component';
 import { DeliveryTrackerComponent } from '../../shared/components/delivery-tracker/delivery-tracker.component';
-import { openEarlyReturnDialog } from './rental-dialogs/early-return-dialog.component';
 import { openReturnDialog } from './rental-dialogs/return-dialog.component';
 
 import { Delivery } from '../../core/models';
+import { companyPreviewRentals } from '../company/company-preview-rentals';
+import { productDisplayName } from '../company/products/sample-product-display';
 import { DeliveryService } from '../../core/services/delivery.service';
+import { daysInclusive } from '../../core/utils/date.utils';
+import { ImageFallbackDirective } from '../../shared/directives/image-fallback.directive';
+import { CityNamePipe } from '../../shared/pipes/city-name.pipe';
+import { costLines } from './request-detail.utils';
 
 export type Perspective = 'customer' | 'owner';
-type Filter = 'open' | 'all';
+/** open | all، أو حالة بعينها (من الرابط ?status=Rejected، مثلاً من السكرتيرة). */
+type Filter = 'open' | 'all' | RequestStatus;
+const LIST_STATUSES: RequestStatus[] = ['Pending', 'AwaitingPayment', 'Confirmed', 'Delivered', 'Returned', 'Completed', 'Rejected', 'Expired', 'Cancelled'];
 
 /** عنصر معروض: الطلب + عنوانه (اسم المنتج أو الخدمة) + مهلة الدفع الافتراضية للموافقة. */
 interface Row {
@@ -53,6 +62,8 @@ interface Row {
 }
 
 /**
+ * مع id في المسار (me/orders/:id ...) تصبح الصفحة صفحة تفاصيل طلب واحد بنفس إجراءاته. [الدليل #15، #35]
+ *
  * قائمة الطلبات: مكوّن واحد للعميل (طلباتي، تأجيراتي، حجوزاتي) وللمالك (طلبات الشراء، التأجيرات، الحجوزات).
  * يقرأ kind و perspective من route.data. عند التحميل يطبّق الإلغاء الكسول. [الدليل §2 + ملحق §2]
  * التأجير: العقد والتسليم بـ QR والإرجاع المبكر والاستلام مع تسوية التأمين. [ملحق §7]
@@ -71,9 +82,11 @@ interface Row {
     DeliveryTrackerComponent,
     PaymentCountdownComponent,
     EmptyStateComponent,
+    ImageFallbackDirective,
+    CityNamePipe,
   ],
   templateUrl: './request-list.page.html',
-  styleUrl: '../owner/owner-list.scss',
+  styleUrls: ['../owner/owner-list.scss', './request-detail.scss'],
 })
 export class RequestListPage implements OnInit {
   private readonly auth = inject(AuthService);
@@ -88,17 +101,48 @@ export class RequestListPage implements OnInit {
   private readonly bookingsApi = inject(BookingsApiService);
   private readonly productsApi = inject(ProductsApiService);
   private readonly servicesApi = inject(ServicesApiService);
+  private readonly usersApi = inject(UsersApiService);
 
   readonly kind = input<RequestKind>('order');
   readonly perspective = input<Perspective>('customer');
+  /** معرّف الطلب من المسار: وجوده يعني صفحة التفاصيل. */
+  readonly id = input<string>();
+  /** ?status=Rejected يفتح القائمة على تلك الحالة بدل «المفتوحة». */
+  readonly status = input<string>();
 
+  protected readonly detail = computed(() => !!this.id());
+  /** الطرف الآخر في صفحة التفاصيل: الشركة أو المزوّد للعميل، والعميل للمالك. */
+  protected readonly counterpart = signal<User | null>(null);
+  /** العميل صاحب الطلب (لعنوان التوصيل). */
+  protected readonly customer = signal<User | null>(null);
+  protected readonly costLines = costLines;
+  protected readonly daysInclusive = daysInclusive;
+
+  protected readonly isCompanyOwner = computed(
+    () => this.isOwner() && this.auth.currentUser()?.role === 'Company',
+  );
+  protected readonly previewRentals = companyPreviewRentals();
+  protected readonly showPreview = signal(true);
   protected readonly rows = signal<Row[]>([]);
   protected readonly loaded = signal(false);
   protected readonly busyId = signal<string | null>(null);
   protected readonly filter = signal<Filter>('open');
+  /** حالة محددة مطلوبة من الرابط: يظهر مفتاحها بجانب «المفتوحة» و«الكل». */
+  protected readonly statusFilter = computed(() => {
+    const f = this.filter();
+    return f !== 'open' && f !== 'all' ? f : null;
+  });
 
   protected readonly visible = computed(() => {
-    const list = this.filter() === 'open' ? this.rows().filter((x) => isOpen(x.r)) : this.rows();
+    const id = this.id();
+    if (id) return this.rows().filter((x) => x.r.id === id);
+    const f = this.filter();
+    const list =
+      f === 'open'
+        ? this.rows().filter((x) => isOpen(x.r))
+        : f === 'all'
+          ? this.rows()
+          : this.rows().filter((x) => x.r.status === f);
     return [...list].sort((a, b) => b.r.createdAt.localeCompare(a.r.createdAt));
   });
   protected readonly deliveries = signal<Delivery[]>([]);
@@ -118,6 +162,44 @@ export class RequestListPage implements OnInit {
     });
   }
   protected readonly isOwner = computed(() => this.perspective() === 'owner');
+
+  constructor() {
+    effect(() => {
+      const wanted = this.status();
+      const valid = LIST_STATUSES.find((x) => x === wanted);
+      this.filter.set(valid ?? 'open');
+    });
+    // الطرف الآخر يغيّر الحالة (دفع العميل، تسليم العامل)، فنحدّثها دون تحديث الصفحة.
+    liveRefresh(() => this.refresh());
+  }
+
+  /** تحديث صامت للحالات. طلب جديد أو محذوف يعيد التحميل الكامل. */
+  private refresh(): void {
+    const user = this.auth.currentUser();
+    if (!user || !this.loaded() || this.busyId()) return;
+    const kind = this.kind();
+    const opts = { context: silentContext() };
+    const field = this.isOwner() ? (kind === 'booking' ? 'providerId' : 'companyId') : 'customerId';
+    const deliveries$: Observable<Delivery[] | null> =
+      kind === 'booking'
+        ? of(null)
+        : this.isOwner()
+          ? this.deliveryService.forOwner(user.id, opts)
+          : this.deliveryService.forCustomer(user.id, opts);
+    forkJoin([deliveries$, this.api(kind).getAll({ [field]: user.id }, opts)])
+      .pipe(catchError(() => of(null)))
+      .subscribe((res) => {
+        if (!res || this.busyId()) return;
+        const [deliveries, list] = res;
+        if (deliveries) this.deliveries.set(deliveries);
+        const known = new Set(this.rows().map((x) => x.r.id));
+        if (list.length !== known.size || list.some((r) => !known.has(r.id))) {
+          this.ngOnInit();
+          return;
+        }
+        this.replace(list);
+      });
+  }
 
   ngOnInit(): void {
     const user = this.auth.currentUser();
@@ -149,10 +231,58 @@ export class RequestListPage implements OnInit {
         next: (rows) => {
           this.rows.set(rows);
           this.loaded.set(true);
+          this.loadParties();
         },
         // بدون هذا تبقى الصفحة في التحميل للأبد عند أي خطأ شبكة (الـ Toast يعرضه الـ interceptor).
         error: () => this.loaded.set(true),
       });
+  }
+
+  /** صفحة التفاصيل: بيانات الطرف الآخر والعميل (العنوان). مرة واحدة. */
+  private loadParties(): void {
+    const row = this.visible()[0];
+    const me = this.auth.currentUser();
+    if (!this.detail() || !row || !me || this.counterpart()) return;
+    const opts = { context: silentContext() };
+    const get = (id: string) => this.usersApi.getById(id, opts).pipe(catchError(() => of(null)));
+    if (this.isOwner()) {
+      get(row.r.customerId).subscribe((u) => {
+        this.customer.set(u);
+        this.counterpart.set(u);
+      });
+    } else {
+      this.customer.set(me);
+      get(this.ownerId(row.r)).subscribe((u) => this.counterpart.set(u));
+    }
+  }
+
+  /** العودة من صفحة التفاصيل إلى قائمتها (/me/orders/5 → /me/orders). */
+  protected listUrl(): string {
+    return this.router.url.split(/[?#]/)[0].replace(/\/[^/]+$/, '');
+  }
+
+  protected ownerId(r: AnyRequest): string {
+    return this.kind() === 'booking' ? (r as Booking).providerId : (r as Order).companyId;
+  }
+
+  /** عنوان التوصيل كما في حساب العميل (قد يكون حُذف بعد الطلب). */
+  protected addressOf(r: AnyRequest) {
+    if (this.kind() === 'booking') return null;
+    const id = (r as Order).addressId;
+    return this.customer()?.addresses?.find((a) => a.id === id) ?? null;
+  }
+
+  /** رابط صفحة العنصر المطلوب: المنتج أو الخدمة حسب نوعها. */
+  protected itemLink(r: AnyRequest): unknown[] {
+    if (this.kind() === 'rental') return ['/products', (r as Rental).productId];
+    const b = r as Booking;
+    const base =
+      b.serviceType === 'venue'
+        ? '/venues'
+        : b.serviceType === 'catering'
+          ? '/catering'
+          : '/services';
+    return [base, b.serviceId];
   }
 
   // ===== أدوات للقالب =====
@@ -194,6 +324,19 @@ export class RequestListPage implements OnInit {
   }
 
   /** رحلة التوصيل الأحدث لهذا الطلب (توصيل أو استلام)، وللاستلام لمعرفة هل طُلب. */
+  /**
+   * الطلب نفسه سُلِّم (بتوقيع الطرفين) لكن مهمة التوصيل لم تُغلق بعد (محاولة انقطعت):
+   * نعرض المرحلة الأخيرة «تم التسليم» كما يراها العميل في الطلب.
+   */
+  protected trackedDelivery(r: AnyRequest, d: Delivery): Delivery {
+    const handed = ['Delivered', 'EarlyReturnRequested', 'Returned', 'Completed'].includes(
+      r.status,
+    );
+    if (!handed || d.purpose !== 'delivery' || d.status === 'Delivered' || d.status === 'Cancelled')
+      return d;
+    return { ...d, status: 'Delivered' };
+  }
+
   protected deliveryOf(
     r: AnyRequest,
     purpose: 'delivery' | 'pickup' = 'delivery',
@@ -250,16 +393,6 @@ export class RequestListPage implements OnInit {
     return this.kind() === 'rental' && (x.amountDue ?? 0) > 0 && !x.duePaidAt;
   }
 
-  protected canRequestEarly(r: AnyRequest): boolean {
-    const x = r as Rental;
-    return (
-      !this.isOwner() &&
-      this.kind() === 'rental' &&
-      r.status === 'Delivered' &&
-      x.endDate > x.startDate
-    );
-  }
-
   protected canReceive(r: AnyRequest): boolean {
     return (
       this.isOwner() &&
@@ -294,26 +427,6 @@ export class RequestListPage implements OnInit {
     openContractDialog(this.dialog, row.r as Rental, row.title);
   }
 
-  protected requestEarly(row: Row): void {
-    openEarlyReturnDialog(this.dialog, row.r as Rental).subscribe(
-      (date) =>
-        date &&
-        this.run(row, this.flow.requestEarlyReturn(row.r.id, date), 'rentalFlow.earlyRequested'),
-    );
-  }
-
-  protected rejectEarly(row: Row): void {
-    openConfirmDialog(this.dialog, {
-      title: 'rentalFlow.rejectEarlyTitle',
-      message: 'rentalFlow.rejectEarlyMessage',
-      confirmText: 'rentalFlow.rejectEarly',
-      danger: true,
-    }).subscribe(
-      (ok) =>
-        ok && this.run(row, this.flow.rejectEarlyReturn(row.r.id), 'rentalFlow.earlyRejected'),
-    );
-  }
-
   protected receive(row: Row): void {
     openReturnDialog(this.dialog, this.dialogData(row)).subscribe(
       (check) =>
@@ -337,12 +450,14 @@ export class RequestListPage implements OnInit {
   // ===== الإجراءات =====
 
   protected approve(row: Row): void {
-    openApproveDialog(this.dialog, { mode: 'approve', defaultHours: row.defaultHours }).subscribe(
-      (res) => {
-        if (res?.mode === 'approve')
-          this.run(row, this.flow.approve(this.kind(), row.r.id, res.hours), 'requests.approved');
-      },
-    );
+    openApproveDialog(this.dialog, {
+      mode: 'approve',
+      defaultHours: row.defaultHours,
+      customerId: row.r.customerId,
+    }).subscribe((res) => {
+      if (res?.mode === 'approve')
+        this.run(row, this.flow.approve(this.kind(), row.r.id, res.hours), 'requests.approved');
+    });
   }
 
   protected reject(row: Row): void {
@@ -408,7 +523,12 @@ export class RequestListPage implements OnInit {
       return of(
         list.map((r) => ({
           r,
-          title: (r as Order).items.map((i) => `${i.name} × ${i.quantity}`).join('، '),
+          title: (r as Order).items
+            .map((item) => {
+              const name = this.isCompanyOwner() ? productDisplayName(item.name) : item.name;
+              return `${name} × ${item.quantity}`;
+            })
+            .join(this.isCompanyOwner() ? ', ' : '، '),
           defaultHours: 24,
         })),
       );
@@ -443,7 +563,12 @@ export class RequestListPage implements OnInit {
           const f = byId.get(
             kind === 'rental' ? (r as Rental).productId : (r as Booking).serviceId,
           );
-          return { r, title: f?.name ?? '—', defaultHours: f?.hours ?? 24, qrCode: f?.qr };
+          return {
+            r,
+            title: (this.isCompanyOwner() && f ? productDisplayName(f.name) : f?.name) ?? '—',
+            defaultHours: f?.hours ?? 24,
+            qrCode: f?.qr,
+          };
         });
       }),
     );

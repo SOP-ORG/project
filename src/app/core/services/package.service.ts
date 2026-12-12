@@ -41,7 +41,12 @@ import {
   isWithinWorkingHours,
 } from './availability.service';
 import { NotificationService } from './notification.service';
-import { calculateBookingCost, calculateRentalCost, pricingSnapshotOf } from './pricing.service';
+import {
+  calculateBookingCost,
+  calculateRentalCost,
+  dailyRateOf,
+  pricingSnapshotOf,
+} from './pricing.service';
 
 // =====================================================================
 // الباقات دون مورد جديد: طلب الباقة يتحول إلى طلبات عادية تحمل bundleId واحداً. [ملحق §9]
@@ -105,7 +110,7 @@ export function companyItemsValue(
   return sumMoney(
     pkg.items.map((i) => {
       const p = products.find((x) => x.id === i.itemId);
-      const unit = pkg.offerType === 'rent' ? p?.dailyPrice : p?.salePrice;
+      const unit = pkg.offerType === 'rent' ? (p ? dailyRateOf(p) : 0) : p?.salePrice;
       return (unit ?? 0) * i.quantity;
     }),
   );

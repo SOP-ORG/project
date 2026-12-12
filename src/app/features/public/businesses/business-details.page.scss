@@ -132,3 +132,158 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* التواصل والدرجة */
+.info-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 20px;
+  align-items: start;
+  margin-block: 24px 8px;
+}
+.contact-card {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.contact-card h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.contact-card ul {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.contact-card li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.contact-card .ic {
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.contact-card .ic app-detail-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+.contact-card li > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.contact-card small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.contact-card a,
+.contact-card b {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.contact-card a {
+  justify-self: start;
+  color: var(--primary);
+  text-decoration: none;
+}
+.contact-card a:hover {
+  text-decoration: underline;
+}
+.contact-card p {
+  margin: 0;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 13px;
+}
+.business-page > h2 .count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  margin-inline-start: 6px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+/* آراء العملاء */
+.reviews {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.review {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.review p {
+  margin: 0;
+  line-height: 1.7;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.review-head,
+.review-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.target {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+a.target:hover {
+  text-decoration: underline;
+}
+.more {
+  display: block;
+  min-height: 44px;
+  margin: 16px auto 0;
+  padding: 0 24px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.more:hover,
+.more:focus-visible {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+@media (max-width: 860px) {
+  .info-grid {
+    grid-template-columns: 1fr;
+  }
+}

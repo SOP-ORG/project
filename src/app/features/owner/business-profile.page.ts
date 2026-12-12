@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
@@ -13,6 +14,7 @@ import { AccountService } from '../../core/services/account.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PHONE_PATTERN } from '../../core/utils/account.utils';
+import { GOVERNORATES, governoratesOf } from '../../core/utils/governorates';
 import { ImageUploaderComponent } from '../../shared/components/image-uploader/image-uploader.component';
 import { scrollToFirstInvalid } from '../../core/utils/form-focus.utils';
 
@@ -50,6 +52,7 @@ export function splitList(value: string): string[] {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatSelectModule,
     TranslatePipe,
     ImageUploaderComponent,
   ],
@@ -102,38 +105,47 @@ export function splitList(value: string): string[] {
         </mat-form-field>
         <mat-form-field appearance="outline" class="wide">
           <mat-label>{{ 'biz.coveredAreas' | translate }}</mat-label>
-          <input matInput formControlName="coveredAreas" />
-          <mat-hint>{{ 'listing.keywordsHint' | translate }}</mat-hint>
+          <mat-select formControlName="coveredAreas" multiple>
+            @for (g of governorates; track g) {
+              <mat-option [value]="g">{{ 'governorates.' + g | translate }}</mat-option>
+            }
+          </mat-select>
         </mat-form-field>
       </fieldset>
 
       <fieldset>
         <legend>{{ 'bizProfile.images' | translate }}</legend>
         <div class="wide images">
-          <span class="muted">{{ 'bizProfile.logo' | translate }}</span>
-          <app-image-uploader
-            [images]="one('logoUrl')"
-            (imagesChange)="setOne('logoUrl', $event)"
-            [max]="1"
-            [allowLinks]="true"
-            folder="logos"
-          />
-          <span class="muted">{{ 'bizProfile.cover' | translate }}</span>
-          <app-image-uploader
-            [images]="one('coverUrl')"
-            (imagesChange)="setOne('coverUrl', $event)"
-            [max]="1"
-            [allowLinks]="true"
-            folder="covers"
-          />
-          <span class="muted">{{ 'biz.gallery' | translate }}</span>
-          <app-image-uploader
-            [images]="form.controls.gallery.value"
-            (imagesChange)="setGallery($event)"
-            [max]="12"
-            [allowLinks]="true"
-            folder="gallery"
-          />
+          <div class="media-group">
+            <span>{{ 'bizProfile.logo' | translate }}</span>
+            <app-image-uploader
+              [images]="one('logoUrl')"
+              (imagesChange)="setOne('logoUrl', $event)"
+              [max]="1"
+              [allowLinks]="true"
+              folder="logos"
+            />
+          </div>
+          <div class="media-group">
+            <span>{{ 'bizProfile.cover' | translate }}</span>
+            <app-image-uploader
+              [images]="one('coverUrl')"
+              (imagesChange)="setOne('coverUrl', $event)"
+              [max]="1"
+              [allowLinks]="true"
+              folder="covers"
+            />
+          </div>
+          <div class="media-group portfolio">
+            <span>{{ 'biz.gallery' | translate }}</span>
+            <app-image-uploader
+              [images]="form.controls.gallery.value"
+              (imagesChange)="setGallery($event)"
+              [max]="12"
+              [allowLinks]="true"
+              folder="gallery"
+            />
+          </div>
         </div>
       </fieldset>
 
@@ -166,7 +178,31 @@ export function splitList(value: string): string[] {
   styles: `
     .images {
       display: grid;
-      gap: var(--space-2);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      gap: 16px;
+    }
+    .media-group {
+      display: grid;
+      align-content: start;
+      gap: 8px;
+      min-inline-size: 0;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--surface) 60%, transparent);
+    }
+    .media-group > span {
+      font-weight: 650;
+    }
+    .portfolio {
+      grid-column: 1 / -1;
+    }
+    .submit {
+      padding: 10px 14px;
+      border: 1px solid var(--glass-edge, var(--border));
+      border-radius: var(--radius);
+      background: var(--glass-frost, var(--surface));
+      backdrop-filter: var(--glass-blur, blur(20px));
     }
     .muted {
       color: var(--muted);
@@ -174,6 +210,7 @@ export function splitList(value: string): string[] {
   `,
 })
 export class BusinessProfilePage implements OnInit, HasUnsavedChanges {
+  protected readonly governorates = GOVERNORATES;
   private readonly auth = inject(AuthService);
   private readonly account = inject(AccountService);
   private readonly toast = inject(ToastService);
@@ -196,7 +233,7 @@ export class BusinessProfilePage implements OnInit, HasUnsavedChanges {
       nonNullable: true,
       validators: [Validators.required, Validators.minLength(20), Validators.maxLength(2000)],
     }),
-    coveredAreas: new FormControl('', { nonNullable: true }),
+    coveredAreas: new FormControl<string[]>([], { nonNullable: true }),
     logoUrl: new FormControl('', { nonNullable: true }),
     coverUrl: new FormControl('', { nonNullable: true }),
     gallery: new FormControl<string[]>([], { nonNullable: true }),
@@ -255,7 +292,7 @@ export class BusinessProfilePage implements OnInit, HasUnsavedChanges {
           : `https://${website}`
         : undefined,
       description: v.description.trim(),
-      coveredAreas: splitList(v.coveredAreas),
+      coveredAreas: governoratesOf(v.coveredAreas),
       logoUrl: v.logoUrl || undefined,
       coverUrl: v.coverUrl || undefined,
       gallery: v.gallery,
@@ -288,7 +325,7 @@ export class BusinessProfilePage implements OnInit, HasUnsavedChanges {
       location: b?.location ?? '',
       website: b?.website ?? '',
       description: b?.description ?? '',
-      coveredAreas: (b?.coveredAreas ?? []).join('، '),
+      coveredAreas: governoratesOf(b?.coveredAreas),
       logoUrl: b?.logoUrl ?? '',
       coverUrl: b?.coverUrl ?? '',
       gallery: b?.gallery ?? [],

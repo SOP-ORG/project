@@ -1,0 +1,128 @@
+:host {
+  display: block;
+  width: min(100%, 400px);
+  margin: 0 auto;
+  container-type: inline-size;
+  perspective: 900px;
+}
+.plastic {
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1.6;
+  border-radius: 5cqw;
+  padding: 6% 7%;
+  display: grid;
+  align-content: space-between;
+  color: white;
+  background:
+    radial-gradient(ellipse at 0% 0%, var(--brand-rose), transparent 64%),
+    linear-gradient(120deg, var(--brand-wine), var(--brand-wine-hover) 60%, #25101c);
+  box-shadow:
+    inset 0 1px 1px #fff6,
+    inset 0 0 0 1px #ffffff1c,
+    0 16px 28px -15px #32112080;
+}
+.engraving,
+.plastic::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.engraving {
+  fill: none;
+  stroke: var(--brand-silver);
+  stroke-width: 0.65;
+  opacity: 0.43;
+}
+.top,
+.base,
+.mask {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.top {
+  font-size: 5cqw;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+.top i {
+  width: 23%;
+  aspect-ratio: 2.51;
+  background: white;
+  mask: url('/images/rattiva-logo.png') center / contain no-repeat;
+}
+.chip {
+  width: 20%;
+}
+.mask {
+  font: 6cqw/1 monospace;
+  letter-spacing: 0.7cqw;
+}
+.base {
+  font-size: 3.1cqw;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+:host([data-state='paid']) .plastic {
+  outline: 3px solid var(--success);
+}
+:host([data-state='error']) .plastic {
+  outline: 3px solid var(--danger);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plastic {
+    transition: transform 0.55s ease;
+    transform: var(--card-angle, none);
+  }
+  .plastic::after {
+    content: '';
+    background: linear-gradient(110deg, transparent 28%, #fff2, transparent 65%);
+    transform: translateX(-110%);
+    animation: sheen 1.2s ease-out;
+  }
+  :host([data-state='opening']) .plastic::after {
+    animation-iteration-count: infinite;
+  }
+  :host([data-state='ready']) .plastic::after {
+    animation-name: engaged;
+    animation-play-state: var(--shine-play, paused);
+  }
+  :host([data-state='paid']) .plastic {
+    animation: settle 0.65s ease-out;
+  }
+  :host([data-state='error']) .plastic {
+    animation: nudge 0.36s ease;
+  }
+}
+@keyframes engaged {
+  to {
+    transform: translateX(110%);
+  }
+}
+@keyframes sheen {
+  to {
+    transform: translateX(110%);
+  }
+}
+@keyframes settle {
+  0% {
+    transform: rotateX(24deg) scale(0.92);
+  }
+  65% {
+    transform: scale(1.025);
+  }
+}
+@keyframes nudge {
+  25%,
+  75% {
+    transform: translateX(-4px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}

@@ -146,9 +146,11 @@ import { TimeAgoPipe } from '../../pipes/time-ago.pipe';
             <div class="actions">
               <button
                 type="button"
-                class="act"
+                class="act like-toggle"
                 [disabled]="!me()"
                 [class.liked]="liked(c)"
+                [class.like-pop]="popped() === c.id"
+                [class.like-drop]="dropped() === c.id"
                 [attr.aria-pressed]="liked(c)"
                 (click)="like(c)"
               >
@@ -355,6 +357,10 @@ export class CommentsSectionComponent {
     });
   }
 
+  /** التعليق الذي أعجب به المستخدم للتو (لتشغيل الحركة). */
+  protected readonly popped = signal<string | null>(null);
+  protected readonly dropped = signal<string | null>(null);
+
   protected liked(c: Comment): boolean {
     const id = this.me()?.id;
     return !!id && (c.likes ?? []).includes(id);
@@ -389,6 +395,9 @@ export class CommentsSectionComponent {
     const userId = this.me()?.id;
     if (!userId) return;
     const before = c.likes ?? [];
+    const wasLiked = this.liked(c);
+    this.popped.set(wasLiked ? null : c.id);
+    this.dropped.set(wasLiked ? c.id : null);
     this.replace({ ...c, likes: toggleLikeIn(before, userId) });
     this.service.toggleLike(c.id, userId).subscribe({
       next: (saved) => this.replace(saved),

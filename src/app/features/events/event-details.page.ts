@@ -184,6 +184,7 @@ export class EventDetailsPage implements OnInit {
     { path: 'requirements', icon: 'checklist' },
     { path: 'team', icon: 'groups' },
     { path: 'schedule', icon: 'schedule' },
+    { path: 'chat', icon: 'forum' },
     { path: 'budget', icon: 'account_balance_wallet' },
     { path: 'report', icon: 'insights' },
   ];

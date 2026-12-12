@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Product, ServiceItem } from '../models';
-import { normalizeBudgetLines, planBudget } from './ai-budget.utils';
+import {
+  matchCatalogLines,
+  normalizeBudgetLines,
+  planBudget,
+  planBudgetDetailed,
+} from './ai-budget.utils';
 
 function product(p: Partial<Product>): Product {
   return {
@@ -15,7 +20,6 @@ function product(p: Partial<Product>): Product {
     dailyPrice: 2,
     deposit: 0,
     deliveryFee: 0,
-    earlyReturnFeePercent: 0,
     totalQuantity: 500,
     soldQuantity: 0,
     condition: 'New',
@@ -146,5 +150,84 @@ describe('ai-budget.utils', () => {
       { days: 8 },
     );
     expect(result[0].alternatives.map((a) => [a.product.id, a.total])).toEqual([['p', 30]]);
+  });
+
+  describe('never leaves a line empty-handed', () => {
+    const service = (p: Partial<ServiceItem>) =>
+      ({
+        id: 's',
+        type: 'service',
+        categoryId: 'none',
+        name: 'x',
+        description: '',
+        basePrice: 100,
+        pricingModel: 'perBooking',
+        capacity: 1,
+        ...p,
+      }) as ServiceItem;
+
+    it('suggests any suitable venue when keywords match nothing, and shows how much more it needs', () => {
+      const lines = normalizeBudgetLines([
+        { item: 'قاعة', itemType: 'venue', keywords: ['قاعة أفراح'], weight: 1, quantity: 1 },
+      ]);
+      const venues = [
+        service({ id: 'big', type: 'venue', name: 'Diamond', basePrice: 900, maxGuests: 500 }),
+        service({ id: 'tiny', type: 'venue', name: 'Pearl', basePrice: 600, maxGuests: 10 }),
+      ];
+      const [line] = planBudget(500, lines, [], CATS, venues, { guests: 100 });
+      expect(line.fits).toBe(false);
+      expect(line.cheapestOption?.product.id).toBe('big'); // 'tiny' لا تتسع للضيوف
+      expect(line.stretch.map((a) => a.product.id)).toEqual(['big']);
+      expect(line.gap).toBe(400);
+    });
+
+    it('finds sound equipment in products when the model typed it as a service', () => {
+      const lines = normalizeBudgetLines([
+        { item: 'Sound', itemType: 'service', keywords: ['sound'], weight: 1, quantity: 1 },
+      ]);
+      const plan = planBudgetDetailed(300, lines, [product({ id: 'spk', categoryId: 'sound', name: 'Speaker', dailyPrice: 50 })], CATS, [], {});
+      expect(plan.unmatched).toEqual([]);
+      expect(plan.lines[0].alternatives.map((a) => a.product.id)).toEqual(['spk']);
+      expect(plan.lines[0].gap).toBe(0);
+    });
+
+    it('falls back from rent to buy, and updates the line to match', () => {
+      const lines = normalizeBudgetLines([
+        { item: 'Flowers', keywords: ['flower'], weight: 1, quantity: 2, rent: true },
+      ]);
+      const sellOnly = product({ id: 'f', name: 'Flower', offerType: 'sale', salePrice: 10, dailyPrice: undefined });
+      const [line] = planBudget(100, lines, [sellOnly], CATS);
+      expect(line.rent).toBe(false);
+      expect(line.alternatives[0].total).toBe(20);
+    });
+
+    it('drops lines with nothing in the catalogue and spreads the budget over the rest', () => {
+      const lines = normalizeBudgetLines([
+        { item: 'Chairs', keywords: ['chair'], weight: 1, quantity: 1, rent: true },
+        { item: 'Unicorn', keywords: ['unicorn'], weight: 3, quantity: 1, rent: true },
+      ]);
+      const plan = planBudgetDetailed(200, lines, [product({ id: 'c', name: 'Chair' })], CATS);
+      expect(plan.unmatched.map((l) => l.item)).toEqual(['Unicorn']);
+      expect(plan.lines.map((l) => [l.item, l.amount])).toEqual([['Chairs', 200]]);
+    });
+  });
+
+  it('matchCatalogLines keeps only lines with real items and reports the rest', () => {
+    const lines = normalizeBudgetLines([
+      { item: 'Chairs', keywords: ['chair'], weight: 1, quantity: 600, rent: true },
+      { item: 'Sound', keywords: ['sound'], weight: 1, quantity: 1, rent: true },
+      { item: 'Fireworks', keywords: ['fireworks'], weight: 1, quantity: 1, rent: true },
+    ]);
+    const products = [
+      product({ id: 'chair', name: 'Gold chair', totalQuantity: 100 }),
+      product({ id: 'spk', categoryId: 'sound', name: 'Speaker' }),
+    ];
+    const { matched, unmatched } = matchCatalogLines(lines, products, CATS, [], { guests: 50 });
+    // 600 كرسي مطلوب والمتاح 100: يبقى البند لأن المنتج موجود
+    expect(matched.map((m) => [m.line.item, m.options[0].product.id])).toEqual([
+      ['Chairs', 'chair'],
+      ['Sound', 'spk'],
+    ]);
+    expect(unmatched.map((l) => l.item)).toEqual(['Fireworks']);
   });
 });

@@ -14,11 +14,16 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
   imports: [MatButtonModule, MatIconModule, RouterLink, TranslatePipe],
   template: `
     <section class="container page">
-      <mat-icon class="icon" [class.danger]="kind() === 'suspended'">
+      <mat-icon class="icon" [class.danger]="kind() !== 'pending'">
         {{ kind() === 'pending' ? 'hourglass_top' : 'block' }}
       </mat-icon>
       <h1>{{ 'account.' + kind() + 'Title' | translate }}</h1>
       <p class="muted">{{ 'account.' + kind() + 'Body' | translate }}</p>
+      @if (kind() === 'rejected' && user()?.rejectReason) {
+        <p class="reason">
+          <strong>{{ 'account.rejectReason' | translate }}</strong> {{ user()!.rejectReason }}
+        </p>
+      }
       <div class="actions">
         @if (kind() === 'pending') {
           <button mat-flat-button (click)="refresh()">{{ 'account.refresh' | translate }}</button>
@@ -47,6 +52,11 @@ import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
     p {
       line-height: 1.7;
     }
+    .reason {
+      padding: var(--space-3);
+      border-radius: var(--radius-sm);
+      background: var(--danger-soft);
+    }
     .actions {
       display: flex;
       justify-content: center;
@@ -60,7 +70,7 @@ export class AccountStatusPage {
   private readonly router = inject(Router);
 
   /** من route.data. */
-  readonly kind = input<'pending' | 'suspended'>('pending');
+  readonly kind = input<'pending' | 'suspended' | 'rejected'>('pending');
 
   protected readonly user = computed(() => this.auth.currentUser());
 

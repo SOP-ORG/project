@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
@@ -6,6 +6,10 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CartItem, cartItemTotal, CartService } from '../../../core/services/cart.service';
 import { calculateRentalCost } from '../../../core/services/pricing.service';
+import { CartItemEditorComponent } from './cart-item-editor.component';
+import { CartInsightsComponent } from '../../../shared/components/cart-insights/cart-insights.component';
+import { SharedCartPanelComponent } from '../../../shared/components/shared-cart/shared-cart-panel.component';
+import { SharedCartService } from '../../../core/services/shared-cart.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
 import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
@@ -24,10 +28,14 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     LocalDatePipe,
     ImageFallbackDirective,
     EmptyStateComponent,
+    SharedCartPanelComponent,
+    CartInsightsComponent,
+    CartItemEditorComponent,
   ],
   template: `
     <section class="container page">
       <h1>{{ 'cart.title' | translate }}</h1>
+      <app-shared-cart-panel />
 
       @if (cart.items().length === 0) {
         <app-empty-state icon="shopping_cart" message="cart.empty">
@@ -36,6 +44,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
       } @else {
         <div class="layout">
           <div>
+            <app-cart-insights />
             @for (g of cart.groups(); track g.companyId; let gi = $index) {
               <div class="group">
                 <h2 class="group-title">
@@ -101,10 +110,20 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
                         </button>
                       </span>
                       <span class="amount">{{ total(i) | money }}</span>
+                      <button
+                        mat-button
+                        (click)="editing.set(editing() === i.key ? null : i.key)"
+                        [attr.aria-expanded]="editing() === i.key"
+                      >
+                        <mat-icon>edit</mat-icon>{{ 'cart.edit.button' | translate }}
+                      </button>
                       <button mat-button class="error" (click)="cart.remove(i.key)">
                         {{ 'common.remove' | translate }}
                       </button>
                     </div>
+                    @if (editing() === i.key) {
+                      <app-cart-item-editor [item]="i" (closed)="editing.set(null)" />
+                    }
                   </article>
                 }
                 <p class="muted note">{{ 'cart.deliveryAtCheckout' | translate }}</p>
@@ -116,9 +135,11 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
             <h2>{{ 'cost.summary' | translate }}</h2>
             <p class="amount">{{ 'cost.total' | translate }}: {{ cart.total() | money }}</p>
             <p class="muted note">{{ 'cart.splitNote' | translate }}</p>
-            <a mat-flat-button class="full" routerLink="/checkout">{{
-              'cart.checkout' | translate
-            }}</a>
+            @if (!shared.guest()) {
+              <a mat-flat-button class="full" routerLink="/checkout">{{
+                'cart.checkout' | translate
+              }}</a>
+            }
           </aside>
         </div>
       }
@@ -128,6 +149,9 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 })
 export class CartPage {
   protected readonly cart = inject(CartService);
+  protected readonly shared = inject(SharedCartService);
+  /** مفتاح البند المفتوح للتعديل الآن. */
+  protected readonly editing = signal<string | null>(null);
 
   protected total(i: CartItem): number {
     return cartItemTotal(i);

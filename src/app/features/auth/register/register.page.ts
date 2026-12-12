@@ -13,16 +13,19 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { MatStepperIntl, MatStepperModule } from '@angular/material/stepper';
 import { Router, RouterLink } from '@angular/router';
 import { translate, TranslatePipe } from '@ngx-translate/core';
 import { Role } from '../../../core/models';
 import { AuthService, homeRouteFor } from '../../../core/services/auth.service';
 import { FaceAuthService } from '../../../core/services/face-auth.service';
+import { GOVERNORATES, governoratesOf } from '../../../core/utils/governorates';
 import { CameraCaptureComponent } from '../../../shared/components/camera-capture/camera-capture.component';
 import { jordanPhoneValidator } from '../../../shared/validators';
 import { AuthShellComponent } from '../auth-shell.component';
 import { authErrorKey } from '../auth-errors';
+import { PasswordVisibilityComponent } from '../password-visibility.component';
 
 type RegisterRole = Exclude<Role, 'Admin' | 'DeliveryWorker'>;
 
@@ -45,8 +48,10 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
     MatButtonToggleModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    MatSelectModule,
     TranslatePipe,
     CameraCaptureComponent,
+    PasswordVisibilityComponent,
   ],
   providers: [
     {
@@ -95,13 +100,14 @@ export class RegisterPage {
     description: ['', [Validators.required, Validators.minLength(20)]],
     city: ['', Validators.required],
     location: ['', Validators.required],
-    coveredAreas: [''],
+    coveredAreas: this.fb.control<string[]>([]),
     website: [''],
   });
 
   private readonly role = toSignal(this.account.controls.role.valueChanges, {
     initialValue: this.account.controls.role.value,
   });
+  protected readonly governorates = GOVERNORATES;
   protected readonly isBusiness = computed(() => this.role() !== 'Customer');
 
   protected readonly faceToken = signal<string | null>(null);
@@ -145,10 +151,7 @@ export class RegisterPage {
               city: b.city.trim(),
               location: b.location.trim(),
               website: b.website.trim() || undefined,
-              coveredAreas: b.coveredAreas
-                .split(/[,،]/)
-                .map((x) => x.trim())
-                .filter(Boolean),
+              coveredAreas: governoratesOf(b.coveredAreas),
               gallery: [],
             }
           : undefined,

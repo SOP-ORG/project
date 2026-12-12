@@ -1,3 +1,4 @@
+import { AiToolWorkspaceComponent } from './ai-tool-workspace.component';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
 import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
@@ -8,10 +9,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportDoc } from '../../core/utils/report.utils';
-import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
+import {
+  ReportDownloadComponent,
+  reportMeta,
+} from '../../shared/components/report-download/report-download.component';
 import { Subscription } from 'rxjs';
 import { EventType } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
@@ -42,10 +45,10 @@ const TYPES: EventType[] = [
 @Component({
   selector: 'app-layout-optimizer-page',
   imports: [
+    AiToolWorkspaceComponent,
     VoiceFillDirective,
     VoiceFillComponent,
     FormsModule,
-    RouterLink,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -57,7 +60,7 @@ const TYPES: EventType[] = [
     FloorPlanComponent,
   ],
   templateUrl: './layout-optimizer.page.html',
-  styleUrl: './ai-tool.scss',
+  styleUrls: ['./ai-tool.scss', './ai-workspace-fields.scss'],
 })
 export class LayoutOptimizerPage {
   private readonly ai = inject(AiToolsService);
@@ -137,7 +140,11 @@ export class LayoutOptimizerPage {
         items: [
           { label: t('ai.layout.stats.room'), value: `${p.width} × ${p.length} m` },
           { label: t('ai.layout.stats.guests'), value: String(this.guestCount()) },
-          { label: t('ai.layout.stats.seats'), value: String(seats), tone: seats >= this.guestCount() ? 'good' : 'bad' },
+          {
+            label: t('ai.layout.stats.seats'),
+            value: String(seats),
+            tone: seats >= this.guestCount() ? 'good' : 'bad',
+          },
           { label: t('ai.layout.stats.tables'), value: `${tableCount} / ${p.tablesNeeded}` },
         ],
       },
@@ -148,13 +155,22 @@ export class LayoutOptimizerPage {
     if (el) {
       try {
         const html2canvas = (await import('html2canvas')).default;
-        const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false });
-        blocks.push({ type: 'image', title: t('ai.layout.stats.plan'), src: canvas.toDataURL('image/png') });
+        const canvas = await html2canvas(el, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          logging: false,
+        });
+        blocks.push({
+          type: 'image',
+          title: t('ai.layout.stats.plan'),
+          src: canvas.toDataURL('image/png'),
+        });
       } catch {
         // التقرير يبقى مفيداً بالأرقام والنصائح حتى لو تعذّر التقاط الصورة.
       }
     }
-    if (this.usingAi() && a?.tips.length) blocks.push({ type: 'list', title: t('ai.layout.tips'), tone: 'info', items: a.tips });
+    if (this.usingAi() && a?.tips.length)
+      blocks.push({ type: 'list', title: t('ai.layout.tips'), tone: 'info', items: a.tips });
     return {
       fileName: t('ai.tools.layout.title'),
       title: t('ai.tools.layout.title'),

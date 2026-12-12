@@ -1,0 +1,43 @@
+<div class="ai-directory">
+  <header class="directory-heading">
+    <div>
+      <h1>{{ 'ai.hub.studio.library' | translate }}</h1>
+      <p>{{ 'ai.hub.studio.libraryDesc' | translate }}</p>
+    </div>
+    <span class="tool-count"
+      ><mat-icon aria-hidden="true">apps</mat-icon>{{ 'ai.hub.studio.count' | translate }}</span
+    >
+  </header>
+  <div class="directory-groups">
+    @for (group of groups; track group.key) {
+      <section class="directory-section" [attr.aria-labelledby]="'category-' + group.key">
+        <header class="category-heading">
+          <span class="category-symbol"
+            ><mat-icon aria-hidden="true">{{ group.icon }}</mat-icon></span
+          >
+          <h2 [id]="'category-' + group.key">
+            {{ 'ai.hub.studio.' + group.key + '.title' | translate }}
+          </h2>
+          <p>{{ 'ai.hub.studio.' + group.key + '.desc' | translate }}</p>
+        </header>
+        <div class="directory-tools">
+          @for (tool of group.tools; track tool.path) {
+            <a class="directory-tool" [routerLink]="tool.path">
+              <div class="tool-copy">
+                <div class="tool-title">
+                  <mat-icon aria-hidden="true">{{ tool.icon }}</mat-icon>
+                  <h3>{{ 'ai.tools.' + tool.key + '.title' | translate }}</h3>
+                </div>
+                <p>{{ 'ai.hub.studio.descriptions.' + tool.key | translate }}</p>
+              </div>
+              <span class="tool-action"
+                >{{ 'ai.hub.studio.open' | translate
+                }}<mat-icon class="direction" aria-hidden="true">arrow_forward</mat-icon></span
+              >
+            </a>
+          }
+        </div>
+      </section>
+    }
+  </div>
+</div>

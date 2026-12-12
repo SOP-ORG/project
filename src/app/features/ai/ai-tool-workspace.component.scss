@@ -1,0 +1,182 @@
+:host {
+  display: block;
+  margin-block-end: 32px;
+  color: var(--text);
+}
+* {
+  box-sizing: border-box;
+}
+.workspace-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.85rem;
+  padding-block: 8px;
+}
+.workspace-back:hover {
+  color: var(--primary);
+}
+.workspace-back:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.back-arrow {
+  inline-size: 18px;
+  block-size: 18px;
+  font-size: 18px;
+}
+:host-context([dir='rtl']) .back-arrow {
+  transform: scaleX(-1);
+}
+.workspace-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  margin-block: 24px 32px;
+}
+.workspace-symbol {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 64px;
+  block-size: 64px;
+  border-radius: 16px;
+  color: var(--on-primary);
+  background: var(--primary);
+}
+.workspace-symbol mat-icon {
+  inline-size: 30px;
+  block-size: 30px;
+  font-size: 30px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font:
+    400 clamp(1.8rem, 2.6vw, 2.4rem)/1.5 'Libre Baskerville',
+    Georgia,
+    serif;
+  text-wrap: balance;
+}
+:host-context([dir='rtl']) h1 {
+  font-family: 'Noto Serif Arabic', serif;
+}
+.workspace-heading p {
+  color: var(--muted);
+  max-inline-size: 70ch;
+  font-size: 1rem;
+  line-height: 1.9;
+  margin-block-start: 10px;
+}
+.workspace-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: start;
+  gap: 24px;
+}
+.input-surface {
+  min-inline-size: 0;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-solid);
+}
+.input-surface > h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.7;
+  margin-block-end: 22px;
+}
+.workspace-guide {
+  padding: 28px 24px;
+  background: var(--primary-soft);
+  border-radius: 16px;
+}
+.guide-icon {
+  color: var(--primary);
+  margin-block-end: 18px;
+}
+.workspace-guide h2 {
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+.workspace-guide p {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.95;
+  margin-block-start: 12px;
+}
+.guide-outcome {
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 24px;
+  padding-block-start: 24px;
+}
+.guide-outcome h3 {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+.guide-outcome h3 mat-icon {
+  color: var(--primary);
+  font-size: 20px;
+  inline-size: 20px;
+  block-size: 20px;
+  margin-block-start: 3px;
+  flex: 0 0 auto;
+}
+@media (max-width: 1000px) {
+  .workspace-layout {
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: 20px;
+  }
+  .input-surface {
+    padding: 24px;
+  }
+  .workspace-guide {
+    padding: 24px 20px;
+  }
+}
+@media (max-width: 760px) {
+  .workspace-layout {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .workspace-heading {
+    gap: 14px;
+    margin-block: 18px 26px;
+  }
+  .workspace-symbol {
+    inline-size: 48px;
+    block-size: 48px;
+    border-radius: 12px;
+  }
+  .workspace-symbol mat-icon {
+    inline-size: 25px;
+    block-size: 25px;
+    font-size: 25px;
+  }
+  h1 {
+    font-size: 1.6rem;
+  }
+  .workspace-heading p {
+    font-size: 0.9rem;
+  }
+  .input-surface {
+    padding: 22px 18px;
+  }
+  .workspace-guide {
+    padding: 22px;
+  }
+  .guide-icon {
+    display: none;
+  }
+}

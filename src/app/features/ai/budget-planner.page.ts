@@ -1,3 +1,4 @@
+import { AiToolWorkspaceComponent } from './ai-tool-workspace.component';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
 import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
@@ -11,7 +12,10 @@ import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportDoc } from '../../core/utils/report.utils';
-import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
+import {
+  ReportDownloadComponent,
+  reportMeta,
+} from '../../shared/components/report-download/report-download.component';
 import { forkJoin, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Category, EventPlan, Product, ServiceItem } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
@@ -39,6 +43,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 @Component({
   selector: 'app-budget-planner-page',
   imports: [
+    AiToolWorkspaceComponent,
     VoiceFillDirective,
     VoiceFillComponent,
     FormsModule,
@@ -55,68 +60,65 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
     ChartCardComponent,
   ],
   template: `
-    <section class="container page" appVoiceFill>
-      <a class="back" routerLink="/ai"
-        ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
-      >
-      <h1>{{ 'ai.tools.budget.title' | translate }}</h1>
-      <p class="muted">{{ 'ai.budget.intro' | translate }}</p>
-      <app-voice-fill />
+    <section class="container page workspace-page numeric-workspace budget-workspace" appVoiceFill>
+      <app-ai-tool-workspace tool="budget">
+        <app-voice-fill />
 
-      <form class="fields-grid" (ngSubmit)="plan()">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>{{ 'ai.budget.total' | translate }}</mat-label>
-          <input matInput type="number" min="1" [(ngModel)]="total" name="total" required />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="small">
-          <mat-label>{{ 'booking.guests' | translate }}</mat-label>
-          <input matInput type="number" min="1" [(ngModel)]="guests" name="guests" required />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>{{ 'ai.room.eventType' | translate }}</mat-label>
-          <input matInput [(ngModel)]="eventType" name="eventType" maxlength="60" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
-          <mat-label>{{ 'ai.budget.notes' | translate }}</mat-label>
-          <input matInput [(ngModel)]="notes" name="notes" maxlength="300" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="small"
-          ><mat-label>{{ 'ai.budget.rentalDays' | translate }}</mat-label
-          ><input
-            matInput
-            type="number"
-            min="1"
-            max="365"
-            step="1"
-            [(ngModel)]="rentalDays"
-            name="rentalDays"
-        /></mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="small"
-          ><mat-label>{{ 'ai.budget.serviceHours' | translate }}</mat-label
-          ><input
-            matInput
-            type="number"
-            min="0.5"
-            max="24"
-            step="0.5"
-            [(ngModel)]="serviceHours"
-            name="serviceHours"
-        /></mat-form-field>
-        @if (busy()) {
-          <span class="busy">
-            <mat-spinner diameter="20" />
-            {{ 'ai.thinking' | translate }}
-            <button mat-button type="button" (click)="cancel()">
-              {{ 'ai.cancel' | translate }}
+        <form class="fields-grid" (ngSubmit)="plan()">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'ai.budget.total' | translate }}</mat-label>
+            <input matInput type="number" min="1" [(ngModel)]="total" name="total" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="small">
+            <mat-label>{{ 'booking.guests' | translate }}</mat-label>
+            <input matInput type="number" min="1" [(ngModel)]="guests" name="guests" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+            <mat-label>{{ 'ai.room.eventType' | translate }}</mat-label>
+            <input matInput [(ngModel)]="eventType" name="eventType" maxlength="60" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wide">
+            <mat-label>{{ 'ai.budget.notes' | translate }}</mat-label>
+            <input matInput [(ngModel)]="notes" name="notes" maxlength="300" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="small"
+            ><mat-label>{{ 'ai.budget.rentalDays' | translate }}</mat-label
+            ><input
+              matInput
+              type="number"
+              min="1"
+              max="365"
+              step="1"
+              [(ngModel)]="rentalDays"
+              name="rentalDays"
+          /></mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="small"
+            ><mat-label>{{ 'ai.budget.serviceHours' | translate }}</mat-label
+            ><input
+              matInput
+              type="number"
+              min="0.5"
+              max="24"
+              step="0.5"
+              [(ngModel)]="serviceHours"
+              name="serviceHours"
+          /></mat-form-field>
+          @if (busy()) {
+            <span class="busy">
+              <mat-spinner diameter="20" />
+              {{ 'ai.thinking' | translate }}
+              <button mat-button type="button" (click)="cancel()">
+                {{ 'ai.cancel' | translate }}
+              </button>
+            </span>
+          } @else {
+            <button mat-flat-button type="submit" [disabled]="!valid()">
+              <mat-icon>auto_awesome</mat-icon>
+              {{ 'ai.budget.plan' | translate }}
             </button>
-          </span>
-        } @else {
-          <button mat-flat-button type="submit" [disabled]="!valid()">
-            <mat-icon>auto_awesome</mat-icon>
-            {{ 'ai.budget.plan' | translate }}
-          </button>
-        }
-      </form>
+          }
+        </form>
+      </app-ai-tool-workspace>
 
       @if (error()) {
         <p class="error">{{ error()! | translate }}</p>
@@ -124,7 +126,9 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
       @if (lines().length) {
         @if (advice()) {
-          <p class="advice"><mat-icon>tips_and_updates</mat-icon> <span dir="auto">{{ advice() }}</span></p>
+          <p class="advice">
+            <mat-icon>tips_and_updates</mat-icon> <span dir="auto">{{ advice() }}</span>
+          </p>
         }
         <div class="totals">
           @if (suggestedTotal() > plannedTotal()) {
@@ -132,7 +136,10 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
               {{
                 'ai.budget.raise'
                   | translate
-                    : { cost: suggestedTotal() | money, gap: suggestedTotal() - plannedTotal() | money }
+                    : {
+                        cost: suggestedTotal() | money,
+                        gap: suggestedTotal() - plannedTotal() | money,
+                      }
               }}
             </p>
           }
@@ -225,7 +232,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
       }
     </section>
   `,
-  styleUrl: './ai-tool.scss',
+  styleUrls: ['./ai-tool.scss', './ai-workspace-fields.scss'],
   styles: `
     .save-plan {
       display: flex;
@@ -400,14 +407,25 @@ export class BudgetPlannerPage implements OnInit {
         type: 'stats',
         items: [
           { label: t('ai.budget.total'), value: fmt(this.plannedTotal()) },
-          { label: t('ai.budget.cheapest'), value: fmt(this.suggestedTotal()), tone: this.suggestedTotal() > this.plannedTotal() ? 'warn' : 'good' },
+          {
+            label: t('ai.budget.cheapest'),
+            value: fmt(this.suggestedTotal()),
+            tone: this.suggestedTotal() > this.plannedTotal() ? 'warn' : 'good',
+          },
           { label: t('booking.guests'), value: String(this.guests ?? '—') },
         ],
       },
     ];
     if (this.advice()) blocks.push({ type: 'text', text: this.advice(), tone: 'info' });
     if (this.suggestedTotal() > this.plannedTotal())
-      blocks.push({ type: 'text', tone: 'warn', text: t('ai.budget.raise', { cost: fmt(this.suggestedTotal()), gap: fmt(this.suggestedTotal() - this.plannedTotal()) }) });
+      blocks.push({
+        type: 'text',
+        tone: 'warn',
+        text: t('ai.budget.raise', {
+          cost: fmt(this.suggestedTotal()),
+          gap: fmt(this.suggestedTotal() - this.plannedTotal()),
+        }),
+      });
     blocks.push({
       type: 'bars',
       title: t('ai.budget.split'),
@@ -415,7 +433,12 @@ export class BudgetPlannerPage implements OnInit {
     });
     blocks.push({
       type: 'table',
-      head: [t('ai.room.col.item'), t('ai.room.col.qty'), t('ai.contract.col.amount'), t('ai.room.col.products')],
+      head: [
+        t('ai.room.col.item'),
+        t('ai.room.col.qty'),
+        t('ai.contract.col.amount'),
+        t('ai.room.col.products'),
+      ],
       rows: ls.map((l) => {
         const opts = l.fits ? l.alternatives : l.stretch;
         return [
@@ -433,7 +456,9 @@ export class BudgetPlannerPage implements OnInit {
     return {
       fileName: t('ai.tools.budget.title'),
       title: t('ai.tools.budget.title'),
-      subtitle: [this.eventType.trim(), this.guests ? `${this.guests}` : ''].filter(Boolean).join(' · ') || undefined,
+      subtitle:
+        [this.eventType.trim(), this.guests ? `${this.guests}` : ''].filter(Boolean).join(' · ') ||
+        undefined,
       ...reportMeta(this.translate),
       blocks,
     };

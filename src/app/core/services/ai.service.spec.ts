@@ -121,6 +121,8 @@ describe('AiService.ask', () => {
       }),
     );
     http.expectOne(environment.ollama.url).flush({ message: { content: '{"items":null}' } });
+    // يعيد المحاولة مرة واحدة قبل أن يرفض.
+    http.expectOne(environment.ollama.url).flush({ message: { content: '{"items":null}' } });
     await expect(request).rejects.toMatchObject({ code: 'badResponse' });
     expect(ai.busy()).toBe(false);
   });
@@ -183,6 +185,9 @@ describe('AiService.ask', () => {
     expect(first.request.body.messages[0].content).toContain('in Arabic');
     first.flush({ message: { content: '{"t":"Привет"}' } });
     http.expectOne(environment.ollama.url).flush({ message: { content: '{"t":"你好"}' } });
+    // المحاولة الثانية كاملة: رد أول مشوّه ثم ثانٍ مشوّه أيضاً.
+    http.expectOne(environment.ollama.url).flush({ message: { content: '{"t":"Привет"}' } });
+    http.expectOne(environment.ollama.url).flush({ message: { content: '{"t":"你好"}' } });
     await expect(p).rejects.toMatchObject({ code: 'badResponse' });
   });
 });
@@ -237,11 +242,29 @@ describe('AiService timeout and malformed output (QA 2026-12-11)', () => {
     }
   });
 
+  it('recovers when the first reply is malformed but the retry is good', async () => {
+    const { ai, http } = setup();
+    const schema = { type: 'object', properties: { a: { type: 'number' } }, required: ['a'] };
+    const p = firstValueFrom(ai.ask('s', 'u', schema));
+    http.expectOne(environment.ollama.url).flush({ message: { content: 'not json' } });
+    http.expectOne(environment.ollama.url).flush({ message: { content: '{"a":1}' } });
+    expect(await p).toEqual({ a: 1 });
+  });
+
+  it('does not retry timeouts or connection errors', async () => {
+    const { ai, http } = setup();
+    const p = firstValueFrom(ai.ask('s', 'u', { type: 'object' }));
+    http.expectOne(environment.ollama.url).error(new ProgressEvent('error'), { status: 0 });
+    await expect(p).rejects.toMatchObject({ code: 'unavailable' });
+    http.verify();
+  });
+
   it('rejects empty, malformed and wrong-shape replies as badResponse', async () => {
     const { ai, http } = setup();
     const schema = { type: 'object', properties: { notes: { type: 'array', items: { type: 'string' } } }, required: ['notes'] };
     for (const content of ['', 'not json at all', '{"notes":"one"}']) {
       const p = firstValueFrom(ai.ask('s', 'u', schema));
+      http.expectOne(environment.ollama.url).flush({ message: { content } });
       http.expectOne(environment.ollama.url).flush({ message: { content } });
       await expect(p).rejects.toMatchObject({ code: 'badResponse' });
     }

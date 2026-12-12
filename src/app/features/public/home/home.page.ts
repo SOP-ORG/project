@@ -1,5 +1,17 @@
+import { JORDAN_ENTRIES } from '../../../core/data/jordan-catalog';
 import { JordanCatalogComponent } from '../discover/jordan-catalog.component';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
@@ -282,6 +294,21 @@ export class HomePage implements OnInit {
   private readonly reviewsApi = inject(ReviewsApiService);
   private readonly stats = inject(StatsService);
   private readonly language = inject(LanguageService);
+  protected readonly planningTeams = computed(() => {
+    const lang = this.language.lang();
+    const photos = new Map([
+      ['hyper-wedding-planning', 'images/showcase/wedding-courtyard.webp'],
+      ['jv-conference-planning', 'images/jordan/conference-registration.webp'],
+      ['extreme-event-production', 'images/jordan/lighting.webp'],
+    ]);
+    return JORDAN_ENTRIES.filter((item) => photos.has(item.id)).map((item) => ({
+      id: item.id,
+      title: item.name[lang],
+      description: item.description[lang],
+      company: JORDAN_ENTRIES.find((company) => company.id === item.companyId)?.name[lang],
+      image: photos.get(item.id),
+    }));
+  });
   private readonly router = inject(Router);
 
   protected readonly occasion = signal<'wedding' | 'conference' | 'graduation'>('wedding');
@@ -290,8 +317,8 @@ export class HomePage implements OnInit {
     () =>
       ({
         wedding: 'images/showcase/wedding-courtyard.webp',
-        conference: 'images/showcase/theatre.webp',
-        graduation: 'images/showcase/golden-hour.webp',
+        conference: 'images/jordan/conference-registration.webp',
+        graduation: 'images/jordan/lighting.webp',
       })[this.occasion()],
   );
   protected readonly occasionLinks = computed(
@@ -344,6 +371,13 @@ export class HomePage implements OnInit {
     textKey: 'home.cat_' + c.key + '_d',
   }));
   protected readonly aiTools = AI_TOOLS.filter((t) => HOME_AI_TOOLS.includes(t.key));
+  protected readonly previewTool = signal(this.aiTools[0]);
+  protected readonly toolPhotos: Record<string, string> = {
+    designer: 'images/rattiva-courtyard.webp',
+    budget: 'images/jordan/dj-reception.webp',
+    visualSearch: 'images/jordan/bridal.webp',
+    analyzer: 'images/jordan/audio.webp',
+  };
 
   // ===== البيانات =====
   protected readonly products = signal<Product[] | null>(null);
@@ -376,14 +410,90 @@ export class HomePage implements OnInit {
   private readonly showcasePool = computed(() =>
     SHOWCASE_CARDS.map((c) => ({ ...c, ...c[this.language.lang() === 'ar' ? 'ar' : 'en'] })),
   );
-  /** أول بطاقة في مجموعة الصور؛ تتغيّر المجموعة باختيار الزائر فقط. */
-  private readonly showcaseStart = signal(0);
+  private readonly steps = viewChild.required<ElementRef<HTMLElement>>('steps');
+  private readonly gallery = viewChild.required<ElementRef<HTMLElement>>('gallery');
+  private readonly galleryVisible = signal(false);
+  private readonly gallerySize = signal(3);
+  private readonly pageVisible = signal(false);
+  private readonly destroy = inject(DestroyRef);
+  protected readonly paused = signal(false);
+  protected readonly galleryHovered = signal(false);
+  protected readonly galleryFocused = signal(false);
+  protected readonly showcasePage = signal(0);
+  protected readonly showcasePages = computed(() =>
+    Math.ceil(this.showcasePool().length / this.gallerySize()),
+  );
   protected readonly showcase = computed(() => {
-    const pool = this.showcasePool();
-    if (pool.length <= 3) return pool;
-    const s = this.showcaseStart() % pool.length;
-    return [0, 1, 2].map((k) => pool[(s + k) % pool.length]);
+    const start = this.showcasePage() * this.gallerySize();
+    return this.showcasePool().slice(start, start + this.gallerySize());
   });
+
+  constructor() {
+    afterNextRender(() => {
+      if (typeof IntersectionObserver === 'undefined' || typeof matchMedia === 'undefined') return;
+      const stepsObserver = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add('in-view');
+          stepsObserver.disconnect();
+        },
+        { threshold: 0.2 },
+      );
+      stepsObserver.observe(this.steps().nativeElement);
+      const compact = matchMedia('(max-width: 760px)');
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      const resize = () => {
+        const first = this.showcasePage() * this.gallerySize();
+        this.gallerySize.set(compact.matches ? 1 : 3);
+        this.showcasePage.set(Math.floor(first / this.gallerySize()));
+      };
+      const visibility = () => this.pageVisible.set(!document.hidden);
+      const motion = () => {
+        if (reduced.matches) this.paused.set(true);
+      };
+      resize();
+      visibility();
+      motion();
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          this.galleryVisible.set(entry.intersectionRatio >= 0.25);
+        },
+        { threshold: 0.25 },
+      );
+      observer.observe(this.gallery().nativeElement);
+      compact.addEventListener('change', resize);
+      reduced.addEventListener('change', motion);
+      document.addEventListener('visibilitychange', visibility);
+      this.destroy.onDestroy(() => {
+        stepsObserver.disconnect();
+        observer.disconnect();
+        compact.removeEventListener('change', resize);
+        reduced.removeEventListener('change', motion);
+        document.removeEventListener('visibilitychange', visibility);
+      });
+    });
+    effect((cleanup) => {
+      if (
+        !this.galleryVisible() ||
+        !this.pageVisible() ||
+        this.paused() ||
+        this.galleryHovered() ||
+        this.galleryFocused() ||
+        this.showcasePages() < 2
+      )
+        return;
+      const next = this.showcasePage() + 1;
+      const timer = window.setTimeout(() => this.goShowcase(next), 6000);
+      cleanup(() => window.clearTimeout(timer));
+    });
+  }
+  protected goShowcase(page: number): void {
+    const count = this.showcasePages();
+    this.showcasePage.set((page + count) % count);
+  }
+  protected toggleGallery(): void {
+    this.paused.update((value) => !value);
+  }
   /** آراء العملاء الحقيقية أولاً ثم التعليقات التوضيحية. */
   protected readonly wall = computed<WallComment[]>(() => {
     const real: WallComment[] = this.testimonials().map((t) => ({
@@ -401,17 +511,6 @@ export class HomePage implements OnInit {
   });
   protected initial(handle: string): string {
     return (handle.trim()[0] ?? '?').toUpperCase();
-  }
-  /** عدد «صفحات» المعرض، لمؤشر النقاط. */
-  protected readonly showcasePages = computed(() => Math.ceil(this.showcasePool().length / 3));
-  protected readonly showcaseDots = computed(() =>
-    Array.from({ length: this.showcasePages() }, (_, i) => i),
-  );
-  protected readonly showcasePage = computed(() =>
-    Math.floor((this.showcaseStart() % Math.max(1, this.showcasePool().length)) / 3),
-  );
-  protected goShowcase(page: number): void {
-    this.showcaseStart.set(page * 3);
   }
   protected readonly topOfType = computed(() =>
     topServices(this.services()?.[this.serviceType()] ?? []),

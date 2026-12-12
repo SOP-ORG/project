@@ -112,11 +112,19 @@
   </p>
   @if (usingAi() && advice(); as a) {
     @if (a.summary) {
-      <p class="panel">{{ a.summary }}</p>
+      <div class="panel">
+        <h3>{{ 'ai.layout.summary' | translate }}</h3>
+        <p class="highlight">{{ a.summary }}</p>
+      </div>
     }
   }
 
-  <app-floor-plan [zones]="zones()" [plan]="plan()" [guests]="guestCount()" />
+  <app-floor-plan
+    [zones]="zones()"
+    [plan]="plan()"
+    [guests]="guestCount()"
+    (statsChange)="live.set($event)"
+  />
 
   @if (plan()) {
     <app-report-download [build]="buildReport" />

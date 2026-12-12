@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   computed,
   DestroyRef,
@@ -9,11 +10,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatRadioModule } from '@angular/material/radio';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Booking, Order, PaymentMethod, Rental, RequestKind } from '../../../core/models';
@@ -51,14 +50,18 @@ import {
  * التأجير: العميل يوقّع العقد أولاً، وزر الدفع معطّل حتى يوقّع. [ملحق §7.1]
  */
 import { ShoppingCoachService } from '../../../core/services/shopping-coach.service';
+import { PaymentCardComponent } from './payment-card.component';
 @Component({
   selector: 'app-pay-page',
+  host: {
+    '(window:blur)': 'syncFrameFocus()',
+    '(window:focus)': 'syncFrameFocus()',
+  },
   imports: [
-    FormsModule,
+    PaymentCardComponent,
     RouterLink,
     MatButtonModule,
     MatIconModule,
-    MatRadioModule,
     MatProgressSpinnerModule,
     TranslatePipe,
     CostBreakdownComponent,
@@ -66,130 +69,8 @@ import { ShoppingCoachService } from '../../../core/services/shopping-coach.serv
     PaymentCountdownComponent,
     ContractComponent,
   ],
-  template: `
-    <section class="container page narrow">
-      <h1>{{ 'pay.title' | translate }}</h1>
-
-      @if (problem(); as p) {
-        <app-empty-state icon="credit_card_off" [message]="p">
-          <a mat-stroked-button [routerLink]="backLink()">{{ 'pay.backToRequests' | translate }}</a>
-        </app-empty-state>
-      } @else if (request(); as r) {
-        <div class="panel">
-          <h2>#{{ r.id }}</h2>
-          @if (purpose() === 'initial' && !recoveryOnly()) {
-            <app-payment-countdown [deadline]="r.paymentDeadline!" />
-          }
-          @if (members().length > 1) {
-            <p class="muted note">{{ 'packages.payAll' | translate: { n: members().length } }}</p>
-          }
-          <app-cost-breakdown [rows]="rows()" [total]="total()" />
-        </div>
-
-        @if (rental(); as x) {
-          @if (purpose() === 'initial' && !recoveryOnly()) {
-            <div class="panel">
-              <app-contract
-                [rental]="x"
-                [title]="itemName()"
-                [canSign]="true"
-                [busy]="signing()"
-                (sign)="signContract($event)"
-              />
-            </div>
-          }
-        }
-
-        <div class="panel">
-          <h2>{{ 'pay.method' | translate }}</h2>
-          <mat-radio-group
-            class="methods"
-            [(ngModel)]="method"
-            [disabled]="paying() || embedded() || recoveryOnly()"
-          >
-            @for (m of methods(); track m) {
-              <mat-radio-button [value]="m">{{ 'pay.' + m | translate }}</mat-radio-button>
-            }
-          </mat-radio-group>
-          @if (method() === 'CashOnDelivery') {
-            <p class="muted note">{{ 'pay.cashNote' | translate }}</p>
-          } @else if (method() !== 'Stripe') {
-            <p class="muted note">{{ 'pay.fakeNote' | translate }}</p>
-          }
-          @if (needsSignature()) {
-            <p class="danger note">{{ 'contract.signFirst' | translate }}</p>
-          }
-          @if (cancelled()) {
-            <p class="muted note" role="status">{{ 'pay.stripeCancelled' | translate }}</p>
-          }
-          @if (paymentError(); as key) {
-            <p class="danger note" role="alert">{{ key | translate }}</p>
-          }
-          @if (method() === 'Stripe') {
-            <p class="muted note">{{ 'pay.stripeSandbox' | translate }}</p>
-            @if (!stripeReady()) {
-              <p class="muted note">{{ 'pay.stripeNotConfigured' | translate }}</p>
-            }
-            @if (stripeQuote(); as q) {
-              <p class="muted note">
-                {{
-                  'pay.stripeAmount'
-                    | translate: { jod: q.amountJod, usd: q.amountUsd, rate: q.usdRate }
-                }}
-              </p>
-            }
-            <div #stripeMount></div>
-          }
-          @if (embedded()) {
-            <button mat-stroked-button type="button" class="full" (click)="closeCheckout()">
-              {{ 'common.cancel' | translate }}
-            </button>
-          } @else {
-            <button
-              mat-flat-button
-              class="full"
-              [disabled]="
-                paying() ||
-                needsSignature() ||
-                (method() === 'Stripe' && (!stripeReady() || !stripeQuote()))
-              "
-              (click)="pay()"
-            >
-              @if (paying()) {
-                <mat-spinner diameter="20" />
-              } @else {
-                <mat-icon>lock</mat-icon>
-              }
-              {{
-                (method() === 'Stripe'
-                  ? recoveryOnly()
-                    ? 'pay.stripeRetry'
-                    : 'pay.stripeOpen'
-                  : 'pay.confirm'
-                ) | translate
-              }}
-            </button>
-          }
-        </div>
-      }
-    </section>
-  `,
-  styleUrl: '../customer.scss',
-  styles: `
-    .narrow {
-      max-width: 560px;
-    }
-    .panel {
-      margin-block-end: var(--space-4);
-    }
-    .methods {
-      display: grid;
-      gap: var(--space-2);
-    }
-    .full {
-      margin-block-start: var(--space-3);
-    }
-  `,
+  templateUrl: './pay.page.html',
+  styleUrls: ['../customer.scss', './pay.page.scss'],
 })
 export class PayPage implements OnInit {
   private readonly auth = inject(AuthService);
@@ -207,6 +88,17 @@ export class PayPage implements OnInit {
   private publishableKey = '';
   private checkout: EmbeddedCheckout | undefined;
   protected readonly embedded = signal(false);
+  protected readonly frameFocused = signal(false);
+  protected readonly preparing = signal(this.serverManaged);
+
+  protected syncFrameFocus(): void {
+    if (!this.embedded()) return;
+    // Focus can move into the cross-origin iframe without a focusin event on its parent.
+    requestAnimationFrame(() => {
+      if (this.destroyRef.destroyed || !this.embedded()) return;
+      this.frameFocused.set(!!this.stripeMount()?.nativeElement.contains(document.activeElement));
+    });
+  }
   private readonly route = inject(ActivatedRoute);
 
   readonly kind = input.required<RequestKind>();
@@ -226,11 +118,34 @@ export class PayPage implements OnInit {
   protected readonly problem = signal<string | null>(null);
   protected readonly paying = signal(false);
   protected readonly method = signal<PaymentMethod>('Stripe');
-  protected readonly methods = computed(() =>
-    this.purpose() === 'due'
-      ? (['Card', 'Wallet', 'Stripe'] as PaymentMethod[])
-      : this.payments.methodsFor(this.kind()),
-  );
+  protected readonly alternative = computed<'CashOnDelivery' | 'Card' | null>(() => {
+    const methods = this.payments.methodsFor(this.kind());
+    if (
+      this.kind() === 'order' &&
+      this.purpose() === 'initial' &&
+      methods.includes('CashOnDelivery')
+    ) {
+      return 'CashOnDelivery';
+    }
+    return methods.includes('Card') ? 'Card' : null;
+  });
+  protected readonly stripeStep = signal(false);
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly stripeButton = viewChild<ElementRef<HTMLButtonElement>>('stripeButton');
+
+  protected async openStripe(): Promise<void> {
+    if (this.paying() || this.needsSignature() || !this.stripeReady() || !this.stripeQuote())
+      return;
+    this.method.set('Stripe');
+    this.stripeStep.set(true);
+    this.changeDetector.detectChanges();
+    const heading = this.heading().nativeElement;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView?.({ block: 'start' });
+    await this.pay();
+  }
+
   protected readonly backLink = computed(() => customerLink(this.kind()));
   protected readonly signing = signal(false);
   protected readonly itemName = signal('');
@@ -418,6 +333,7 @@ export class PayPage implements OnInit {
   }
 
   private async loadStripeQuote(): Promise<void> {
+    this.preparing.set(true);
     try {
       const { configured, publishableKey } = await this.stripe.config();
       this.publishableKey = publishableKey ?? '';
@@ -427,17 +343,24 @@ export class PayPage implements OnInit {
       }
     } catch (error) {
       this.paymentError.set(stripeErrorKey(error));
+    } finally {
+      this.preparing.set(false);
     }
   }
 
   protected closeCheckout(): void {
     this.destroyCheckout();
-    this.cancelled.set(true);
+    this.stripeStep.set(false);
+    this.cancelled.set(!this.paymentError());
+    this.paymentError.set(null);
+    this.changeDetector.detectChanges();
+    this.stripeButton()?.nativeElement.focus();
   }
 
   private destroyCheckout(): void {
     const checkout = this.checkout;
     this.checkout = undefined;
+    this.frameFocused.set(false);
     this.embedded.set(false);
     checkout?.destroy();
   }

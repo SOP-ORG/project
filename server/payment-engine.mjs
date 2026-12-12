@@ -133,6 +133,9 @@ export function createPaymentEngine({ repo, stripe, store, usdRate, now = () => 
     requestId: tx.requestIds[0],
     purpose: tx.purpose,
     cash: tx.method === 'CashOnDelivery',
+    ...((tx.fulfilled || tx.finalized) && tx.method === 'Stripe' && tx.receipt
+      ? { receipt: { amountUsd: tx.receipt.amount, capturedAt: tx.receipt.capturedAt } }
+      : {}),
   });
 
   async function quote(user, kind, id, purpose = 'initial') {

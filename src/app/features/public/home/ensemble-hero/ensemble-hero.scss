@@ -543,3 +543,30 @@ app-ensemble-hero .ens-fibres{fill:none;stroke:#f3eee5;stroke-width:.9;stroke-li
   }
 }
 @media (max-width:640px){app-ensemble-hero .ens-edge{height:150px}app-ensemble-hero .ens-valance{height:160px}}
+
+app-ensemble-hero a.btn[data-go] {
+  border-radius: 40px;
+  padding: 5px 6px;
+  padding-inline-start: 16px;
+  gap: 12px;
+  white-space: normal;
+  text-align: center;
+  max-width: 100%;
+  &::after {
+    content: '→' / '';
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    background: #ffffff26;
+    border-radius: 50%;
+    font: 18px/1 Arial, sans-serif;
+  }
+  &:dir(rtl)::after { content: '←' / ''; }
+  &:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+  @media (prefers-reduced-motion: no-preference) {
+    &::after { transition: scale .2s, background .2s; }
+    &:hover::after { scale: 1.06; background: #ffffff40; }
+  }
+}

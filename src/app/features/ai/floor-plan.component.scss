@@ -1,4 +1,4 @@
-// مخطط القاعة: مناطق ملوّنة حسب النوع، طاولات، ممر ومساحات وصول.
+// مخطط القاعة التفاعلي: ملخص أرقام، مفتاح مناطق، شريط أدوات، لوحة رسم (SVG بالأمتار)، ولوحة تحرير العنصر.
 :host {
   display: block;
 }
@@ -11,35 +11,262 @@
 .warn {
   color: var(--warning);
 }
+.ok {
+  color: var(--success);
+}
+
+// ===== ملخص الأرقام =====
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+}
+.tile {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  .k {
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+  strong {
+    font-size: var(--fs-lg);
+    line-height: 1.2;
+  }
+  small {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .bar {
+    display: block;
+    height: 6px;
+    margin-top: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--neutral-soft);
+    > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--success);
+      transition: width 0.25s ease;
+    }
+  }
+  &.warn .bar > span {
+    background: var(--warning);
+  }
+  &.warn strong {
+    color: var(--warning);
+  }
+}
+
+// ===== مفتاح المناطق =====
 .zones {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
   padding: 0;
   list-style: none;
   font-size: var(--fs-sm);
+  li {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px var(--space-3) 2px var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+  }
 }
 .dot {
   display: inline-block;
   width: 10px;
   height: 10px;
-  margin-inline-end: var(--space-1);
+  margin-inline-end: var(--space-2);
   border-radius: 3px;
 }
-.floor {
-  margin: var(--space-3) 0;
-  padding: var(--space-3);
+
+// ===== حاوية المخطط =====
+.planner {
+  overflow: hidden;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
+  background: var(--surface);
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3);
+  border-block-end: 1px solid var(--border);
   background: var(--surface-subtle);
+  .group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .cap {
+    margin-inline-end: var(--space-1);
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+}
+.chip-btn,
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.1s ease;
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+  &:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus-color, var(--primary));
+    outline-offset: 2px;
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+.chip-btn {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border-radius: 999px;
+}
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  &.on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  &.danger:hover:not(:disabled) {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+}
+
+// ===== لوحة الرسم =====
+.floor {
+  margin: 0;
+  padding: var(--space-3);
+  background:
+    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 60%),
+    var(--surface-subtle);
 }
 svg {
   display: block;
   width: 100%;
-  max-height: 520px;
+  max-height: 640px;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.zone {
-  stroke: var(--surface-solid);
+.floor-bg {
+  fill: var(--surface-solid, var(--surface));
+}
+.grid-line {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 0.025;
+  opacity: 0.7;
+}
+.outline {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 0.22;
+  stroke-linejoin: round;
+}
+.door-gap {
+  stroke: var(--surface-subtle);
+  stroke-width: 0.34;
+}
+.door-swing {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 0.06;
+}
+.dim path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 0.05;
+}
+text {
+  text-anchor: middle;
+  dominant-baseline: middle;
+  font-family: inherit;
+}
+.dim-text {
+  fill: var(--muted);
+  font-weight: 600;
+  &.start {
+    text-anchor: start;
+  }
+}
+.entrance {
+  fill: var(--muted);
+  font-weight: 600;
+}
+
+// ===== العناصر =====
+.item {
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+  &:active {
+    cursor: grabbing;
+  }
+  &:focus-visible .sel-ring {
+    stroke-width: 0.12;
+  }
+}
+.sel-ring {
+  fill: none;
+  stroke: var(--accent);
   stroke-width: 0.08;
+  stroke-dasharray: 0.25 0.15;
+}
+.handle {
+  cursor: nwse-resize;
+  .hit {
+    fill: transparent;
+  }
+  .knob {
+    fill: var(--surface-solid, var(--surface));
+    stroke: var(--accent);
+    stroke-width: 0.08;
+    filter: drop-shadow(0 0.04px 0.08px rgb(0 0 0 / 0.35));
+  }
 }
 
 // لون لكل نوع منطقة: في المخطط (fill) وفي مفتاح الألوان (background)
@@ -47,76 +274,231 @@ svg {
   fill: $color;
   background: $color;
 }
+.zone {
+  stroke: color-mix(in srgb, var(--text) 18%, transparent);
+  stroke-width: 0.05;
+  stroke-dasharray: 0.2 0.12;
+}
 [data-k='stage'] {
-  @include zone(color-mix(in srgb, var(--accent) 45%, transparent));
+  @include zone(color-mix(in srgb, var(--accent) 38%, var(--surface-solid, #fff)));
 }
 [data-k='dance'] {
-  @include zone(color-mix(in srgb, var(--info) 30%, transparent));
+  @include zone(color-mix(in srgb, var(--info) 28%, var(--surface-solid, #fff)));
 }
 [data-k='seating'],
 [data-k='dining'] {
-  @include zone(color-mix(in srgb, var(--warning) 18%, transparent));
+  @include zone(color-mix(in srgb, var(--warning) 16%, var(--surface-solid, #fff)));
 }
 [data-k='service'],
 [data-k='other'] {
-  @include zone(var(--neutral-soft));
+  @include zone(color-mix(in srgb, var(--muted) 18%, var(--surface-solid, #fff)));
 }
 [data-k='reception'] {
-  @include zone(color-mix(in srgb, var(--success) 22%, transparent));
+  @include zone(color-mix(in srgb, var(--success) 22%, var(--surface-solid, #fff)));
+}
+.chip-label {
+  rect {
+    fill: var(--surface-solid, var(--surface));
+    stroke: color-mix(in srgb, var(--text) 20%, transparent);
+    stroke-width: 0.04;
+    opacity: 0.94;
+  }
+  text {
+    fill: var(--text);
+    font-weight: 700;
+  }
 }
 
-.table {
-  fill: var(--surface-solid);
-  stroke: var(--accent-strong);
-  stroke-width: 0.08;
-}
-.outline {
-  fill: none;
-  stroke: var(--text);
-  stroke-width: 0.12;
-}
-// فتحة المدخل في الضلع الأمامي (بلون الخلفية حتى تبدو فراغاً في الجدار)
-.door {
-  stroke: var(--surface-subtle);
-  stroke-width: 0.3;
-}
-figcaption {
-  margin-top: var(--space-2);
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  text-align: center;
-}
-
-.label,
-.dims {
-  fill: var(--text);
-  font-weight: 700;
-  text-anchor: middle;
-  dominant-baseline: middle;
-}
-// هالة بلون السطح حول اسم المنطقة: يبقى مقروءاً فوق الممر والطاولات.
-.label {
-  paint-order: stroke;
-  stroke: var(--surface);
-  stroke-width: 0.18;
-  stroke-linejoin: round;
-}
-.dims {
-  fill: var(--muted);
-  font-weight: 500;
-}
-
-.ok {
-  color: var(--success);
-}
 .aisle {
-  fill: var(--surface-solid);
+  fill: color-mix(in srgb, var(--info) 8%, var(--surface-solid, #fff));
   stroke: var(--info);
-  stroke-width: 0.06;
+  stroke-width: 0.05;
   stroke-dasharray: 0.3 0.2;
 }
-.accessible-space {
+.aisle-arrow {
+  fill: none;
+  stroke: var(--info);
+  stroke-width: 0.07;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.6;
+}
+.access {
   fill: var(--info-soft);
   stroke: var(--info);
+  stroke-width: 0.08;
+}
+.access-icon {
+  fill: none;
+  stroke: var(--info);
+  stroke-width: 0.07;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  circle {
+    fill: var(--info);
+    stroke: none;
+  }
+}
+.chair {
+  fill: color-mix(in srgb, var(--accent) 35%, var(--surface-solid, #fff));
+  stroke: var(--accent-strong);
+  stroke-width: 0.035;
+}
+.table {
+  fill: var(--surface-solid, #fff);
+  stroke: var(--accent-strong);
   stroke-width: 0.09;
+}
+.num {
+  fill: var(--accent-strong);
+  font-weight: 800;
+}
+.stage {
+  fill: var(--accent-strong);
+  stroke: color-mix(in srgb, var(--accent-strong) 60%, #000);
+  stroke-width: 0.06;
+}
+.steps {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.4);
+  stroke-width: 0.05;
+}
+.on-dark {
+  fill: #fff;
+  font-weight: 700;
+}
+.buffet {
+  fill: color-mix(in srgb, var(--warning) 28%, var(--surface-solid, #fff));
+  stroke: var(--warning);
+  stroke-width: 0.07;
+}
+.buffet-lines {
+  fill: none;
+  stroke: var(--warning);
+  stroke-width: 0.04;
+  opacity: 0.7;
+}
+.speaker {
+  fill: #2b2b30;
+  stroke: #000;
+  stroke-width: 0.04;
+}
+.speaker-cone {
+  fill: #54545c;
+}
+.speaker-dot {
+  fill: #9a9aa4;
+}
+.screen {
+  fill: #1d1d22;
+  stroke: var(--info);
+  stroke-width: 0.05;
+}
+.plant {
+  fill: color-mix(in srgb, var(--success) 45%, var(--surface-solid, #fff));
+  stroke: var(--success);
+  stroke-width: 0.06;
+}
+.plant-core {
+  fill: var(--success);
+  opacity: 0.7;
+}
+
+// عنصر متداخل أو خارج القاعة
+.item.bad {
+  .table,
+  .stage,
+  .buffet,
+  .speaker,
+  .screen,
+  .plant,
+  .access {
+    stroke: var(--danger);
+    stroke-width: 0.16;
+  }
+  .chair {
+    stroke: var(--danger);
+  }
+}
+
+// ===== لوحة التحرير =====
+.inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-3);
+  border-block-start: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+.insp-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  mat-icon {
+    color: var(--accent-strong);
+  }
+}
+.flag {
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.insp-fields {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  label {
+    display: grid;
+    gap: 2px;
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
+  input {
+    width: 120px;
+    min-height: 36px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--field-border, var(--border));
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    &[type='text'] {
+      width: 180px;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--focus-color, var(--primary));
+      outline-offset: 1px;
+    }
+  }
+}
+.insp-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  mat-icon {
+    flex: none;
+    color: var(--accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip-btn,
+  .icon-btn,
+  .tile .bar > span {
+    transition: none;
+  }
 }

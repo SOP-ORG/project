@@ -1,6 +1,17 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { catchError, defer, finalize, map, Observable, of, switchMap, throwError, timeout } from 'rxjs';
+import {
+  catchError,
+  defer,
+  finalize,
+  map,
+  Observable,
+  of,
+  retry,
+  switchMap,
+  throwError,
+  timeout,
+} from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { silentContext } from '../http/http-context';
 import { LanguageService } from './language.service';
@@ -200,38 +211,47 @@ export class AiService {
     typed: string = user,
   ): Observable<T> {
     const lang =
-      declaredLanguage(system) ??
-      replyLanguage(typed, this.language.lang() === 'ar' ? 'ar' : 'en');
+      declaredLanguage(system) ?? replyLanguage(typed, this.language.lang() === 'ar' ? 'ar' : 'en');
     const allowed = `${system}\n${user}`;
     // نموذج الرؤية يتجاهل أحياناً تعليمة اللغة في system، فنكررها مع الصورة.
     const prompt = images?.length ? `${user}\n${languageRule(lang)}` : user;
-    return this.send<T>(`${system}\n${languageRule(lang)}`, prompt, schema, images).pipe(
-      switchMap((value) =>
-        hasForeignScript(value, allowed)
-          ? this.send<T>(`${system}\n${languageRule(lang, true)}`, prompt, schema, images).pipe(
-              map((retry) => {
-                if (hasForeignScript(retry, allowed)) throw new AiError('badResponse');
-                return retry;
-              }),
-            )
-          : of(value),
+    // النموذج المحلي يخطئ أحياناً (JSON ناقص أو حروف مشوّهة) ثم ينجح في المحاولة التالية:
+    // نعيد الطلب كله مرة واحدة قبل أن نُظهر الخطأ للمستخدم.
+    return defer(() =>
+      this.send<T>(`${system}\n${languageRule(lang)}`, prompt, schema, images).pipe(
+        switchMap((value) =>
+          hasForeignScript(value, allowed)
+            ? this.send<T>(`${system}\n${languageRule(lang, true)}`, prompt, schema, images).pipe(
+                map((second) => {
+                  if (hasForeignScript(second, allowed)) throw new AiError('badResponse');
+                  return second;
+                }),
+              )
+            : of(value),
+        ),
+        // نموذج الرؤية قد يرد بالإنجليزية كاملاً: يترجمه النموذج النصي، وإن فشل نُبقي الرد كما هو.
+        switchMap((value) =>
+          images?.length && lang === 'ar' && !hasArabic(value)
+            ? this.send<T>(
+                [
+                  'Translate every human-readable text value of this JSON into Arabic, including item and zone names.',
+                  'Keep the structure, keys, enum values, IDs, numbers and any "keywords" arrays unchanged.',
+                ].join(' '),
+                JSON.stringify(value),
+                schema,
+              ).pipe(
+                map((translated) => (hasForeignScript(translated) ? value : translated)),
+                catchError(() => of(value)),
+              )
+            : of(value),
+        ),
       ),
-      // نموذج الرؤية قد يرد بالإنجليزية كاملاً: يترجمه النموذج النصي، وإن فشل نُبقي الرد كما هو.
-      switchMap((value) =>
-        images?.length && lang === 'ar' && !hasArabic(value)
-          ? this.send<T>(
-              [
-                'Translate every human-readable text value of this JSON into Arabic, including item and zone names.',
-                'Keep the structure, keys, enum values, IDs, numbers and any "keywords" arrays unchanged.',
-              ].join(' '),
-              JSON.stringify(value),
-              schema,
-            ).pipe(
-              map((translated) => (hasForeignScript(translated) ? value : translated)),
-              catchError(() => of(value)),
-            )
-          : of(value),
-      ),
+    ).pipe(
+      retry({
+        count: 1,
+        delay: (err: unknown) =>
+          err instanceof AiError && err.code === 'badResponse' ? of(0) : throwError(() => err),
+      }),
     );
   }
 

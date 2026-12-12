@@ -192,6 +192,7 @@ for (const [kind, resource, count] of [
     }
     const { sessionId } = await f.engine.create(buyer, kind, '1');
     if (count > 1) assert.equal((await f.engine.create(buyer, kind, '2')).sessionId, sessionId);
+    assert.equal((await f.engine.status(buyer, sessionId)).receipt, undefined);
     assert.equal((await f.engine.status(buyer, sessionId)).state, 'pending');
     f.authorize(sessionId);
     const event = {
@@ -200,7 +201,11 @@ for (const [kind, resource, count] of [
     };
     await f.engine.complete(event);
     await f.restart().complete(event);
-    assert.equal((await f.engine.status(buyer, sessionId)).state, 'paid');
+    const result = await f.engine.status(buyer, sessionId);
+    assert.equal(result.state, 'paid');
+    assert.deepEqual(Object.keys(result.receipt).sort(), ['amountUsd', 'capturedAt']);
+    assert.ok(Number(result.receipt.amountUsd) > 0);
+    assert.ok(Number.isFinite(Date.parse(result.receipt.capturedAt)));
     assert.equal(f.captures, 1);
     for (const r of f.data[resource]) {
       assert.equal(r.status, 'Confirmed');

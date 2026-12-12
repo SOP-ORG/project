@@ -24,6 +24,9 @@ test('embedded Checkout uses test credentials and disables redirects', async () 
   assert.equal(init.headers.Authorization, 'Bearer sk_test_fixture');
   assert.equal(init.headers['Idempotency-Key'], 'journal:create');
   assert.equal(init.body.get('allowed_payment_method_types[0]'), 'card');
+  assert.equal(init.body.get('wallet_options[link][display]'), 'never');
+  assert.equal(init.body.get('branding_settings[button_color]'), '#4C2030');
+  assert.equal(init.body.get('billing_address_collection'), 'auto');
   assert.equal(init.body.get('payment_intent_data[capture_method]'), 'manual');
   assert.equal(init.body.get('line_items[0][price_data][unit_amount]'), '705');
   assert.equal(init.body.get('line_items[0][price_data][currency]'), 'usd');

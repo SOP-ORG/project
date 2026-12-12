@@ -1,0 +1,130 @@
+<section class="container page" [class.checkout]="stripeStep()">
+  <h1 #heading tabindex="-1">
+    {{ (stripeStep() ? 'pay.stripeDetails' : 'pay.title') | translate }}
+  </h1>
+  @if (problem(); as p) {
+    <app-empty-state icon="credit_card_off" [message]="p">
+      <a mat-stroked-button [routerLink]="backLink()">{{ 'pay.backToRequests' | translate }}</a>
+    </app-empty-state>
+  } @else if (request(); as r) {
+    <div class="payment-grid" [class.editing]="frameFocused()">
+      <div class="summary">
+        @if (stripeStep()) {
+          <app-payment-card [state]="paymentError() ? 'error' : embedded() ? 'ready' : 'opening'" />
+        }
+        <div class="panel">
+          <h2>#{{ r.id }}</h2>
+          @if (purpose() === 'initial' && !recoveryOnly()) {
+            <app-payment-countdown [deadline]="r.paymentDeadline!" />
+          }
+          @if (members().length > 1) {
+            <p class="muted note">{{ 'packages.payAll' | translate: { n: members().length } }}</p>
+          }
+          <app-cost-breakdown [rows]="rows()" [total]="total()" />
+        </div>
+      </div>
+
+      @if (!stripeStep() && rental(); as x) {
+        @if (purpose() === 'initial' && !recoveryOnly()) {
+          <div class="panel">
+            <app-contract
+              [rental]="x"
+              [title]="itemName()"
+              [canSign]="true"
+              [busy]="signing()"
+              (sign)="signContract($event)"
+            />
+          </div>
+        }
+      }
+
+      <div class="panel payment">
+        @if (!stripeStep()) {
+          <h2>{{ 'pay.method' | translate }}</h2>
+          @if (needsSignature()) {
+            <p class="danger note">{{ 'contract.signFirst' | translate }}</p>
+          }
+          @if (cancelled()) {
+            <p class="muted note" role="status">{{ 'pay.stripeCancelled' | translate }}</p>
+          }
+          <button
+            class="choice full"
+            type="button"
+            #stripeButton
+            [disabled]="paying() || needsSignature() || !stripeReady() || !stripeQuote()"
+            (click)="openStripe()"
+          >
+            <mat-icon>lock</mat-icon>
+            <span
+              ><strong>Stripe</strong
+              ><small>{{
+                (recoveryOnly() ? 'pay.stripeRetry' : 'pay.stripeOpen') | translate
+              }}</small></span
+            >
+            <mat-icon class="arrow">arrow_forward</mat-icon>
+          </button>
+          @if (preparing()) {
+            <mat-spinner diameter="20" />
+          } @else if (!stripeReady()) {
+            <p class="muted note">{{ 'pay.stripeNotConfigured' | translate }}</p>
+          }
+          @if (!recoveryOnly() && alternative(); as option) {
+            <button
+              type="button"
+              class="choice"
+              [disabled]="preparing() || paying() || needsSignature()"
+              [attr.aria-expanded]="method() === option"
+              (click)="method.set(method() === option ? 'Stripe' : option)"
+            >
+              <mat-icon>{{
+                option === 'CashOnDelivery' ? 'local_shipping' : 'credit_card'
+              }}</mat-icon>
+              <span>
+                <strong>{{ 'pay.' + option | translate }}</strong>
+                @if (option === 'CashOnDelivery') {
+                  <small>{{ 'pay.cashNote' | translate }}</small>
+                }
+              </span>
+              <mat-icon>{{ method() === option ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+            @if (method() === option) {
+              <button
+                mat-flat-button
+                type="button"
+                class="full"
+                [disabled]="paying() || needsSignature()"
+                (click)="pay()"
+              >
+                @if (paying()) {
+                  <mat-spinner diameter="20" />
+                }
+                {{ (option === 'CashOnDelivery' ? 'pay.confirmOrder' : 'pay.confirm') | translate }}
+              </button>
+            }
+          }
+        } @else {
+          <div class="checkout-head">
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="paying()"
+              (click)="closeCheckout()"
+            >
+              <mat-icon class="arrow">arrow_back</mat-icon>{{ 'pay.method' | translate }}
+            </button>
+            <span><mat-icon>lock</mat-icon>{{ 'pay.cardDetails' | translate }}</span>
+          </div>
+          @if (paying()) {
+            <div class="loading" role="status">
+              <mat-spinner diameter="24" />{{ 'pay.stripeOpening' | translate }}
+            </div>
+          }
+        }
+        @if (paymentError(); as key) {
+          <p class="danger note" role="alert">{{ key | translate }}</p>
+        }
+        <div class="stripe-mount" #stripeMount [hidden]="!stripeStep()"></div>
+      </div>
+    </div>
+  }
+</section>

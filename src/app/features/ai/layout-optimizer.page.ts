@@ -23,7 +23,7 @@ import {
   layoutRoom,
   RoomLayout,
 } from '../../core/utils/ai-layout.utils';
-import { FloorPlanComponent } from './floor-plan.component';
+import { FloorPlanComponent, PlanStats } from './floor-plan.component';
 
 const TYPES: EventType[] = [
   'Wedding',
@@ -98,6 +98,9 @@ export class LayoutOptimizerPage {
     return Number.isInteger(g) && g > 0 && g <= 5000 ? g : 0;
   });
 
+  /** أرقام المخطط التفاعلي بعد تعديلات المستخدم. */
+  protected readonly live = signal<PlanStats | null>(null);
+
   protected readonly plan = computed<RoomLayout | null>(() => {
     const w = Number(this.widthM());
     const l = Number(this.lengthM());
@@ -123,6 +126,10 @@ export class LayoutOptimizerPage {
   protected readonly buildReport = async (): Promise<ReportDoc | null> => {
     const p = this.plan();
     if (!p) return null;
+    // الأرقام تتبع المخطط بعد تعديلات المستخدم (سحب، إضافة، حذف) لا التوزيع الأولي.
+    const live = this.live();
+    const seats = live?.seats ?? p.seats;
+    const tableCount = live?.tables ?? p.tables.length;
     const t = (k: string, o?: Record<string, unknown>) => this.i18n.instant(k, o) as string;
     const blocks: ReportDoc['blocks'] = [
       {
@@ -130,8 +137,8 @@ export class LayoutOptimizerPage {
         items: [
           { label: t('ai.layout.stats.room'), value: `${p.width} × ${p.length} m` },
           { label: t('ai.layout.stats.guests'), value: String(this.guestCount()) },
-          { label: t('ai.layout.stats.seats'), value: String(p.seats), tone: p.seats >= this.guestCount() ? 'good' : 'bad' },
-          { label: t('ai.layout.stats.tables'), value: `${p.tables.length} / ${p.tablesNeeded}` },
+          { label: t('ai.layout.stats.seats'), value: String(seats), tone: seats >= this.guestCount() ? 'good' : 'bad' },
+          { label: t('ai.layout.stats.tables'), value: `${tableCount} / ${p.tablesNeeded}` },
         ],
       },
     ];

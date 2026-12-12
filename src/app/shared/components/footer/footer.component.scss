@@ -10,7 +10,7 @@
   & * {
     box-sizing: border-box;
   }
-  margin-block-start: clamp(32px, 4vw, 64px);
+  margin-block-start: var(--public-footer-gap, clamp(32px, 4vw, 64px));
   background: var(--footer-paper);
   color: var(--footer-print);
   overflow: clip;

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 
@@ -10,6 +10,47 @@ import { TranslateService } from '@ngx-translate/core';
 })
 export class AboutPage {
   private readonly translate = inject(TranslateService);
+
+  private readonly timeline = viewChild.required<ElementRef<HTMLOListElement>>('timeline');
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly journeyProgress = signal(0);
+  protected readonly currentStep = signal(-1);
+
+  constructor() {
+    afterNextRender(() => {
+      const timeline = this.timeline().nativeElement;
+      const steps = Array.from(timeline.children);
+      let frame = 0;
+
+      const update = () => {
+        frame = 0;
+        const start = steps[0].getBoundingClientRect().top + 18;
+        const end = steps[steps.length - 1].getBoundingClientRect().top + 18;
+        timeline.style.setProperty('--journey-track-height', (end - start) + 'px');
+        const readingLine = window.innerHeight * 0.58;
+        this.journeyProgress.set(Math.max(0, Math.min(1, (readingLine - start) / (end - start))));
+        this.currentStep.set(
+          steps.reduce((active, step, index) => step.getBoundingClientRect().top + 18 <= readingLine ? index : active, -1),
+        );
+      };
+      const scheduleUpdate = () => {
+        if (!frame) frame = requestAnimationFrame(update);
+      };
+
+      window.addEventListener('scroll', scheduleUpdate, { passive: true });
+      window.addEventListener('resize', scheduleUpdate);
+      const observer = new ResizeObserver(scheduleUpdate);
+      observer.observe(document.body);
+      update();
+
+      this.destroyRef.onDestroy(() => {
+        window.removeEventListener('scroll', scheduleUpdate);
+        window.removeEventListener('resize', scheduleUpdate);
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+      });
+    });
+  }
 
   protected t(en: string, ar: string): string {
     return this.translate.getCurrentLang()?.startsWith('ar') ? ar : en;

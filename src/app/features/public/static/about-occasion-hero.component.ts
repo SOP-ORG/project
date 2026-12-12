@@ -1,0 +1,13 @@
+import { DOCUMENT } from '@angular/common';
+import { afterNextRender, Component, DestroyRef, ElementRef, inject, NgZone, signal, viewChild } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import type { OccasionScene } from './about-occasion.scene';
+gsap.registerPlugin(ScrollTrigger);
+@Component({ selector: 'app-about-occasion-hero', imports: [TranslatePipe], templateUrl: './about-occasion-hero.component.html', styleUrl: './about-occasion-hero.component.scss' })
+export class AboutOccasionHeroComponent {
+  protected readonly failed = signal(false); private readonly doc = inject(DOCUMENT); private readonly zone = inject(NgZone); private readonly destroy = inject(DestroyRef); private readonly story = viewChild.required<ElementRef<HTMLElement>>('story'); private readonly viewport = viewChild.required<ElementRef<HTMLElement>>('viewport'); private trigger?: ScrollTrigger;
+  constructor() { afterNextRender(() => this.zone.runOutsideAngular(() => void this.mount())); }
+  private async mount(): Promise<void> { const win = this.doc.defaultView; if (!win) return; try { const module = await import('./about-occasion.scene'); const scene: OccasionScene = module.mountOccasionScene(this.viewport().nativeElement); const reduced = win.matchMedia('(prefers-reduced-motion: reduce)'); const pointer = (event: PointerEvent) => { const rect = this.viewport().nativeElement.getBoundingClientRect(); scene.pointer((event.clientX - rect.left) / rect.width - .5, (event.clientY - rect.top) / rect.height - .5); }; const leave = () => scene.pointer(0, 0); const resize = () => scene.resize(); this.viewport().nativeElement.addEventListener('pointermove', pointer, { passive: true }); this.viewport().nativeElement.addEventListener('pointerleave', leave, { passive: true }); win.addEventListener('resize', resize, { passive: true }); this.trigger = ScrollTrigger.create({ trigger: this.story().nativeElement, start: 'top top+=72', end: 'bottom bottom', scrub: reduced.matches ? false : .7, onUpdate: (self) => scene.progress(reduced.matches ? 1 : self.progress) }); const onMotion = () => this.trigger?.refresh(); reduced.addEventListener('change', onMotion); this.destroy.onDestroy(() => { this.trigger?.kill(); reduced.removeEventListener('change', onMotion); this.viewport().nativeElement.removeEventListener('pointermove', pointer); this.viewport().nativeElement.removeEventListener('pointerleave', leave); win.removeEventListener('resize', resize); scene.dispose(); }); } catch { this.zone.run(() => this.failed.set(true)); } }
+}

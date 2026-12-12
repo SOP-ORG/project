@@ -3995,5 +3995,8 @@
     "productsTitle": "Products & equipment for your occasion",
     "title": "Amman event directory",
     "illustrativeImage": "Illustrative image"
+  },
+  "aboutEditorial": {
+    "hero": { "label": "The story behind Rattiva", "title": "Behind every occasion, there's a bigger idea.", "text": "Bringing people, possibilities, and every detail together.", "scroll": "Discover our story." }
   }
 }

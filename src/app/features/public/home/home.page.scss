@@ -560,6 +560,28 @@ mat-button-toggle-group {
   margin: 0;
   opacity: 0.9;
 }
+.cta .gold {
+  --mat-button-filled-container-color: var(--brand-white);
+  --mat-button-filled-label-text-color: var(--brand-wine);
+  --mdc-filled-button-container-color: var(--brand-white);
+  --mdc-filled-button-label-text-color: var(--brand-wine);
+  background-color: var(--brand-white);
+  color: var(--brand-wine);
+  font-weight: 700;
+}
+:host ::ng-deep .cta .gold .mdc-button__label {
+  color: var(--brand-wine);
+}
+.cta .gold:hover,
+.cta .gold:focus-visible {
+  --mat-button-filled-container-color: var(--brand-silver);
+  --mdc-filled-button-container-color: var(--brand-silver);
+  color: var(--brand-wine-hover);
+}
+:host ::ng-deep .cta .gold:hover .mdc-button__label,
+:host ::ng-deep .cta .gold:focus-visible .mdc-button__label {
+  color: var(--brand-wine-hover);
+}
 .gold {
   --mat-button-filled-container-color: var(--accent);
   --mat-button-filled-label-text-color: var(--on-accent);

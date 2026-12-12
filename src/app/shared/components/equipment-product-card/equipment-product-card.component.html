@@ -18,9 +18,23 @@
         draggable="false"
       />
     </a>
-    @if (showBadge()) {
-      <span class="badge">{{ 'offer.' + product().offerType | translate }}</span>
-    }
+    <div class="ribbon" aria-hidden="false">
+      <span
+        class="stock-pill"
+        [class.low]="stock() > 0 && stock() <= 3"
+        [class.none]="stock() === 0"
+        role="status"
+      >
+        {{
+          (stock() === 0
+            ? 'productCard.pillOut'
+            : stock() <= 3
+              ? 'productCard.pillLow'
+              : 'productCard.pillIn'
+          ) | translate: { n: stock() }
+        }}
+      </span>
+    </div>
     <label class="compare-box"
       ><input
         type="checkbox"
@@ -78,24 +92,6 @@
       </fieldset>
     }
     <div class="availability">
-      <p class="stock" [class.low]="stock() > 0 && stock() <= 3" [class.none]="stock() === 0">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          @if (stock() > 0) {
-            <path d="m5 12 4 4 10-10" />
-          } @else {
-            <circle cx="12" cy="12" r="9" />
-            <path d="m6 6 12 12" />
-          }
-        </svg>
-        {{
-          (stock() === 0
-            ? 'catalog.outOfStock'
-            : stock() <= 3
-              ? 'productCard.lowStock'
-              : 'productCard.inStock'
-          ) | translate: { n: stock() }
-        }}
-      </p>
       <p class="shipping">{{ 'productCard.availabilityHint' | translate }}</p>
     </div>
     <button

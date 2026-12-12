@@ -1,4 +1,7 @@
+import { serviceImage, serviceIllustration } from '../../../core/utils/service-media.utils';
+import { JordanCatalogComponent } from '../discover/jordan-catalog.component';
 import { liveRefresh } from '../../../core/utils/live-refresh';
+import { GridColumnsDirective } from '../../../shared/directives/grid-columns.directive';
 import { Component, computed, inject, input, linkedSignal, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -43,6 +46,8 @@ export function priceUnitKey(s: ServiceItem): string {
 @Component({
   selector: 'app-service-list-page',
   imports: [
+    JordanCatalogComponent,
+    GridColumnsDirective,
     FormsModule,
     MatButtonModule,
     MatSelectModule,
@@ -57,6 +62,8 @@ export function priceUnitKey(s: ServiceItem): string {
   styleUrl: '../market-list.scss',
 })
 export class ServiceListPage implements OnInit {
+  protected readonly serviceImage = serviceImage;
+  protected readonly serviceIllustration = serviceIllustration;
   private readonly catalogService = inject(CatalogService);
 
   /** من route.data. */
@@ -137,7 +144,8 @@ export class ServiceListPage implements OnInit {
     date: this.date(),
   }));
   protected readonly extraCount = computed(
-    () => activeServiceFilterCount(this.extra()) + this.pickedCount(),
+    () =>
+      activeServiceFilterCount(this.extra()) + this.pickedCount() + (this.guests() != null ? 1 : 0),
   );
   protected readonly amenityList = computed(() => amenityOptions(this.catalog()?.items ?? []));
   /** مدن المزوّدين والمناطق التي يغطونها (بدون تكرار بالإملاء). */
@@ -157,7 +165,12 @@ export class ServiceListPage implements OnInit {
     return [...seen.values()];
   });
   protected readonly hasFilters = computed(
-    () => !!this.text() || !!this.categoryId() || this.guests() != null || this.sort() !== 'rating' || this.extraCount() > 0,
+    () =>
+      !!this.text() ||
+      !!this.categoryId() ||
+      this.guests() != null ||
+      this.sort() !== 'rating' ||
+      this.extraCount() > 0,
   );
 
   /** يعود لأول صفحة كلما تغيّر فلتر. */
@@ -212,7 +225,15 @@ export class ServiceListPage implements OnInit {
       });
   });
 
-  protected readonly visible = computed(() => this.filtered().slice(0, this.limit()));
+  /** أعمدة الشبكة الحالية؛ نقصّ الصف الأخير الناقص ما دام هناك المزيد خلف «عرض المزيد». */
+  protected readonly columns = signal(1);
+  protected readonly visible = computed(() => {
+    const all = this.filtered();
+    const shown = all.slice(0, this.limit());
+    const cols = this.columns();
+    if (shown.length >= all.length || cols < 2) return shown;
+    return shown.slice(0, Math.max(cols, Math.floor(shown.length / cols) * cols));
+  });
 
   constructor() {
     // تحديث حي للبيانات دون إعادة تحميل الصفحة؛ الفلاتر تبقى كما هي.

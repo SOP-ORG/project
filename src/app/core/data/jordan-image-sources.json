@@ -1,0 +1,108 @@
+{
+  "sedra-wedding": {
+    "source": "https://sedraflowers.com/wp-content/uploads/2023/12/zaid-and-farah-k-3.jpeg",
+    "path": "images/jordan/sedra-wedding.webp",
+    "size": [
+      1400,
+      932
+    ]
+  },
+  "blushing": {
+    "source": "https://sedraflowers.com/wp-content/uploads/2025/03/1-600x800.jpeg",
+    "path": "images/jordan/blushing.webp",
+    "size": [
+      600,
+      800
+    ]
+  },
+  "eternal": {
+    "source": "https://sedraflowers.com/wp-content/uploads/2025/02/1-10-600x800.jpeg",
+    "path": "images/jordan/eternal.webp",
+    "size": [
+      600,
+      800
+    ]
+  },
+  "bridal": {
+    "source": "https://sedraflowers.com/wp-content/uploads/2024/10/3.1-11-600x800.jpeg",
+    "path": "images/jordan/bridal.webp",
+    "size": [
+      600,
+      800
+    ]
+  },
+  "dreamy": {
+    "source": "https://sedraflowers.com/wp-content/uploads/2024/04/19-600x751.jpg",
+    "path": "images/jordan/dreamy.webp",
+    "size": [
+      600,
+      751
+    ]
+  },
+  "audio": {
+    "source": "https://tritecav.com/wp-content/uploads/2024/05/2-1-1024x765.jpg",
+    "path": "images/jordan/audio.webp",
+    "size": [
+      1024,
+      765
+    ]
+  },
+  "lighting": {
+    "source": "https://tritecav.com/wp-content/uploads/2024/05/1-1-1024x683.jpg",
+    "path": "images/jordan/lighting.webp",
+    "size": [
+      1024,
+      683
+    ]
+  },
+  "video": {
+    "source": "https://tritecav.com/wp-content/uploads/2024/05/3-1024x768.jpg",
+    "path": "images/jordan/video.webp",
+    "size": [
+      1024,
+      768
+    ]
+  },
+  "rigging": {
+    "source": "https://tritecav.com/wp-content/uploads/2024/05/4-2.jpg",
+    "path": "images/jordan/rigging.webp",
+    "size": [
+      825,
+      1100
+    ]
+  },
+  "extreme": {
+    "source": "https://www.extreme-productions.com/wp-content/uploads/2025/09/1-14-scaled.jpg",
+    "path": "images/jordan/extreme.webp",
+    "size": [
+      1400,
+      1050
+    ]
+  },
+  "fairmont": {
+    "source": "https://m.ahstatic.com/is/image/accorhotels/aja_p_5820-41:3by2?fmt=jpg&wid=1200&hei=800&qlt=85",
+    "path": "images/jordan/fairmont.webp",
+    "size": [
+      1200,
+      800
+    ]
+  },
+  "jordan-valley": {
+    "source": "https://media.jordan-valley.com/uploads/media/2026/whatsapp-image-2026-07-15-at-9-58-13-am.jpeg",
+    "path": "images/jordan/jordan-valley.webp",
+    "size": [
+      1400,
+      990
+    ]
+  },
+  "conference-registration": {
+    "path": "images/jordan/conference-registration.webp",
+    "source": "AI-generated illustrative image, 2026-12-12",
+    "illustrative": true
+  },
+  "dj-reception": {
+    "path": "images/jordan/dj-reception.webp",
+    "source": "AI-generated illustrative image, 2026-12-12",
+    "illustrative": true
+  }
+}

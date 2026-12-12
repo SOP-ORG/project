@@ -1,4 +1,6 @@
+import { JordanCatalogComponent } from '../discover/jordan-catalog.component';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { GridColumnsDirective } from '../../../shared/directives/grid-columns.directive';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -36,6 +38,8 @@ const PAGE_SIZE = 12;
 @Component({
   selector: 'app-product-list-page',
   imports: [
+    JordanCatalogComponent,
+    GridColumnsDirective,
     FormsModule,
     MatButtonModule,
     MatButtonToggleModule,
@@ -173,7 +177,15 @@ export class ProductListPage {
     return [...list].sort(sorters[this.sort()]);
   });
 
-  protected readonly visible = computed(() => this.filtered().slice(0, this.limit()));
+  /** أعمدة الشبكة الحالية؛ نقصّ الصف الأخير الناقص ما دام هناك المزيد خلف «عرض المزيد». */
+  protected readonly columns = signal(1);
+  protected readonly visible = computed(() => {
+    const all = this.filtered();
+    const shown = all.slice(0, this.limit());
+    const cols = this.columns();
+    if (shown.length >= all.length || cols < 2) return shown;
+    return shown.slice(0, Math.max(cols, Math.floor(shown.length / cols) * cols));
+  });
 
   private readonly catalogService = inject(CatalogService);
 

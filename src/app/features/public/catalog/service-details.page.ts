@@ -1,3 +1,4 @@
+import { serviceImage, serviceIllustration } from '../../../core/utils/service-media.utils';
 import { DetailIconComponent } from '../../../shared/components/detail-icon/detail-icon.component';
 import { CommentsSectionComponent } from '../../../shared/components/comments-section/comments-section.component';
 import { ReviewsSectionComponent } from '../../../shared/components/reviews-section/reviews-section.component';
@@ -34,6 +35,8 @@ import { WishlistButtonComponent } from '../../../shared/components/wishlist-but
   styleUrl: '../detail-page.scss',
 })
 export class ServiceDetailsPage implements OnInit {
+  protected readonly serviceImage = serviceImage;
+  protected readonly serviceIllustration = serviceIllustration;
   private readonly servicesApi = inject(ServicesApiService);
   private readonly usersApi = inject(UsersApiService);
   private readonly auth = inject(AuthService);

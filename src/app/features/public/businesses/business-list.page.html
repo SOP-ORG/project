@@ -9,6 +9,9 @@
       <p>{{ 'marketDesign.businessSubtitle' | translate }}</p>
     </div>
   </header>
+  <app-jordan-catalog kind="business" [query]="q()" [intro]="true" [limit]="6" />
+  <h2 class="marketplace-section-title">{{ 'directory.marketplace' | translate }}</h2>
+
   <div class="filter-panel all-visible">
     <div class="filter-fields">
       <label class="search-control"
@@ -24,6 +27,26 @@
             (ngModelChange)="q.set($event)"
             name="q" /></span
       ></label>
+      <div class="select-control">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Zm0-8.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
+          />
+        </svg>
+        <div class="select-copy">
+          <span class="control-label">{{ 'catalog.location' | translate }}</span>
+          <mat-select
+            [value]="city()"
+            (valueChange)="city.set($event)"
+            [aria-label]="'catalog.location' | translate"
+          >
+            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+            @for (c of cities(); track c) {
+              <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      </div>
       <div class="select-control sort-field">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 6h16M4 12h10M4 18h4M18 11v10m-3-3 3 3 3-3" />
@@ -52,24 +75,29 @@
         'role.ServiceProvider' | translate
       }}</mat-button-toggle></mat-button-toggle-group
     >
-    <div class="more-filters">
-      <div class="select-control">
-        <mat-icon aria-hidden="true">location_on</mat-icon>
-        <div class="select-copy">
-          <span class="control-label">{{ 'catalog.location' | translate }}</span>
-          <mat-select [value]="city()" (valueChange)="city.set($event)" [aria-label]="'catalog.location' | translate">
-            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
-            @for (c of cities(); track c) {
-              <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
-            }
-          </mat-select>
-        </div>
-      </div>
+    <button
+      type="button"
+      class="more-toggle"
+      [class.open]="showMore()"
+      [attr.aria-expanded]="showMore()"
+      aria-controls="more-filters"
+      (click)="showMore.set(!showMore())"
+    >
+      <mat-icon aria-hidden="true">tune</mat-icon>{{ 'catalog.moreFilters' | translate }}
+      @if (extraCount()) {
+        <span class="count">{{ extraCount() }}</span>
+      }
+    </button>
+    <div class="more-filters" id="more-filters" [class.closed]="!showMore()">
       <div class="select-control">
         <mat-icon aria-hidden="true">map</mat-icon>
         <div class="select-copy">
           <span class="control-label">{{ 'filters.area' | translate }}</span>
-          <mat-select [value]="area()" (valueChange)="area.set($event)" [aria-label]="'filters.area' | translate">
+          <mat-select
+            [value]="area()"
+            (valueChange)="area.set($event)"
+            [aria-label]="'filters.area' | translate"
+          >
             <mat-option value="">{{ 'common.all' | translate }}</mat-option>
             @for (a of areas(); track a) {
               <mat-option [value]="a">{{ areaKey(a) | translate }}</mat-option>
@@ -81,10 +109,16 @@
         <mat-icon aria-hidden="true">star</mat-icon>
         <div class="select-copy">
           <span class="control-label">{{ 'catalog.rating' | translate }}</span>
-          <mat-select [value]="minRating()" (valueChange)="minRating.set($event)" [aria-label]="'catalog.rating' | translate">
+          <mat-select
+            [value]="minRating()"
+            (valueChange)="minRating.set($event)"
+            [aria-label]="'catalog.rating' | translate"
+          >
             <mat-option [value]="0">{{ 'common.all' | translate }}</mat-option>
             @for (r of ratings; track r) {
-              <mat-option [value]="r">{{ 'catalog.ratingAtLeast' | translate: { n: r } }}</mat-option>
+              <mat-option [value]="r">{{
+                'catalog.ratingAtLeast' | translate: { n: r }
+              }}</mat-option>
             }
           </mat-select>
         </div>
@@ -93,7 +127,11 @@
         <legend>{{ 'filters.options' | translate }}</legend>
         @for (t of toggles; track t.id) {
           <label class="pick-check">
-            <input type="checkbox" [checked]="t.on()" (change)="t.on.set($any($event.target).checked)" />
+            <input
+              type="checkbox"
+              [checked]="t.on()"
+              (change)="t.on.set($any($event.target).checked)"
+            />
             <span>{{ 'filters.' + t.id | translate }}</span>
           </label>
         }
@@ -105,7 +143,12 @@
           {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
         </p>
       }
-      <button class="reset-filters" type="button" [disabled]="!hasFilters()" (click)="resetFilters()">
+      <button
+        class="reset-filters"
+        type="button"
+        [disabled]="!hasFilters()"
+        (click)="resetFilters()"
+      >
         <mat-icon aria-hidden="true">restart_alt</mat-icon>
         {{ 'equipmentDesign.resetFilters' | translate }}
       </button>

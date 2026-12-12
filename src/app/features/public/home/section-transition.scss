@@ -1,0 +1,73 @@
+:host {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  inline-size: 100%;
+  // Every separator owns its space; it can never cover adjacent controls.
+  margin: 0;
+  pointer-events: none;
+  --paper-fibre: #eee9e3;
+  --paper-underside: #c5c9ce;
+}
+.paper-scene {
+  position: relative;
+  block-size: clamp(90px, 7vw, 120px);
+  overflow: hidden;
+}
+.paper {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+}
+.lower-page {
+  fill: var(--paper-to);
+}
+.paper-edge {
+  filter: drop-shadow(0 7px 6px rgb(38 35 43 / 0.16)) drop-shadow(0 1px 1px rgb(38 35 43 / 0.18));
+}
+.paper-backing {
+  fill: var(--brand-wine);
+}
+.paper-rim {
+  fill: var(--paper-fibre);
+}
+.paper-sheet {
+  fill: var(--paper-from);
+}
+.paper-curl {
+  stroke: var(--paper-fibre);
+  stroke-width: 0.5;
+  stroke-linejoin: round;
+  filter: drop-shadow(2px 4px 2px rgb(38 35 43 / 0.22));
+}
+.paper-fibres {
+  fill: none;
+  stroke: var(--paper-fibre);
+  stroke-width: 0.65;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.curl-shade {
+  stop-color: var(--paper-underside);
+}
+.curl-light {
+  stop-color: var(--bg);
+}
+.curl-tip {
+  stop-color: var(--paper-fibre);
+}
+:host-context(.dark) {
+  --paper-fibre: #a899a4;
+  --paper-underside: #61535f;
+}
+@media (max-width: 760px) {
+  .paper-scene {
+    block-size: 72px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper-edge {
+    filter: drop-shadow(0 3px 3px rgb(38 35 43 / 0.14));
+  }
+}

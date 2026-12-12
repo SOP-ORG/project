@@ -1,0 +1,68 @@
+<a class="card" [routerLink]="['/packages', pkg().id]">
+  <div class="photo">
+    <img
+      appImageFallback
+      [src]="pkg().images[0] || 'images/placeholder.svg'"
+      [alt]="pkg().name"
+      loading="lazy"
+    />
+    <div class="shade" aria-hidden="true"></div>
+    <div class="pills">
+      <span class="pill event">{{ 'eventType.' + pkg().eventType | translate }}</span>
+      @if (pkg().attendees) {
+        <span class="pill guests"
+          ><svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM20 20v-1.5a3.5 3.5 0 0 0-2.5-3.3M15.5 4.7a3.5 3.5 0 0 1 0 6.6"
+            /></svg
+          >{{ 'marketDesign.upToGuests' | translate: { n: pkg().attendees } }}</span
+        >
+      }
+    </div>
+  </div>
+
+  <div class="body">
+    @if (owner()) {
+      <p class="owner">{{ owner() }}</p>
+    }
+    <h3>{{ pkg().name }}</h3>
+    @if (pkg().description) {
+      <p class="description">{{ pkg().description }}</p>
+    }
+
+    @if (pkg().items.length) {
+      <div class="included">
+        <span class="label"
+          >{{ 'packages.items' | translate }} <b>{{ pkg().items.length }}</b></span
+        >
+        <ul>
+          @for (it of shown(); track $index) {
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+              <span class="name">{{ it.name }}</span>
+              @if (it.quantity > 1) {
+                <span class="qty">×{{ it.quantity }}</span>
+              }
+            </li>
+          }
+          @if (more() > 0) {
+            <li class="more">{{ 'packages.more' | translate: { n: more() } }}</li>
+          }
+        </ul>
+      </div>
+    }
+  </div>
+
+  <div class="stub">
+    <div class="price">
+      <span class="kind">{{ (rent() ? 'offer.rent' : 'packages.price') | translate }}</span>
+      <strong>{{ pkg().price | money }}</strong>
+      @if (rent()) {
+        <small>{{ 'price.perDay' | translate }}</small>
+      }
+    </div>
+    <span class="go" aria-hidden="true"
+      ><svg viewBox="0 0 24 24"><path d="M19 12H5m7-7-7 7 7 7" /></svg
+    ></span>
+  </div>
+</a>

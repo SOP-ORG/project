@@ -2851,6 +2851,30 @@
         "form": "What do you need, and when?",
         "needs": "Include the item name, quantity, and whether you want to buy or rent. For rentals, add the start and end dates.",
         "outcome": "An availability check with suggestions to split quantities between suppliers or explore alternatives when needed."
+      },
+      "contract": {
+        "intro": "Review your contract or quote and explore its terms, costs, and points that need attention.",
+        "form": "Your contract or quote",
+        "needs": "Upload a clear PDF, Word document, image, or text file. Make sure prices and terms are readable before starting the analysis.",
+        "outcome": "A summary of terms, a check of price totals, and highlighted hidden costs, risks, and missing information."
+      },
+      "analyzer": {
+        "intro": "Review your event readiness, from the budget and tasks to requirements and next steps.",
+        "form": "Choose an event to analyse",
+        "needs": "Select an event saved in your account. Update its budget, tasks, and requirements for a review that reflects your current plan.",
+        "outcome": "Readiness indicators, a feasibility review, and missing resources, risks, and suggestions you can turn into tasks."
+      },
+      "risk": {
+        "intro": "Spot weak points in your event plan and prepare practical backup options and next steps.",
+        "form": "Choose an event to review risks",
+        "needs": "Select a saved event to review its linked requests and requirements. When risks appear, use the action to generate a contingency plan.",
+        "outcome": "Risks grouped by severity, practical response steps, and alternative suppliers where available."
+      },
+      "sustainability": {
+        "intro": "Review your event choices and explore ideas to reduce waste and make better use of equipment.",
+        "form": "Choose an event to review sustainability",
+        "needs": "Select a saved event linked to your orders and rentals. Review its indicators, then request suggestions for your event.",
+        "outcome": "Rental, delivery, and local supplier indicators, with waste-reduction ideas and alternative products where available."
       }
     }
   },

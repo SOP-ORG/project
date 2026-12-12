@@ -1,3 +1,4 @@
+import { AiToolWorkspaceComponent } from './ai-tool-workspace.component';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,7 +10,10 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../core/services/language.service';
 import { ReportDoc } from '../../core/utils/report.utils';
-import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
+import {
+  ReportDownloadComponent,
+  reportMeta,
+} from '../../shared/components/report-download/report-download.component';
 import { Subscription, switchMap } from 'rxjs';
 import { EventPlan, EventRequirement, Product } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
@@ -41,6 +45,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
 @Component({
   selector: 'app-event-analyzer-page',
   imports: [
+    AiToolWorkspaceComponent,
     ReportDownloadComponent,
     FormsModule,
     RouterLink,
@@ -53,44 +58,43 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
     MoneyPipe,
   ],
   template: `
-    <section class="container page">
-      <a class="back" routerLink="/ai"
-        ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
-      >
-      <h1>{{ 'ai.tools.analyzer.title' | translate }}</h1>
-      <p class="muted">{{ 'ai.analyzer.intro' | translate }}</p>
-
-      @if (loaded() && !events().length) {
-        <div class="empty-block">
-          <mat-icon aria-hidden="true">event_note</mat-icon>
-          <p>{{ 'ai.analyzer.noEvents' | translate }}</p>
-          <div class="empty-actions">
-            <a mat-flat-button routerLink="/events/new">{{ 'footer.planCta.start' | translate }}</a>
-            <a mat-button routerLink="/events">{{ 'ai.analyzer.toEvents' | translate }}</a>
+    <section class="container page workspace-page event-workspace">
+      <app-ai-tool-workspace tool="analyzer">
+        @if (loaded() && !events().length) {
+          <div class="empty-block">
+            <mat-icon aria-hidden="true">event_note</mat-icon>
+            <p>{{ 'ai.analyzer.noEvents' | translate }}</p>
+            <div class="empty-actions">
+              <a mat-flat-button routerLink="/events/new">{{
+                'footer.planCta.start' | translate
+              }}</a>
+              <a mat-button routerLink="/events">{{ 'ai.analyzer.toEvents' | translate }}</a>
+            </div>
           </div>
-        </div>
-      } @else {
-        <div class="controls">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
-            <mat-label>{{ 'ai.analyzer.event' | translate }}</mat-label>
-            <mat-select [ngModel]="eventId()" (ngModelChange)="select($event)">
-              @for (e of events(); track e.id) {
-                <mat-option [value]="e.id">{{ e.name }} · {{ e.date }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          @if (busy()) {
-            <span class="busy">
-              <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
-              <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
-            </span>
-          } @else {
-            <button mat-flat-button [disabled]="!selected()" (click)="analyze()">
-              <mat-icon>insights</mat-icon>{{ 'ai.analyzer.go' | translate }}
-            </button>
-          }
-        </div>
-      }
+        } @else {
+          <div class="controls">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
+              <mat-label>{{ 'ai.analyzer.event' | translate }}</mat-label>
+              <mat-select [ngModel]="eventId()" (ngModelChange)="select($event)">
+                @for (e of events(); track e.id) {
+                  <mat-option [value]="e.id">{{ e.name }} · {{ e.date }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            @if (busy()) {
+              <span class="busy">
+                <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
+                <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
+              </span>
+            } @else {
+              <button mat-flat-button [disabled]="!selected()" (click)="analyze()">
+                <mat-icon>insights</mat-icon>{{ 'ai.analyzer.go' | translate }}
+              </button>
+            }
+          </div>
+        }
+      </app-ai-tool-workspace>
+
       @if (error()) {
         <p class="error">{{ error()! | translate }}</p>
       }
@@ -130,7 +134,12 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
                   <span>{{ 'ai.analyzer.tile.budget' | translate }}</span>
                   <strong>{{ 'ai.analyzer.usedPercent' | translate: { n: b.usedPercent } }}</strong>
                 </div>
-                <div class="bar"><span [class.over]="b.usedPercent > 100" [style.width.%]="min100(b.usedPercent)"></span></div>
+                <div class="bar">
+                  <span
+                    [class.over]="b.usedPercent > 100"
+                    [style.width.%]="min100(b.usedPercent)"
+                  ></span>
+                </div>
               </div>
             }
             <div class="progress">
@@ -145,7 +154,9 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
                 <span>{{ 'ai.analyzer.tile.requirements' | translate }}</span>
                 <strong>{{ m.requirementsMet }} / {{ m.requirementsTotal }}</strong>
               </div>
-              <div class="bar"><span [style.width.%]="pct(m.requirementsMet, m.requirementsTotal)"></span></div>
+              <div class="bar">
+                <span [style.width.%]="pct(m.requirementsMet, m.requirementsTotal)"></span>
+              </div>
             </div>
           </div>
         </div>
@@ -183,8 +194,9 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
             @if (r[s].length) {
               <div class="card sec" [class]="s === 'risks' ? 's-danger' : 's-info'">
                 <h3>
-                  <mat-icon>{{ s === 'risks' ? 'warning' : 'checklist' }}</mat-icon
-                  >{{ 'ai.analyzer.' + s | translate }}
+                  <mat-icon>{{ s === 'risks' ? 'warning' : 'checklist' }}</mat-icon>{{
+                    'ai.analyzer.' + s | translate
+                  }}
                   <span class="count">{{ r[s].length }}</span>
                 </h3>
                 <ul class="actions-list">
@@ -258,7 +270,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
       }
     </section>
   `,
-  styleUrl: './ai-tool.scss',
+  styleUrls: ['./ai-tool.scss', './ai-workspace-fields.scss'],
   styles: `
     .card {
       padding: var(--space-4);
@@ -462,15 +474,17 @@ export class EventAnalyzerPage implements OnInit {
     if (!words.length) return [];
     // كلمات كاملة لا مقاطع، وحاجز النوع: لابتوب أو فأرة ليست «منتجاً مستداماً» للفعالية.
     const wanted = requestedTypes(words);
-    return this.products()
-      .filter((p) => wordMatches([p.name, ...(p.keywords ?? [])].join(' '), words) > 0)
-      // نوع معروف من معدات الفعاليات فقط: اسم لا يدل على نوعه لا يُقترح كبديل مستدام.
-      .filter((p) => {
-        const type = productType(p);
-        return !!type && typeFits(type, wanted) === true;
-      })
-      .sort((a, b) => Number(b.offerType !== 'sale') - Number(a.offerType !== 'sale'))
-      .slice(0, 4);
+    return (
+      this.products()
+        .filter((p) => wordMatches([p.name, ...(p.keywords ?? [])].join(' '), words) > 0)
+        // نوع معروف من معدات الفعاليات فقط: اسم لا يدل على نوعه لا يُقترح كبديل مستدام.
+        .filter((p) => {
+          const type = productType(p);
+          return !!type && typeFits(type, wanted) === true;
+        })
+        .sort((a, b) => Number(b.offerType !== 'sale') - Number(a.offerType !== 'sale'))
+        .slice(0, 4)
+    );
   });
   protected readonly metrics = computed<EventMetrics | null>(() => {
     const e = this.selected();
@@ -511,15 +525,28 @@ export class EventAnalyzerPage implements OnInit {
     const lang = this.language.lang() === 'ar' ? 'ar' : 'en';
     const b = this.budget();
     const tone = r.feasibility === 'good' ? 'good' : r.feasibility === 'risky' ? 'warn' : 'bad';
-    const money = (n: number) => new Intl.NumberFormat(lang === 'ar' ? 'ar-JO' : 'en-US').format(Math.round(n));
+    const money = (n: number) =>
+      new Intl.NumberFormat(lang === 'ar' ? 'ar-JO' : 'en-US').format(Math.round(n));
     const blocks: ReportDoc['blocks'] = [
       {
         type: 'stats',
         items: [
-          { label: t('ai.analyzer.feasibility'), value: t('ai.analyzer.level.' + r.feasibility), tone },
+          {
+            label: t('ai.analyzer.feasibility'),
+            value: t('ai.analyzer.level.' + r.feasibility),
+            tone,
+          },
           { label: t('ai.analyzer.tile.days'), value: String(m.daysLeft) },
           { label: t('ai.analyzer.perGuest'), value: money(m.budgetPerGuest) },
-          ...(b ? [{ label: t('events.remaining'), value: money(b.remaining), tone: b.remaining < 0 ? ('bad' as const) : undefined }] : []),
+          ...(b
+            ? [
+                {
+                  label: t('events.remaining'),
+                  value: money(b.remaining),
+                  tone: b.remaining < 0 ? ('bad' as const) : undefined,
+                },
+              ]
+            : []),
         ],
       },
       { type: 'text', title: t('ai.analyzer.feasibility'), text: r.summary, tone },
@@ -527,17 +554,53 @@ export class EventAnalyzerPage implements OnInit {
         type: 'bars',
         title: t('ai.analyzer.progress'),
         items: [
-          ...(b ? [{ label: t('ai.analyzer.tile.budget'), value: Math.min(100, b.usedPercent), text: t('ai.analyzer.usedPercent', { n: b.usedPercent }) }] : []),
-          { label: t('ai.analyzer.tile.tasks'), value: this.pct(m.tasksDone, m.tasksTotal), text: `${m.tasksDone} / ${m.tasksTotal}` },
-          { label: t('ai.analyzer.tile.requirements'), value: this.pct(m.requirementsMet, m.requirementsTotal), text: `${m.requirementsMet} / ${m.requirementsTotal}` },
+          ...(b
+            ? [
+                {
+                  label: t('ai.analyzer.tile.budget'),
+                  value: Math.min(100, b.usedPercent),
+                  text: t('ai.analyzer.usedPercent', { n: b.usedPercent }),
+                },
+              ]
+            : []),
+          {
+            label: t('ai.analyzer.tile.tasks'),
+            value: this.pct(m.tasksDone, m.tasksTotal),
+            text: `${m.tasksDone} / ${m.tasksTotal}`,
+          },
+          {
+            label: t('ai.analyzer.tile.requirements'),
+            value: this.pct(m.requirementsMet, m.requirementsTotal),
+            text: `${m.requirementsMet} / ${m.requirementsTotal}`,
+          },
         ],
       },
     ];
     const miss = this.missing();
-    if (miss.length) blocks.push({ type: 'list', title: t('ai.analyzer.missing'), tone: 'warn', items: miss.map((q) => `${q.title} × ${q.quantity}`) });
-    if (r.risks.length) blocks.push({ type: 'list', title: t('ai.analyzer.risks'), tone: 'bad', items: r.risks });
-    if (r.suggestions.length) blocks.push({ type: 'list', title: t('ai.analyzer.suggestions'), tone: 'info', items: r.suggestions, ordered: true });
-    if (r.sustainability.length) blocks.push({ type: 'list', title: t('ai.analyzer.sustainability'), tone: 'good', items: r.sustainability });
+    if (miss.length)
+      blocks.push({
+        type: 'list',
+        title: t('ai.analyzer.missing'),
+        tone: 'warn',
+        items: miss.map((q) => `${q.title} × ${q.quantity}`),
+      });
+    if (r.risks.length)
+      blocks.push({ type: 'list', title: t('ai.analyzer.risks'), tone: 'bad', items: r.risks });
+    if (r.suggestions.length)
+      blocks.push({
+        type: 'list',
+        title: t('ai.analyzer.suggestions'),
+        tone: 'info',
+        items: r.suggestions,
+        ordered: true,
+      });
+    if (r.sustainability.length)
+      blocks.push({
+        type: 'list',
+        title: t('ai.analyzer.sustainability'),
+        tone: 'good',
+        items: r.sustainability,
+      });
     return {
       fileName: `${t('ai.tools.analyzer.title')}-${e.name}`,
       title: t('ai.tools.analyzer.title'),

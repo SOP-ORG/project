@@ -1,3 +1,4 @@
+import { AiToolWorkspaceComponent } from './ai-tool-workspace.component';
 import { daysInclusive, todayLocal } from '../../core/utils/date.utils';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
@@ -11,7 +12,10 @@ import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportDoc } from '../../core/utils/report.utils';
-import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
+import {
+  ReportDownloadComponent,
+  reportMeta,
+} from '../../shared/components/report-download/report-download.component';
 import { catchError, forkJoin, of, Subscription } from 'rxjs';
 import { Booking, EventPlan, Order, Product, Rental, ServiceItem } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
@@ -51,6 +55,7 @@ const REQUEST_PATH = { order: '/me/orders', rental: '/me/rentals', booking: '/me
 @Component({
   selector: 'app-risk-planner-page',
   imports: [
+    AiToolWorkspaceComponent,
     VoiceFillDirective,
     VoiceFillComponent,
     FormsModule,
@@ -64,7 +69,7 @@ const REQUEST_PATH = { order: '/me/orders', rental: '/me/rentals', booking: '/me
     ReportDownloadComponent,
   ],
   templateUrl: './risk-planner.page.html',
-  styleUrls: ['./ai-tool.scss', './risk-planner.page.scss'],
+  styleUrls: ['./ai-tool.scss', './risk-planner.page.scss', './ai-workspace-fields.scss'],
 })
 export class RiskPlannerPage implements OnInit {
   private readonly ai = inject(AiToolsService);
@@ -230,7 +235,10 @@ export class RiskPlannerPage implements OnInit {
         risks.map(riskFact),
         risks.map((r) => r.id),
         // تاريخ الحدث والأيام المتبقية صريحة: النموذج كان يكتب «اليوم التالي» لحدث بعد يومين.
-        { eventDate: e.date, daysLeft: e.date >= todayLocal() ? daysInclusive(todayLocal(), e.date) - 1 : null },
+        {
+          eventDate: e.date,
+          daysLeft: e.date >= todayLocal() ? daysInclusive(todayLocal(), e.date) - 1 : null,
+        },
       )
       .subscribe({
         next: (p) => this.plans.set(p),
@@ -260,7 +268,12 @@ export class RiskPlannerPage implements OnInit {
         items: this.levels.map((lv) => ({
           label: t('ai.risk.level.' + lv),
           value: String(this.counts()[lv]),
-          tone: lv === 'high' ? ('bad' as const) : lv === 'medium' ? ('warn' as const) : ('info' as const),
+          tone:
+            lv === 'high'
+              ? ('bad' as const)
+              : lv === 'medium'
+                ? ('warn' as const)
+                : ('info' as const),
         })),
       },
     ];
@@ -279,7 +292,12 @@ export class RiskPlannerPage implements OnInit {
       });
     }
     const extra = this.plans()?.extra ?? [];
-    if (extra.length) blocks.push({ type: 'list', title: t('ai.risk.extra'), items: extra.map((x) => `${x.risk}: ${x.plan}`) });
+    if (extra.length)
+      blocks.push({
+        type: 'list',
+        title: t('ai.risk.extra'),
+        items: extra.map((x) => `${x.risk}: ${x.plan}`),
+      });
     return {
       fileName: `${t('ai.tools.risk.title')}-${e.name}`,
       title: t('ai.tools.risk.title'),

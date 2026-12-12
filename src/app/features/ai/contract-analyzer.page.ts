@@ -1,8 +1,8 @@
+import { AiToolWorkspaceComponent } from './ai-tool-workspace.component';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable, Subscription } from 'rxjs';
 import { aiErrorKey } from '../../core/services/ai.service';
@@ -16,13 +16,21 @@ import {
 } from '../../core/utils/ai-tools.utils';
 import { MAX_CONTRACT_CHARS } from '../../core/utils/contract-text.utils';
 import { ReportDoc } from '../../core/utils/report.utils';
-import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
+import {
+  ReportDownloadComponent,
+  reportMeta,
+} from '../../shared/components/report-download/report-download.component';
 import {
   ChartCardComponent,
   ChartSeries,
 } from '../../shared/components/chart-card/chart-card.component';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
-import { ContractFileError, ContractSource, MAX_FILE_BYTES, readContractFile } from './contract-file';
+import {
+  ContractFileError,
+  ContractSource,
+  MAX_FILE_BYTES,
+  readContractFile,
+} from './contract-file';
 
 /** مصدر التحليل: ملف رفعه العميل، أو عرض سعر من طلب عروض. */
 type Source = ContractSource | { kind: 'quote'; name: string; text: string };
@@ -35,7 +43,7 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
 @Component({
   selector: 'app-contract-analyzer-page',
   imports: [
-    RouterLink,
+    AiToolWorkspaceComponent,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
@@ -45,77 +53,88 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
     ReportDownloadComponent,
   ],
   template: `
-    <section class="container page">
-      <a class="back" routerLink="/ai"
-        ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
-      >
-      <h1>{{ 'ai.tools.contract.title' | translate }}</h1>
-      <p class="muted">{{ 'ai.contract.intro' | translate }}</p>
-
-      <!-- 1) رفع الملف -->
-      @if (source(); as s) {
-        <div class="card file">
-          <span class="file-icon"><mat-icon>{{ icon(s) }}</mat-icon></span>
-          <div class="file-info">
-            <strong dir="auto">{{
-              s.kind === 'quote' ? ('ai.contract.fromQuote' | translate) : s.name
-            }}</strong>
-            <span class="muted small">{{ meta(s) }}</span>
-            @if (s.kind === 'text' && s.truncated) {
-              <span class="warn small">{{
-                'ai.contract.truncated' | translate: { n: maxChars, total: s.chars }
-              }}</span>
-            }
-            @if (s.kind === 'images') {
-              <span class="muted small">{{ 'ai.contract.scanned' | translate }}</span>
-            }
+    <section class="container page workspace-page contract-workspace">
+      <app-ai-tool-workspace tool="contract">
+        <!-- 1) رفع الملف -->
+        @if (source(); as s) {
+          <div class="card file">
+            <span class="file-icon"
+              ><mat-icon>{{ icon(s) }}</mat-icon></span
+            >
+            <div class="file-info">
+              <strong dir="auto">{{
+                s.kind === 'quote' ? ('ai.contract.fromQuote' | translate) : s.name
+              }}</strong>
+              <span class="muted small">{{ meta(s) }}</span>
+              @if (s.kind === 'text' && s.truncated) {
+                <span class="warn small">{{
+                  'ai.contract.truncated' | translate: { n: maxChars, total: s.chars }
+                }}</span>
+              }
+              @if (s.kind === 'images') {
+                <span class="muted small">{{ 'ai.contract.scanned' | translate }}</span>
+              }
+            </div>
+            <div class="file-actions">
+              <label class="link-btn">
+                <input type="file" [accept]="accept" class="file-input" (change)="pick($event)" />
+                <mat-icon>swap_horiz</mat-icon>{{ 'ai.contract.change' | translate }}
+              </label>
+              <button
+                mat-icon-button
+                type="button"
+                (click)="clear()"
+                [attr.aria-label]="'ai.contract.remove' | translate"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
           </div>
-          <div class="file-actions">
-            <label class="link-btn">
-              <input type="file" [accept]="accept" class="file-input" (change)="pick($event)" />
-              <mat-icon>swap_horiz</mat-icon>{{ 'ai.contract.change' | translate }}
-            </label>
-            <button mat-icon-button type="button" (click)="clear()" [attr.aria-label]="'ai.contract.remove' | translate">
-              <mat-icon>close</mat-icon>
-            </button>
-          </div>
-        </div>
-      } @else {
-        <label
-          class="drop"
-          [class.dragging]="dragging()"
-          (dragover)="$event.preventDefault(); dragging.set(true)"
-          (dragleave)="dragging.set(false)"
-          (drop)="drop($event)"
-        >
-          <input type="file" [accept]="accept" class="file-input" (change)="pick($event)" />
-          @if (reading()) {
-            <mat-spinner diameter="28" />
-            <strong>{{ 'ai.contract.reading' | translate }}</strong>
-          } @else {
-            <mat-icon class="drop-icon">upload_file</mat-icon>
-            <strong>{{ 'ai.contract.upload' | translate }}</strong>
-            <span class="muted small">{{ 'ai.contract.dropHint' | translate }}</span>
-            <span class="muted small">{{ 'ai.contract.formats' | translate }}</span>
-          }
-        </label>
-      }
-      @if (fileError()) {
-        <p class="error" role="alert">{{ fileError()! | translate }}</p>
-      }
-
-      <div class="controls">
-        @if (busy()) {
-          <span class="busy">
-            <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
-            <button mat-button type="button" (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
-          </span>
         } @else {
-          <button mat-flat-button type="button" [disabled]="!source() || reading()" (click)="analyze()">
-            <mat-icon>fact_check</mat-icon>{{ 'ai.contract.go' | translate }}
-          </button>
+          <label
+            class="drop"
+            [class.dragging]="dragging()"
+            (dragover)="$event.preventDefault(); dragging.set(true)"
+            (dragleave)="dragging.set(false)"
+            (drop)="drop($event)"
+          >
+            <input type="file" [accept]="accept" class="file-input" (change)="pick($event)" />
+            @if (reading()) {
+              <mat-spinner diameter="28" />
+              <strong>{{ 'ai.contract.reading' | translate }}</strong>
+            } @else {
+              <mat-icon class="drop-icon">upload_file</mat-icon>
+              <strong>{{ 'ai.contract.upload' | translate }}</strong>
+              <span class="muted small">{{ 'ai.contract.dropHint' | translate }}</span>
+              <span class="muted small">{{ 'ai.contract.formats' | translate }}</span>
+            }
+          </label>
         }
-      </div>
+        @if (fileError()) {
+          <p class="error" role="alert">{{ fileError()! | translate }}</p>
+        }
+
+        <div class="controls">
+          @if (busy()) {
+            <span class="busy">
+              <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
+              <button mat-button type="button" (click)="cancel()">
+                {{ 'ai.cancel' | translate }}
+              </button>
+            </span>
+          } @else {
+            <button
+              mat-flat-button
+              type="button"
+              [disabled]="!source() || reading()"
+              (click)="analyze()"
+            >
+              <mat-icon>fact_check</mat-icon>{{ 'ai.contract.go' | translate }}
+            </button>
+          }
+        </div>
+      </app-ai-tool-workspace>
+
       @if (error()) {
         <p class="error">{{ error()! | translate }}</p>
       }
@@ -126,7 +145,9 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
             <!-- 2) النظرة العامة -->
             <div class="card overview" [class]="'lvl-' + k.level">
               <div class="overview-head">
-                <h2><mat-icon>assignment_turned_in</mat-icon> {{ 'ai.contract.summary' | translate }}</h2>
+                <h2>
+                  <mat-icon>assignment_turned_in</mat-icon> {{ 'ai.contract.summary' | translate }}
+                </h2>
                 <span class="level"
                   ><mat-icon>{{ k.level === 'low' ? 'verified' : 'warning' }}</mat-icon>
                   {{ 'ai.contract.level.' + k.level | translate }}</span
@@ -143,7 +164,7 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
                 </div>
                 <div class="tile">
                   <span class="muted small">{{ 'ai.contract.tile.total' | translate }}</span>
-                  <strong>{{ (c.payable ?? c.sum) | money }}</strong>
+                  <strong>{{ c.payable ?? c.sum | money }}</strong>
                 </div>
                 <div class="tile warn-tile" [class.zero]="!r.hiddenCosts.length">
                   <span class="muted small">{{ 'ai.contract.hiddenCosts' | translate }}</span>
@@ -217,7 +238,8 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
                     </p>
                   } @else if (c.difference === 0) {
                     <p class="status ok">
-                      <mat-icon>check_circle</mat-icon>{{
+                      <mat-icon>check_circle</mat-icon
+                      >{{
                         (c.includesDeposit ? 'ai.contract.totalOkDeposit' : 'ai.contract.totalOk')
                           | translate: { sum: c.sum, deposit: c.deposit, payable: c.payable }
                       }}
@@ -268,7 +290,9 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
             @if (r.cancellationCheck?.verified !== false) {
               <p dir="auto">{{ r.cancellation }}</p>
             } @else if (r.cancellationCheck?.evidence) {
-              <p class="status warn"><mat-icon>error</mat-icon>{{ 'ai.contract.cancelVerify' | translate }}</p>
+              <p class="status warn">
+                <mat-icon>error</mat-icon>{{ 'ai.contract.cancelVerify' | translate }}
+              </p>
             } @else {
               <p dir="auto">{{ r.cancellation }}</p>
               <p class="muted small">{{ 'ai.contract.cancelNotInText' | translate }}</p>
@@ -278,7 +302,9 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
               <blockquote dir="auto">{{ ev }}</blockquote>
               @if (r.cancellationCheck?.penalty != null) {
                 <!-- محسوبة من النص، بلا حكم «رسوم أم استرداد»: الجملة أعلاه هي المرجع. -->
-                <p>{{ 'ai.contract.penalty' | translate: { amount: r.cancellationCheck!.penalty } }}</p>
+                <p>
+                  {{ 'ai.contract.penalty' | translate: { amount: r.cancellationCheck!.penalty } }}
+                </p>
               }
             } @else if (r.cancellationCheck?.verified === null) {
               <p class="muted small">{{ 'ai.contract.cancelUnverified' | translate }}</p>
@@ -313,7 +339,7 @@ type Source = ContractSource | { kind: 'quote'; name: string; text: string };
       }
     </section>
   `,
-  styleUrl: './ai-tool.scss',
+  styleUrls: ['./ai-tool.scss', './ai-workspace-fields.scss'],
   styles: `
     .card {
       padding: var(--space-4);
@@ -628,7 +654,9 @@ export class ContractAnalyzerPage implements OnInit {
   });
   /** البنود الفعلية فقط (لا المجاميع ولا المطلوب ولا التأمين). */
   protected readonly items = computed(() =>
-    (this.result()?.lines ?? []).filter((l) => (l.kind ?? 'item') === 'item' || l.kind === 'discount'),
+    (this.result()?.lines ?? []).filter(
+      (l) => (l.kind ?? 'item') === 'item' || l.kind === 'discount',
+    ),
   );
   protected readonly risk = computed(() => {
     const r = this.result();
@@ -643,7 +671,9 @@ export class ContractAnalyzerPage implements OnInit {
   protected readonly chartSeries = computed<ChartSeries[]>(() => [
     {
       label: this.translate.instant('ai.contract.col.amount'),
-      data: this.items().filter((l) => (l.amount ?? 0) > 0).map((l) => l.amount!),
+      data: this.items()
+        .filter((l) => (l.amount ?? 0) > 0)
+        .map((l) => l.amount!),
     },
   ]);
   private running?: Subscription;
@@ -714,7 +744,11 @@ export class ContractAnalyzerPage implements OnInit {
   protected icon(s: Source): string {
     if (s.kind === 'images') return /\.pdf$/i.test(s.name) ? 'picture_as_pdf' : 'image';
     if (s.kind === 'quote') return 'request_quote';
-    return /\.pdf$/i.test(s.name) ? 'picture_as_pdf' : /\.docx$/i.test(s.name) ? 'description' : 'article';
+    return /\.pdf$/i.test(s.name)
+      ? 'picture_as_pdf'
+      : /\.docx$/i.test(s.name)
+        ? 'description'
+        : 'article';
   }
 
   protected meta(s: Source): string {
@@ -758,7 +792,8 @@ export class ContractAnalyzerPage implements OnInit {
     const k = this.risk();
     const src = this.source();
     if (!r || !c || !k) return null;
-    const t = (key: string, p?: Record<string, unknown>) => this.translate.instant(key, p) as string;
+    const t = (key: string, p?: Record<string, unknown>) =>
+      this.translate.instant(key, p) as string;
     const fmt = (n: number) => new MoneyPipe().transform(n) as string;
     const tone = k.level === 'low' ? 'good' : k.level === 'medium' ? 'warn' : 'bad';
     const blocks: ReportDoc['blocks'] = [
@@ -768,11 +803,24 @@ export class ContractAnalyzerPage implements OnInit {
           { label: t('ai.contract.level.' + k.level), value: String(Math.round(k.score)), tone },
           { label: t('ai.contract.tile.lines'), value: String(this.items().length) },
           { label: t('ai.contract.tile.total'), value: fmt(c.payable ?? c.sum) },
-          { label: t('ai.contract.hiddenCosts'), value: String(r.hiddenCosts.length), tone: r.hiddenCosts.length ? 'warn' : undefined },
-          { label: t('ai.contract.risks'), value: String(r.risks.length), tone: r.risks.length ? 'bad' : undefined },
+          {
+            label: t('ai.contract.hiddenCosts'),
+            value: String(r.hiddenCosts.length),
+            tone: r.hiddenCosts.length ? 'warn' : undefined,
+          },
+          {
+            label: t('ai.contract.risks'),
+            value: String(r.risks.length),
+            tone: r.risks.length ? 'bad' : undefined,
+          },
         ],
       },
-      { type: 'text', title: t('ai.contract.summary'), text: [r.summary, t('ai.contract.levelNote.' + k.level)].filter(Boolean).join('\n'), tone },
+      {
+        type: 'text',
+        title: t('ai.contract.summary'),
+        text: [r.summary, t('ai.contract.levelNote.' + k.level)].filter(Boolean).join('\n'),
+        tone,
+      },
     ];
     if (this.items().length)
       blocks.push({
@@ -794,12 +842,29 @@ export class ContractAnalyzerPage implements OnInit {
         c.difference === null
           ? t('ai.contract.noTotal')
           : c.difference === 0
-            ? t(c.includesDeposit ? 'ai.contract.totalOkDeposit' : 'ai.contract.totalOk', { sum: c.sum, deposit: c.deposit, payable: c.payable })
+            ? t(c.includesDeposit ? 'ai.contract.totalOkDeposit' : 'ai.contract.totalOk', {
+                sum: c.sum,
+                deposit: c.deposit,
+                payable: c.payable,
+              })
             : t('ai.contract.totalMismatch', { diff: c.difference }),
     });
-    if (r.hiddenCosts.length) blocks.push({ type: 'list', title: t('ai.contract.hiddenCosts'), items: r.hiddenCosts, tone: 'warn' });
-    if (r.risks.length) blocks.push({ type: 'list', title: t('ai.contract.risks'), items: r.risks, tone: 'bad' });
-    if (r.missing.length) blocks.push({ type: 'list', title: t('ai.contract.missing'), items: r.missing, tone: 'info' });
+    if (r.hiddenCosts.length)
+      blocks.push({
+        type: 'list',
+        title: t('ai.contract.hiddenCosts'),
+        items: r.hiddenCosts,
+        tone: 'warn',
+      });
+    if (r.risks.length)
+      blocks.push({ type: 'list', title: t('ai.contract.risks'), items: r.risks, tone: 'bad' });
+    if (r.missing.length)
+      blocks.push({
+        type: 'list',
+        title: t('ai.contract.missing'),
+        items: r.missing,
+        tone: 'info',
+      });
     if (r.cancellation) {
       const k = r.cancellationCheck;
       const text = [
@@ -813,7 +878,12 @@ export class ContractAnalyzerPage implements OnInit {
               : '',
         k?.penalty != null ? t('ai.contract.penalty', { amount: k.penalty }) : '',
       ];
-      blocks.push({ type: 'text', title: t('ai.contract.cancellation'), text: text.filter(Boolean).join('\n'), tone: k?.verified === false ? 'warn' : undefined });
+      blocks.push({
+        type: 'text',
+        title: t('ai.contract.cancellation'),
+        text: text.filter(Boolean).join('\n'),
+        tone: k?.verified === false ? 'warn' : undefined,
+      });
     }
     blocks.push({ type: 'text', text: t('ai.contract.disclaimer') });
     return {

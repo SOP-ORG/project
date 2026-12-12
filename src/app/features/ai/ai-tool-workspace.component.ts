@@ -11,6 +11,10 @@ const TOOLS = {
   budget: 'savings',
   rentOrBuy: 'balance',
   availability: 'event_available',
+  contract: 'gavel',
+  analyzer: 'insights',
+  risk: 'shield',
+  sustainability: 'eco',
 } as const;
 
 /** Shared input workspace; projected forms keep their original bindings and validation. */

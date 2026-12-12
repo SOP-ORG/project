@@ -26,16 +26,42 @@
   gap: var(--space-2);
 }
 
-.chip.color {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+// لوحة ألوان الفعالية: دوائر كبيرة باسم اللون ورمزه.
+.palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.panel ul.palette > li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: var(--space-3) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+  text-align: center;
+}
+.panel ul.palette > li::before {
+  display: none;
 }
 .swatch {
-  width: 14px;
-  height: 14px;
+  width: 44px;
+  height: 44px;
   flex: none;
   border-radius: 50%;
   // حدّ أوضح من --border: الألوان الفاتحة (عاجي، أبيض) تختفي على البطاقة الفاتحة
-  border: 1px solid color-mix(in srgb, var(--text) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 30%, transparent);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
+}
+.swatch-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.swatch-hex {
+  color: var(--muted);
+  font-size: var(--fs-xs);
 }

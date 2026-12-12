@@ -190,8 +190,11 @@ interface PlacementView extends RoomPlacement {
               <ol>
                 @for (p of placements(); track $index) {
                   <li>
-                    <strong>{{ p.item }}</strong> × {{ p.quantity }}
-                    <p class="muted">{{ p.reason }}</p>
+                    <div class="line-head">
+                      <strong>{{ p.item }}</strong>
+                      <span class="qty">× {{ p.quantity }}</span>
+                    </div>
+                    <p class="muted reason">{{ p.reason }}</p>
                     @if (p.products.length) {
                       <ul class="products">
                         @for (prod of p.products; track prod.id) {
@@ -418,38 +421,26 @@ interface PlacementView extends RoomPlacement {
     }
     .plan {
       display: grid;
-      gap: var(--space-2);
+      gap: var(--space-3);
     }
     .summary {
       margin: 0;
-      padding: var(--space-3);
-      border-radius: var(--radius-sm);
-      background: var(--primary-soft);
-    }
-    ol {
-      margin: 0;
-      padding-inline-start: var(--space-5);
-      display: grid;
-      gap: var(--space-3);
+      padding: var(--space-4);
+      border-inline-start: 4px solid var(--accent);
+      border-radius: var(--radius);
+      background: linear-gradient(
+        135deg,
+        var(--accent-soft),
+        color-mix(in srgb, var(--accent-soft) 35%, transparent)
+      );
+      font-weight: 600;
+      line-height: 1.8;
     }
     li p {
       margin: 2px 0;
     }
-    .products {
-      list-style: none;
-      padding: 0;
-      margin: var(--space-1) 0 0;
-      display: grid;
-      gap: 2px;
-    }
-    .products li {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--space-2);
-    }
-    .products a {
-      color: var(--primary);
-      text-decoration: none;
+    .reason {
+      line-height: 1.7;
     }
     .small-text {
       font-size: var(--fs-sm);

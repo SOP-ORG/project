@@ -148,16 +148,19 @@ type DesignLine = RefinedLine & {
             <h2>{{ 'ai.designer.theme' | translate }}</h2>
             <p class="highlight">{{ r.theme }}</p>
             @if (r.colors.length) {
-              <div class="chips">
+              <ul class="palette" [attr.aria-label]="'ai.designer.colors' | translate">
                 @for (c of r.colors; track c) {
-                  <span class="chip color">
+                  <li>
                     @if (hexOf(c); as hex) {
                       <span class="swatch" [style.background]="hex" aria-hidden="true"></span>
                     }
-                    {{ colorName(c) }}
-                  </span>
+                    <span class="swatch-name">{{ colorName(c) }}</span>
+                    @if (hexOf(c); as hex) {
+                      <span class="swatch-hex" dir="ltr">{{ hex }}</span>
+                    }
+                  </li>
                 }
-              </div>
+              </ul>
             }
           </div>
           <div class="panel">
@@ -251,13 +254,16 @@ type DesignLine = RefinedLine & {
           <ol>
             @for (l of lines(); track $index; let i = $index) {
               <li>
-                <strong>{{ l.item }}</strong> × {{ l.quantity }}
-                <!-- تأجير/شراء يخص المعدات فقط، لا الخدمات والقاعات والضيافة -->
-                @if (!l.itemType || l.itemType === 'product') {
-                  <span class="muted"
-                    >· {{ (l.rent ? 'ai.budget.rent' : 'ai.budget.buy') | translate }}</span
-                  >
-                }
+                <div class="line-head">
+                  <strong>{{ l.item }}</strong>
+                  <span class="qty">× {{ l.quantity }}</span>
+                  <!-- تأجير/شراء يخص المعدات فقط، لا الخدمات والقاعات والضيافة -->
+                  @if (!l.itemType || l.itemType === 'product') {
+                    <span class="kind-tag">{{
+                      (l.rent ? 'ai.budget.rent' : 'ai.budget.buy') | translate
+                    }}</span>
+                  }
+                </div>
                 @if (l.assumption; as a) {
                   <div class="muted small">{{ a.key | translate: a.params }}</div>
                 }

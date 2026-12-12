@@ -2362,7 +2362,8 @@
         "seats": "Seats",
         "tables": "Tables",
         "plan": "Floor plan"
-      }
+      },
+      "summary": "Layout summary"
     },
     "green": {
       "intro": "A green score from your event's real orders, rentals and bookings: how much is rented instead of bought, how many separate deliveries, and how many suppliers are local. AI then suggests ideas to cut waste.",
@@ -2647,6 +2648,42 @@
       "guestsUpdated": "Updated to {{n}} guests: one chair per guest, tables by capacity, the rest unchanged.",
       "outOfScope": "Sorry, “{{item}}” isn't something we supply. We offer equipment, venues, services and catering for events. I've noted your request for our team. If you'd like, tell me about your event and I'll arrange something else for it.",
       "shortage": "Requested quantity: {{wanted}} ({{item}}). The largest quantity we have right now is {{max}}. These are the closest options: you can take what's available, or request a quote and our team will contact the companies for the rest."
+    },
+    "floor": {
+      "summary": "Plan summary",
+      "seatsLabel": "Seats / guests",
+      "tablesLabel": "Tables",
+      "roomLabel": "Room size",
+      "areaLabel": "Area",
+      "add": "Add",
+      "tools": "Tools",
+      "undo": "Undo",
+      "redo": "Redo",
+      "snap": "Snap to grid",
+      "reset": "Reset to suggested plan",
+      "item": {
+        "zone": "Zone",
+        "aisle": "Aisle",
+        "accessible": "Accessible space",
+        "table": "Round table",
+        "longTable": "Long table",
+        "stage": "Stage",
+        "buffet": "Buffet",
+        "speaker": "Speaker",
+        "screen": "Screen",
+        "plant": "Plant"
+      },
+      "name": "Name",
+      "width": "Width",
+      "height": "Length",
+      "rotateLeft": "Rotate left",
+      "rotateRight": "Rotate right",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "flagged": "Overlaps or outside the room",
+      "hint": "Drag any item to move it. Use the corner handle to resize zones. Arrow keys nudge, R rotates, D duplicates, Delete removes.",
+      "overlaps": "{{count}} item(s) overlap. Move them apart so guests and staff can pass.",
+      "outside": "{{count}} item(s) extend outside the room."
     }
   },
   "biz": {

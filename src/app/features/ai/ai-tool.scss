@@ -330,3 +330,431 @@ mark.risk {
 .fields-grid.compact {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
 }
+
+// =====================================================================
+// تنسيق موحّد لنتائج أدوات الذكاء الاصطناعي: بطاقات، عناوين، قوائم مرقّمة، صفوف منتجات، تنبيهات.
+// =====================================================================
+.panel {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 2px);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.05));
+}
+.panel::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 3px;
+  background: var(--accent-grad, var(--accent));
+  opacity: 0.85;
+}
+.panel h2,
+.panel h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lg);
+  line-height: 1.3;
+}
+.panel h2::before,
+.panel h3::before {
+  content: '';
+  flex: none;
+  width: 4px;
+  height: 1.1em;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.panel > p {
+  line-height: 1.8;
+}
+.highlight {
+  padding: var(--space-4);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: var(--radius);
+  background: linear-gradient(
+    135deg,
+    var(--accent-soft),
+    color-mix(in srgb, var(--accent-soft) 35%, transparent)
+  );
+  font-weight: 600;
+  line-height: 1.8;
+}
+
+// قوائم النصائح (ul بلا class): نقطة بلون الموقع بدل رمز القائمة الافتراضي.
+.panel ul:not([class]) {
+  list-style: none;
+  padding: 0;
+  gap: var(--space-2);
+}
+.panel ul:not([class]) > li {
+  position: relative;
+  padding-inline-start: 1.4rem;
+  line-height: 1.7;
+}
+.panel ul:not([class]) > li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0.25rem;
+  inset-block-start: 0.7em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+// قوائم الاحتياجات والمواضع (ol بلا class): بطاقة لكل بند بدائرة رقم.
+.panel ol:not([class]),
+.plan ol:not([class]) {
+  list-style: none;
+  counter-reset: step;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.panel ol:not([class]) > li,
+.plan ol:not([class]) > li {
+  position: relative;
+  counter-increment: step;
+  padding: var(--space-3) var(--space-4);
+  padding-inline-start: calc(var(--space-4) + 40px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+.panel ol:not([class]) > li::before,
+.plan ol:not([class]) > li::before {
+  content: counter(step);
+  position: absolute;
+  inset-inline-start: var(--space-3);
+  inset-block-start: var(--space-3);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-grad, var(--accent));
+  color: var(--on-accent, #fff);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+// رأس البند: الاسم، الكمية، وشارة النوع في سطر واحد.
+.line-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.line-head strong {
+  font-size: var(--fs-md, 1rem);
+}
+.qty {
+  padding: 1px var(--space-2);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.kind-tag {
+  padding: 1px var(--space-2);
+  border-radius: 999px;
+  background: var(--neutral-soft);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+// صفوف المنتجات والخدمات المطابقة داخل البند.
+.products {
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.products > li {
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  transition: border-color 0.15s ease;
+}
+.products > li:hover {
+  border-color: var(--accent);
+}
+
+.chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.badge {
+  font-size: var(--fs-sm);
+}
+
+@media (max-width: 640px) {
+  .panel {
+    padding: var(--space-4);
+  }
+  .panel ol:not([class]) > li,
+  .plan ol:not([class]) > li {
+    padding-inline-start: calc(var(--space-3) + 38px);
+  }
+}
+
+// =====================================================================
+// صقل بقية الأدوات (تحليل الفعالية والعقود وشراء أم تأجير والميزانية): تحت .page ليتقدم على الأنماط المحلية.
+// =====================================================================
+.page .card,
+.page .option,
+.page .finding {
+  border-radius: calc(var(--radius) + 2px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.05));
+}
+.page .card {
+  padding: var(--space-5);
+}
+.page .card h2,
+.page .card h3,
+.page .option h2 {
+  font-size: var(--fs-lg);
+  line-height: 1.3;
+}
+
+// ملخص بصندوق مميّز
+.page .summary,
+.page .verdict,
+.page .advice {
+  padding: var(--space-4);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: var(--radius);
+  background: linear-gradient(
+    135deg,
+    var(--accent-soft),
+    color-mix(in srgb, var(--accent-soft) 35%, transparent)
+  );
+  line-height: 1.8;
+}
+.page .verdict {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.page .advice mat-icon {
+  flex: none;
+  color: var(--accent-strong);
+}
+
+// بطاقات الأرقام: خط علوي بلون الموقع، رقم كبير، وصف خافت
+.page .tile,
+.page .metric,
+.page .totals > span {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-block-start: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+.page :where(.tile, .metric, .totals > span) > :where(span, small) {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.page :where(.tile, .metric, .totals > span) strong {
+  color: var(--accent-strong);
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+.page .totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--space-3);
+}
+.page .totals > .raise {
+  grid-column: 1 / -1;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-inline-start: 4px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+  color: var(--text);
+}
+
+// شريط التقدم
+.page .bar {
+  block-size: 12px;
+}
+.page .bar span {
+  background: var(--accent-grad, var(--primary));
+  transition: inline-size 0.3s ease;
+}
+.page .bar span.over {
+  background: var(--danger);
+}
+
+// الجداول
+.page .table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.page .table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.page .table-wrap th {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-align: start;
+  white-space: nowrap;
+}
+.page .table-wrap td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.page .table-wrap tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--surface-subtle) 55%, transparent);
+}
+.page .table-wrap tbody tr:last-child td {
+  border-bottom: 0;
+}
+.page .table-wrap tfoot td {
+  background: var(--surface-subtle);
+  font-weight: 700;
+}
+
+// شراء أم تأجير: عمودا المزايا والعيوب والنصائح
+.page .pc-col,
+.page .tips {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+.page .tips {
+  border-color: color-mix(in srgb, var(--info) 35%, var(--border));
+  background: color-mix(in srgb, var(--info) 7%, var(--surface));
+}
+.page .pc-col h3,
+.page .tips h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+.page .pc-col h4.ok,
+.page .pc-col h4.warn {
+  display: inline-block;
+  padding: 1px var(--space-3);
+  border-radius: 999px;
+  font-size: var(--fs-sm);
+}
+.page .pc-col h4.ok {
+  background: var(--success-soft);
+}
+.page .pc-col h4.warn {
+  background: var(--warning-soft);
+}
+.page .pc-col ul,
+.page .tips ul {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.page .pc-col li,
+.page .tips li {
+  position: relative;
+  padding-inline-start: 1.4rem;
+  line-height: 1.7;
+}
+.page .pc-col li::before,
+.page .tips li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0.25rem;
+  inset-block-start: 0.7em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+// الميزانية: بنود مرقّمة بطاقات (ol.lines) وبدائلها صفوفاً
+.page ol.lines {
+  list-style: none;
+  counter-reset: step;
+  padding: 0;
+}
+.page ol.lines > li {
+  position: relative;
+  counter-increment: step;
+  padding: var(--space-3) var(--space-4);
+  padding-inline-start: calc(var(--space-4) + 40px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+.page ol.lines > li::before {
+  content: counter(step);
+  position: absolute;
+  inset-inline-start: var(--space-3);
+  inset-block-start: var(--space-3);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-grad, var(--accent));
+  color: var(--on-accent, #fff);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.page .lines ul li {
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.page .lines .amount {
+  color: var(--accent-strong);
+}
+
+// صفوف الإجراءات (تحليل الفعالية)
+.page .actions-list > li {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+// عنوان قسم النتائج داخل الصفحة (مثل «النتائج» في البحث بالصورة)
+.page > h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-6, 2rem) 0 var(--space-3);
+  font-size: var(--fs-xl);
+}
+.page > h2::before {
+  content: '';
+  flex: none;
+  width: 4px;
+  height: 1.1em;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.page .preview {
+  box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.05));
+}

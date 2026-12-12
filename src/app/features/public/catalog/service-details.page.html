@@ -24,13 +24,16 @@
           <img
             class="main"
             appImageFallback
-            [src]="s.images[imageIndex()] || 'images/placeholder.svg'"
+            [src]="serviceImage(s, imageIndex()) || 'images/placeholder.svg'"
             [alt]="s.name"
           />
           <div class="photo-fallback">
             <app-detail-icon name="camera" /><span>{{ 'marketDesign.noImage' | translate }}</span>
           </div>
         </div>
+        @if (serviceIllustration(s)) {
+          <p class="service-image-caption">{{ 'directory.illustrativeImage' | translate }}</p>
+        }
         @if (s.images.length > 1) {
           <div class="thumbs">
             @for (img of s.images; track $index) {

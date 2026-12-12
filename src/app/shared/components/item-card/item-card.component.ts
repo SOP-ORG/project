@@ -75,9 +75,13 @@ export interface ItemCardPrice {
       flex-direction: column;
       height: 100%;
       overflow: hidden;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--surface);
+      border: 1px solid color-mix(in srgb, var(--primary) 14%, var(--border));
+      border-radius: 26px;
+      background: linear-gradient(
+        180deg,
+        var(--surface) 0%,
+        color-mix(in srgb, var(--primary) 4%, var(--surface)) 100%
+      );
       backdrop-filter: var(--glass);
       -webkit-backdrop-filter: var(--glass);
       box-shadow: var(--highlight), var(--shadow);
@@ -89,8 +93,8 @@ export interface ItemCardPrice {
         border-color 0.2s ease;
     }
     .card:hover {
-      transform: translateY(-4px);
-      border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+      transform: translateY(-6px);
+      border-color: color-mix(in srgb, var(--primary) 38%, var(--border));
       box-shadow:
         var(--highlight),
         var(--shadow-lg),

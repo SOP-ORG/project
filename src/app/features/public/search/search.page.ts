@@ -1,3 +1,4 @@
+import { JordanCatalogComponent } from '../discover/jordan-catalog.component';
 import { Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
 import { MarketSignalsService } from '../../../core/services/market-signals.service';
 import { FormsModule } from '@angular/forms';
@@ -48,6 +49,7 @@ interface SearchData {
 @Component({
   selector: 'app-search-page',
   imports: [
+    JordanCatalogComponent,
     FormsModule,
     MatButtonModule,
     MatButtonToggleModule,

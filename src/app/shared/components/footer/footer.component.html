@@ -31,6 +31,7 @@
             @for (link of links; track link.path) {
               <a [routerLink]="link.path">{{ link.label | translate }}</a>
             }
+            <a routerLink="/discover">{{ 'directory.title' | translate }}</a>
           </nav>
           <nav [attr.aria-label]="'footer.plan' | translate">
             <h3>{{ 'footer.plan' | translate }}</h3>

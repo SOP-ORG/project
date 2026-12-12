@@ -1,18 +1,19 @@
+import { JordanCatalogComponent } from '../discover/jordan-catalog.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { RATES_FROM_JOD } from '../../../core/utils/currency.utils';
-import { MarketCardComponent } from '../../../shared/components/market-card/market-card.component';
+import { PackageCardComponent } from '../../../shared/components/package-card/package-card.component';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { EventType, Package, User } from '../../../core/models';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { PackageService } from '../../../core/services/package.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
-import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 
 type KindFilter = 'all' | 'Company' | 'ServiceProvider';
 
@@ -20,11 +21,13 @@ type KindFilter = 'all' | 'Company' | 'ServiceProvider';
 @Component({
   selector: 'app-package-list-page',
   imports: [
+    JordanCatalogComponent,
+    FormsModule,
     MatButtonToggleModule,
     MatSelectModule,
     MatIconModule,
     TranslatePipe,
-    MarketCardComponent,
+    PackageCardComponent,
     EmptyStateComponent,
   ],
   templateUrl: './package-list.page.html',
@@ -42,6 +45,7 @@ export class PackageListPage {
     'Graduation',
     'Other',
   ];
+  protected readonly text = signal('');
   protected readonly kind = signal<KindFilter>('all');
   protected readonly eventType = signal<string>('');
   protected readonly currency = inject(CurrencyService);
@@ -79,9 +83,11 @@ export class PackageListPage {
     const max = this.maxPrice();
     const guests = this.guests();
     const offers = this.offers();
+    const text = this.text().trim().toLowerCase();
     const list = (this.data()?.list ?? []).filter(
       (p) =>
         (this.kind() === 'all' || p.ownerRole === this.kind()) &&
+        (!text || `${p.name} ${p.description}`.toLowerCase().includes(text)) &&
         (!this.eventType() || p.eventType === this.eventType()) &&
         (!this.ownerId() || p.ownerId === this.ownerId()) &&
         (min == null || p.price * rate >= min) &&
@@ -98,8 +104,17 @@ export class PackageListPage {
     );
   });
 
+  protected readonly showMore = signal(false);
+  protected readonly extraCount = computed(
+    () =>
+      (this.ownerId() ? 1 : 0) +
+      (this.guests() != null ? 1 : 0) +
+      (this.minPrice() != null || this.maxPrice() != null ? 1 : 0) +
+      (this.offers().length ? 1 : 0),
+  );
   protected readonly hasFilters = computed(
     () =>
+      !!this.text() ||
       this.kind() !== 'all' ||
       !!this.eventType() ||
       !!this.ownerId() ||
@@ -111,6 +126,7 @@ export class PackageListPage {
   );
 
   protected resetFilters(): void {
+    this.text.set('');
     this.kind.set('all');
     this.eventType.set('');
     this.ownerId.set('');
@@ -136,9 +152,5 @@ export class PackageListPage {
   protected ownerName(owners: Map<string, User>, id: string): string {
     const owner = owners.get(id);
     return owner?.business?.name ?? owner?.fullName ?? '';
-  }
-
-  protected pricesOf(p: Package): ItemCardPrice[] {
-    return [{ amount: p.price, unit: p.offerType === 'rent' ? 'price.perDay' : undefined }];
   }
 }

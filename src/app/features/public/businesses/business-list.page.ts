@@ -1,3 +1,4 @@
+import { JordanCatalogComponent } from '../discover/jordan-catalog.component';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -22,6 +23,7 @@ type SortBy = 'score' | 'name';
 @Component({
   selector: 'app-business-list-page',
   imports: [
+    JordanCatalogComponent,
     FormsModule,
     MatButtonToggleModule,
     MatSelectModule,
@@ -78,6 +80,13 @@ export class BusinessListPage implements OnInit {
   protected readonly areas = computed(() => [
     ...new Set(this.all().flatMap((u) => u.business?.coveredAreas ?? [])),
   ]);
+  protected readonly showMore = signal(false);
+  protected readonly extraCount = computed(
+    () =>
+      (this.area() ? 1 : 0) +
+      (this.minRating() ? 1 : 0) +
+      this.toggles.filter((t) => t.on()).length,
+  );
   protected readonly hasFilters = computed(
     () =>
       !!this.q() ||

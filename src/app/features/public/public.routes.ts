@@ -26,6 +26,15 @@ export const PUBLIC_ROUTES: Routes = [
     loadComponent: () => import('./home/home.page').then((m) => m.HomePage),
   },
 
+  {
+    path: 'discover',
+    loadComponent: () => import('./discover/discover.page').then((m) => m.DiscoverPage),
+  },
+  {
+    path: 'discover/:id',
+    loadComponent: () => import('./discover/discover.page').then((m) => m.DiscoverPage),
+  },
+
   // ===== الدخول والتسجيل =====
   {
     path: 'forgot-password',
@@ -101,8 +110,7 @@ export const PUBLIC_ROUTES: Routes = [
   {
     // رابط السلة المشتركة: يكفيه الكود، بلا تسجيل دخول.
     path: 'shared-cart/:userId',
-    loadComponent: () =>
-      import('./shared-cart/shared-cart.page').then((m) => m.SharedCartPage),
+    loadComponent: () => import('./shared-cart/shared-cart.page').then((m) => m.SharedCartPage),
   },
   {
     path: 'cart',

@@ -1,8 +1,8 @@
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
+import { JordanCatalogComponent } from '../discover/jordan-catalog.component';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, forkJoin, of } from 'rxjs';
 import {
@@ -24,23 +24,16 @@ import { rentDisplay } from '../../../core/utils/rent-price.utils';
 import { SupplierScore } from '../../../core/utils/supplier-score.utils';
 import { ItemCardPrice } from '../../../shared/components/item-card/item-card.component';
 import { MarketCardComponent } from '../../../shared/components/market-card/market-card.component';
+import { PackageCardComponent } from '../../../shared/components/package-card/package-card.component';
 import { SupplierScoreComponent } from '../../../shared/components/supplier-score/supplier-score.component';
-import { CategoryNamePipe } from '../../../shared/pipes/category-name.pipe';
 import { LanguageService } from '../../../core/services/language.service';
 import { AI_TOOLS } from '../../ai/ai-hub.page';
 import { priceUnitKey } from '../catalog/service-list.page';
-import {
-  ParallaxCarouselComponent,
-  ParallaxCarouselItem,
-} from '../../../shared/components/parallax-carousel/parallax-carousel.component';
-import {
-  TileRevealComponent,
-  TileRevealItem,
-} from '../../../shared/components/tile-reveal/tile-reveal.component';
+import { ParallaxCarouselItem } from '../../../shared/components/parallax-carousel/parallax-carousel.component';
 import { EnsembleHeroComponent } from './ensemble-hero/ensemble-hero.component';
+import { SectionTransitionComponent } from './section-transition.component';
 import { EquipmentProductCardComponent } from '../../../shared/components/equipment-product-card/equipment-product-card.component';
 import {
-  categoriesWithCounts,
   featuredReviews,
   featuredSuppliers,
   mostRequested,
@@ -90,22 +83,6 @@ const DEMO_COMMENTS: Record<'ar' | 'en', { handle: string; text: string }[]> = {
     { handle: 'hala.m', text: 'أحببت هذا الستايل، سأحفظه لحفل تخرجي.' },
   ],
 };
-
-/**
- * مقاطع قصيرة لمشهد «لحظات من الفعاليات». ضع الملفات (MP4، 5–15 ثانية، أقل من 2MB) في
- * public/videos/home/ بنفس الأسماء؛ وما لم يوجد ملفه تُعرض صورته بدل الفيديو تلقائياً.
- * يتّسع المشهد لثمانية مقاطع على الشاشات العريضة وستة على الضيقة.
- */
-const MOMENTS: TileRevealItem[] = [
-  'golden-hour',
-  'banquet',
-  'concert-lights',
-  'garden-ceremony',
-  'plated-starters',
-  'theatre',
-  'lighting-rigs',
-  'canapes',
-].map((id) => ({ id, poster: `images/showcase/${id}.webp`, video: `videos/home/${id}.mp4` }));
 
 /** بطاقة في معرض الرئيسية: صورة أجواء راقية تقود إلى قسم من الكتالوج. */
 interface ShowcaseCard {
@@ -288,18 +265,13 @@ const HOME_AI_TOOLS = ['designer', 'budget', 'visualSearch', 'analyzer'];
 @Component({
   selector: 'app-home-page',
   imports: [
-    MatButtonModule,
+    JordanCatalogComponent,
     MatButtonToggleModule,
     MatIconModule,
     RouterLink,
     TranslatePipe,
-    MarketCardComponent,
-    SupplierScoreComponent,
-    CategoryNamePipe,
     EnsembleHeroComponent,
-    TileRevealComponent,
-    ParallaxCarouselComponent,
-    EquipmentProductCardComponent,
+    SectionTransitionComponent,
   ],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss',
@@ -310,7 +282,44 @@ export class HomePage implements OnInit {
   private readonly reviewsApi = inject(ReviewsApiService);
   private readonly stats = inject(StatsService);
   private readonly language = inject(LanguageService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+
+  protected readonly occasion = signal<'wedding' | 'conference' | 'graduation'>('wedding');
+  protected readonly occasions = ['wedding', 'conference', 'graduation'] as const;
+  protected readonly occasionImage = computed(
+    () =>
+      ({
+        wedding: 'images/showcase/wedding-courtyard.webp',
+        conference: 'images/showcase/theatre.webp',
+        graduation: 'images/showcase/golden-hour.webp',
+      })[this.occasion()],
+  );
+  protected readonly occasionLinks = computed(
+    () =>
+      ({
+        wedding: [
+          { key: 'venues', path: '/venues' },
+          { key: 'flowers', path: '/services' },
+          { key: 'catering', path: '/catering' },
+        ],
+        conference: [
+          { key: 'venues', path: '/venues' },
+          { key: 'equipment', path: '/products' },
+          { key: 'catering', path: '/catering' },
+        ],
+        graduation: [
+          { key: 'packages', path: '/packages' },
+          { key: 'photography', path: '/services' },
+          { key: 'catering', path: '/catering' },
+        ],
+      })[this.occasion()],
+  );
+
+  protected search(event: Event, value: string): void {
+    event.preventDefault();
+    const q = value.trim();
+    void this.router.navigate(['/search'], { queryParams: q ? { q } : {} });
+  }
 
   protected readonly types: TypeLink[] = [
     { key: 'products', icon: 'inventory_2', link: '/products' },
@@ -349,24 +358,26 @@ export class HomePage implements OnInit {
   // ===== الأقسام =====
   protected readonly offer = signal<'sale' | 'rent'>('sale');
   protected readonly serviceType = signal<ServiceType>('venue');
-
-  protected readonly productCategories = computed(() =>
-    categoriesWithCounts(this.products() ?? [], this.categories()),
+  protected readonly serviceMoodImage = computed(
+    () =>
+      ({
+        venue: 'images/showcase/cat-venues.webp',
+        service: 'images/showcase/cat-services.webp',
+        catering: 'images/showcase/cat-catering.webp',
+      })[this.serviceType()],
   );
+
   protected readonly offerProducts = computed(() =>
-    productsFor(this.products() ?? [], this.offer(), 6),
+    productsFor(this.products() ?? [], this.offer(), 4),
   );
   protected readonly popular = computed(() => mostRequested(this.products() ?? []));
-  /** مقاطع مشهد «لحظات من الفعاليات». */
-  protected readonly moments = MOMENTS;
 
   /** بطاقات المعرض بلغة الموقع. */
   private readonly showcasePool = computed(() =>
     SHOWCASE_CARDS.map((c) => ({ ...c, ...c[this.language.lang() === 'ar' ? 'ar' : 'en'] })),
   );
-  /** رقم أول بطاقة معروضة في المعرض (يتقدّم ثلاثة كل بضع ثوان). */
+  /** أول بطاقة في مجموعة الصور؛ تتغيّر المجموعة باختيار الزائر فقط. */
   private readonly showcaseStart = signal(0);
-  protected readonly showcasePaused = signal(false);
   protected readonly showcase = computed(() => {
     const pool = this.showcasePool();
     if (pool.length <= 3) return pool;
@@ -386,7 +397,7 @@ export class HomePage implements OnInit {
       link: null,
       demo: true,
     }));
-    return [...real, ...demo];
+    return real.length ? real.slice(0, 3) : demo.slice(0, 3);
   });
   protected initial(handle: string): string {
     return (handle.trim()[0] ?? '?').toUpperCase();
@@ -401,18 +412,6 @@ export class HomePage implements OnInit {
   );
   protected goShowcase(page: number): void {
     this.showcaseStart.set(page * 3);
-  }
-  private startShowcase(): void {
-    if (
-      typeof window === 'undefined' ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return;
-    const timer = window.setInterval(() => {
-      if (this.showcasePaused() || document.hidden || this.showcasePool().length <= 3) return;
-      this.showcaseStart.update((s) => s + 3);
-    }, 6500);
-    this.destroyRef.onDestroy(() => window.clearInterval(timer));
   }
   protected readonly topOfType = computed(() =>
     topServices(this.services()?.[this.serviceType()] ?? []),
@@ -442,7 +441,6 @@ export class HomePage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.startShowcase();
     // كل قسم مستقل: فشل مصدر يُخفي قسمه فقط.
     this.catalog
       .products()
@@ -498,10 +496,6 @@ export class HomePage implements OnInit {
 
   protected serviceLink(s: ServiceItem): unknown[] {
     return [SERVICE_BASE[s.type], s.id];
-  }
-
-  protected packagePrices(k: Package): ItemCardPrice[] {
-    return [{ amount: k.price, unit: k.offerType === 'rent' ? 'price.perDay' : undefined }];
   }
 
   protected ownerName(id: string): string {

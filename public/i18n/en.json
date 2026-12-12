@@ -8,7 +8,10 @@
     "buyAction": "Choose quantity",
     "rentAction": "Choose rental dates",
     "failed": "Couldn’t open the order options. Please try again.",
-    "orderTitle": "Order options"
+    "orderTitle": "Order options",
+    "pillIn": "In stock",
+    "pillLow": "Only {{n}} left",
+    "pillOut": "Out of stock"
   },
   "shelf": {
     "back": "Back to shelf",
@@ -274,6 +277,20 @@
     "rejectReason": "Reason:"
   },
   "home": {
+    "design": {
+      "discoveryTitle": "Bring the scene to life.",
+      "discoveryText": "You watched an occasion come together. Now find the pieces and people to make it yours.",
+      "inspirationNote": "Event styling inspiration",
+      "equipmentText": "From the first chair to the final light. Find equipment to buy or rent from marketplace companies.",
+      "equipmentNote": "Final availability depends on your quantity and dates.",
+      "catalogError": "Equipment could not load. Open the catalog to try again.",
+      "servicesText": "The right setting, and people who care about the details. Choose a category to explore.",
+      "packagesTitle": "Many details. One package.",
+      "inspirationTitle": "When the details come together.",
+      "planningTitle": "Your idea. A little help with the rest.",
+      "howText": "A clear path from the first idea to an occasion ready to happen.",
+      "galleryPage": "Image collection {{n}}"
+    },
     "title": "Everything your event needs, in one place",
     "subtitle": "Buy or rent equipment, book venues, services and catering, then link them to your event and its budget.",
     "browseProducts": "Browse equipment",
@@ -315,7 +332,6 @@
     "ctaText": "Join as a company, provider or delivery company and start receiving orders.",
     "ctaButton": "Register now",
     "adminSubtitle": "A quick summary of platform activity",
-    "equipmentCategories": "Equipment categories",
     "productsTitle": "Equipment for sale and rent",
     "seeAll": "See all",
     "popularTitle": "Most requested",
@@ -1407,7 +1423,8 @@
     "priceTooHigh": "The package price can't exceed its items' total ({{max}}).",
     "partOf": "Part of a package ({{n}} requests)",
     "bundleStatus": "Package status",
-    "payAll": "You're paying for all {{n}} requests in the package together."
+    "payAll": "You're paying for all {{n}} requests in the package together.",
+    "more": "+{{n}} more"
   },
   "eventType": {
     "Wedding": "Wedding",
@@ -3998,5 +4015,22 @@
     "chatOffer": "Sure! 🔁 I have a page that rebuilds your past event: pick it (or upload its invoice) and I'll update quantities and prices and check availability in the new city. I've put your request there ready.",
     "chatLink": "Repeat the event",
     "guestsEstimated": "Estimated from the chairs in the past order; adjust if needed"
+  },
+  "ribbon": {
+    "service": "Service",
+    "venue": "Venue",
+    "catering": "Catering"
+  },
+  "directory": {
+    "marketplace": "Listings from marketplace accounts",
+    "planningTitle": "A team to bring your idea to life.",
+    "planningText": "Wedding planning, conferences and technical production from local companies. Discuss your event for a tailored proposal.",
+    "companiesTitle": "From Amman, with an eye for detail.",
+    "companiesText": "Meet local companies through their official websites. Explore their work, services and contact details.",
+    "equipmentText": "Flowers for the occasion, plus sound and lighting for hire from Jordanian catalogues.",
+    "priceNote": "Confirm published prices with the seller; equipment is quoted on enquiry.",
+    "productsTitle": "Products & equipment for your occasion",
+    "title": "Amman event directory",
+    "illustrativeImage": "Illustrative image"
   }
 }

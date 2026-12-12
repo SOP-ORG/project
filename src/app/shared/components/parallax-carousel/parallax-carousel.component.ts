@@ -338,15 +338,46 @@ export class ParallaxCarouselComponent {
   private velocity = 0; // شريحة/ثانية
   private pointerId = -1;
 
+  // حركة انجراف بطيئة تلقائية: المحتوى يتحرك من اليسار إلى اليمين ثم يرتد بهدوء
+  private driftRaf = 0;
+  private driftDir = -1; // -1: المحتوى يتجه نحو اليمين (في الاتجاه المعتاد)
+  private hovering = false;
+  private inView = false;
+  private resumeAt = 0;
+
   constructor() {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
+      const vp = this.viewport().nativeElement;
       const ro = new ResizeObserver(() => this.measure());
-      ro.observe(this.viewport().nativeElement);
+      ro.observe(vp);
+      // نبدأ من النهاية حتى يتحرك المحتوى نحو اليمين فور التشغيل
+      if (!this.reduced) {
+        this.pos = this.target = this.sign > 0 ? this.max() : 0;
+        this.driftDir = -this.sign;
+      }
       this.measure();
+      const io = new IntersectionObserver(([en]) => (this.inView = en.isIntersecting), {
+        threshold: 0.2,
+      });
+      io.observe(vp);
+      const host = vp.parentElement ?? vp;
+      const enter = () => (this.hovering = true);
+      const leave = () => (this.hovering = false);
+      host.addEventListener('pointerenter', enter);
+      host.addEventListener('pointerleave', leave);
+      host.addEventListener('focusin', enter);
+      host.addEventListener('focusout', leave);
+      this.startDrift();
       destroyRef.onDestroy(() => {
         ro.disconnect();
+        io.disconnect();
+        host.removeEventListener('pointerenter', enter);
+        host.removeEventListener('pointerleave', leave);
+        host.removeEventListener('focusin', enter);
+        host.removeEventListener('focusout', leave);
         cancelAnimationFrame(this.raf);
+        cancelAnimationFrame(this.driftRaf);
       });
     });
   }
@@ -427,7 +458,44 @@ export class ParallaxCarouselComponent {
     this.raf = requestAnimationFrame(tick);
   }
 
+  private startDrift(): void {
+    if (this.reduced) return;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const idle =
+        this.inView &&
+        !this.hovering &&
+        !this.dragging &&
+        !this.raf &&
+        now >= this.resumeAt &&
+        !document.hidden &&
+        this.max() > 0;
+      if (idle) {
+        const speed = 0.16; // شريحة في الثانية تقريباً
+        let next = this.pos + this.driftDir * speed * dt;
+        if (next <= 0) {
+          next = 0;
+          this.driftDir = 1;
+        } else if (next >= this.max()) {
+          next = this.max();
+          this.driftDir = -1;
+        }
+        this.pos = this.target = next;
+        this.render();
+      }
+      this.driftRaf = requestAnimationFrame(tick);
+    };
+    this.driftRaf = requestAnimationFrame(tick);
+  }
+
+  private pauseDrift(): void {
+    this.resumeAt = performance.now() + 4000;
+  }
+
   protected goTo(i: number): void {
+    this.pauseDrift();
     this.target = clamp(i, 0, this.max());
     this.animate();
   }
@@ -435,6 +503,7 @@ export class ParallaxCarouselComponent {
   protected down(e: PointerEvent): void {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     this.dragging = true;
+    this.pauseDrift();
     this.moved = false;
     this.startX = this.lastX = e.clientX;
     this.lastMoveT = performance.now();
@@ -473,6 +542,7 @@ export class ParallaxCarouselComponent {
     const vp = this.viewport().nativeElement;
     vp.classList.remove('drag');
     if (vp.hasPointerCapture(e.pointerId)) vp.releasePointerCapture(e.pointerId);
+    this.pauseDrift();
     if (!this.moved) return;
     // اقذف حسب السرعة ثم الصق بأقرب شريحة
     const projected = this.pos + clamp(this.velocity * 0.12, -1, 1);

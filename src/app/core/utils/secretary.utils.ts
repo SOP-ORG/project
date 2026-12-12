@@ -166,8 +166,27 @@ export function speechParts(text: string, lang: 'ar' | 'en'): { text: string; la
     .map((s) => {
       const ar = (s.match(/[\u0600-\u06FF]/g) ?? []).length;
       const latin = (s.match(/[A-Za-z]/g) ?? []).length;
-      return { text: s, lang: ar > latin ? ('ar' as const) : latin > ar ? ('en' as const) : lang };
+      const sentenceLang = ar > latin ? ('ar' as const) : latin > ar ? ('en' as const) : lang;
+      return { text: readAloud(s, sentenceLang), lang: sentenceLang };
     });
+}
+
+/**
+ * ما لا يُنطق جيداً كما هو: «JOD 4,522» و«35%» والفواصل الرمزية. نحوّلها لكلام يُنطق بلغة الجملة
+ * (دينار، بالمئة)، فلا يقرأ الصوت «جي أو دي» ولا يتجاوز الرمز.
+ */
+export function readAloud(text: string, lang: 'ar' | 'en'): string {
+  const ar = lang === 'ar';
+  const dinar = ar ? 'دينار' : 'dinars';
+  const comma = ar ? '، ' : ', ';
+  return text
+    .replace(/\b(?:JOD|JD)\s*(\d[\d,.]*)/gi, `$1 ${dinar}`)
+    .replace(/(\d[\d,.]*)\s*(?:JOD|JD|د\.[أا])/gi, `$1 ${dinar}`)
+    .replace(/(\d)\s*%/g, ar ? '$1 بالمئة' : '$1 percent')
+    .replace(/\s+[·•|—–]\s+/g, comma)
+    .replace(/\s+-\s+/g, comma)
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export interface TimedRequest {
@@ -398,4 +417,64 @@ export function orderSelector(target: string | null | undefined): 'oldest' | 'ne
   if (/(?<!\p{L})(?:اقدم|الاقدم|اول|oldest|first|earliest)(?!\p{L})/u.test(t)) return 'oldest';
   if (/(?<!\p{L})(?:احدث|الاحدث|اخر|الاخير|newest|latest|last|most recent)(?!\p{L})/u.test(t)) return 'newest';
   return null;
+}
+
+/** أنواع التصنيف في المنصة. */
+export type CategoryKind = 'product' | 'service' | 'venue' | 'catering';
+
+const KIND_WORDS: [CategoryKind, RegExp][] = [
+  ['venue', /(^|\s)(?:لل|ل|ب|ال)?(venue|venues|hall|halls|قاعه|قاعات|مكان|اماكن)(\s|$)/],
+  ['catering', /(^|\s)(?:لل|ل|ب|ال)?(catering|food|تموين|طعام|ضيافه|اكل)(\s|$)/],
+  ['service', /(^|\s)(?:لل|ل|ب|ال)?(service|services|خدمه|خدمات)(\s|$)/],
+  ['product', /(^|\s)(?:لل|ل|ب|ال)?(product|products|equipment|منتج|منتجات|معدات|معده|بضاعه)(\s|$)/],
+];
+
+/** نوع التصنيف من أول نص يذكره («للقاعات»، «تصنيف خدمات»)، أو null إن لم يُذكر. */
+export function categoryKindOf(...texts: (string | null | undefined)[]): CategoryKind | null {
+  for (const t of texts) {
+    const f = foldText(t);
+    if (!f) continue;
+    for (const [kind, re] of KIND_WORDS) if (re.test(f)) return kind;
+  }
+  return null;
+}
+
+/**
+ * اسم التصنيف بالعربية والإنجليزية من «بالونات | balloons». لو ذُكرت لغة واحدة تُستعمل للاثنتين
+ * (الصفحة تشترط الاسمين)، وأطول من 60 حرفاً أو فارغ = null.
+ */
+export function parseCategoryName(target: string | null | undefined): { nameAr: string; nameEn: string } | null {
+  const parts = (target ?? '')
+    .split(/\s*[|/،,؛;]\s*/)
+    .map((p) => p.trim().replace(/^["'«“]+|["'»”]+$/g, '').trim())
+    .filter(Boolean);
+  if (!parts.length) return null;
+  const ar = parts.find((p) => /[\u0600-\u06FF]/.test(p));
+  const en = parts.find((p) => /[A-Za-z]/.test(p));
+  const nameAr = ar ?? en ?? parts[0];
+  const nameEn = en ?? ar ?? parts[0];
+  return nameAr.length > 60 || nameEn.length > 60 ? null : { nameAr, nameEn };
+}
+
+/** هل يوجد تصنيف بنفس الاسم (بأي لغة) ونفس النوع؟ */
+export function categoryExists(
+  list: { nameAr: string; nameEn: string; appliesTo: string }[],
+  name: { nameAr: string; nameEn: string },
+  kind: CategoryKind,
+): boolean {
+  const ar = foldText(name.nameAr);
+  const en = foldText(name.nameEn);
+  return list.some((c) => c.appliesTo === kind && (foldText(c.nameAr) === ar || foldText(c.nameEn) === en));
+}
+
+/** هل يُعلَّق الحساب؟ المعتمد فقط، والمعلّق أو غير المعتمد له رد مختلف. */
+export function suspendVerdict(status: string): 'ok' | 'already' | 'notApproved' {
+  return status === 'Approved' ? 'ok' : status === 'Suspended' ? 'already' : 'notApproved';
+}
+
+/** اسم الحساب كما قاله المستخدم بلا كلمات عامة («حساب شركة X» ← X)، فتطابق اسم النشاط نفسه. */
+export function accountQuery(target: string | null | undefined): string {
+  const generic = /(^|\s)(حساب|حسابات|شركه|شركة|مزود|مزوّد|عميل|مستخدم|account|company|provider|customer|user)(?=\s|$)/g;
+  const q = foldText(target).replace(generic, ' ').replace(/\s+/g, ' ').trim();
+  return q || (target ?? '').trim();
 }

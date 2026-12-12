@@ -1,4 +1,5 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
+import { SecretaryActionsService } from '../../../core/services/secretary-actions.service';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -284,7 +285,20 @@ export class ManageCategoriesPage implements OnInit {
     appliesTo: new FormControl<AppliesTo>('product', { nonNullable: true }),
   });
 
+  private readonly secretary = inject(SecretaryActionsService);
+
+  constructor() {
+    // السكرتيرة أضافت تصنيفاً: أعد التحميل دون ريفرش.
+    effect(() => {
+      if (this.secretary.changed() > 0) untracked(() => this.load());
+    });
+  }
+
   ngOnInit(): void {
+    this.load();
+  }
+
+  private load(): void {
     forkJoin({
       categories: this.categoriesApi.getAll(),
       products: this.productsApi.getAll().pipe(catchError(() => of([]))),

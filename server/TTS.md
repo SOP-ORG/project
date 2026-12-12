@@ -8,6 +8,14 @@ selected voice. Arabic keeps Sana's native rate, pitch and volume (`+0%`,
 Jordanian wording comes from the secretary's Arabic phrases and response prompt.
 Edge-TTS does not use OpenAI's style instructions.
 
+No Python? The server falls back to the `msedge-tts` Node package (a dev
+dependency) and speaks with the same voices, so `npm install` and
+`npm run tts:server` are enough. Python below is optional.
+
+For clarity the Arabic voice speaks 6% slower and every clip is 8% louder, as 96 kbps
+MP3. Override in `server/.env.local`: `EDGE_TTS_RATE_AR=-8%` (slower) and
+`EDGE_TTS_VOLUME=+12%`. Restart `npm run tts:server` after changing them.
+
 One-time Windows setup from the project directory:
 
 ```powershell

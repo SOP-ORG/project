@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { SecretaryActionsService } from '../../../core/services/secretary-actions.service';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -272,7 +273,17 @@ export class ManageBusinessesPage {
     () => this.users().filter((u) => u.status === 'Pending').length,
   );
 
+  private readonly secretary = inject(SecretaryActionsService);
+
   constructor() {
+    this.load();
+    // السكرتيرة اعتمدت أو رفضت أو علّقت حساباً: أعد التحميل دون ريفرش.
+    effect(() => {
+      if (this.secretary.changed() > 0) untracked(() => this.load());
+    });
+  }
+
+  private load(): void {
     this.accounts.businesses().subscribe((list) => {
       this.users.set(list);
       this.loaded.set(true);

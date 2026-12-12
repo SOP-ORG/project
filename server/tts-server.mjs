@@ -16,9 +16,29 @@ const key = process.env['OPENAI_API_KEY']?.trim() ?? '';
 const provider = process.env['TTS_PROVIDER'] || 'edge';
 if (!['edge', 'openai'].includes(provider)) throw new Error('Invalid TTS provider.');
 const python = process.env['TTS_PYTHON'] || resolve(root, 'server/.venv-tts', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
-const edgeReady = provider === 'edge' && spawnSync(python, ['-c', 'import edge_tts'], { windowsHide: true, timeout: 5000 }).status === 0;
+const pythonReady = provider === 'edge' && existsSync(python) && spawnSync(python, ['-c', 'import edge_tts'], { windowsHide: true, timeout: 5000 }).status === 0;
+// بدون Python (الحالة الشائعة على ويندوز): نفس الصوت عبر مكتبة Node، فلا حاجة لتثبيت Python.
+let MsEdgeTTS;
+let OUTPUT_FORMAT;
+if (provider === 'edge' && !pythonReady) {
+  try {
+    ({ MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts'));
+  } catch {
+    MsEdgeTTS = undefined;
+  }
+}
+const edgeReady = pythonReady || !!MsEdgeTTS;
 const ready = provider === 'edge' ? edgeReady : !!key && !/REPLACE_ME|YOUR_/i.test(key);
 const edgeVoice = { ar: process.env['EDGE_TTS_VOICE_AR'] || 'ar-JO-SanaNeural', en: process.env['EDGE_TTS_VOICE_EN'] || 'en-US-JennyNeural' };
+// وضوح النطق: العربي أبطأ قليلاً وبصوت أعلى قليلاً، والصيغة 96kbps. تُعدَّل من .env.local (مثل -8%).
+const deliveryValue = (name, fallback, unit) => {
+  const v = process.env[name]?.trim();
+  return v && new RegExp(`^[+-]\\d{1,3}${unit}$`).test(v) ? v : fallback;
+};
+const delivery = {
+  ar: { rate: deliveryValue('EDGE_TTS_RATE_AR', '-6%', '%'), pitch: '+0Hz', volume: deliveryValue('EDGE_TTS_VOLUME', '+8%', '%') },
+  en: { rate: '-4%', pitch: '+2Hz', volume: deliveryValue('EDGE_TTS_VOLUME', '+8%', '%') },
+};
 const port = Number(process.env['TTS_PORT'] || '3003');
 const origin = process.env['TTS_APP_ORIGIN'] || 'http://localhost:4200';
 const model = process.env['OPENAI_TTS_MODEL'] || 'gpt-4o-mini-tts';
@@ -75,12 +95,34 @@ function limited() {
   return false;
 }
 
+const escapeXml = (t) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
+
+/** Edge-TTS عبر مكتبة Node: نفس أصوات Python وبنفس ضبط السرعة والنبرة والصوت. */
+async function edgeViaNode(text, lang) {
+  const tts = new MsEdgeTTS({ connectionTimeoutMs: 8000, synthesisTimeoutMs: 20000 });
+  try {
+    await tts.setMetadata(edgeVoice[lang], OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(escapeXml(text), delivery[lang]);
+    const chunks = [];
+    await new Promise((done, fail) => {
+      audioStream.on('data', (d) => chunks.push(d));
+      audioStream.on('close', done);
+      audioStream.on('error', fail);
+    });
+    const audio = Buffer.concat(chunks);
+    if (!audio.length) throw new Error('TTS_FAILED');
+    return audio;
+  } finally {
+    tts.close();
+  }
+}
+
 async function synthesize(text, lang) {
-  const id = createHash('sha256').update(`${provider}|${model}|${voice}|${edgeVoice[lang]}|${lang}|${text}`).digest('hex');
+  const id = createHash('sha256').update(`${provider}|${model}|${voice}|${edgeVoice[lang]}|${JSON.stringify(delivery[lang])}|${lang}|${text}`).digest('hex');
   const cached = cache.get(id);
   if (cached) return cached;
   if (provider === 'edge') {
-    const audio = await new Promise((resolveAudio, reject) => {
+    const audio = pythonReady ? await new Promise((resolveAudio, reject) => {
       const child = execFile(python, [resolve(root, 'server/edge-tts.py')], {
         encoding: 'buffer', windowsHide: true, timeout: 30_000, maxBuffer: 4 * 1024 * 1024,
       }, (error, stdout) => {
@@ -88,7 +130,10 @@ async function synthesize(text, lang) {
         else resolveAudio(stdout);
       });
       child.stdin.on('error', () => {});
-      child.stdin.end(JSON.stringify({ text, voice: edgeVoice[lang] }));
+      child.stdin.end(JSON.stringify({ text, voice: edgeVoice[lang], ...delivery[lang] }));
+    }) : await edgeViaNode(text, lang).catch((e) => {
+      console.warn(`Edge-TTS (Node) failed: ${e instanceof Error ? e.message.slice(0, 120) : 'unknown'}`);
+      throw new Error('TTS_FAILED');
     });
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
     cache.set(id, audio);

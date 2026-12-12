@@ -1,9 +1,11 @@
-import { inject, Injectable } from '@angular/core';
-import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
-import { Package, Product, RequestKind, ServiceItem, User } from '../models';
+import { inject, Injectable, signal } from '@angular/core';
+import { forkJoin, map, Observable, of, switchMap, tap, throwError } from 'rxjs';
+import { Category, Package, Product, RequestKind, ServiceItem, User } from '../models';
+import { FlowError } from '../utils/request.utils';
 import { NamedItem } from '../utils/secretary.utils';
 import { AccountAdminService } from './account-admin.service';
 import { ListingService } from './listing.service';
+import { CategoriesApiService, UsersApiService } from './api';
 import { PackageService } from './package.service';
 import { ORDER_PAYMENT_HOURS, RequestFlowService } from './request-flow.service';
 import { StatsService } from './stats.service';
@@ -14,6 +16,11 @@ export type SecretaryRole = 'Company' | 'ServiceProvider' | 'Admin';
 export interface OwnedItem extends NamedItem {
   type: 'product' | 'service' | 'package';
   ref: Product | ServiceItem | Package;
+}
+
+/** حساب (غير أدمن) يمكن للأدمن تعليقه. */
+export interface AccountItem extends NamedItem {
+  user: User;
 }
 
 /** شيء ينتظر قراراً: طلب (شراء/تأجير/حجز) أو حساب عمل جديد (للأدمن). */
@@ -48,6 +55,12 @@ export class SecretaryActionsService {
   private readonly flow = inject(RequestFlowService);
   private readonly stats = inject(StatsService);
   private readonly accounts = inject(AccountAdminService);
+  private readonly usersApi = inject(UsersApiService);
+  private readonly categoriesApi = inject(CategoriesApiService);
+
+  /** يزيد بعد كل فعل ينفّذه السكرتير، فتعيد صفحات الأدمن المفتوحة تحميل قوائمها دون ريفرش. */
+  readonly changed = signal(0);
+  private bump = () => this.changed.update((n) => n + 1);
 
   /** منتجاتي/خدماتي وباقاتي. */
   ownedItems(user: User, role: SecretaryRole): Observable<OwnedItem[]> {
@@ -112,15 +125,51 @@ export class SecretaryActionsService {
   }
 
   approve(p: PendingItem): Observable<unknown> {
-    return p.type === 'business'
-      ? this.accounts.approve(p.user!)
-      : this.flow.approve(p.kind!, p.id, ORDER_PAYMENT_HOURS);
+    const run$: Observable<unknown> =
+      p.type === 'business'
+        ? this.accounts.approve(p.user!)
+        : this.flow.approve(p.kind!, p.id, ORDER_PAYMENT_HOURS);
+    return run$.pipe(tap(this.bump));
   }
 
   reject(p: PendingItem, reason: string): Observable<unknown> {
-    return p.type === 'business'
-      ? this.accounts.reject(p.user!, reason)
-      : this.flow.reject(p.kind!, p.id, reason);
+    const run$: Observable<unknown> =
+      p.type === 'business'
+        ? this.accounts.reject(p.user!, reason)
+        : this.flow.reject(p.kind!, p.id, reason);
+    return run$.pipe(tap(this.bump));
+  }
+
+  /** كل الحسابات ما عدا الأدمن، باسم النشاط التجاري أو الاسم الشخصي. */
+  accountList(): Observable<AccountItem[]> {
+    return this.usersApi.getAll().pipe(
+      map((list) =>
+        list
+          .filter((u) => u.role !== 'Admin')
+          .map((u): AccountItem => ({ id: u.id, name: (u.business?.name || u.fullName || '').trim(), user: u }))
+          .filter((a) => a.name),
+      ),
+    );
+  }
+
+  /** تعليق حساب بنفس قواعد صفحة الأدمن. يعيد قراءة الحساب أولاً: لا أدمن ولا غير المعتمد. */
+  suspend(item: AccountItem): Observable<unknown> {
+    return this.usersApi.getById(item.id).pipe(
+      switchMap((u) => {
+        if (u.role === 'Admin') return throwError(() => new FlowError('ADMIN_PROTECTED'));
+        if (u.status !== 'Approved') return throwError(() => new FlowError('INVALID_TRANSITION'));
+        return this.accounts.suspend(u);
+      }),
+      tap(this.bump),
+    );
+  }
+
+  categoryList(): Observable<Category[]> {
+    return this.categoriesApi.getAll();
+  }
+
+  addCategory(data: Pick<Category, 'nameAr' | 'nameEn' | 'appliesTo'>): Observable<Category> {
+    return this.categoriesApi.create(data).pipe(tap(this.bump));
   }
 }
 

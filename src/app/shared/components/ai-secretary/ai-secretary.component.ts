@@ -10,7 +10,7 @@ import { catchError, forkJoin, from, map, Observable, of, Subscription, switchMa
 import { Role, User } from '../../../core/models';
 import { AuthService } from '../../../core/services/auth.service';
 import { AiService } from '../../../core/services/ai.service';
-import { CREATE_PAGES, OwnedItem, PendingItem, SecretaryActionsService } from '../../../core/services/secretary-actions.service';
+import { AccountItem, CREATE_PAGES, OwnedItem, PendingItem, SecretaryActionsService } from '../../../core/services/secretary-actions.service';
 import { VoiceFillService } from '../voice-fill/voice-fill.service';
 import { SecretaryAvatarComponent } from './secretary-avatar.component';
 import { SecretaryDragDirective } from './secretary-drag.directive';
@@ -41,6 +41,11 @@ import {
   statusOfView,
   acceptsStatus,
   resolveTarget,
+  categoryKindOf,
+  parseCategoryName,
+  categoryExists,
+  suspendVerdict,
+  accountQuery,
 } from '../../../core/utils/secretary.utils';
 import { SecretaryEntry, SecretaryHistoryComponent } from './secretary-history.component';
 import { todayLocal } from '../../../core/utils/date.utils';
@@ -50,7 +55,7 @@ import { SIDEBAR_ITEMS } from '../sidebar/sidebar.component';
 type SecretaryRole = BriefingData['role'];
 const ROLES: SecretaryRole[] = ['Company', 'ServiceProvider', 'Admin'];
 interface Decision {
-  action: 'open' | 'create' | 'fill' | 'save' | 'delete' | 'accept' | 'reject' | 'reply';
+  action: 'open' | 'create' | 'fill' | 'save' | 'delete' | 'accept' | 'reject' | 'category' | 'suspend' | 'reply';
   path: string | null;
   target: string | null;
   details: string | null;
@@ -59,7 +64,7 @@ interface Decision {
 const DECISION_SCHEMA = {
   type: 'object',
   properties: {
-    action: { type: 'string', enum: ['open', 'create', 'fill', 'save', 'delete', 'accept', 'reject', 'reply'] },
+    action: { type: 'string', enum: ['open', 'create', 'fill', 'save', 'delete', 'accept', 'reject', 'category', 'suspend', 'reply'] },
     path: { type: ['string', 'null'] },
     target: { type: ['string', 'null'] },
     details: { type: ['string', 'null'] },
@@ -68,7 +73,7 @@ const DECISION_SCHEMA = {
   required: ['action', 'path', 'target', 'details', 'reply'],
 };
 /** أفعال تنفيذ (لا تنقّل): تذهب للنموذج الذكي بدل مطابقة اسم الصفحة. */
-const ACTION_VERBS = /(^|\s)(اضف|ضيف|انشئ|اعمل|سوي|احذف|امسح|شيل|احذفي|اقبل|وافق|ارفض|عبي|عبو|املا|احفظ|سجل|add|create|new|delete|remove|accept|approve|reject|fill|save)(\s|$)/;
+const ACTION_VERBS = /(^|\s)(اضف|ضيف|انشئ|اعمل|سوي|احذف|امسح|شيل|احذفي|اقبل|وافق|ارفض|عبي|عبو|املا|احفظ|سجل|علق|علقي|وقف|وقفي|اوقف|اوقفي|سسبند|add|create|new|delete|remove|accept|approve|reject|fill|save|suspend|block|deactivate)(\s|$)/;
 /** كلمات بديلة لكل صفحة، يفهمها الأمر قبل اللجوء للنموذج («بدي أشوف تقاريري»). */
 const ALIASES: Record<string, string> = {
   products: 'منتجات معدات بضاعه كراسي طاولات products equipment items',
@@ -789,7 +794,11 @@ export class AiSecretaryComponent {
       '- fill: fill the form that is already open on the current page. details = what the user wants to put in the fields.',
       '- save: save or submit the open form.',
       role === 'Admin'
-        ? '- accept / reject: approve or reject a business account waiting for approval. target = business name if mentioned, else null.'
+        ? [
+            '- accept / reject: approve or reject a business account waiting for approval. target = business name if mentioned, else null.',
+            '- category: add a new category. target = ONLY the category name (never the kind or words like "for venues") as "Arabic name | English name" (translate it yourself if the user gave only one language), details = the kind the user mentioned (products, services, venues or catering) or null. Example: "add a balloons category for products" -> target "بالونات | Balloons", details "products".',
+            '- suspend: suspend (block) any non-admin account, a company, provider or customer. target = the account or business name the user said, else null.',
+          ].join('\n')
         : '- delete: delete a product, service or package of the user. target = its name.\n- accept / reject: accept or reject a waiting customer request. target = item name if mentioned, else null.',
       '- reply: anything else (questions, chat): answer briefly.',
       `Pages (path: name): ${links.map((l) => `${l.path}: ${l.label}`).join('; ')}`,
@@ -825,9 +834,9 @@ export class AiSecretaryComponent {
 
   private execute(d: Decision, text: string, user: User, role: SecretaryRole, links: { path: string; label: string }[]): void {
     // «اعرض الطلبات المرفوضة» طلب عرض: لا يتحوّل لرفض أو حذف أو حفظ مهما قرر النموذج.
-    if ((d.action === 'delete' || d.action === 'accept' || d.action === 'reject' || d.action === 'save') && (isViewRequest(text) || isNegatedAction(text))) {
+    if ((d.action === 'delete' || d.action === 'accept' || d.action === 'reject' || d.action === 'save' || d.action === 'category' || d.action === 'suspend') && (isViewRequest(text) || isNegatedAction(text))) {
       const orders = links.find((l) => /order|booking|rfq/.test(l.path));
-      if (orders && isViewRequest(text)) {
+      if (orders && isViewRequest(text) && d.action !== 'category' && d.action !== 'suspend') {
         void this.router.navigateByUrl(this.withViewStatus(orders.path, text));
         return this.say([{ key: 'secretary.opening', params: { page: orders.label }, tone: 'plain', icon: 'open_in_new' }]);
       }
@@ -862,6 +871,11 @@ export class AiSecretaryComponent {
       case 'accept':
       case 'reject':
         return this.startDecision(user, role, d.action === 'accept', d.target, d.details);
+      case 'category':
+        // إضافة التصنيفات وتعليق الحسابات للأدمن فقط، مهما قرر النموذج.
+        return role === 'Admin' ? this.startCategory(d.target, d.details, text) : this.say(line());
+      case 'suspend':
+        return role === 'Admin' ? this.startSuspend(d.target) : this.say(line());
       default:
         return this.say(
           reply
@@ -958,6 +972,61 @@ export class AiSecretaryComponent {
           },
           () => (accept ? this.actions.approve(item) : this.actions.reject(item, reason)),
           { key: accept ? 'secretary.accepted' : 'secretary.rejected', params: { name: item.name }, tone: 'info', icon: 'task_alt' },
+        );
+      },
+      error: () => {
+        this.status.set('');
+        this.say([{ key: 'secretary.actionFailed', tone: 'plain', icon: 'error_outline' }]);
+      },
+    });
+  }
+
+  /** إضافة تصنيف (للأدمن): الاسمان من النموذج، والنوع من كلام المستخدم، وسؤال تأكيد قبل الحفظ. */
+  private startCategory(target: string | null, details: string | null, text: string): void {
+    const name = parseCategoryName(target);
+    if (!name) return this.say([{ key: 'secretary.categoryNeedName', tone: 'plain', icon: 'help_outline' }]);
+    const kind = categoryKindOf(details, text) ?? 'product';
+    this.status.set(this.t('secretary.thinking'));
+    this.sub = this.actions.categoryList().subscribe({
+      next: (list) => {
+        this.status.set('');
+        const kindLabel = this.t('categoriesAdmin.kind.' + kind);
+        if (categoryExists(list, name, kind)) {
+          return this.say([{ key: 'secretary.categoryExists', params: { name: name.nameAr, kind: kindLabel }, tone: 'plain', icon: 'info' }]);
+        }
+        this.askConfirm(
+          { key: 'secretary.confirmCategory', params: { ar: name.nameAr, en: name.nameEn, kind: kindLabel }, tone: 'info', icon: 'category' },
+          () => this.actions.addCategory({ ...name, appliesTo: kind }),
+          { key: 'secretary.categoryAdded', params: { name: name.nameAr, kind: kindLabel }, tone: 'info', icon: 'check_circle' },
+        );
+      },
+      error: () => {
+        this.status.set('');
+        this.say([{ key: 'secretary.actionFailed', tone: 'plain', icon: 'error_outline' }]);
+      },
+    });
+  }
+
+  /** تعليق حساب (للأدمن): الاسم يجب أن يطابق حساباً واحداً، وسؤال تأكيد يذكر أثر التعليق. */
+  private startSuspend(target: string | null): void {
+    this.status.set(this.t('secretary.thinking'));
+    this.sub = this.actions.accountList().subscribe({
+      next: (list: AccountItem[]) => {
+        this.status.set('');
+        const r = resolveTarget(accountQuery(target), list);
+        if (r.kind === 'none') return this.say([{ key: 'secretary.accountNotFound', params: { name: target ?? '' }, tone: 'plain', icon: 'search_off' }]);
+        if (r.kind !== 'one') {
+          return this.say([{ key: 'secretary.whichAccount', params: { items: r.items.map((h) => h.name).join('، ') }, tone: 'info', icon: 'help_outline' }]);
+        }
+        const item = r.item;
+        const verdict = suspendVerdict(item.user.status);
+        if (verdict !== 'ok') {
+          return this.say([{ key: verdict === 'already' ? 'secretary.alreadySuspended' : 'secretary.notSuspendable', params: { name: item.name }, tone: 'plain', icon: 'info' }]);
+        }
+        this.askConfirm(
+          { key: 'secretary.confirmSuspend', params: { name: item.name }, tone: 'urgent', icon: 'block' },
+          () => this.actions.suspend(item),
+          { key: 'secretary.suspended', params: { name: item.name }, tone: 'info', icon: 'task_alt' },
         );
       },
       error: () => {

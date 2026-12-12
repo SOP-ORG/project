@@ -1,4 +1,5 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
+import { SecretaryActionsService } from '../../../core/services/secretary-actions.service';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -282,7 +283,20 @@ export class ManageUsersPage implements OnInit {
     ];
   });
 
+  private readonly secretary = inject(SecretaryActionsService);
+
+  constructor() {
+    // السكرتيرة علّقت حساباً: أعد التحميل دون ريفرش.
+    effect(() => {
+      if (this.secretary.changed() > 0) untracked(() => this.load());
+    });
+  }
+
   ngOnInit(): void {
+    this.load();
+  }
+
+  private load(): void {
     this.usersApi.getAll().subscribe((list) => {
       this.users.set([...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
       this.loaded.set(true);

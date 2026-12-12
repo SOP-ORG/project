@@ -33,6 +33,8 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 export interface SubmittedState {
   orders: number;
   rentals: number;
+  /** طلبات الشراء الجاهزة للدفع (لا تحتاج موافقة الشركة). */
+  orderIds?: string[];
 }
 
 /**
@@ -160,7 +162,9 @@ import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
             <p class="amount">
               {{ 'cost.total' | translate }}: {{ cart.total() + deliveryTotal() | money }}
             </p>
-            <p class="muted note">{{ 'checkout.noPaymentNow' | translate }}</p>
+            <p class="muted note">
+              {{ (rentalCount() === 0 && orderCount() === 1 ? 'checkout.payNext' : 'checkout.noPaymentNow') | translate }}
+            </p>
             @if (staleRentals().length) {
               <p class="error" role="alert">
                 {{ 'checkout.staleRentals' | translate: { names: staleRentalNames() } }}
@@ -335,7 +339,16 @@ export class CheckoutPage {
           this.toast.error('checkout.partialFailed', { n: res.failed });
           return;
         }
-        const state: SubmittedState = { orders: res.orders.length, rentals: res.rentals.length };
+        // شراء واحد بلا تأجير: مباشرة لصفحة الدفع، فالشراء لا ينتظر موافقة الشركة.
+        if (res.orders.length === 1 && res.rentals.length === 0) {
+          void this.router.navigate(['/pay', 'order', res.orders[0].id], { replaceUrl: true });
+          return;
+        }
+        const state: SubmittedState = {
+          orders: res.orders.length,
+          rentals: res.rentals.length,
+          orderIds: res.orders.map((o) => o.id),
+        };
         void this.router.navigateByUrl('/checkout/submitted', { state });
       },
       error: (err: unknown) => {

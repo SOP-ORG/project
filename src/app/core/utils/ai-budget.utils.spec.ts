@@ -191,6 +191,32 @@ describe('ai-budget.utils', () => {
       expect(plan.lines[0].gap).toBe(0);
     });
 
+    it('does not replace chairs with a generic venue when the model mislabeled the line', () => {
+      const lines = normalizeBudgetLines([
+        {
+          item: 'Chairs and tables',
+          itemType: 'venue',
+          keywords: ['chair', 'كرسي'],
+          weight: 1,
+          quantity: 80,
+          rent: true,
+        },
+      ]);
+      const venues = [
+        service({ id: 'garden', type: 'venue', name: 'Garden hall', maxGuests: 100 }),
+      ];
+      const [line] = planBudget(
+        500,
+        lines,
+        [product({ id: 'chairs', totalQuantity: 100, dailyPrice: 2 })],
+        CATS,
+        venues,
+        { guests: 80 },
+      );
+      expect(line.alternatives[0].product.id).toBe('chairs');
+      expect(line.alternatives[0].route).toBe('/products/chairs');
+    });
+
     it('falls back from rent to buy, and updates the line to match', () => {
       const lines = normalizeBudgetLines([
         { item: 'Flowers', keywords: ['flower'], weight: 1, quantity: 2, rent: true },

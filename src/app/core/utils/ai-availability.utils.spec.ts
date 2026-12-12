@@ -5,6 +5,7 @@ import {
   missingFields,
   normalizeAvailabilityRequest,
   planAvailability,
+  resolveAvailabilityRelativeDate,
   splitAcross,
 } from './ai-availability.utils';
 
@@ -109,6 +110,28 @@ describe('normalizeAvailabilityRequest', () => {
     expect(missingFields(r)).toBe('dates');
     expect(missingFields({ ...r, keywords: [], categoryIds: [] })).toBe('what');
     expect(missingFields({ ...r, mode: 'buy' })).toBeNull();
+  });
+});
+
+describe('resolveAvailabilityRelativeDate', () => {
+  it('resolves Arabic tomorrow from the supplied local today, not from the model guess', () => {
+    const r = resolveAvailabilityRelativeDate(
+      rent({ start: '2026-12-12', end: '2026-12-12' }),
+      'بدي 300 كرسي للإيجار بكرة بعمان',
+      '2026-12-12',
+    );
+    expect(r.start).toBe('2026-12-13');
+    expect(r.end).toBe('2026-12-13');
+  });
+
+  it('handles the day after tomorrow and preserves an extracted duration', () => {
+    const r = resolveAvailabilityRelativeDate(
+      rent({ start: '2026-12-12', end: '2026-12-14' }),
+      'rent chairs the day after tomorrow',
+      '2026-12-12',
+    );
+    expect(r.start).toBe('2026-12-14');
+    expect(r.end).toBe('2026-12-16');
   });
 });
 

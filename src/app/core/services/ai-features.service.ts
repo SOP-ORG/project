@@ -7,7 +7,11 @@ import {
   composeSchedule,
   ScheduleRequest,
 } from '../utils/ai-schedule.utils';
-import { AvailabilityRequest, normalizeAvailabilityRequest } from '../utils/ai-availability.utils';
+import {
+  AvailabilityRequest,
+  normalizeAvailabilityRequest,
+  resolveAvailabilityRelativeDate,
+} from '../utils/ai-availability.utils';
 import { normalizeArabicMonths, resolveWeekdays } from '../utils/ai-chat-dates.utils';
 import { COMPARE_FOCUSES, CompareCriteria, normalizeCriteria } from '../utils/ai-compare.utils';
 import {
@@ -738,6 +742,14 @@ export class AiFeaturesService {
     ].join('\n');
     return this.ai
       .ask<Record<string, unknown>>(system, text, AiFeaturesService.availabilitySchema)
-      .pipe(map((raw) => normalizeAvailabilityRequest(raw, categories, today)));
+      .pipe(
+        map((raw) =>
+          resolveAvailabilityRelativeDate(
+            normalizeAvailabilityRequest(raw, categories, today),
+            text,
+            today,
+          ),
+        ),
+      );
   }
 }

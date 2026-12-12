@@ -1898,7 +1898,9 @@
         "deliveryUnknown": "Calculated at checkout by city"
       },
       "availabilityFailed": "We couldn't verify availability right now (reservations or orders didn't load), so nothing was added to your cart. Please try again shortly.",
-      "newChat": "New chat"
+      "newChat": "New chat",
+      "expand": "Expand assistant",
+      "restore": "Restore assistant size"
     },
     "chat": {
       "analyze": "Analyze my message",
@@ -2290,6 +2292,13 @@
       "exact": "Exact match",
       "similar": "Similar alternative",
       "explain": "Explain",
+      "explanation": {
+        "full": "The result is confirmed from current inventory and reservations: {{total}} matching units are available for {{date}}. Offers that can each cover all {{qty}} units without splitting: {{singles}}.",
+        "split": "The result is confirmed from current inventory and reservations: {{total}} matching units are available. No single offer covers {{qty}}, but the displayed split across {{parts}} offers covers the full quantity.",
+        "partial": "The result is confirmed from current inventory and reservations: only {{total}} of {{qty}} units are available for the selected period.",
+        "none": "Current inventory and reservations show that none of the requested units is available for the selected period.",
+        "noMatch": "No catalogue product matches the requested description."
+      },
       "addSplit": "Add this split to cart"
     },
     "packageBuilder": {

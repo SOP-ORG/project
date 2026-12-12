@@ -37,6 +37,29 @@ export interface RawAvailability {
   end?: unknown;
 }
 
+/**
+ * Relative dates are business facts, so resolve the common explicit phrases in code instead of
+ * trusting a small model to count from today. Keep a multi-day duration returned by the model.
+ */
+export function resolveAvailabilityRelativeDate(
+  request: AvailabilityRequest,
+  text: string,
+  today: string,
+): AvailabilityRequest {
+  if (request.mode !== 'rent') return request;
+  const value = text.normalize('NFKC');
+  let shift: number | null = null;
+  if (/day\s+after\s+tomorrow|بعد\s+(?:بكر[ةا]|غد(?:ا|اً)?)/iu.test(value)) shift = 2;
+  else if (/tomorrow|بكر[ةا]|غد(?:ا|اً)?/iu.test(value)) shift = 1;
+  else if (/today|اليوم/iu.test(value)) shift = 0;
+  if (shift == null) return request;
+
+  const duration =
+    request.start && request.end ? Math.max(1, daysInclusive(request.start, request.end)) : 1;
+  const start = addDays(today, shift);
+  return { ...request, start, end: addDays(start, duration - 1) };
+}
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function validDate(v: unknown): string | null {

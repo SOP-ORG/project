@@ -13,7 +13,6 @@ import { forkJoin, Subscription } from 'rxjs';
 import { Order, Product, Rental } from '../../core/models';
 import { OrdersApiService, RentalsApiService } from '../../core/services/api';
 import { AiFeaturesService } from '../../core/services/ai-features.service';
-import { AiToolsService } from '../../core/services/ai-tools.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CartService } from '../../core/services/cart.service';
 import { pricingSnapshotOf } from '../../core/services/pricing.service';
@@ -203,9 +202,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
                 <mat-icon>add_shopping_cart</mat-icon>{{ 'ai.availability.addSplit' | translate }}
               </button>
             }
-            @if (explaining()) {
-              <span class="busy"><mat-spinner diameter="16" />{{ 'ai.thinking' | translate }}</span>
-            } @else if (p.status !== 'noMatch') {
+            @if (p.status !== 'noMatch') {
               <button mat-stroked-button type="button" (click)="explain()">
                 <mat-icon>auto_awesome</mat-icon>{{ 'ai.availability.explain' | translate }}
               </button>
@@ -409,12 +406,10 @@ export class AvailabilityPage implements OnInit {
     };
   };
 
-  private readonly tools = inject(AiToolsService);
   private readonly cart = inject(CartService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
-  protected readonly explaining = signal(false);
   private readonly explained = signal({ facts: '', text: '' });
   private readonly facts = computed(() => {
     const p = this.plan();
@@ -437,21 +432,19 @@ export class AvailabilityPage implements OnInit {
   protected readonly canOrder = () => !this.auth.isLoggedIn() || this.auth.role() === 'Customer';
 
   protected explain(): void {
+    const p = this.plan();
+    const r = this.request();
+    if (!p || !r) return;
     const facts = this.facts();
-    this.explaining.set(true);
     this.error.set(null);
-    this.tools
-      .explainResult('whether the requested quantity is available, and how to split it', facts)
-      .subscribe({
-        next: (text) => {
-          this.explained.set({ facts, text });
-          this.explaining.set(false);
-        },
-        error: (err: unknown) => {
-          this.error.set(aiErrorKey(err));
-          this.explaining.set(false);
-        },
-      });
+    const text = this.i18n.instant(`ai.availability.explanation.${p.status}`, {
+      total: p.totalAvailable,
+      qty: r.quantity,
+      singles: p.singles.length,
+      parts: p.split.length,
+      date: r.start ?? '',
+    }) as string;
+    this.explained.set({ facts, text });
   }
 
   /** يضيف التقسيمة المحسوبة للسلة. تكرار الضغط لا يضاعف الكمية. */

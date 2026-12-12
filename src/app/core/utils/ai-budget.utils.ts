@@ -180,20 +180,28 @@ function findOptions(
   context: { guests?: number; hours?: number; days?: number },
 ): Found {
   const isService = !!line.itemType && line.itemType !== 'product';
-  const own = isService
-    ? serviceOptions(line, line.itemType as ServiceItem['type'], categories, services, context)
-    : productOptions(line, products, categories, context);
-  // خدمة يقدّمها شخص (مصوّر، تموين، فرقة): لا تُستبدل بمعدات (خلفية تصوير ليست مصوّراً).
-  const personService = onlyServiceTypes(requestedTypes([line.item, ...line.keywords]));
-  if (line.itemType === 'service' && !personService) {
-    // «صوت وإضاءة» قد تكون خدمة أو معدات: نعرض الاثنين معاً، الأرخص أولاً.
+  if (isService) {
+    const type = line.itemType as ServiceItem['type'];
+    // First require a real textual/category match. A generic venue fallback must never turn
+    // "chairs and tables" into a hall merely because the model mislabeled itemType.
+    const exactService = serviceOptions(line, type, categories, services, context, true);
     const gear = productOptions(line, products, categories, context);
-    if (gear.eligible.length)
+    const personService = onlyServiceTypes(requestedTypes([line.item, ...line.keywords]));
+    if (line.itemType === 'service' && !personService && gear.eligible.length) {
       return {
-        rent: own.rent,
-        eligible: [...own.eligible, ...gear.eligible].sort((x, y) => x.total - y.total),
+        rent: exactService.eligible.length ? exactService.rent : gear.rent,
+        eligible: [...exactService.eligible, ...gear.eligible].sort((x, y) => x.total - y.total),
       };
+    }
+    if (exactService.eligible.length) return exactService;
+    if (gear.eligible.length) return gear;
+    // A venue/catering request may still use any capacity-compatible option when no exact name
+    // matches. Generic services deliberately have no such fallback.
+    return serviceOptions(line, type, categories, services, context);
   }
+
+  const own = productOptions(line, products, categories, context);
+  // خدمة يقدّمها شخص (مصوّر، تموين، فرقة): لا تُستبدل بمعدات (خلفية تصوير ليست مصوّراً).
   if (own.eligible.length) return own;
   // النموذج أخطأ بنوع البند: نبحث في النوع الآخر بالكلمات فقط.
   if (!isService) {

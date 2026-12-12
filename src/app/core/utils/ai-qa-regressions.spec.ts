@@ -141,6 +141,26 @@ describe('QA P1: chat keeps the explicit date, rental intent and total budget', 
     expect(b.selectedCount()).toBe(2);
   });
 
+  it('defaults dated one-off equipment to rental unless the customer asked to buy', () => {
+    const dated = new ChatBundle(
+      [tiffany],
+      intent({ offer: 'any', startDate: '2026-12-25', endDate: '2026-12-25' }),
+      false,
+      undefined,
+      TODAY,
+    );
+    expect(dated.rows()[0].mode).toBe('rent');
+
+    const buying = new ChatBundle(
+      [tiffany],
+      intent({ offer: 'sale', startDate: '2026-12-25', endDate: '2026-12-25' }),
+      false,
+      undefined,
+      TODAY,
+    );
+    expect(buying.rows()[0].mode).toBe('buy');
+  });
+
   it('routes a clear shopping request straight to search, but not support questions', () => {
     expect(isClearShopping(QA_CHAT)).toBe(true);
     expect(isClearShopping('وين طلب الكراسي تبعي؟')).toBe(false);

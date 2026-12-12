@@ -293,7 +293,13 @@ interface Attachment {
   template: `
     @if (visible()) {
       @if (open()) {
-        <section class="panel" role="dialog" [attr.aria-label]="'ai.assistant.title' | translate" (keydown.escape)="closePanel()">
+        <section
+          class="panel"
+          [class.expanded]="expanded()"
+          role="dialog"
+          [attr.aria-label]="'ai.assistant.title' | translate"
+          (keydown.escape)="expanded() ? expanded.set(false) : closePanel()"
+        >
           <header>
             <app-assistant-avatar />
             <strong>{{ 'ai.assistant.title' | translate }}</strong>
@@ -310,6 +316,16 @@ interface Attachment {
                 <mat-icon>{{ speakReplies() ? 'volume_up' : 'volume_off' }}</mat-icon>
               </button>
             }
+            <button
+              mat-icon-button
+              type="button"
+              (click)="toggleExpanded()"
+              [matTooltip]="(expanded() ? 'ai.assistant.restore' : 'ai.assistant.expand') | translate"
+              [attr.aria-label]="(expanded() ? 'ai.assistant.restore' : 'ai.assistant.expand') | translate"
+              [attr.aria-pressed]="expanded()"
+            >
+              <mat-icon>{{ expanded() ? 'close_fullscreen' : 'open_in_full' }}</mat-icon>
+            </button>
             <button
               mat-icon-button
               type="button"
@@ -700,7 +716,7 @@ interface Attachment {
                 [attr.aria-label]="'ai.assistant.placeholder' | translate"
                 [disabled]="busy()"
                 (paste)="paste($event)"
-                (keydown.enter)="$any($event).isComposing && $event.preventDefault()"
+                (keydown.enter)="sendOnEnter($any($event))"
                 enterkeyhint="send"
                 autocomplete="off"
               />
@@ -950,12 +966,23 @@ interface Attachment {
       box-shadow: 0 8px 28px rgb(0 0 0 / 0.25);
       overflow: hidden;
     }
+    .panel.expanded {
+      inset: 24px;
+      width: auto;
+      height: auto;
+      max-width: none;
+    }
     @media (max-width: 760px) {
       .panel {
         inset-inline-end: 10px;
         inset-block-end: 76px;
         width: calc(100vw - 20px);
         height: calc(100vh - 96px);
+      }
+      .panel.expanded {
+        inset: 8px;
+        width: auto;
+        height: auto;
       }
     }
     header {
@@ -1516,6 +1543,7 @@ export class AiAssistantWidget {
   private lastContext: PlanContext | null = null;
 
   protected readonly open = signal(false);
+  protected readonly expanded = signal(false);
   protected readonly busy = signal(false);
   protected readonly lines = signal<ChatLine[]>([
     {
@@ -1743,8 +1771,13 @@ export class AiAssistantWidget {
   /** Escape أو زر الإغلاق: يغلق ويعيد التركيز لزر المساعد. */
   protected closePanel(): void {
     if (!this.open()) return;
+    this.expanded.set(false);
     this.toggle();
     queueMicrotask(() => this.fabEl()?.nativeElement.focus());
+  }
+
+  protected toggleExpanded(): void {
+    this.expanded.update((value) => !value);
   }
 
   protected toggleSpeakReplies(): void {
@@ -1769,6 +1802,24 @@ export class AiAssistantWidget {
   private lastFailed: string | null = null;
   /** آخر إضافة للسلة فشل فيها فحص التوفر، لإعادة المحاولة. */
   private lastAdd: { line: ChatLine; indexes: number[] } | null = null;
+
+  protected sendOnEnter(event: KeyboardEvent): void {
+    // Send explicitly rather than relying on the browser's implicit form submission.
+    // Prevent that submission too, so a single key press cannot send twice.
+    event.preventDefault();
+    if (
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.repeat ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey
+    ) {
+      return;
+    }
+    this.send();
+  }
 
   /** echo = false: إعادة المحاولة لا تكرر فقاعة رسالة العميل. */
   protected send(echo = true): void {
@@ -2879,6 +2930,13 @@ export class AiAssistantWidget {
     const arabic = lang === 'ar';
     return intent.keywords
       .filter((k) => k.length > 2 && !requestedTypes(k).size && /[\u0600-\u06FF]/.test(k) === arabic)
+      // سياق المناسبة والموقع يساعد البحث، لكنه ليس «مواصفة ناقصة» في المنتج.
+      .filter(
+        (k) =>
+          !/(?:^|\s)(?:حفله|حفل|مناسبه|عرس|زفاف|تخرج|party|event|wedding|graduation|amman|عمان|irbid|اربد)(?:\s|$)/u.test(
+            foldText(k),
+          ),
+      )
       .filter((k) => !text.includes(foldText(k)))
       .slice(0, 3);
   }

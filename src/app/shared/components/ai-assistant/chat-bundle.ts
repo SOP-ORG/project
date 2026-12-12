@@ -122,8 +122,10 @@ export class ChatBundle {
     const rows = products.map((p) => {
       const buy = canBuyProduct(p);
       const rent = canRent(p);
-      // تجهيز فعالية كاملة: الإيجار أنسب افتراضياً، ما لم يطلب العميل الشراء.
-      const preferRent = intent.offer === 'rent' || (bundle && intent.offer !== 'sale');
+      // تجهيز فعالية كاملة أو طلب مرتبط بتاريخ مناسبة: الإيجار أنسب افتراضياً، ما لم يطلب
+      // العميل الشراء. المنتج غير القابل للإيجار يبقى شراءً ولا يختفي من النتائج.
+      const preferRent =
+        intent.offer === 'rent' || ((bundle || !!intent.startDate) && intent.offer !== 'sale');
       const mode: BundleMode =
         preferRent && rent ? 'rent' : intent.offer === 'sale' && buy ? 'buy' : buy ? 'buy' : 'rent';
       return {

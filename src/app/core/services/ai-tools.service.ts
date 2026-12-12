@@ -20,6 +20,11 @@ import { AiService } from './ai.service';
 import { AiFeaturesService, categoryList } from './ai-features.service';
 import { LanguageService } from './language.service';
 
+/** Follow the language the customer actually used; fall back to the current UI for neutral input. */
+export function outputLangFor(text: string, fallback: OutputLang): OutputLang {
+  return /[\u0600-\u06ff]/u.test(text) ? 'Arabic' : fallback;
+}
+
 /**
  * أدوات الذكاء الاصطناعي في صفحات /ai (ماسح القاعة، الميزانية، المصمم، البحث بالصورة،
  * شراء أم تأجير، العقود، محلل الفعالية). منفصلة عن AiFeaturesService حتى لا تدخل الحزمة الأولى:
@@ -129,11 +134,12 @@ export class AiToolsService {
     notes: string,
     categories: Category[],
   ): Observable<{ advice: string; lines: BudgetLineRaw[] }> {
-    const lang = this.features.uiLangName();
+    const lang = outputLangFor(`${eventType}\n${notes}`, this.features.uiLangName());
     const system = [
       // اللغة أولاً: النموذج المحلي الصغير ينجرف للإنجليزية مع Prompt طويل بالإنجليزية.
       `OUTPUT LANGUAGE: ${lang}. The values of "item", "note" and "advice" MUST be written in ${lang}, never in another language. Only "keywords" are bilingual (English and Arabic).`,
-      'Plan the COMPLETE event budget: venue, equipment, catering, decoration, photography and other relevant services.',
+      'Plan a practical event budget. Always include the priorities explicitly requested in the notes.',
+      'If the customer names priorities, a tight budget, says "only", or says not to exceed the budget, focus on those core needs and do not add venue, catering, photography or decoration unless requested. Otherwise plan the complete event.',
       'Return 4 to 10 distinct budget lines. itemType must be product, service, venue or catering. Do not describe a venue or catering as a product.',
       `For each line: item (short specific name in ${lang}, e.g. a concrete thing, not a bare category), keywords (2-4 search words in English and Arabic),`,
       'weight = relative importance of its cost (e.g. venue setup 5, chairs 3, decoration 2); NOT money,',
@@ -144,7 +150,6 @@ export class AiToolsService {
         .map((c) => (lang === 'Arabic' ? `${c.nameAr} / ${c.nameEn}` : `${c.nameEn} / ${c.nameAr}`))
         .join('\n'),
       `advice: 1-2 sentences of general advice for this budget, in ${lang}. Never output prices or currency amounts.`,
-      this.features.langInstruction(),
     ].join('\n');
     const user = `Event type: ${eventType || 'general event'}. Guests: ${guests}. Notes: ${notes || '(none)'}\nRespond in ${lang}.`;
     return this.ai
@@ -218,7 +223,12 @@ export class AiToolsService {
       rentOnly?: boolean;
     },
   ): Observable<EventDesign> {
+    const lang = outputLangFor(
+      `${description}\n${preferences?.eventType ?? ''}\n${preferences?.style ?? ''}`,
+      this.features.uiLangName(),
+    );
     const system = [
+      `OUTPUT LANGUAGE: ${lang}. Every customer-facing theme, color name, layout, tip, item and note MUST be in ${lang}. Keywords may be bilingual.`,
       'You are an event designer for a marketplace of event equipment and services.',
       'Respect the supplied event type, preferred style and budget. Prefer simpler or rentable equipment for a limited budget. Do not claim that the budget fits: actual catalogue costs must be checked in the budget planner.',
       imageBase64
@@ -243,7 +253,6 @@ export class AiToolsService {
         : []),
       ...(preferences?.rentOnly ? ['The customer does NOT want to buy anything: every equipment line must have rent = true.'] : []),
       ...(preferences?.date ? [`The event date is ${preferences.date}; keep it in mind (season, outdoor weather, evening).`] : []),
-      this.features.langInstruction(),
     ].join('\n');
     return this.ai
       .ask<{
@@ -255,7 +264,7 @@ export class AiToolsService {
         lines?: unknown[];
       }>(
         system,
-        `Guests: ${guests}. Description: ${description}. Preferences: ${JSON.stringify(preferences ?? {})}`,
+        `Guests: ${guests}. Description: ${description}. Preferences: ${JSON.stringify(preferences ?? {})}. Respond in ${lang}.`,
         AiToolsService.designerSchema,
         imageBase64 ? [imageBase64] : undefined,
         '',

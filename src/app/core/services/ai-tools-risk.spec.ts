@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, Observable, of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { AiService } from './ai.service';
-import { AiToolsService } from './ai-tools.service';
+import { AiToolsService, outputLangFor } from './ai-tools.service';
 import { LanguageService } from './language.service';
 
 function setup(reply: unknown) {
@@ -55,5 +55,12 @@ describe('AiToolsService.riskPlans', () => {
     const out = await firstValueFrom(tools.riskPlans('ctx', [], []));
     expect(out.plans.size).toBe(0);
     expect(out.extra).toEqual([]);
+  });
+});
+
+describe('outputLangFor', () => {
+  it('follows Arabic customer input even when the interface is English', () => {
+    expect(outputLangFor('حفلة تخرج في حديقة بعمان', 'English')).toBe('Arabic');
+    expect(outputLangFor('Graduation party in Amman', 'English')).toBe('English');
   });
 });

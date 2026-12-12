@@ -1,3 +1,4 @@
+@use 'sass:meta';
 :host {
   display: block;
   min-width: 0;
@@ -301,3 +302,5 @@ li.more {
     transform: none;
   }
 }
+
+@include meta.load-css('../listing');

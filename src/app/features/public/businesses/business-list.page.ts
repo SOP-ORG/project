@@ -1,7 +1,6 @@
 import { JordanCatalogComponent } from '../discover/jordan-catalog.component';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -25,7 +24,7 @@ type SortBy = 'score' | 'name';
   imports: [
     JordanCatalogComponent,
     FormsModule,
-    MatButtonToggleModule,
+
     MatSelectModule,
     MatIconModule,
     TranslatePipe,
@@ -35,7 +34,7 @@ type SortBy = 'score' | 'name';
     CityNamePipe,
   ],
   templateUrl: './business-list.page.html',
-  styleUrl: '../market-list.scss',
+  styleUrl: '../catalog-shell.scss',
 })
 export class BusinessListPage implements OnInit {
   private readonly catalog = inject(CatalogService);
@@ -80,12 +79,10 @@ export class BusinessListPage implements OnInit {
   protected readonly areas = computed(() => [
     ...new Set(this.all().flatMap((u) => u.business?.coveredAreas ?? [])),
   ]);
+  protected readonly directory = signal(false);
   protected readonly showMore = signal(false);
   protected readonly extraCount = computed(
-    () =>
-      (this.area() ? 1 : 0) +
-      (this.minRating() ? 1 : 0) +
-      this.toggles.filter((t) => t.on()).length,
+    () => (this.minRating() ? 1 : 0) + this.toggles.filter((t) => t.on()).length,
   );
   protected readonly hasFilters = computed(
     () =>

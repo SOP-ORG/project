@@ -4,6 +4,7 @@
       <svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9" /></svg
       ><span>{{ 'marketDesign.noImage' | translate }}</span>
     </div>
+    <span class="illustration-label">{{ 'directory.illustrativeImage' | translate }}</span>
     <img
       appImageFallback
       [src]="image() || 'images/placeholder.svg'"
@@ -30,9 +31,13 @@
   </div>
   <div class="body">
     @if (subtitle()) {
-      <p class="owner">{{ subtitle() }}</p>
+      <p class="owner">
+        <bdi>{{ subtitle() }}</bdi>
+      </p>
     }
-    <h2>{{ title() }}</h2>
+    <h2>
+      <bdi>{{ title() }}</bdi>
+    </h2>
     @if (ratingCount() > 0) {
       <div class="stars">
         <app-star-rating [value]="rating()" [readonly]="true" /><span>{{
@@ -43,7 +48,9 @@
     }
     <ng-content select="[cardExtra]" />
     @if (description()) {
-      <p class="description">{{ description() }}</p>
+      <p class="description">
+        <bdi>{{ description() }}</bdi>
+      </p>
     }
     @if (facts().length) {
       <div class="facts">

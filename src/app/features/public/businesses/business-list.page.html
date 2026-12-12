@@ -1,24 +1,31 @@
-<section class="container market-page">
-  <header class="market-header">
-    <span class="heading-icon" aria-hidden="true"
-      ><svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M3 21h18M5 21V5h9v16M14 10h5v11M8 8h3M8 12h3M8 16h3" /></svg
-    ></span>
+<section class="catalog-page" data-kind="business">
+  <header class="catalog-header">
     <div>
       <h1>{{ 'nav.businesses' | translate }}</h1>
-      <p>{{ 'marketDesign.businessSubtitle' | translate }}</p>
+      <p>
+        @if (directory()) {
+          {{ 'equipmentDesign.directoryHint' | translate }}
+        } @else {
+          {{ 'marketDesign.businessSubtitle' | translate }}
+        }
+      </p>
+    </div>
+    <div class="sources">
+      <button type="button" [attr.aria-pressed]="!directory()" (click)="directory.set(false)">
+        <mat-icon>storefront</mat-icon>{{ 'equipmentDesign.marketplace' | translate }}
+      </button>
+      <button type="button" [attr.aria-pressed]="directory()" (click)="directory.set(true)">
+        <mat-icon>map</mat-icon>{{ 'equipmentDesign.local' | translate }}
+      </button>
     </div>
   </header>
-  <app-jordan-catalog kind="business" [query]="q()" [intro]="true" [limit]="6" />
-  <h2 class="marketplace-section-title">{{ 'directory.marketplace' | translate }}</h2>
-
-  <div class="filter-panel all-visible">
+  <div class="filter-panel" [class.local]="directory()">
     <div class="filter-fields">
       <label class="search-control"
         ><svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="10.5" cy="10.5" r="7.5" />
           <path d="m16 16 5 5" /></svg
-        ><span class="control-copy"
+        ><span class="select-copy"
           ><span class="control-label">{{ 'common.search' | translate }}</span
           ><input
             type="search"
@@ -27,172 +34,200 @@
             (ngModelChange)="q.set($event)"
             name="q" /></span
       ></label>
-      <div class="select-control">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Zm0-8.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
-          />
-        </svg>
-        <div class="select-copy">
-          <span class="control-label">{{ 'catalog.location' | translate }}</span>
-          <mat-select
-            [value]="city()"
-            (valueChange)="city.set($event)"
-            [aria-label]="'catalog.location' | translate"
-          >
-            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
-            @for (c of cities(); track c) {
-              <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
-            }
-          </mat-select>
-        </div>
-      </div>
-      <div class="select-control sort-field">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 6h16M4 12h10M4 18h4M18 11v10m-3-3 3 3 3-3" />
-        </svg>
-        <div class="select-copy">
-          <span class="control-label">{{ 'catalog.sort' | translate }}</span>
-          <mat-select
-            [value]="sortBy()"
-            (valueChange)="sortBy.set($event)"
-            [aria-label]="'catalog.sort' | translate"
-          >
-            <mat-option value="score">{{ 'supplierScore.sortScore' | translate }}</mat-option>
-            <mat-option value="name">{{ 'supplierScore.sortName' | translate }}</mat-option>
-          </mat-select>
-        </div>
-      </div>
-    </div>
-    <mat-button-toggle-group
-      [value]="role()"
-      (change)="role.set($event.value)"
-      hideSingleSelectionIndicator
-      [attr.aria-label]="'catalog.category' | translate"
-      ><mat-button-toggle value="all">{{ 'common.all' | translate }}</mat-button-toggle
-      ><mat-button-toggle value="Company">{{ 'role.Company' | translate }}</mat-button-toggle
-      ><mat-button-toggle value="ServiceProvider">{{
-        'role.ServiceProvider' | translate
-      }}</mat-button-toggle></mat-button-toggle-group
-    >
-    <button
-      type="button"
-      class="more-toggle"
-      [class.open]="showMore()"
-      [attr.aria-expanded]="showMore()"
-      aria-controls="more-filters"
-      (click)="showMore.set(!showMore())"
-    >
-      <mat-icon aria-hidden="true">tune</mat-icon>{{ 'catalog.moreFilters' | translate }}
-      @if (extraCount()) {
-        <span class="count">{{ extraCount() }}</span>
-      }
-    </button>
-    <div class="more-filters" id="more-filters" [class.closed]="!showMore()">
-      <div class="select-control">
-        <mat-icon aria-hidden="true">map</mat-icon>
-        <div class="select-copy">
-          <span class="control-label">{{ 'filters.area' | translate }}</span>
-          <mat-select
-            [value]="area()"
-            (valueChange)="area.set($event)"
-            [aria-label]="'filters.area' | translate"
-          >
-            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
-            @for (a of areas(); track a) {
-              <mat-option [value]="a">{{ areaKey(a) | translate }}</mat-option>
-            }
-          </mat-select>
-        </div>
-      </div>
-      <div class="select-control">
-        <mat-icon aria-hidden="true">star</mat-icon>
-        <div class="select-copy">
-          <span class="control-label">{{ 'catalog.rating' | translate }}</span>
-          <mat-select
-            [value]="minRating()"
-            (valueChange)="minRating.set($event)"
-            [aria-label]="'catalog.rating' | translate"
-          >
-            <mat-option [value]="0">{{ 'common.all' | translate }}</mat-option>
-            @for (r of ratings; track r) {
-              <mat-option [value]="r">{{
-                'catalog.ratingAtLeast' | translate: { n: r }
-              }}</mat-option>
-            }
-          </mat-select>
-        </div>
-      </div>
-      <fieldset class="filter-group">
-        <legend>{{ 'filters.options' | translate }}</legend>
-        @for (t of toggles; track t.id) {
-          <label class="pick-check">
-            <input
-              type="checkbox"
-              [checked]="t.on()"
-              (change)="t.on.set($any($event.target).checked)"
+
+      @if (!directory()) {
+        <div class="select-control">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Zm0-8.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
             />
-            <span>{{ 'filters.' + t.id | translate }}</span>
-          </label>
-        }
-      </fieldset>
+          </svg>
+          <div class="select-copy">
+            <span class="control-label">{{ 'catalog.location' | translate }}</span>
+            <mat-select
+              [value]="city()"
+              (valueChange)="city.set($event)"
+              [aria-label]="'catalog.location' | translate"
+            >
+              <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+              @for (c of cities(); track c) {
+                <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
+              }
+            </mat-select>
+          </div>
+        </div>
+        <div class="select-control">
+          <mat-icon aria-hidden="true">map</mat-icon>
+          <div class="select-copy">
+            <span class="control-label">{{ 'filters.area' | translate }}</span>
+            <mat-select
+              [value]="area()"
+              (valueChange)="area.set($event)"
+              [aria-label]="'filters.area' | translate"
+            >
+              <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+              @for (a of areas(); track a) {
+                <mat-option [value]="a">{{ areaKey(a) | translate }}</mat-option>
+              }
+            </mat-select>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="more-toggle"
+          [class.open]="showMore()"
+          [attr.aria-expanded]="showMore()"
+          aria-controls="more-filters"
+          (click)="showMore.set(!showMore())"
+        >
+          <mat-icon aria-hidden="true">tune</mat-icon>{{ 'catalog.moreFilters' | translate }}
+          @if (extraCount()) {
+            <span class="count">{{ extraCount() }}</span>
+          }
+        </button>
+      }
     </div>
+    @if (!directory()) {
+      <div class="filter-bottom">
+        <div class="modes" role="group" [attr.aria-label]="'catalog.category' | translate">
+          <button type="button" [attr.aria-pressed]="role() === 'all'" (click)="role.set('all')">
+            {{ 'common.all' | translate }}</button><button
+            type="button"
+            [attr.aria-pressed]="role() === 'Company'"
+            (click)="role.set('Company')"
+          >
+            {{ 'role.Company' | translate }}</button
+          ><button
+            type="button"
+            [attr.aria-pressed]="role() === 'ServiceProvider'"
+            (click)="role.set('ServiceProvider')"
+          >
+            {{ 'role.ServiceProvider' | translate }}
+          </button>
+        </div>
+        <div class="select-control sort-field">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 6h16M4 12h10M4 18h4M18 11v10m-3-3 3 3 3-3" />
+          </svg>
+          <div class="select-copy">
+            <span class="control-label">{{ 'catalog.sort' | translate }}</span>
+            <mat-select
+              [value]="sortBy()"
+              (valueChange)="sortBy.set($event)"
+              [aria-label]="'catalog.sort' | translate"
+            >
+              <mat-option value="score">{{ 'supplierScore.sortScore' | translate }}</mat-option>
+              <mat-option value="name">{{ 'supplierScore.sortName' | translate }}</mat-option>
+            </mat-select>
+          </div>
+        </div>
+        <button
+          class="reset-filters"
+          type="button"
+          [disabled]="!hasFilters()"
+          (click)="resetFilters()"
+        >
+          <mat-icon aria-hidden="true">restart_alt</mat-icon>
+          {{ 'equipmentDesign.resetFilters' | translate }}
+        </button>
+      </div>
+      <div class="more-filters" id="more-filters" [class.closed]="!showMore()">
+        <div class="select-control">
+          <mat-icon aria-hidden="true">star</mat-icon>
+          <div class="select-copy">
+            <span class="control-label">{{ 'catalog.rating' | translate }}</span>
+            <mat-select
+              [value]="minRating()"
+              (valueChange)="minRating.set($event)"
+              [aria-label]="'catalog.rating' | translate"
+            >
+              <mat-option [value]="0">{{ 'common.all' | translate }}</mat-option>
+              @for (r of ratings; track r) {
+                <mat-option [value]="r">{{
+                  'catalog.ratingAtLeast' | translate: { n: r }
+                }}</mat-option>
+              }
+            </mat-select>
+          </div>
+        </div>
+        <fieldset class="filter-group">
+          <legend>{{ 'filters.options' | translate }}</legend>
+          @for (t of toggles; track t.id) {
+            <label class="pick-check">
+              <input
+                type="checkbox"
+                [checked]="t.on()"
+                (change)="t.on.set($any($event.target).checked)"
+              />
+              <span>{{ 'filters.' + t.id | translate }}</span>
+            </label>
+          }
+        </fieldset>
+      </div>
+    } @else if (q()) {
+      <div class="filter-bottom">
+        <button class="reset-filters" (click)="q.set('')">
+          <mat-icon>restart_alt</mat-icon>{{ 'equipmentDesign.resetFilters' | translate }}
+        </button>
+      </div>
+    }
+  </div>
+  @if (directory()) {
+    <app-jordan-catalog kind="business" [query]="q()" [intro]="true" [shelf]="true" [columns]="3" />
+  } @else {
     <div class="filter-summary">
       @if (loaded()) {
         <p class="result-count" aria-live="polite">
           {{ 'catalog.resultCount' | translate: { n: filtered().length } }}
         </p>
       }
-      <button
-        class="reset-filters"
-        type="button"
-        [disabled]="!hasFilters()"
-        (click)="resetFilters()"
+    </div>
+    @if (loaded()) {
+      <div class="catalog-grid">
+        @for (b of filtered(); track b.id) {
+          <app-market-card
+            class="listing"
+            [link]="['/businesses', b.id]"
+            [title]="b.business?.name ?? ''"
+            [subtitle]="b.business?.city | cityName | translate"
+            [image]="b.business?.coverUrl || b.business?.logoUrl"
+            [logo]="b.business?.coverUrl ? b.business?.logoUrl : undefined"
+            [description]="b.business?.description"
+            [tags]="['role.' + b.role | translate]"
+            [facts]="facts(b)"
+            [rating]="scores()?.get(b.id)?.ratingAvg ?? 0"
+            [ratingCount]="scores()?.get(b.id)?.ratingCount ?? 0"
+            badge="marketDesign.approved"
+            action="marketDesign.viewProfile"
+          >
+            @if (scores(); as m) {
+              <app-supplier-score cardExtra [score]="m.get(b.id) ?? null" />
+            }
+          </app-market-card>
+        } @empty {
+          <div class="empty-results">
+            <app-empty-state icon="storefront" message="catalog.noResults" />
+            @if (hasFilters()) {
+              <button class="clear-empty" (click)="resetFilters()">
+                {{ 'equipmentDesign.resetFilters' | translate }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    } @else if (failed()) {
+      <app-empty-state icon="cloud_off" message="errors.generic" />
+    } @else {
+      <div
+        class="catalog-grid"
+        role="status"
+        [attr.aria-label]="'common.loading' | translate"
+        aria-busy="true"
       >
-        <mat-icon aria-hidden="true">restart_alt</mat-icon>
-        {{ 'equipmentDesign.resetFilters' | translate }}
-      </button>
-    </div>
-  </div>
-  @if (loaded()) {
-    <div class="market-grid">
-      @for (b of filtered(); track b.id) {
-        <app-market-card
-          [link]="['/businesses', b.id]"
-          [title]="b.business?.name ?? ''"
-          [subtitle]="b.business?.city | cityName | translate"
-          [image]="b.business?.coverUrl || b.business?.logoUrl"
-          [logo]="b.business?.coverUrl ? b.business?.logoUrl : undefined"
-          [description]="b.business?.description"
-          [tags]="['role.' + b.role | translate]"
-          [facts]="facts(b)"
-          [rating]="scores()?.get(b.id)?.ratingAvg ?? 0"
-          [ratingCount]="scores()?.get(b.id)?.ratingCount ?? 0"
-          badge="marketDesign.approved"
-          action="marketDesign.viewProfile"
-        >
-          @if (scores(); as m) {
-            <app-supplier-score cardExtra [score]="m.get(b.id) ?? null" />
-          }
-        </app-market-card>
-      } @empty {
-        <div class="empty-results">
-          <app-empty-state icon="storefront" message="catalog.noResults" />
-        </div>
-      }
-    </div>
-  } @else if (failed()) {
-    <app-empty-state icon="cloud_off" message="errors.generic" />
-  } @else {
-    <div
-      class="market-grid"
-      role="status"
-      [attr.aria-label]="'common.loading' | translate"
-      aria-busy="true"
-    >
-      @for (n of [1, 2, 3, 4]; track n) {
-        <div class="loading-card" aria-hidden="true"></div>
-      }
-    </div>
+        @for (n of [1, 2, 3, 4]; track n) {
+          <div class="loading-card" aria-hidden="true"></div>
+        }
+      </div>
+    }
   }
 </section>

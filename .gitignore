@@ -9,6 +9,7 @@
 # Node
 /node_modules
 /server/.env.local
+/src/environments/environment.local.ts
 /server/.venv-tts/
 /server/__pycache__/
 /server/.data/

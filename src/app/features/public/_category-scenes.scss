@@ -1,0 +1,20 @@
+[data-kind='service'] {
+  --scene: url('/images/about/roles.jpg');
+  --illustration: url('/images/showcase/cat-services.webp');
+}
+[data-kind='venue'] {
+  --scene: url('/images/about/courtyard.jpg');
+  --illustration: url('/images/showcase/theatre.webp');
+}
+[data-kind='catering'] {
+  --scene: url('/images/about/tables.jpg');
+  --illustration: url('/images/showcase/plated-starters.webp');
+}
+[data-kind='package'] {
+  --scene: url('/images/showcase/wedding-courtyard.webp');
+  --illustration: url('/images/showcase/table-styling.webp');
+}
+[data-kind='business'] {
+  --scene: url('/images/rattiva-courtyard.webp');
+  --illustration: url('/images/showcase/lighting-rigs.webp');
+}

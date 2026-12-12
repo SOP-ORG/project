@@ -1,51 +1,143 @@
-import { AfterViewInit, Component, DestroyRef, ElementRef, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-@Component({selector:'app-about-page', imports:[RouterLink], templateUrl:'./about.page.html', styleUrl:'./about.page.scss'})
-export class AboutPage implements AfterViewInit {
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly destroy = inject(DestroyRef);
-  protected readonly reveal = signal(55);
-  ngAfterViewInit(): void {
-    if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const root: HTMLElement = this.host.nativeElement;
-    const update = () => { const el = root.querySelector<HTMLElement>(".assembly"); if (!el) return; const r = el.getBoundingClientRect(); const p = Math.max(0, Math.min(1, (window.innerHeight-r.top)/(window.innerHeight*.75))); el.style.setProperty("--progress", String(p)); };
-    window.addEventListener("scroll", update, {passive:true}); window.addEventListener("resize", update); update();
-    this.destroy.onDestroy(() => { window.removeEventListener("scroll",update); window.removeEventListener("resize",update); });
-  }
+
+@Component({
+  selector: 'app-about-page',
+  imports: [RouterLink, MatIconModule],
+  templateUrl: './about.page.html',
+  styleUrl: './about.page.scss',
+})
+export class AboutPage {
   private readonly translate = inject(TranslateService);
-  protected t(en:string, ar:string):string { return this.translate.getCurrentLang()?.startsWith('ar') ? ar : en; }
-  protected readonly selected = signal(0);
+  protected t(en: string, ar: string) {
+    return this.translate.currentLang()?.startsWith('ar') ? ar : en;
+  }
+  protected readonly scene = signal(0);
+  protected readonly paused = signal(false);
+  protected readonly inView = signal(false);
+  private readonly hero = viewChild.required<ElementRef<HTMLElement>>('hero');
+
+  constructor() {
+    const destroy = inject(DestroyRef);
+    afterNextRender(() => {
+      const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const syncMotion = () => {
+        if (motion.matches) this.paused.set(true);
+      };
+      syncMotion();
+      let visible = false;
+      const syncVisibility = () => this.inView.set(visible && !document.hidden);
+      const observer = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        syncVisibility();
+      });
+      observer.observe(this.hero().nativeElement);
+      motion.addEventListener('change', syncMotion);
+      document.addEventListener('visibilitychange', syncVisibility);
+      destroy.onDestroy(() => {
+        observer.disconnect();
+        document.removeEventListener('visibilitychange', syncVisibility);
+        motion.removeEventListener('change', syncMotion);
+      });
+    });
+    effect((cleanup) => {
+      if (this.paused() || !this.inView()) return;
+      const next = (this.scene() + 1) % this.scenes.length;
+      const timer = window.setTimeout(() => this.scene.set(next), 6500);
+      cleanup(() => window.clearTimeout(timer));
+    });
+  }
   protected readonly role = signal(0);
-  protected readonly roles = [
-    ['Customers','العملاء','Compare, buy, rent and book in one place.','قارن واشترِ واستأجر واحجز من مكان واحد.'],
-    ['Equipment companies','شركات المعدات','Put available equipment to work through sales and rentals.','استثمر المعدات المتاحة عبر البيع والتأجير.'],
-    ['Service providers','مزودو الخدمات','Showcase services and manage bookings.','اعرض خدماتك وأدر الحجوزات.'],
-    ['Administrators','الإدارة','Oversee accounts, listings and marketplace operations.','أدر الحسابات والعروض وعمليات المنصة.']
+  protected readonly reveal = signal(43);
+  protected readonly scenes = [
+    ['courtyard', 'Courtyard reception', 'استقبال في الهواء الطلق'],
+    ['live', 'Live production', 'عروض حيّة'],
+    ['tables', 'Dinner service', 'ضيافة المناسبات'],
   ];
-  protected readonly team = [
-    { name: 'Haya Ahmad', role: 'Scrum Master', initials: 'HA', contribution: 'Shapes the rhythm of the product and team.' }, { name: 'Wessam Khraisat', role: 'Product Owner', initials: 'WK', contribution: 'Turns real event needs into a focused platform.' },
-    { name: 'Osama Bani Hani', role: 'Quality Assurance', initials: 'OB', contribution: 'Protects the detail behind every experience.' }, { name: 'Amneh Al-Hazaimeh', role: 'Team Member', initials: 'AA', contribution: 'Builds thoughtful interactions across the product.' },
-    { name: 'Yasmeen Talafha', role: 'Team Member', initials: 'YT', contribution: 'Connects ideas into a clearer customer journey.' }, { name: 'Lujain Okour', role: 'Team Member', initials: 'LO', contribution: 'Brings care and craft to every screen.' },
-    { name: 'Mohammad Mustafa', role: 'Team Member', initials: 'MM', contribution: 'Makes the platform dependable behind the scenes.' },
-  ] as const;
+  protected readonly roles = [
+    [
+      'Customers',
+      'العملاء',
+      'Compare venues, check rental prices and follow your order through delivery.',
+      'قارن القاعات وأسعار التأجير، وتابع طلبك حتى التسليم.',
+      'visitors',
+      'person',
+    ],
+    [
+      'Equipment companies',
+      'شركات المعدات',
+      'List equipment for sale or rent and manage requests for each item.',
+      'اعرض معداتك للبيع أو التأجير وتابع الطلبات على كل قطعة.',
+      'equipment',
+      'speaker',
+    ],
+    [
+      'Service providers',
+      'مزوّدو الخدمات',
+      'Show customers your work and manage bookings for the services you offer.',
+      'عرّف العملاء بأعمالك وأدر حجوزات الخدمات التي تقدّمها.',
+      'florist',
+      'room_service',
+    ],
+    [
+      'Delivery companies',
+      'شركات التوصيل',
+      'Coordinate delivery, setup and collection with your drivers.',
+      'نسّق مع السائقين مواعيد توصيل المعدات وتركيبها واسترجاعها.',
+      'delivery',
+      'local_shipping',
+    ],
+    [
+      'Administrators',
+      'إدارة المنصة',
+      'Review company applications and monitor listings and orders.',
+      'راجع طلبات انضمام الشركات وتابع العروض والطلبات.',
+      'admin',
+      'verified_user',
+    ],
+  ];
   protected readonly offerings = [
-    ['Equipment','المعدات','/products','/images/sample-pa-speakers.png'],
-    ['Venues','القاعات','/venues','/images/rattiva-courtyard.webp'],
-    ['Services','الخدمات','/services','/images/sample-event-audio.png'],
-    ['Catering','الضيافة','/catering','/images/occasions/setting.webp'],
-    ['Packages','الباقات','/packages','/images/sample-equipment-case.png']
+    ['Venues', 'القاعات', '/venues', 'rattiva-courtyard'],
+    ['Equipment', 'المعدات', '/products', 'jordan/audio'],
+    ['Services', 'الخدمات', '/services', 'showcase/florals'],
+    ['Catering', 'الضيافة', '/catering', 'showcase/canapes'],
+    ['Packages', 'الباقات', '/packages', 'showcase/cat-packages'],
   ];
   protected readonly journey = [
-    ['Imagine','تخيّل','Define the occasion, space and budget.','حدد نوع الفعالية والمساحة والميزانية.'],
-    ['Discover','اكتشف','Explore equipment, venues and services.','استكشف المعدات والقاعات والخدمات.'],
-    ['Choose','اختر','Compare options and decide whether to buy or rent.','قارن الخيارات واختر الشراء أو الاستئجار.'],
-    ['Bring it together','جهّز فعاليتك','Book the services and equipment you need.','احجز الخدمات والمعدات التي تحتاجها.']
-  ];
-  protected readonly values = [
-    ['One connected place','مكان واحد مترابط','Discover equipment and services without scattered searches.','اكتشف المعدات والخدمات دون بحث متفرق.'],
-    ['Freedom to choose','حرية الاختيار','Compare alternatives and choose buying, renting or booking.','قارن البدائل واختر الشراء أو الاستئجار أو الحجز.'],
-    ['Better use of resources','استثمار أفضل للموارد','Give available equipment more opportunities to be used.','امنح المعدات المتاحة فرصاً أكبر للاستخدام.'],
-    ['Smarter decisions','قرارات أذكى','Use planning and recommendation tools to explore suitable options.','استخدم أدوات التخطيط والاقتراح لاستكشاف الخيارات المناسبة.']
+    [
+      'Plan your event',
+      'حدّد المناسبة',
+      'Start with a date, guest count and budget.',
+      'ابدأ بالتاريخ وعدد الضيوف والميزانية.',
+    ],
+    [
+      'Explore venues',
+      'استكشف الأماكن',
+      'Browse local venues, services and equipment.',
+      'تصفّح القاعات والخدمات والمعدات المحلية.',
+    ],
+    [
+      'Compare options',
+      'قارن الخيارات',
+      'Check prices and decide what to buy or rent.',
+      'قارن الأسعار واختر ما تشتريه أو تستأجره.',
+    ],
+    [
+      'Book and track',
+      'احجز وتابع',
+      'Send your requests and track each booking.',
+      'أرسل طلباتك وتابع حالة كل حجز.',
+    ],
   ];
 }

@@ -347,3 +347,227 @@ button:focus-visible {
     transform: none;
   }
 }
+
+.catalog {
+  .gallery {
+    position: absolute;
+    bottom: 9px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    border-radius: 18px;
+    background: #20151b99;
+    max-width: 85%;
+    overflow-x: auto;
+    padding: 0 4px;
+    scrollbar-width: none;
+  }
+  .gallery button {
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 28px;
+    flex: none;
+    padding: 0;
+  }
+  .gallery button:after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 8px;
+    background: #ffffffab;
+    transition: width 0.2s;
+  }
+  .gallery button[aria-pressed='true']:after {
+    width: 18px;
+    background: white;
+  }
+  .gallery button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: -3px;
+  }
+  .identity {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .condition {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 0.73rem;
+    font-weight: 650;
+    color: var(--primary);
+  }
+  .merchant {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  h3,
+  .rating {
+    grid-column: 1/-1;
+  }
+  .description {
+    font-size: 0.83rem;
+    color: var(--muted);
+    line-height: 1.65;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  .rates strong {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+  }
+  border-radius: 18px;
+  background: var(--surface-solid);
+  border-color: var(--border);
+  .photo-link {
+    aspect-ratio: 1.48;
+  }
+  .ribbon {
+    inset-block-start: 12px;
+    inset-inline-start: 12px;
+    width: auto;
+    height: auto;
+    border-radius: 20px;
+  }
+  .stock-pill {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface-solid);
+    color: var(--text);
+    width: auto;
+    transform: none;
+    padding: 7px 10px;
+    font-size: 0.74rem;
+    letter-spacing: normal;
+    box-shadow: none;
+    &:before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+    &.low:before {
+      background: #c77412;
+    }
+    &.none:before {
+      background: var(--danger);
+    }
+  }
+  .compare-box {
+    background: var(--surface-solid);
+    min-height: 29px;
+    font-weight: 600;
+  }
+  .compare-box:has(:checked) {
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+  .body {
+    padding: 16px 16px 12px;
+    gap: 10px;
+  }
+  .identity {
+    gap: 6px;
+  }
+  .merchant {
+    letter-spacing: normal;
+    color: var(--muted);
+  }
+  h3 {
+    min-block-size: 0;
+    font-size: 1.09rem;
+    font-weight: 700;
+  }
+  .rates {
+    margin-top: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 106px), 1fr));
+    gap: 6px;
+    padding-top: 4px;
+  }
+  .rates label {
+    display: grid;
+    gap: 4px;
+    padding: 9px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    align-content: center;
+    &.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    &:only-child {
+      grid-column: 1/-1;
+      cursor: default;
+      border-color: transparent;
+      background: var(--neutral-soft);
+      padding-inline: 14px;
+    }
+    &:focus-within {
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
+    }
+  }
+  .rates span {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+  .rates input {
+    accent-color: var(--primary);
+    margin: 0;
+  }
+  .rates strong {
+    font-size: 0.96rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .rates small {
+    margin-inline-start: 3px;
+    font-size: 0.72rem;
+    font-weight: 500;
+  }
+  .order-button {
+    min-height: 46px;
+  }
+  .details {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.84rem;
+    min-height: 36px;
+    margin-top: -4px;
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 700;
+    border-radius: 24px;
+  }
+  .details:hover {
+    background: var(--primary-soft);
+  }
+  .details:dir(rtl) svg {
+    transform: scaleX(-1);
+  }
+  .order-button:focus-visible {
+    outline-offset: 2px;
+  }
+}

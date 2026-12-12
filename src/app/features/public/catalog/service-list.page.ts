@@ -59,7 +59,7 @@ export function priceUnitKey(s: ServiceItem): string {
     CityNamePipe,
   ],
   templateUrl: './service-list.page.html',
-  styleUrl: '../market-list.scss',
+  styleUrl: '../catalog-shell.scss',
 })
 export class ServiceListPage implements OnInit {
   protected readonly serviceImage = serviceImage;
@@ -94,6 +94,7 @@ export class ServiceListPage implements OnInit {
   protected readonly eventType = signal<EventType | ''>('');
   protected readonly amenities = signal<string[]>([]);
   protected readonly date = signal('');
+  protected readonly directory = signal(false);
   protected readonly showMore = signal(false);
   protected readonly sorts = ['rating', 'newest', 'priceAsc', 'priceDesc'] as const;
   protected readonly sort = signal<(typeof this.sorts)[number]>('rating');
@@ -145,7 +146,10 @@ export class ServiceListPage implements OnInit {
   }));
   protected readonly extraCount = computed(
     () =>
-      activeServiceFilterCount(this.extra()) + this.pickedCount() + (this.guests() != null ? 1 : 0),
+      activeServiceFilterCount(this.extra()) -
+      Number(!!this.date()) +
+      this.pickedCount() +
+      (this.guests() != null ? 1 : 0),
   );
   protected readonly amenityList = computed(() => amenityOptions(this.catalog()?.items ?? []));
   /** مدن المزوّدين والمناطق التي يغطونها (بدون تكرار بالإملاء). */
@@ -170,6 +174,7 @@ export class ServiceListPage implements OnInit {
       !!this.categoryId() ||
       this.guests() != null ||
       this.sort() !== 'rating' ||
+      !!this.date() ||
       this.extraCount() > 0,
   );
 

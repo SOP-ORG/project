@@ -2,7 +2,6 @@ import { JordanCatalogComponent } from '../discover/jordan-catalog.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -23,7 +22,7 @@ type KindFilter = 'all' | 'Company' | 'ServiceProvider';
   imports: [
     JordanCatalogComponent,
     FormsModule,
-    MatButtonToggleModule,
+
     MatSelectModule,
     MatIconModule,
     TranslatePipe,
@@ -31,7 +30,7 @@ type KindFilter = 'all' | 'Company' | 'ServiceProvider';
     EmptyStateComponent,
   ],
   templateUrl: './package-list.page.html',
-  styleUrl: '../market-list.scss',
+  styleUrl: '../catalog-shell.scss',
 })
 export class PackageListPage {
   private readonly packages = inject(PackageService);
@@ -104,11 +103,11 @@ export class PackageListPage {
     );
   });
 
+  protected readonly directory = signal(false);
   protected readonly showMore = signal(false);
   protected readonly extraCount = computed(
     () =>
       (this.ownerId() ? 1 : 0) +
-      (this.guests() != null ? 1 : 0) +
       (this.minPrice() != null || this.maxPrice() != null ? 1 : 0) +
       (this.offers().length ? 1 : 0),
   );

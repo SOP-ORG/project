@@ -56,7 +56,7 @@ const REVIEWS_STEP = 6;
     LocalDatePipe,
   ],
   templateUrl: './business-details.page.html',
-  styleUrls: ['../detail-page.scss', './business-details.page.scss'],
+  styleUrls: ['../detail-page.scss', './business-details.page.scss', '../listing-detail.scss'],
 })
 export class BusinessDetailsPage implements OnInit {
   protected readonly areaLabel = areaLabel;

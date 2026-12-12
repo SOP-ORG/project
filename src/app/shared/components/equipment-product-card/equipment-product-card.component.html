@@ -1,5 +1,6 @@
 <article
   class="product-card"
+  [class.catalog]="catalogView()"
   [attr.data-product-id]="product().id"
   [class.sold-out]="stock() === 0"
 >
@@ -11,13 +12,27 @@
     >
       <img
         appImageFallback
-        src="{{ product().images[0] || 'images/placeholder.svg' }}"
+        src="{{ product().images[photo()] || product().images[0] || 'images/placeholder.svg' }}"
         [alt]="product().name"
         loading="lazy"
         decoding="async"
         draggable="false"
       />
     </a>
+    @if (catalogView() && product().images.length > 1) {
+      <div class="gallery">
+        @for (image of product().images; track $index) {
+          <button
+            type="button"
+            [attr.aria-label]="
+              product().name + ' ' + ('catalog.image' | translate: { n: $index + 1 })
+            "
+            [attr.aria-pressed]="photo() === $index"
+            (click)="photo.set($index)"
+          ></button>
+        }
+      </div>
+    }
     <div class="ribbon" aria-hidden="false">
       <span
         class="stock-pill"
@@ -45,55 +60,96 @@
   </div>
   <div class="body">
     <div class="identity">
+      @if (catalogView()) {
+        <span class="condition">{{ 'condition.' + product().condition | translate }}</span>
+      }
       @if (merchant()) {
-        <p class="merchant">{{ merchant() }}</p>
+        <p class="merchant">
+          <bdi>{{ merchant() }}</bdi>
+        </p>
       }
       <h3>
-        <a [routerLink]="['/products', product().id]">{{ product().name }}</a>
+        <a [routerLink]="['/products', product().id]"
+          ><bdi>{{ product().name }}</bdi></a
+        >
       </h3>
-      <div class="rating">
-        @if (product().ratingCount > 0) {
-          <app-star-rating [value]="product().ratingAvg" [readonly]="true" /><span>{{
-            product().ratingAvg.toFixed(1)
-          }}</span
-          ><span>({{ product().ratingCount }})</span>
-        } @else {
-          <span>{{ 'shelf.noReviews' | translate }}</span>
-        }
-      </div>
-    </div>
-    @if (price(); as price) {
-      <div class="price">
-        <strong>{{ price.amount | money }}</strong>
-        @if (price.unit) {
-          <span>{{ price.unit | translate }}</span>
-        }
-      </div>
-    }
-    @if (offers().length > 1) {
-      <fieldset class="variants">
-        <legend>
-          {{ 'productCard.offer' | translate }}
-          <span>{{ 'offer.' + selectedOffer() | translate }}</span>
-        </legend>
-        <div class="options">
-          @for (offer of offers(); track offer) {
-            <label [class.selected]="selectedOffer() === offer"
-              ><input
-                type="radio"
-                [name]="instance"
-                [value]="offer"
-                [checked]="selectedOffer() === offer"
-                (change)="select(offer)"
-              /><span>{{ 'offer.' + offer | translate }}</span></label
-            >
+      @if (!catalogView() || product().ratingCount) {
+        <div class="rating">
+          @if (product().ratingCount > 0) {
+            <app-star-rating [value]="product().ratingAvg" [readonly]="true" /><span>{{
+              product().ratingAvg.toFixed(1)
+            }}</span
+            ><span>({{ product().ratingCount }})</span>
+          } @else {
+            <span>{{ 'shelf.noReviews' | translate }}</span>
           }
         </div>
-      </fieldset>
-    }
-    <div class="availability">
-      <p class="shipping">{{ 'productCard.availabilityHint' | translate }}</p>
+      }
     </div>
+    @if (catalogView()) {
+      <p class="description">
+        <bdi>{{ product().description }}</bdi>
+      </p>
+      <div class="rates" role="group" [attr.aria-label]="'productCard.offer' | translate">
+        @for (item of rates(); track item.kind) {
+          <label [class.active]="selectedOffer() === item.kind">
+            <span>
+              @if (rates().length > 1) {
+                <input
+                  type="radio"
+                  [name]="instance"
+                  [value]="item.kind"
+                  [checked]="selectedOffer() === item.kind"
+                  (change)="select(item.kind)"
+                />
+              }
+              {{ 'offer.' + item.kind | translate }}</span
+            >
+            @if (item.rate; as rate) {
+              <strong
+                ><bdi>{{ rate.amount | money }}</bdi>
+                @if (rate.unit) {
+                  <small>{{ rate.unit | translate }}</small>
+                }
+              </strong>
+            }
+          </label>
+        }
+      </div>
+    } @else {
+      @if (price(); as price) {
+        <div class="price">
+          <strong>{{ price.amount | money }}</strong>
+          @if (price.unit) {
+            <span>{{ price.unit | translate }}</span>
+          }
+        </div>
+      }
+      @if (offers().length > 1) {
+        <fieldset class="variants">
+          <legend>
+            {{ 'productCard.offer' | translate }}
+            <span>{{ 'offer.' + selectedOffer() | translate }}</span>
+          </legend>
+          <div class="options">
+            @for (offer of offers(); track offer) {
+              <label [class.selected]="selectedOffer() === offer"
+                ><input
+                  type="radio"
+                  [name]="instance"
+                  [value]="offer"
+                  [checked]="selectedOffer() === offer"
+                  (change)="select(offer)"
+                /><span>{{ 'offer.' + offer | translate }}</span></label
+              >
+            }
+          </div>
+        </fieldset>
+      }
+      <div class="availability">
+        <p class="shipping">{{ 'productCard.availabilityHint' | translate }}</p>
+      </div>
+    }
     <button
       class="order-button"
       type="button"
@@ -105,6 +161,8 @@
       <svg viewBox="0 0 24 24" aria-hidden="true">
         @if (state() === 'added') {
           <path d="m5 12 4 4 10-10" />
+        } @else if (catalogView() && selectedOffer() === 'rent') {
+          <path d="M4 6h16v15H4zM8 3v5m8-5v5M4 11h16m-12 5 3 2 5-5" />
         } @else {
           <path d="M3 3h2l2 12h11l3-8H6M9 20h.01M17 20h.01" />
         }
@@ -122,6 +180,12 @@
         ) | translate
       }}</span>
     </button>
+    @if (catalogView()) {
+      <a class="details" [routerLink]="['/products', product().id]"
+        >{{ 'equipmentDesign.viewDetails' | translate
+        }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg
+      ></a>
+    }
     @if (error()) {
       <p class="error" role="alert">{{ 'productCard.failed' | translate }}</p>
     }

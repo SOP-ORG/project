@@ -1,22 +1,33 @@
 @if (owner(); as u) {
-  <section class="container detail-page business-page">
+  <section data-kind="business" class="container detail-page business-page">
     <a class="back" routerLink="/businesses"
       ><app-detail-icon name="back" />{{ 'nav.businesses' | translate }}</a
     >
     <div class="hero">
       <div
         class="cover"
+        [class.no-cover]="!u.business?.coverUrl"
         [style.background-image]="u.business?.coverUrl ? 'url(' + u.business!.coverUrl + ')' : null"
-      ></div>
+      >
+        @if (!u.business?.coverUrl) {
+          <span>{{ 'directory.illustrativeImage' | translate }}</span>
+        }
+      </div>
       <div class="body">
-        <img
-          appImageFallback
-          class="logo"
-          [src]="u.business?.logoUrl || 'images/placeholder.svg'"
-          alt=""
-        />
+        @if (u.business?.logoUrl) {
+          <img
+            appImageFallback
+            class="logo"
+            [src]="u.business?.logoUrl || 'images/placeholder.svg'"
+            alt=""
+          />
+        } @else {
+          <span class="logo monogram" aria-hidden="true">{{ u.business?.name?.charAt(0) }}</span>
+        }
         <div>
-          <h1>{{ u.business?.name }}</h1>
+          <h1>
+            <bdi>{{ u.business?.name }}</bdi>
+          </h1>
           <div class="owner-line">
             <span>{{ 'role.' + u.role | translate }}</span><span class="badge"
               ><app-detail-icon name="check" />{{ 'marketDesign.approved' | translate }}</span
@@ -111,6 +122,7 @@
       <div class="items">
         @for (p of forSale(); track p.id) {
           <app-market-card
+            class="listing profile-listing"
             [link]="['/products', p.id]"
             [title]="p.name"
             [description]="p.description"
@@ -135,6 +147,7 @@
       <div class="items">
         @for (p of forRent(); track p.id) {
           <app-market-card
+            class="listing profile-listing"
             [link]="['/products', p.id]"
             [title]="p.name"
             [description]="p.description"
@@ -159,6 +172,7 @@
       <div class="items">
         @for (s of services(); track s.id) {
           <app-market-card
+            class="listing profile-listing"
             [link]="serviceLink(s)"
             [title]="s.name"
             [description]="s.description"
@@ -182,6 +196,7 @@
       <div class="items">
         @for (k of packages(); track k.id) {
           <app-market-card
+            class="listing profile-listing"
             [link]="['/packages', k.id]"
             [title]="k.name"
             [description]="k.description"

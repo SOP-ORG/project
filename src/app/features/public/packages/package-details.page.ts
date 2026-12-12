@@ -29,7 +29,7 @@ import { WishlistButtonComponent } from '../../../shared/components/wishlist-but
     EmptyStateComponent,
   ],
   templateUrl: './package-details.page.html',
-  styleUrl: '../detail-page.scss',
+  styleUrls: ['../detail-page.scss', '../listing-detail.scss'],
 })
 export class PackageDetailsPage implements OnInit {
   private readonly packages = inject(PackageService);
@@ -38,6 +38,7 @@ export class PackageDetailsPage implements OnInit {
 
   readonly id = input.required<string>();
 
+  protected readonly imageIndex = signal(0);
   protected readonly pkg = signal<Package | null>(null);
   protected readonly owner = signal<User | null>(null);
   protected readonly notFound = signal(false);

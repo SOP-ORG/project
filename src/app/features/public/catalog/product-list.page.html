@@ -1,28 +1,21 @@
-<section class="container equipment-page">
+<section class="catalog-page">
   <header class="catalog-header">
-    <div class="heading-group">
-      <span class="heading-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <path d="m12 3 9 5-9 5-9-5 9-5Z" />
-          <path d="m3 8 9 5 9-5M3 8v9l9 5 9-5V8M12 13v9M7.5 5.5l9 5" />
-        </svg>
-      </span>
-      <div>
-        <h1>{{ 'catalog.productsTitle' | translate }}</h1>
-        <p>{{ 'catalog.productsSubtitle' | translate }}</p>
-      </div>
+    <div>
+      <h1>{{ 'equipmentDesign.heading' | translate }}</h1>
+      <p>
+        {{ (directory() ? 'equipmentDesign.directoryHint' : 'equipmentDesign.intro') | translate }}
+      </p>
+    </div>
+    <div class="sources">
+      <button type="button" [attr.aria-pressed]="!directory()" (click)="directory.set(false)">
+        <mat-icon>storefront</mat-icon>{{ 'equipmentDesign.market' | translate }}
+      </button>
+      <button type="button" [attr.aria-pressed]="directory()" (click)="directory.set(true)">
+        <mat-icon>map</mat-icon>{{ 'equipmentDesign.local' | translate }}
+      </button>
     </div>
   </header>
-  <app-jordan-catalog
-    kind="product"
-    [query]="text()"
-    [offer]="offer()"
-    [intro]="true"
-    [limit]="6"
-  />
-  <h2 class="marketplace-section-title">{{ 'directory.marketplace' | translate }}</h2>
-
-  <div class="filter-panel all-visible">
+  <div class="filter-panel" [class.local]="directory()">
     <div class="filter-fields">
       <label class="search-control">
         <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -38,185 +31,192 @@
           />
         </span>
       </label>
-      <div class="select-control category-field">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" />
-          <rect x="14" y="14" width="7" height="7" rx="1.5" />
-        </svg>
-        <div class="select-copy">
-          <span class="control-label">{{ 'catalog.category' | translate }}</span>
-          <mat-select [(ngModel)]="categoryId" [aria-label]="'catalog.category' | translate">
-            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
-            @for (c of catalog()?.categories ?? []; track c.id) {
-              <mat-option [value]="c.id">{{ c | categoryName }}</mat-option>
-            }
-          </mat-select>
-        </div>
-      </div>
-      <div class="select-control sort-field">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 6h16M4 12h10M4 18h4M18 11v10m-3-3 3 3 3-3" />
-        </svg>
-        <div class="select-copy">
-          <span class="control-label">{{ 'catalog.sort' | translate }}</span>
-          <mat-select [(ngModel)]="sort" [aria-label]="'catalog.sort' | translate">
-            @for (s of sorts; track s) {
-              <mat-option [value]="s">{{ 'catalog.sort_' + s | translate }}</mat-option>
-            }
-          </mat-select>
-        </div>
-      </div>
-    </div>
-    <div class="filter-bottom">
-      <mat-button-toggle-group
-        [(ngModel)]="offer"
-        [attr.aria-label]="'catalog.offerType' | translate"
-        hideSingleSelectionIndicator
-      >
-        <mat-button-toggle value="all">
+      @if (!directory()) {
+        <div class="select-control category-field">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="3" y="3" width="7" height="7" rx="1.5" />
             <rect x="14" y="3" width="7" height="7" rx="1.5" />
             <rect x="3" y="14" width="7" height="7" rx="1.5" />
             <rect x="14" y="14" width="7" height="7" rx="1.5" />
           </svg>
-          {{ 'common.all' | translate }}
-        </mat-button-toggle>
-        <mat-button-toggle value="sale">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 3h2l3 12h10l3-9H6M9 20h.01M18 20h.01" />
-          </svg>
-          {{ 'offer.sale' | translate }}
-        </mat-button-toggle>
-        <mat-button-toggle value="rent">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="16" rx="2" />
-            <path d="M16 3v4M8 3v4M3 11h18M9 16h6" />
-          </svg>
-          {{ 'offer.rent' | translate }}
-        </mat-button-toggle>
-      </mat-button-toggle-group>
-      <button
-        type="button"
-        class="more-toggle"
-        [class.open]="showMore()"
-        [attr.aria-expanded]="showMore()"
-        aria-controls="more-filters"
-        (click)="showMore.set(!showMore())"
-      >
-        <mat-icon>tune</mat-icon>{{ 'catalog.moreFilters' | translate }}
-        @if (extraCount()) {
-          <span class="count">{{ extraCount() }}</span>
-        }
-      </button>
-    </div>
-    <div class="more-filters" id="more-filters" [class.closed]="!showMore()">
-      <div class="select-control price-field">
-        <mat-icon aria-hidden="true">payments</mat-icon>
-        <div class="select-copy">
-          <span class="control-label" id="price-label">{{
-            'catalog.priceRange' | translate: { currency: currency.currency() }
-          }}</span>
-          <div class="range" role="group" aria-labelledby="price-label">
-            <input
-              type="number"
-              min="0"
-              inputmode="decimal"
-              dir="ltr"
-              [placeholder]="'catalog.min' | translate"
-              [attr.aria-label]="'catalog.minPrice' | translate"
-              [value]="minPrice() ?? ''"
-              (input)="setPrice('min', $any($event.target).value)"
-            />
-            <span aria-hidden="true">–</span>
-            <input
-              type="number"
-              min="0"
-              inputmode="decimal"
-              dir="ltr"
-              [placeholder]="'catalog.max' | translate"
-              [attr.aria-label]="'catalog.maxPrice' | translate"
-              [value]="maxPrice() ?? ''"
-              (input)="setPrice('max', $any($event.target).value)"
-            />
+          <div class="select-copy">
+            <span class="control-label">{{ 'catalog.category' | translate }}</span>
+            <mat-select [(ngModel)]="categoryId" [aria-label]="'catalog.category' | translate">
+              <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+              @for (c of catalog()?.categories ?? []; track c.id) {
+                <mat-option [value]="c.id">{{ c | categoryName }}</mat-option>
+              }
+            </mat-select>
           </div>
         </div>
-      </div>
-      <div class="select-control">
-        <mat-icon aria-hidden="true">location_on</mat-icon>
-        <div class="select-copy">
-          <span class="control-label">{{ 'catalog.location' | translate }}</span>
-          <mat-select [(ngModel)]="city" [aria-label]="'catalog.location' | translate">
-            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
-            @for (c of cities(); track c) {
-              <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
-            }
-          </mat-select>
-        </div>
-      </div>
-      <div class="select-control">
-        <mat-icon aria-hidden="true">storefront</mat-icon>
-        <div class="select-copy">
-          <span class="control-label">{{ 'catalog.company' | translate }}</span>
-          <mat-select [(ngModel)]="companyId" [aria-label]="'catalog.company' | translate">
-            <mat-option value="">{{ 'common.all' | translate }}</mat-option>
-            @for (co of companies(); track co.id) {
-              <mat-option [value]="co.id">{{ co.name }}</mat-option>
-            }
-          </mat-select>
-        </div>
-      </div>
-      <div class="select-control">
-        <mat-icon aria-hidden="true">star</mat-icon>
-        <div class="select-copy">
-          <span class="control-label">{{ 'catalog.rating' | translate }}</span>
-          <mat-select [(ngModel)]="minRating" [aria-label]="'catalog.rating' | translate">
-            <mat-option [value]="0">{{ 'common.all' | translate }}</mat-option>
-            @for (r of ratings; track r) {
-              <mat-option [value]="r">{{
-                'catalog.ratingAtLeast' | translate: { n: r }
-              }}</mat-option>
-            }
-          </mat-select>
-        </div>
-      </div>
-      <label class="select-control">
-        <mat-icon aria-hidden="true">event</mat-icon>
-        <span class="select-copy">
-          <span class="control-label">{{ 'catalog.availableOn' | translate }}</span>
-          <input type="date" [(ngModel)]="date" />
-        </span>
-      </label>
-      <fieldset class="filter-group">
-        <legend>{{ 'filters.condition' | translate }}</legend>
-        <div class="pick-chips">
-          @for (c of conditions; track c) {
-            <button
-              type="button"
-              [attr.aria-pressed]="condition().includes(c)"
-              (click)="toggleCondition(c)"
-            >
-              {{ 'condition.' + c | translate }}
-            </button>
+        <label class="select-control">
+          <mat-icon aria-hidden="true">event</mat-icon>
+          <span class="select-copy">
+            <span class="control-label">{{ 'catalog.availableOn' | translate }}</span>
+            <input type="date" [(ngModel)]="date" />
+          </span>
+        </label>
+        <button
+          type="button"
+          class="more-toggle"
+          [class.open]="showMore()"
+          [attr.aria-expanded]="showMore()"
+          aria-controls="more-filters"
+          (click)="showMore.set(!showMore())"
+        >
+          <mat-icon>tune</mat-icon>{{ 'catalog.moreFilters' | translate }}
+          @if (extraCount()) {
+            <span class="count">{{ extraCount() }}</span>
           }
-        </div>
-      </fieldset>
-      <fieldset class="filter-group">
-        <legend>{{ 'filters.options' | translate }}</legend>
-        @for (t of toggles; track t.id) {
-          <label class="pick-check">
-            <input
-              type="checkbox"
-              [checked]="t.on()"
-              (change)="t.on.set($any($event.target).checked)"
-            />
-            <span>{{ 'filters.' + t.id | translate }}</span>
-          </label>
-        }
-      </fieldset>
+        </button>
+      }
     </div>
+    <div class="filter-bottom">
+      <div class="modes" role="group" [attr.aria-label]="'catalog.offerType' | translate">
+        @for (mode of modes; track mode) {
+          <button type="button" [attr.aria-pressed]="offer() === mode" (click)="offer.set(mode)">
+            <mat-icon>{{
+              mode === 'sale' ? 'shopping_bag' : mode === 'rent' ? 'date_range' : 'grid_view'
+            }}</mat-icon>
+            {{ (mode === 'all' ? 'common.all' : 'offer.' + mode) | translate }}
+          </button>
+        }
+      </div>
+      @if (!directory()) {
+        <div class="select-control sort-field">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 6h16M4 12h10M4 18h4M18 11v10m-3-3 3 3 3-3" />
+          </svg>
+          <div class="select-copy">
+            <span class="control-label">{{ 'catalog.sort' | translate }}</span>
+            <mat-select [(ngModel)]="sort" [aria-label]="'catalog.sort' | translate">
+              @for (s of sorts; track s) {
+                <mat-option [value]="s">{{ 'catalog.sort_' + s | translate }}</mat-option>
+              }
+            </mat-select>
+          </div>
+        </div>
+      }
+      <button
+        class="reset-filters"
+        type="button"
+        [disabled]="directory() ? !text() && offer() === 'all' : !hasFilters()"
+        (click)="resetFilters()"
+      >
+        <mat-icon>restart_alt</mat-icon>{{ 'equipmentDesign.resetFilters' | translate }}
+      </button>
+    </div>
+    @if (!directory()) {
+      <div class="more-filters" id="more-filters" [class.closed]="!showMore()">
+        <div class="select-control price-field">
+          <mat-icon aria-hidden="true">payments</mat-icon>
+          <div class="select-copy">
+            <span class="control-label" id="price-label">{{
+              'catalog.priceRange' | translate: { currency: currency.currency() }
+            }}</span>
+            <div class="range" role="group" aria-labelledby="price-label">
+              <input
+                type="number"
+                min="0"
+                inputmode="decimal"
+                dir="ltr"
+                [placeholder]="'catalog.min' | translate"
+                [attr.aria-label]="'catalog.minPrice' | translate"
+                [value]="minPrice() ?? ''"
+                (input)="setPrice('min', $any($event.target).value)"
+              />
+              <span aria-hidden="true">–</span>
+              <input
+                type="number"
+                min="0"
+                inputmode="decimal"
+                dir="ltr"
+                [placeholder]="'catalog.max' | translate"
+                [attr.aria-label]="'catalog.maxPrice' | translate"
+                [value]="maxPrice() ?? ''"
+                (input)="setPrice('max', $any($event.target).value)"
+              />
+            </div>
+          </div>
+        </div>
+        <div class="select-control">
+          <mat-icon aria-hidden="true">location_on</mat-icon>
+          <div class="select-copy">
+            <span class="control-label">{{ 'catalog.location' | translate }}</span>
+            <mat-select [(ngModel)]="city" [aria-label]="'catalog.location' | translate">
+              <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+              @for (c of cities(); track c) {
+                <mat-option [value]="c">{{ c | cityName | translate }}</mat-option>
+              }
+            </mat-select>
+          </div>
+        </div>
+        <div class="select-control">
+          <mat-icon aria-hidden="true">storefront</mat-icon>
+          <div class="select-copy">
+            <span class="control-label">{{ 'catalog.company' | translate }}</span>
+            <mat-select [(ngModel)]="companyId" [aria-label]="'catalog.company' | translate">
+              <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+              @for (co of companies(); track co.id) {
+                <mat-option [value]="co.id">{{ co.name }}</mat-option>
+              }
+            </mat-select>
+          </div>
+        </div>
+        <div class="select-control">
+          <mat-icon aria-hidden="true">star</mat-icon>
+          <div class="select-copy">
+            <span class="control-label">{{ 'catalog.rating' | translate }}</span>
+            <mat-select [(ngModel)]="minRating" [aria-label]="'catalog.rating' | translate">
+              <mat-option [value]="0">{{ 'common.all' | translate }}</mat-option>
+              @for (r of ratings; track r) {
+                <mat-option [value]="r">{{
+                  'catalog.ratingAtLeast' | translate: { n: r }
+                }}</mat-option>
+              }
+            </mat-select>
+          </div>
+        </div>
+        <fieldset class="filter-group">
+          <legend>{{ 'filters.condition' | translate }}</legend>
+          <div class="pick-chips">
+            @for (c of conditions; track c) {
+              <button
+                type="button"
+                [attr.aria-pressed]="condition().includes(c)"
+                (click)="toggleCondition(c)"
+              >
+                {{ 'condition.' + c | translate }}
+              </button>
+            }
+          </div>
+        </fieldset>
+        <fieldset class="filter-group">
+          <legend>{{ 'filters.options' | translate }}</legend>
+          @for (t of toggles; track t.id) {
+            <label class="pick-check">
+              <input
+                type="checkbox"
+                [checked]="t.on()"
+                (change)="t.on.set($any($event.target).checked)"
+              />
+              <span>{{ 'filters.' + t.id | translate }}</span>
+            </label>
+          }
+        </fieldset>
+      </div>
+    }
+  </div>
+  @if (directory()) {
+    <app-jordan-catalog
+      kind="product"
+      [query]="text()"
+      [offer]="offer()"
+      [shelf]="true"
+      [columns]="3"
+      [intro]="true"
+    />
+  } @else {
     <div class="filter-summary">
       @if (catalog()) {
         <p class="result-count" aria-live="polite">
@@ -226,61 +226,65 @@
           }}
         </p>
       }
-      <button
-        class="reset-filters"
-        type="button"
-        [disabled]="!hasFilters()"
-        (click)="resetFilters()"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
-        {{ 'equipmentDesign.resetFilters' | translate }}
-      </button>
+      <span>{{ 'productCard.availabilityHint' | translate }}</span>
     </div>
-  </div>
-
-  @if (compare.ids().length) {
-    <div class="compare-tray" role="region" [attr.aria-label]="'compare.title' | translate">
-      <span>{{ 'compare.selected' | translate: { n: compare.ids().length } }}</span>
-      <button mat-button type="button" (click)="compare.clear()">
-        {{ 'compare.clear' | translate }}
-      </button>
-      <a mat-flat-button routerLink="/compare" [class.disabled]="compare.ids().length < 2">
-        {{ 'compare.open' | translate }}
-      </a>
-    </div>
-  }
-
-  @if (catalog()) {
-    <div class="equipment-grid" (appGridColumns)="columns.set($event)">
-      @for (p of visible(); track p.id) {
-        <app-equipment-product-card
-          [product]="p"
-          [merchant]="ownerName(p.companyId)"
-          [preferredOffer]="offer()"
-        />
-      } @empty {
-        <div class="empty-results">
-          <app-empty-state icon="search_off" message="catalog.noResults" />
-        </div>
-      }
-    </div>
-    @if (visible().length < filtered().length) {
-      <div class="load-more">
-        <button mat-stroked-button (click)="limit.set(limit() + pageSize)">
-          {{ 'common.loadMore' | translate }}
+    @if (compare.ids().length) {
+      <div class="compare-tray" role="region" [attr.aria-label]="'compare.title' | translate">
+        <span>{{ 'compare.selected' | translate: { n: compare.ids().length } }}</span>
+        <button mat-button type="button" (click)="compare.clear()">
+          {{ 'compare.clear' | translate }}
         </button>
+        <a
+          mat-flat-button
+          routerLink="/compare"
+          [attr.aria-disabled]="compare.ids().length < 2"
+          [attr.tabindex]="compare.ids().length < 2 ? -1 : 0"
+          [class.disabled]="compare.ids().length < 2"
+        >
+          {{ 'compare.open' | translate }}
+        </a>
       </div>
     }
-  } @else {
-    <div
-      class="equipment-grid loading-grid"
-      role="status"
-      [attr.aria-label]="'common.loading' | translate"
-      aria-busy="true"
-    >
-      @for (placeholder of [1, 2, 3, 4]; track placeholder) {
-        <div class="loading-card" aria-hidden="true"></div>
+
+    @if (catalog()) {
+      <div class="catalog-grid" (appGridColumns)="columns.set($event)">
+        @for (p of visible(); track p.id) {
+          <app-equipment-product-card
+            [product]="p"
+            [merchant]="ownerName(p.companyId)"
+            [preferredOffer]="offer()"
+            [catalogView]="true"
+            [cover]="covers().get(p.id) ?? 0"
+          />
+        } @empty {
+          <div class="empty-results">
+            <app-empty-state icon="search_off" message="catalog.noResults" />
+            @if (hasFilters()) {
+              <button mat-stroked-button (click)="resetFilters()">
+                {{ 'equipmentDesign.resetFilters' | translate }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+      @if (visible().length < filtered().length) {
+        <div class="load-more">
+          <button mat-stroked-button (click)="limit.set(limit() + pageSize)">
+            {{ 'common.loadMore' | translate }}
+          </button>
+        </div>
       }
-    </div>
+    } @else {
+      <div
+        class="catalog-grid loading-grid"
+        role="status"
+        [attr.aria-label]="'common.loading' | translate"
+        aria-busy="true"
+      >
+        @for (placeholder of [1, 2, 3, 4]; track placeholder) {
+          <div class="loading-card" aria-hidden="true"></div>
+        }
+      </div>
+    }
   }
 </section>

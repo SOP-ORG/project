@@ -9,7 +9,9 @@
     >
     <header class="detail-heading">
       <div class="title-row">
-        <h1>{{ p.name }}</h1>
+        <h1>
+          <bdi>{{ p.name }}</bdi>
+        </h1>
         <app-wishlist-button itemType="product" [itemId]="p.id" />
         <app-compare-toggle [productId]="p.id" />
       </div>
@@ -89,25 +91,6 @@
       <aside class="info order-card">
         <h2>{{ 'detailDesign.purchaseOptions' | translate }}</h2>
         <p class="order-intro">{{ 'detailDesign.equipmentHint' | translate }}</p>
-        @if (canOrder()) {
-          <a
-            mat-stroked-button
-            class="ai-entry"
-            routerLink="/ai/availability"
-            [queryParams]="{ q: p.name }"
-            ><mat-icon>inventory</mat-icon>{{ 'ai.entry.availability' | translate }}</a
-          >
-        }
-        @if (canOrder() && canBuy() && canRent()) {
-          <a
-            mat-stroked-button
-            class="ai-entry"
-            routerLink="/ai/rent-or-buy"
-            [queryParams]="{ item: p.id }"
-          >
-            <mat-icon>balance</mat-icon>{{ 'ai.entry.rentOrBuy' | translate }}
-          </a>
-        }
         @if (!canOrder()) {
           <p class="helper">{{ 'catalog.browseOnly' | translate }}</p>
         } @else {
@@ -297,11 +280,32 @@
             }
           </mat-tab-group>
         }
+        <div class="planning-tools">
+          @if (canOrder()) {
+            <a
+              mat-stroked-button
+              class="ai-entry"
+              routerLink="/ai/availability"
+              [queryParams]="{ q: p.name }"
+              ><mat-icon>inventory</mat-icon>{{ 'ai.entry.availability' | translate }}</a
+            >
+          }
+          @if (canOrder() && canBuy() && canRent()) {
+            <a
+              mat-stroked-button
+              class="ai-entry"
+              routerLink="/ai/rent-or-buy"
+              [queryParams]="{ item: p.id }"
+            >
+              <mat-icon>balance</mat-icon>{{ 'ai.entry.rentOrBuy' | translate }}
+            </a>
+          }
+        </div>
       </aside>
       <div class="detail-body" id="offer-details">
         <div class="section">
           <h2>{{ 'catalog.description' | translate }}</h2>
-          <p class="description">{{ p.description }}</p>
+          <p class="description" dir="auto">{{ p.description }}</p>
         </div>
 
         @if (p.specifications.length) {
@@ -319,7 +323,7 @@
         @if (p.rentalTerms && canRent()) {
           <div class="section">
             <h2>{{ 'catalog.rentalTerms' | translate }}</h2>
-            <p class="description">{{ p.rentalTerms }}</p>
+            <p class="description" dir="auto">{{ p.rentalTerms }}</p>
           </div>
         }
       </div>
@@ -332,6 +336,8 @@
           @for (sp of similar(); track sp.id) {
             <app-equipment-product-card
               [product]="sp"
+              [catalogView]="true"
+              [cover]="sp.images.length ? $index % sp.images.length : 0"
               [merchant]="similarOwnerName(sp.companyId)"
             />
           }

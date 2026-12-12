@@ -31,6 +31,18 @@ import type { ProductOrderDialogComponent } from './product-order-dialog.compone
 export class EquipmentProductCardComponent {
   private static nextId = 0;
   readonly product = input.required<Product>();
+  readonly cover = input(0);
+  protected readonly photo = linkedSignal(() => this.cover());
+  readonly catalogView = input(false);
+  protected readonly rates = computed(() =>
+    this.offers().map((kind) => ({
+      kind,
+      rate:
+        kind === 'rent'
+          ? rentDisplay(this.product())
+          : { amount: this.product().salePrice, unit: '' },
+    })),
+  );
   readonly merchant = input('');
   readonly preferredOffer = input<'sale' | 'rent' | 'all'>('all');
   readonly showBadge = input(true);

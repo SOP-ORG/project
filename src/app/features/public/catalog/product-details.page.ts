@@ -96,7 +96,12 @@ import { canRent as canRentProduct, rentRates } from '../../../core/utils/rent-p
     EquipmentProductCardComponent,
   ],
   templateUrl: './product-details.page.html',
-  styleUrls: ['../detail-page.scss', '../detail-fields.scss', './product-details.page.scss'],
+  styleUrls: [
+    '../detail-page.scss',
+    '../detail-fields.scss',
+    './product-details.page.scss',
+    '../listing-detail.scss',
+  ],
 })
 export class ProductDetailsPage {
   /** أسعار التأجير التي حددها المالك (يومي/أسبوعي/شهري). */

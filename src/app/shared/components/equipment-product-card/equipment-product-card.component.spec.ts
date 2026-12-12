@@ -78,6 +78,21 @@ function render(value = product) {
   };
 }
 describe('equipment product card', () => {
+  it('switches catalog previews without changing the rental selection or opening an order', () => {
+    const { fixture, card, element } = render({ ...product, images: ['one.jpg', 'two.jpg'] });
+    fixture.componentRef.setInput('catalogView', true);
+    fixture.componentRef.setInput('cover', 1);
+    fixture.detectChanges();
+    expect(element.querySelector('.photo-link img')?.getAttribute('src')).toBe('two.jpg');
+    element.querySelectorAll<HTMLInputElement>('.rates input')[1].click();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.gallery button')!.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.photo-link img')?.getAttribute('src')).toBe('one.jpg');
+    expect(card.selectedOffer()).toBe('rent');
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it('switches between real sale and rental prices and preserves selection on a catalog refresh', () => {
     const { fixture, card } = render();
     expect(card.price()?.amount).toBe(100);

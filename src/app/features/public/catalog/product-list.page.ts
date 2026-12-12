@@ -3,7 +3,6 @@ import { Component, computed, inject, input, linkedSignal, signal } from '@angul
 import { GridColumnsDirective } from '../../../shared/directives/grid-columns.directive';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -42,7 +41,7 @@ const PAGE_SIZE = 12;
     GridColumnsDirective,
     FormsModule,
     MatButtonModule,
-    MatButtonToggleModule,
+
     MatSelectModule,
     TranslatePipe,
     CategoryNamePipe,
@@ -59,9 +58,24 @@ export class ProductListPage {
   /** ?q= من البحث العام في الشريط العلوي. */
   readonly q = input<string>('');
 
+  protected readonly directory = signal(false);
+  protected readonly modes = ['all', 'sale', 'rent'] as const;
   protected readonly compare = inject(CompareService);
   protected readonly currency = inject(CurrencyService);
   protected readonly catalog = signal<Catalog<Product> | null>(null);
+  // Pick distinct covers from shared galleries before filtering, so previews stay stable.
+  protected readonly covers = computed(() => {
+    const seen = new Map<string, number>();
+    const covers = new Map<string, number>();
+    for (const item of this.catalog()?.items ?? []) {
+      const first = item.images[0];
+      if (!first) continue;
+      const index = seen.get(first) ?? 0;
+      covers.set(item.id, index % item.images.length);
+      seen.set(first, index + 1);
+    }
+    return covers;
+  });
   protected readonly text = linkedSignal(() => this.q() ?? '');
   /** ?category= من روابط «ابحث عن مزوّد» (الاحتياجات ومحلل الفعالية). */
   readonly category = input<string>('');
@@ -119,7 +133,7 @@ export class ProductListPage {
     date: this.date(),
   }));
   protected readonly extraCount = computed(
-    () => activeFilterCount(this.extra()) + this.pickedCount(),
+    () => activeFilterCount(this.extra()) + this.pickedCount() - Number(!!this.date()),
   );
   /** لوحة «فلاتر أكثر» مفتوحة؟ تُفتح تلقائياً إن وُجد فلتر مفعّل. */
   protected readonly showMore = signal(false);
@@ -151,6 +165,7 @@ export class ProductListPage {
       !!this.categoryId() ||
       this.offer() !== 'all' ||
       this.sort() !== 'newest' ||
+      !!this.date() ||
       this.extraCount() > 0,
   );
 
@@ -201,8 +216,9 @@ export class ProductListPage {
 
   protected resetFilters(): void {
     this.text.set('');
-    this.categoryId.set('');
     this.offer.set('all');
+    if (this.directory()) return;
+    this.categoryId.set('');
     this.sort.set('newest');
     this.minPrice.set(null);
     this.maxPrice.set(null);

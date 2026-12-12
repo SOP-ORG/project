@@ -1,4 +1,4 @@
-<section class="container detail-page">
+<section data-kind="package" class="container detail-page">
   @if (notFound()) {
     <app-empty-state icon="redeem" message="packages.notFound">
       <a mat-stroked-button routerLink="/packages">{{ 'packages.back' | translate }}</a>
@@ -9,7 +9,9 @@
     >
     <header class="detail-heading">
       <div class="title-row">
-        <h1>{{ p.name }}</h1>
+        <h1>
+          <bdi>{{ p.name }}</bdi>
+        </h1>
         <app-wishlist-button itemType="package" [itemId]="p.id" />
       </div>
       <div class="owner-line">
@@ -27,13 +29,49 @@
           <img
             class="main"
             appImageFallback
-            [src]="p.images[0] || 'images/placeholder.svg'"
+            [src]="p.images[imageIndex()] || 'images/placeholder.svg'"
             [alt]="p.name"
           />
           <div class="photo-fallback">
-            <app-detail-icon name="camera" /><span>{{ 'marketDesign.noImage' | translate }}</span>
+            <span>{{ 'directory.illustrativeImage' | translate }}</span>
           </div>
+          @if (p.images.length > 1) {
+            <div class="photo-nav">
+              <button
+                type="button"
+                [attr.aria-label]="'catalog.prevImage' | translate"
+                (click)="imageIndex.set((imageIndex() + p.images.length - 1) % p.images.length)"
+              >
+                <app-detail-icon name="back" />
+              </button>
+              <span dir="ltr" aria-live="polite"
+                >{{ imageIndex() + 1 }} / {{ p.images.length }}</span
+              >
+              <button
+                type="button"
+                [attr.aria-label]="'catalog.nextImage' | translate"
+                (click)="imageIndex.set((imageIndex() + 1) % p.images.length)"
+              >
+                <app-detail-icon name="back" />
+              </button>
+            </div>
+          }
         </div>
+        @if (p.images.length > 1) {
+          <div class="thumbs">
+            @for (img of p.images; track $index) {
+              <button
+                type="button"
+                [class.active]="$index === imageIndex()"
+                [attr.aria-pressed]="$index === imageIndex()"
+                (click)="imageIndex.set($index)"
+                [attr.aria-label]="'catalog.image' | translate: { n: $index + 1 }"
+              >
+                <img appImageFallback [src]="img" alt="" />
+              </button>
+            }
+          </div>
+        }
       </div>
       <aside class="info order-card">
         <h2>{{ 'detailDesign.packageDetails' | translate }}</h2>
@@ -71,7 +109,7 @@
       <div class="detail-body" id="offer-details">
         <section class="section">
           <h2>{{ 'catalog.description' | translate }}</h2>
-          <p class="description">{{ p.description }}</p>
+          <p class="description" dir="auto">{{ p.description }}</p>
         </section>
         <section class="section">
           <h2>{{ 'detailDesign.included' | translate }}</h2>

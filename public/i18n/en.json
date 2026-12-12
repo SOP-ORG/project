@@ -102,6 +102,12 @@
     "viewProfile": "View business profile"
   },
   "equipmentDesign": {
+    "marketplace": "Marketplace",
+    "heading": "Event equipment",
+    "intro": "Find seating, sound and lighting to buy or rent for your event.",
+    "market": "Marketplace",
+    "local": "Local directory",
+    "directoryHint": "Contact local suppliers directly to confirm prices and availability.",
     "resetFilters": "Reset filters",
     "searchLabel": "Find equipment for your event",
     "allEquipment": "All equipment",

@@ -1,0 +1,131 @@
+:host(.listing) {
+  .card {
+    border-radius: 18px;
+    background: var(--surface-solid);
+    border-color: var(--border);
+  }
+  .photo {
+    aspect-ratio: 1.7;
+    flex: none;
+    background: var(--neutral-soft);
+  }
+  .body {
+    padding: 18px;
+  }
+  .owner {
+    letter-spacing: normal;
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+  h2,
+  h3 {
+    font-size: 1.18rem;
+    line-height: 1.5;
+    margin: 0 0 6px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .description {
+    font-size: 0.9rem;
+    line-height: 1.65;
+    color: var(--muted);
+    margin: 4px 0 0;
+    overflow-wrap: anywhere;
+  }
+  .prices,
+  .stub .price {
+    background: var(--neutral-soft);
+    border: 0;
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+  .price strong {
+    font-size: 1.13rem;
+    color: var(--primary);
+    font-weight: 750;
+  }
+  .price-label,
+  .kind {
+    font-size: 0.77rem;
+    margin-bottom: 2px;
+  }
+  .action,
+  .go {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 7px 8px 7px 18px;
+    padding-inline: 18px 8px;
+    height: auto;
+    width: 100%;
+    min-height: 46px;
+    border-radius: 30px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    transform: none;
+  }
+  .action svg,
+  .go svg {
+    box-sizing: content-box;
+    width: 17px;
+    height: 17px;
+    background: color-mix(in srgb, currentColor 13%, transparent);
+    padding: 8px;
+    border-radius: 50%;
+  }
+  .card:hover .go {
+    transform: none;
+  }
+  .card:hover .action,
+  .card:hover .go {
+    background: color-mix(in srgb, var(--primary) 88%, var(--text));
+  }
+  .badge,
+  .pill.event {
+    inset-inline-start: 14px;
+    inset-inline-end: auto;
+    background: var(--surface-solid);
+    color: var(--primary);
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+  .facts {
+    margin-top: 12px;
+  }
+  .tags span {
+    border-radius: 8px;
+    color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .stub {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 18px 18px;
+  }
+  .missing {
+    display: none;
+  }
+  &:not(.profile-listing) .photo:has(> img:first-of-type[src$='placeholder.svg']) {
+    background: var(--illustration, var(--neutral-soft)) center/cover;
+    .fallback {
+      display: none;
+    }
+    .illustration-label,
+    .missing {
+      display: block;
+      position: absolute;
+      bottom: 12px;
+      inset-inline-end: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #27151ad9;
+      color: white;
+      font-size: 0.75rem;
+    }
+    .missing {
+      bottom: auto;
+      top: 12px;
+    }
+  }
+}

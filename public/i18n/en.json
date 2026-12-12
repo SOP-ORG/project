@@ -3776,7 +3776,7 @@
     "guestsEstimated": "Estimated from the chairs in the past order; adjust if needed"
   },
   "aboutEditorial": {
-    "hero": { "label": "About Rattiva", "title": "Behind every memorable event, there is a better plan.", "text": "Rattiva brings venues, equipment and services into one calm, clear planning experience.", "cta": "Explore Rattiva", "imageAlt": "A prepared event table", "invitation": "Every detail, in its place." },
+    "hero": { "label": "The story behind Rattiva", "title": "Behind every occasion, there's a bigger idea.", "text": "Bringing people, possibilities, and every detail together.", "scroll": "Discover our story.", "cta": "Explore Rattiva", "imageAlt": "A prepared event table", "invitation": "Every detail, in its place." },
     "story": { "label": "Our story", "title": "Bringing every detail together.", "text": "Rattiva was created to remove the friction from event planning and keep every need, provider and plan in one clear place.", "point1": "Plan easier", "point2": "More options", "point3": "All in one place" },
     "experience": { "label": "The Rattiva experience", "title": "From the first idea to the final detail.", "discover": { "title": "Discover", "text": "Find what fits your occasion." }, "plan": { "title": "Plan", "text": "Coordinate needs and services easily." }, "celebrate": { "title": "Celebrate", "text": "Let every detail become a moment." } },
     "vision": { "label": "Our vision", "title": "Less complexity. More memorable moments.", "text": "We believe planning an event should be as enjoyable as celebrating it." },

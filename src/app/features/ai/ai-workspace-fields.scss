@@ -1,4 +1,4 @@
-// Scoped to the seven redesigned workspaces; other AI tools keep their current layout.
+// Shared form treatment for the eleven customer AI tool workspaces.
 .workspace-page {
   inline-size: min(100% - 64px, 1280px);
   max-inline-size: 1280px;
@@ -209,4 +209,70 @@
   .workspace-page.budget-workspace .fields-grid > mat-form-field:nth-child(3) {
     grid-column: 1 / -1;
   }
+}
+
+.workspace-page.event-workspace app-ai-tool-workspace .controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.workspace-page.event-workspace app-ai-tool-workspace .controls > mat-form-field {
+  inline-size: 100%;
+}
+.workspace-page.event-workspace app-ai-tool-workspace .controls > button {
+  justify-self: start;
+}
+.workspace-page app-ai-tool-workspace .empty-block {
+  margin: 0;
+  padding: 20px 0;
+  border: 0;
+  background: transparent;
+  gap: 18px;
+}
+.workspace-page app-ai-tool-workspace .empty-block p {
+  line-height: 1.9;
+  max-inline-size: 50ch;
+}
+.workspace-page app-ai-tool-workspace .empty-actions {
+  gap: 12px;
+}
+.workspace-page app-ai-tool-workspace .empty-actions a[mat-flat-button] {
+  min-block-size: 48px;
+  padding-inline: 22px;
+  border-radius: 999px;
+}
+.workspace-page.contract-workspace app-ai-tool-workspace .drop {
+  display: grid;
+  align-content: center;
+  min-block-size: 240px;
+  box-sizing: border-box;
+  padding: 28px 20px;
+  border: 1px dashed var(--field-border);
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  line-height: 1.85;
+}
+.workspace-page.contract-workspace app-ai-tool-workspace .drop:hover,
+.workspace-page.contract-workspace app-ai-tool-workspace .drop.dragging {
+  border-color: var(--primary);
+  background: var(--neutral-soft);
+}
+.workspace-page.contract-workspace app-ai-tool-workspace .controls {
+  margin-block-start: 22px;
+}
+.workspace-page.contract-workspace app-ai-tool-workspace .file {
+  padding: 18px;
+  margin: 0;
+  background: var(--primary-soft);
+  box-shadow: none;
+}
+.workspace-page.contract-workspace app-ai-tool-workspace .file-info {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.workspace-page.contract-workspace app-ai-tool-workspace .link-btn:focus-within {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 4px;
+  border-radius: 4px;
 }

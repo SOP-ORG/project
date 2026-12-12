@@ -1,3 +1,4 @@
+import { AiToolWorkspaceComponent } from './ai-tool-workspace.component';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
 import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
@@ -10,7 +11,10 @@ import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportDoc } from '../../core/utils/report.utils';
-import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
+import {
+  ReportDownloadComponent,
+  reportMeta,
+} from '../../shared/components/report-download/report-download.component';
 import { catchError, forkJoin, of, Subscription } from 'rxjs';
 import { EventPlan, Product, User } from '../../core/models';
 import { aiErrorKey } from '../../core/services/ai.service';
@@ -21,7 +25,12 @@ import { productType, wordMatches } from '../../core/utils/ai-shopping.utils';
 import { requestedTypes, typeFits } from '../../core/utils/item-types.utils';
 import { EventPlanningService } from '../../core/services/event-planning.service';
 import { rentDisplay } from '../../core/utils/rent-price.utils';
-import { greenFacts, greenMetrics, GreenMetrics, hasGreenData } from '../../core/utils/sustainability.utils';
+import {
+  greenFacts,
+  greenMetrics,
+  GreenMetrics,
+  hasGreenData,
+} from '../../core/utils/sustainability.utils';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
 /**
@@ -32,6 +41,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 @Component({
   selector: 'app-sustainability-page',
   imports: [
+    AiToolWorkspaceComponent,
     VoiceFillDirective,
     VoiceFillComponent,
     FormsModule,
@@ -46,7 +56,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
     MoneyPipe,
   ],
   templateUrl: './sustainability.page.html',
-  styleUrls: ['./ai-tool.scss', './sustainability.page.scss'],
+  styleUrls: ['./ai-tool.scss', './sustainability.page.scss', './ai-workspace-fields.scss'],
 })
 export class SustainabilityPage implements OnInit {
   private readonly ai = inject(AiToolsService);
@@ -88,20 +98,54 @@ export class SustainabilityPage implements OnInit {
       {
         type: 'stats',
         items: [
-          ...(m.score !== null ? [{ label: t('ai.green.score'), value: `${m.score}/100`, tone: m.score >= 70 ? ('good' as const) : m.score >= 40 ? ('warn' as const) : ('bad' as const) }] : []),
+          ...(m.score !== null
+            ? [
+                {
+                  label: t('ai.green.score'),
+                  value: `${m.score}/100`,
+                  tone:
+                    m.score >= 70
+                      ? ('good' as const)
+                      : m.score >= 40
+                        ? ('warn' as const)
+                        : ('bad' as const),
+                },
+              ]
+            : []),
           { label: t('ai.green.rentShare'), value: m.rentShare === null ? '—' : `${m.rentShare}%` },
           { label: t('ai.green.deliveries'), value: String(m.deliveries) },
-          { label: t('ai.green.local'), value: m.knownSuppliers ? `${m.localSuppliers} / ${m.knownSuppliers}` : '—' },
+          {
+            label: t('ai.green.local'),
+            value: m.knownSuppliers ? `${m.localSuppliers} / ${m.knownSuppliers}` : '—',
+          },
           { label: t('ai.green.bookings'), value: String(m.bookings) },
         ],
       },
     ];
-    if (m.score !== null) blocks.push({ type: 'text', title: t('ai.green.score'), text: t('ai.green.band.' + this.band()), tone: 'info' });
+    if (m.score !== null)
+      blocks.push({
+        type: 'text',
+        title: t('ai.green.score'),
+        text: t('ai.green.band.' + this.band()),
+        tone: 'info',
+      });
     const summary = this.summaryText();
     if (summary) blocks.push({ type: 'text', text: summary });
-    if (a.ideas.length) blocks.push({ type: 'list', title: t('ai.green.ideas'), tone: 'good', ordered: true, items: a.ideas.map((i) => (i.detail ? `${i.title}: ${i.detail}` : i.title)) });
+    if (a.ideas.length)
+      blocks.push({
+        type: 'list',
+        title: t('ai.green.ideas'),
+        tone: 'good',
+        ordered: true,
+        items: a.ideas.map((i) => (i.detail ? `${i.title}: ${i.detail}` : i.title)),
+      });
     const g = this.green();
-    if (g.length) blocks.push({ type: 'list', title: t('ai.analyzer.greenProducts'), items: g.map((p) => p.name) });
+    if (g.length)
+      blocks.push({
+        type: 'list',
+        title: t('ai.analyzer.greenProducts'),
+        items: g.map((p) => p.name),
+      });
     blocks.push({ type: 'text', text: t('ai.green.howScored') });
     return {
       fileName: `${t('ai.tools.sustainability.title')}-${e.name}`,
@@ -135,15 +179,17 @@ export class SustainabilityPage implements OnInit {
     if (!words.length) return [];
     // كلمات كاملة لا مقاطع، وحاجز النوع: لابتوب أو فأرة ليست «منتجاً مستداماً».
     const wanted = requestedTypes(words);
-    return this.products()
-      .filter((p) => wordMatches([p.name, ...(p.keywords ?? [])].join(' '), words) > 0)
-      // نوع معروف من معدات الفعاليات فقط: اسم لا يدل على نوعه لا يُقترح كبديل مستدام.
-      .filter((p) => {
-        const type = productType(p);
-        return !!type && typeFits(type, wanted) === true;
-      })
-      .sort((a, b) => Number(b.offerType !== 'sale') - Number(a.offerType !== 'sale'))
-      .slice(0, 6);
+    return (
+      this.products()
+        .filter((p) => wordMatches([p.name, ...(p.keywords ?? [])].join(' '), words) > 0)
+        // نوع معروف من معدات الفعاليات فقط: اسم لا يدل على نوعه لا يُقترح كبديل مستدام.
+        .filter((p) => {
+          const type = productType(p);
+          return !!type && typeFits(type, wanted) === true;
+        })
+        .sort((a, b) => Number(b.offerType !== 'sale') - Number(a.offerType !== 'sale'))
+        .slice(0, 6)
+    );
   });
 
   ngOnInit(): void {

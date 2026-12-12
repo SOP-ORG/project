@@ -1,43 +1,41 @@
-<section class="container page" appVoiceFill>
-  <a class="back" routerLink="/ai"
-    ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
-  >
-  <h1>{{ 'ai.tools.sustainability.title' | translate }}</h1>
-  <p class="muted">{{ 'ai.green.intro' | translate }}</p>
-  <app-voice-fill />
+<section class="container page workspace-page event-workspace" appVoiceFill>
+  <app-ai-tool-workspace tool="sustainability">
+    <app-voice-fill />
 
-  @if (loaded() && !events().length) {
-    <div class="empty-block">
-      <mat-icon aria-hidden="true">event_note</mat-icon>
-      <p>{{ 'ai.analyzer.noEvents' | translate }}</p>
-      <div class="empty-actions">
-        <a mat-flat-button routerLink="/events/new">{{ 'footer.planCta.start' | translate }}</a>
-        <a mat-button routerLink="/events">{{ 'ai.analyzer.toEvents' | translate }}</a>
+    @if (loaded() && !events().length) {
+      <div class="empty-block">
+        <mat-icon aria-hidden="true">event_note</mat-icon>
+        <p>{{ 'ai.analyzer.noEvents' | translate }}</p>
+        <div class="empty-actions">
+          <a mat-flat-button routerLink="/events/new">{{ 'footer.planCta.start' | translate }}</a>
+          <a mat-button routerLink="/events">{{ 'ai.analyzer.toEvents' | translate }}</a>
+        </div>
       </div>
-    </div>
-  } @else {
-    <div class="controls">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
-        <mat-label>{{ 'ai.analyzer.event' | translate }}</mat-label>
-        <mat-select [ngModel]="eventId()" (ngModelChange)="select($event)">
-          @for (e of events(); track e.id) {
-            <mat-option [value]="e.id">{{ e.name }} · {{ e.date }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      @if (busy()) {
-        <span class="busy">
-          <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
-          <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
-        </span>
-      } @else if (metrics()) {
-        <button mat-flat-button (click)="advise()">
-          <mat-icon>eco</mat-icon
-          >{{ (advice() ? 'ai.green.again' : 'ai.green.advise') | translate }}
-        </button>
-      }
-    </div>
-  }
+    } @else {
+      <div class="controls">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
+          <mat-label>{{ 'ai.analyzer.event' | translate }}</mat-label>
+          <mat-select [ngModel]="eventId()" (ngModelChange)="select($event)">
+            @for (e of events(); track e.id) {
+              <mat-option [value]="e.id">{{ e.name }} · {{ e.date }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        @if (busy()) {
+          <span class="busy">
+            <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
+            <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
+          </span>
+        } @else if (metrics()) {
+          <button mat-flat-button (click)="advise()">
+            <mat-icon>eco</mat-icon
+            >{{ (advice() ? 'ai.green.again' : 'ai.green.advise') | translate }}
+          </button>
+        }
+      </div>
+    }
+  </app-ai-tool-workspace>
+
   @if (error()) {
     <p class="error">{{ error()! | translate }}</p>
   }

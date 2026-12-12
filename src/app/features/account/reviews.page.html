@@ -35,7 +35,7 @@
       </mat-button-toggle-group>
 
       <ul class="list">
-        @for (r of visible(); track r.id) {
+        @for (r of paged(); track r.id) {
           <li class="card" [class.busy]="busyId() === r.id">
             <div class="thumb">
               @if (target(r)?.image; as img) {
@@ -129,6 +129,7 @@
           </li>
         }
       </ul>
+      <app-kit-pager [total]="visible().length" [pageSize]="pageSize" [(page)]="page" />
     } @else {
       <app-empty-state icon="rate_review" message="myReviews.none">
         <a mat-stroked-button routerLink="/me/orders">{{ 'me.orders' | translate }}</a>

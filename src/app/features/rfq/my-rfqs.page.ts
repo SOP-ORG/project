@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
@@ -7,6 +7,7 @@ import { Rfq } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
 import { RfqService } from '../../core/services/rfq.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { KitPagerComponent } from '../../shared/admin-kit/kit-pager.component';
 import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
@@ -21,6 +22,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
     LocalDatePipe,
     MoneyPipe,
     EmptyStateComponent,
+    KitPagerComponent,
   ],
   template: `
     <section class="container page">
@@ -36,7 +38,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
         <p class="muted">{{ 'common.loading' | translate }}</p>
       } @else {
         <div class="list">
-          @for (r of rfqs(); track r.id) {
+          @for (r of paged(); track r.id) {
             <a class="card" [routerLink]="['/me/rfqs', r.id]">
               <div class="top">
                 <h3>{{ r.title }}</h3>
@@ -59,6 +61,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
             </app-empty-state>
           }
         </div>
+        <app-kit-pager [total]="rfqs().length" [pageSize]="pageSize" [(page)]="page" />
       }
     </section>
   `,
@@ -70,6 +73,19 @@ export class MyRfqsPage implements OnInit {
 
   protected readonly rfqs = signal<Rfq[]>([]);
   protected readonly loading = signal(true);
+  protected readonly pageSize = 6;
+  protected readonly page = signal(1);
+  protected readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize;
+    return this.rfqs().slice(start, start + this.pageSize);
+  });
+
+  constructor() {
+    effect(() => {
+      this.rfqs();
+      this.page.set(1);
+    });
+  }
 
   ngOnInit(): void {
     const user = this.auth.currentUser();

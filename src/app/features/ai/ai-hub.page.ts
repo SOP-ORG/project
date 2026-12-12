@@ -1,7 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 interface AiTool {
   path: string;
@@ -28,97 +28,17 @@ export const AI_TOOLS: AiTool[] = [
 @Component({
   selector: 'app-ai-hub-page',
   imports: [RouterLink, MatIconModule, TranslatePipe],
-  template: `
-    <section class="container page">
-      <h1>{{ 'ai.hub.title' | translate }}</h1>
-      <p class="muted">{{ 'ai.hub.subtitle' | translate }}</p>
-      <div class="grid">
-        @for (t of tools; track t.path) {
-          <a class="tool" [routerLink]="t.path">
-            <mat-icon>{{ t.icon }}</mat-icon>
-            <strong>{{ 'ai.tools.' + t.key + '.title' | translate }}</strong>
-            <span class="muted">{{ 'ai.tools.' + t.key + '.desc' | translate }}</span>
-          </a>
-        }
-      </div>
-      <p class="note muted">
-        <mat-icon>info</mat-icon>
-        {{ 'ai.hub.note' | translate }}
-      </p>
-    </section>
-  `,
-  styleUrl: './ai-tool.scss',
-  styles: `
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-      gap: var(--space-3);
-      margin-top: var(--space-4);
-    }
-    .tool {
-      display: grid;
-      align-content: start;
-      gap: var(--space-2);
-      transition:
-        border-color 0.15s,
-        transform 0.15s;
-      padding: var(--space-5);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--surface);
-      color: var(--text);
-      text-decoration: none;
-    }
-    .tool:hover {
-      border-color: var(--primary);
-      transform: translateY(-2px);
-    }
-    .tool:focus-visible {
-      outline: 2px solid var(--primary);
-      outline-offset: 2px;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .tool {
-        transition: none;
-      }
-      .tool:hover {
-        transform: none;
-      }
-    }
-    .tool mat-icon {
-      color: var(--primary);
-    }
-    /* على الهاتف: بطاقة مدمجة (الأيقونة بجانب العنوان) بدل 12 بطاقة طويلة */
-    @media (max-width: 599px) {
-      .grid {
-        gap: var(--space-2);
-      }
-      .tool {
-        grid-template-columns: auto 1fr;
-        column-gap: var(--space-3);
-        row-gap: var(--space-1);
-        padding: var(--space-3) var(--space-4);
-      }
-      .tool mat-icon {
-        grid-row: span 2;
-        align-self: center;
-      }
-      .tool .muted {
-        font-size: var(--fs-sm);
-      }
-    }
-    .muted {
-      color: var(--muted);
-    }
-    .note {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      margin-top: var(--space-5);
-      font-size: var(--fs-md);
-    }
-  `,
+  templateUrl: './ai-hub.page.html',
+  styleUrl: './ai-hub.page.scss',
 })
 export class AiHubPage {
+  private readonly translate = inject(TranslateService);
+  protected t(en: string, ar: string): string {
+    return this.translate.getCurrentLang()?.startsWith('ar') ? ar : en;
+  }
   protected readonly tools = AI_TOOLS;
+  protected readonly groups = [
+    { number: '02', en: 'Make smarter decisions', ar: 'اتخذ قرارات أذكى', tools: AI_TOOLS.slice(3, 7) },
+    { number: '03', en: 'Plan with confidence', ar: 'خطط بثقة', tools: AI_TOOLS.slice(7) }
+  ];
 }

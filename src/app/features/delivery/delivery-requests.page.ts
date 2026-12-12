@@ -1,5 +1,5 @@
 import { CityNamePipe } from '../../shared/pipes/city-name.pipe';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
@@ -13,6 +13,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { flowErrorKey } from '../../core/utils/request.utils';
 import { openApproveDialog } from '../../shared/components/approve-dialog/approve-dialog.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { KitPagerComponent } from '../../shared/admin-kit/kit-pager.component';
 import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { liveRefresh } from '../../core/utils/live-refresh';
@@ -39,6 +40,7 @@ interface Row {
     LocalDatePipe,
     MoneyPipe,
     EmptyStateComponent,
+    KitPagerComponent,
   ],
   template: `
     <header class="head">
@@ -58,7 +60,7 @@ interface Row {
     @if (loaded()) {
       @if (visible().length) {
         <div class="jobs">
-          @for (r of visible(); track r.d.id) {
+          @for (r of paged(); track r.d.id) {
             <article class="job">
               <header>
                 <mat-icon class="kind" aria-hidden="true">{{
@@ -142,6 +144,7 @@ interface Row {
             </article>
           }
         </div>
+        <app-kit-pager [total]="visible().length" [pageSize]="pageSize" [(page)]="page" />
       } @else {
         <app-empty-state icon="local_shipping" message="delivery.noRequests" />
       }
@@ -283,6 +286,8 @@ export class DeliveryRequestsPage {
   protected readonly tab = signal<Tab>('new');
   protected readonly loaded = signal(false);
   protected readonly busyId = signal<string | null>(null);
+  protected readonly pageSize = 6;
+  protected readonly page = signal(1);
 
   private readonly rows = signal<Row[]>([]);
 
@@ -297,8 +302,16 @@ export class DeliveryRequestsPage {
       return ['Accepted', 'Assigned', 'PickedUp', 'OnTheWay'].includes(s);
     }),
   );
+  protected readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize;
+    return this.visible().slice(start, start + this.pageSize);
+  });
 
   constructor() {
+    effect(() => {
+      this.visible();
+      this.page.set(1);
+    });
     this.reload();
     // طلبات توصيل جديدة وتقدّم العمال يظهران دون تحديث الصفحة.
     liveRefresh(() => {

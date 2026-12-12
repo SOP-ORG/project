@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -19,6 +19,7 @@ import { ReviewService, ReviewTargetType } from '../../core/services/review.serv
 import { ToastService } from '../../core/services/toast.service';
 import { openConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { KitPagerComponent } from '../../shared/admin-kit/kit-pager.component';
 import { StarRatingComponent } from '../../shared/components/star-rating/star-rating.component';
 import { ImageFallbackDirective } from '../../shared/directives/image-fallback.directive';
 import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
@@ -48,6 +49,7 @@ const COMMENT_MAX = 1000;
     MatIconModule,
     TranslatePipe,
     EmptyStateComponent,
+    KitPagerComponent,
     StarRatingComponent,
     ImageFallbackDirective,
     LocalDatePipe,
@@ -68,6 +70,8 @@ export class MyReviewsPage implements OnInit {
   protected readonly commentMax = COMMENT_MAX;
   protected readonly types: TypeFilter[] = ['all', 'product', 'service', 'business', 'package'];
   protected readonly typeFilter = signal<TypeFilter>('all');
+  protected readonly pageSize = 6;
+  protected readonly page = signal(1);
 
   protected readonly reviews = signal<Review[]>([]);
   private readonly targets = signal<Map<string, TargetInfo>>(new Map());
@@ -99,6 +103,10 @@ export class MyReviewsPage implements OnInit {
     const t = this.typeFilter();
     return t === 'all' ? this.reviews() : this.reviews().filter((r) => r.targetType === t);
   });
+  protected readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize;
+    return this.visible().slice(start, start + this.pageSize);
+  });
 
   /** متوسط النجوم التي أعطاها العميل. */
   protected readonly averageGiven = computed(() => {
@@ -106,6 +114,13 @@ export class MyReviewsPage implements OnInit {
     if (!list.length) return 0;
     return Math.round((list.reduce((s, r) => s + r.rating, 0) / list.length) * 10) / 10;
   });
+
+  constructor() {
+    effect(() => {
+      this.visible();
+      this.page.set(1);
+    });
+  }
 
   ngOnInit(): void {
     const user = this.auth.currentUser();

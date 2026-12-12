@@ -5,6 +5,11 @@
 @use './theme-transition';
 @use 'maplibre-gl/dist/maplibre-gl.css';
 
+/* The About finale is designed to meet the footer without an empty separator. */
+app-about-page + app-footer .footer {
+  margin-block-start: 0;
+}
+
 // خط الموقع كاملاً: Cairo للعربية، ثم Manrope
 $font: 'Cairo', 'Manrope', sans-serif;
 
@@ -184,6 +189,13 @@ small {
 .cdk-overlay-dark-backdrop {
   background: rgb(10 10 9 / 0.28);
   backdrop-filter: blur(3px);
+}
+
+// Keep the company product list visible when its editor opens as a dialog.
+.product-editor-backdrop {
+  background: rgb(39 22 30 / 0.12);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
 }
 
 // الزر الرئيسي: تعبئة داكنة مع لمعة خفيفة وظل

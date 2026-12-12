@@ -1,0 +1,51 @@
+<section class="workspace container">
+  <header class="intro">
+    <div class="intro-copy">
+      <span class="eyebrow"><mat-icon>auto_awesome</mat-icon> RATTIVA / AI</span>
+      <h1>{{ t('Make room for big ideas.', 'مساحة لأفكار كبيرة.') }}</h1>
+      <p>{{ 'ai.hub.subtitle' | translate }}</p>
+    </div>
+    <div class="hero-art">      <div class="floorplan" aria-hidden="true">
+        <div class="plan-top"><span><mat-icon>architecture</mat-icon> {{ t("Event blueprint", "مخطط الفعالية") }}</span><span class="plan-status"><i></i> {{ t("AI planning", "تخطيط ذكي") }}</span></div>
+        <svg viewBox="0 0 320 150" fill="none">
+          <path d="M8 8H312 M8 142H312 M12 4V146 M308 4V146" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="2 4"/>
+          <rect x="22" y="8" width="276" height="134" rx="4" stroke="currentColor" stroke-opacity=".35"/>
+          <rect x="111" y="17" width="98" height="22" rx="3" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-opacity=".5"/>
+          <path d="M160 45V137" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="3 5"/>
+          @for (pos of [[65,65],[116,65],[204,65],[255,65],[65,111],[116,111],[204,111],[255,111]]; track $index) {
+            <g [attr.transform]="'translate('+pos[0]+','+pos[1]+')'">
+              <circle r="11" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-opacity=".6"/>
+              @for (angle of [0,90,180,270]; track angle) {<rect x="-4" y="-19" width="8" height="5" rx="1.5" [attr.transform]="'rotate('+angle+')'" fill="currentColor" fill-opacity=".45"/>}
+            </g>
+          }
+          <path class="scan-beam" d="M25 48H295" stroke="currentColor" stroke-width="1.5" stroke-opacity=".65"/>
+          <path d="M143 142H177" stroke="var(--surface-solid)" stroke-width="3"/>
+        </svg>
+        <div class="plan-bottom"><span>{{ t("Illustrative venue plan", "مخطط توضيحي للقاعة") }}</span><mat-icon>auto_awesome</mat-icon></div>
+      </div>
+</div>
+    <a class="start" [routerLink]="tools[0].path"><mat-icon>auto_awesome</mat-icon>{{ t('Design your event', 'صمّم فعاليتك') }}<mat-icon class="direction">arrow_forward</mat-icon></a>
+  </header>
+  <section class="planning" aria-labelledby="planning-title">
+    <div class="planning-copy">
+      <span class="eyebrow">01 / {{ t('DESIGN & CREATE', 'التصميم والإبداع') }}</span>
+      <h2 id="planning-title">{{ t('Bring your event to life.', 'حوّل فكرتك إلى فعالية.') }}</h2>
+      <p>{{ t('Explore your venue, arrange the details and turn your idea into a plan.', 'استكشف القاعة ورتّب التفاصيل وحوّل فكرتك إلى خطة.') }}</p>
+    </div>
+    <div class="planning-tools">
+      @for (tool of tools.slice(0,3); track tool.path) {
+        <a class="tool-row" [routerLink]="tool.path"><span class="tool-icon"><mat-icon>{{ tool.icon }}</mat-icon></span><div class="tool-copy"><h3>{{ 'ai.tools.' + tool.key + '.title' | translate }}</h3><p>{{ 'ai.tools.' + tool.key + '.desc' | translate }}</p></div><mat-icon class="direction">arrow_forward</mat-icon></a>
+      }
+    </div>
+  </section>
+  <div class="collections">
+    @for (group of groups; track group.number) {
+      <section class="collection"><header><span class="eyebrow">{{ group.number }} /</span><h2>{{ t(group.en, group.ar) }}</h2></header>
+      @for (tool of group.tools; track tool.path) {
+        <a class="tool-row" [routerLink]="tool.path"><span class="tool-icon"><mat-icon>{{ tool.icon }}</mat-icon></span><div class="tool-copy"><h3>{{ 'ai.tools.' + tool.key + '.title' | translate }}</h3><p>{{ 'ai.tools.' + tool.key + '.desc' | translate }}</p></div><mat-icon class="direction">arrow_forward</mat-icon></a>
+      }
+      </section>
+    }
+  </div>
+  <p class="note"><mat-icon>info_outline</mat-icon>{{ 'ai.hub.note' | translate }}</p>
+</section>

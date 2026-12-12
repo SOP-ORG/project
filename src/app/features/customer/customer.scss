@@ -135,9 +135,48 @@ h1 {
   grid-column: 1 / -1;
 }
 
+// Checkout has three panels: keep delivery beneath the address while the order summary
+// remains beside both, rather than leaving an empty second-column cell.
+.checkout-layout {
+  grid-template-areas:
+    'address summary'
+    'delivery summary';
+  gap: var(--space-4) var(--space-6);
+}
+
+.checkout-layout > .panel:nth-child(1) {
+  grid-area: address;
+}
+
+.checkout-layout > .panel:nth-child(2) {
+  grid-area: delivery;
+}
+
+.checkout-summary {
+  grid-area: summary;
+  position: sticky;
+  top: calc(72px + var(--space-3));
+  align-self: start;
+}
+
+.checkout-layout .shipment + .shipment {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
 @media (max-width: 860px) {
   .layout {
     grid-template-columns: 1fr;
+  }
+  .checkout-layout {
+    grid-template-areas:
+      'address'
+      'delivery'
+      'summary';
+  }
+  .checkout-summary {
+    position: static;
   }
 }
 

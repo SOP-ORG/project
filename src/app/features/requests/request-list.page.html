@@ -60,7 +60,7 @@
 
   @if (loaded()) {
     <div [class.cards]="isOwner() && !detail()">
-    @for (row of visible(); track row.r.id) {
+    @for (row of displayedRows(); track row.r.id) {
       <article class="card">
         <div class="info">
           @if (detail()) {
@@ -521,5 +521,12 @@
       }
     }
     </div>
+    @if (paginateCompanyRequests()) {
+      <app-kit-pager
+        [total]="visible().length"
+        [pageSize]="companyRequestsPageSize"
+        [(page)]="companyRequestsPage"
+      />
+    }
   }
 </section>

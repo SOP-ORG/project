@@ -45,6 +45,7 @@ import { DeliveryService } from '../../core/services/delivery.service';
 import { daysInclusive } from '../../core/utils/date.utils';
 import { ImageFallbackDirective } from '../../shared/directives/image-fallback.directive';
 import { CityNamePipe } from '../../shared/pipes/city-name.pipe';
+import { KitPagerComponent } from '../../shared/admin-kit/kit-pager.component';
 import { costLines } from './request-detail.utils';
 
 export type Perspective = 'customer' | 'owner';
@@ -84,6 +85,7 @@ interface Row {
     EmptyStateComponent,
     ImageFallbackDirective,
     CityNamePipe,
+    KitPagerComponent,
   ],
   templateUrl: './request-list.page.html',
   styleUrls: ['../owner/owner-list.scss', './request-detail.scss'],
@@ -127,6 +129,9 @@ export class RequestListPage implements OnInit {
   protected readonly loaded = signal(false);
   protected readonly busyId = signal<string | null>(null);
   protected readonly filter = signal<Filter>('open');
+  /** طلبات الشركة وتأجيراتها: خمس سجلات في كل صفحة. */
+  protected readonly companyRequestsPageSize = 5;
+  protected readonly companyRequestsPage = signal(1);
   /** حالة محددة مطلوبة من الرابط: يظهر مفتاحها بجانب «المفتوحة» و«الكل». */
   protected readonly statusFilter = computed(() => {
     const f = this.filter();
@@ -144,6 +149,15 @@ export class RequestListPage implements OnInit {
           ? this.rows()
           : this.rows().filter((x) => x.r.status === f);
     return [...list].sort((a, b) => b.r.createdAt.localeCompare(a.r.createdAt));
+  });
+  protected readonly paginateCompanyRequests = computed(
+    () => this.isCompanyOwner() && ['order', 'rental'].includes(this.kind()) && !this.detail(),
+  );
+  protected readonly displayedRows = computed(() => {
+    const rows = this.visible();
+    if (!this.paginateCompanyRequests()) return rows;
+    const start = (this.companyRequestsPage() - 1) * this.companyRequestsPageSize;
+    return rows.slice(start, start + this.companyRequestsPageSize);
   });
   protected readonly deliveries = signal<Delivery[]>([]);
   /** الطلبات التي عكس العميل حالتها الافتراضية (مفتوح للنشطة، مغلق للمنتهية). */
@@ -168,6 +182,12 @@ export class RequestListPage implements OnInit {
       const wanted = this.status();
       const valid = LIST_STATUSES.find((x) => x === wanted);
       this.filter.set(valid ?? 'open');
+    });
+    // عند تغيير الفلتر أو وصول بيانات أحدث، نعود لأول صفحة حتى لا تظهر صفحة فارغة.
+    effect(() => {
+      this.visible();
+      this.paginateCompanyRequests();
+      this.companyRequestsPage.set(1);
     });
     // الطرف الآخر يغيّر الحالة (دفع العميل، تسليم العامل)، فنحدّثها دون تحديث الصفحة.
     liveRefresh(() => this.refresh());

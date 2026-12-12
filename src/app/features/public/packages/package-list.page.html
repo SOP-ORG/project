@@ -174,12 +174,13 @@
   </div>
   @if (data(); as d) {
     <div class="market-grid">
-      @for (p of visible(); track p.id) {
+      @for (p of paged(); track p.id) {
         <app-package-card [pkg]="p" [owner]="ownerName(d.owners, p.ownerId)" />
       } @empty {
         <div class="empty-results"><app-empty-state icon="redeem" message="packages.none" /></div>
       }
     </div>
+    <app-kit-pager [total]="visible().length" [pageSize]="pageSize" [(page)]="page" />
   } @else {
     <div
       class="market-grid"

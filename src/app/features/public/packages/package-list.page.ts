@@ -1,5 +1,5 @@
 import { JordanCatalogComponent } from '../discover/jordan-catalog.component';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -14,6 +14,7 @@ import { EventType, Package, User } from '../../../core/models';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { PackageService } from '../../../core/services/package.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { KitPagerComponent } from '../../../shared/admin-kit/kit-pager.component';
 
 type KindFilter = 'all' | 'Company' | 'ServiceProvider';
 
@@ -29,6 +30,7 @@ type KindFilter = 'all' | 'Company' | 'ServiceProvider';
     TranslatePipe,
     PackageCardComponent,
     EmptyStateComponent,
+    KitPagerComponent,
   ],
   templateUrl: './package-list.page.html',
   styleUrl: '../market-list.scss',
@@ -58,6 +60,8 @@ export class PackageListPage {
   protected readonly offerTypes = ['sale', 'rent'] as const;
   /** بيع أو تأجير؛ فارغة = الكل. */
   protected readonly offers = signal<string[]>([]);
+  protected readonly pageSize = 12;
+  protected readonly page = signal(1);
 
   protected readonly data = toSignal(
     forkJoin({ list: this.packages.active(), owners: this.catalog.approvedOwners() }).pipe(
@@ -103,6 +107,17 @@ export class PackageListPage {
           : b.createdAt.localeCompare(a.createdAt),
     );
   });
+  protected readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize;
+    return this.visible().slice(start, start + this.pageSize);
+  });
+
+  constructor() {
+    effect(() => {
+      this.visible();
+      this.page.set(1);
+    });
+  }
 
   protected readonly showMore = signal(false);
   protected readonly extraCount = computed(

@@ -64,13 +64,14 @@ type DesignLine = RefinedLine & {
     FloorPlanComponent,
   ],
   template: `
-    <section class="container page" appVoiceFill>
+    <section class="container page designer-studio" appVoiceFill>
       <a class="back" routerLink="/ai"
         ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
       >
-      <h1>{{ 'ai.tools.designer.title' | translate }}</h1>
+      <header class="studio-heading"><div class="studio-symbol" aria-hidden="true"><mat-icon>auto_awesome</mat-icon></div><div><h1>{{ 'ai.tools.designer.title' | translate }}</h1>
       <p class="muted">{{ 'ai.designer.intro' | translate }}</p>
-      <app-voice-fill />
+      </div></header>
+      <div class="brief">
 
       <form class="fields-grid" (submit)="$event.preventDefault(); design()">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
@@ -106,7 +107,7 @@ type DesignLine = RefinedLine & {
             [(ngModel)]="designBudget"
             name="designBudget"
         /></mat-form-field>
-        <label class="upload">
+        <div class="brief-tools"><app-voice-fill /><label class="upload">
           <input type="file" accept="image/*" (change)="pick($event)" class="file-input" />
           <mat-icon>add_a_photo</mat-icon>
           {{ (image() ? 'ai.room.change' : 'ai.designer.photo') | translate }}
@@ -124,6 +125,7 @@ type DesignLine = RefinedLine & {
             </button>
           </span>
         }
+        </div>
         @if (busy()) {
           <span class="busy">
             <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
@@ -136,15 +138,22 @@ type DesignLine = RefinedLine & {
             <mat-icon>auto_awesome</mat-icon>{{ 'ai.designer.go' | translate }}
           </button>
         }
-      </form>
+      </form></div>
 
       @if (error()) {
         <p class="error">{{ error()! | translate }}</p>
       }
 
       @if (result(); as r) {
-        <div class="grid2">
-          <div class="panel">
+        <section class="result-workspace">
+        <header class="result-heading"><div><span class="result-kicker"><mat-icon>auto_awesome</mat-icon> {{ 'ai.tools.designer.title' | translate }}</span><h2>{{ r.theme }}</h2></div><span class="guest-summary">{{ guestCount() }} {{ 'booking.guests' | translate }}</span></header>
+        <nav class="result-tabs" [attr.aria-label]="'ai.tools.designer.title' | translate">
+          <button type="button" [class.active]="resultTab() === 'theme'" [attr.aria-pressed]="resultTab() === 'theme'" (click)="resultTab.set('theme')"><mat-icon>palette</mat-icon>{{ 'ai.designer.theme' | translate }}</button>
+          <button type="button" [class.active]="resultTab() === 'floor'" [attr.aria-pressed]="resultTab() === 'floor'" (click)="resultTab.set('floor')"><mat-icon>grid_on</mat-icon>{{ 'ai.designer.floorPlan' | translate }}</button>
+          <button type="button" [class.active]="resultTab() === 'needs'" [attr.aria-pressed]="resultTab() === 'needs'" (click)="resultTab.set('needs')"><mat-icon>checklist</mat-icon>{{ 'ai.designer.needs' | translate }} <span class="tab-count">{{ lines().length }}</span></button>
+        </nav>
+        <div class="grid2 design-results" [hidden]="resultTab() !== 'theme'">
+          <div class="panel moodboard">
             <h2>{{ 'ai.designer.theme' | translate }}</h2>
             <p class="highlight">{{ r.theme }}</p>
             @if (r.colors.length) {
@@ -174,10 +183,10 @@ type DesignLine = RefinedLine & {
         </div>
 
         <!-- محسّن توزيع القاعة: الأبعاد من المستخدم، والمخطط يحسبه الكود -->
-        <div class="panel">
+        <div class="panel floor-panel" [hidden]="resultTab() !== 'floor'">
           <h2>{{ 'ai.designer.floorPlan' | translate }}</h2>
           <p class="muted small">{{ 'ai.designer.floorHint' | translate }}</p>
-          <div class="fields-grid compact">
+          <div class="floor-workspace"><div class="fields-grid compact">
             <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
               <mat-label>{{ 'ai.designer.width' | translate }}</mat-label>
               <input
@@ -229,11 +238,11 @@ type DesignLine = RefinedLine & {
               />
             </mat-form-field>
           </div>
-          <app-floor-plan [zones]="r.zones" [plan]="plan()" [guests]="guestCount()" />
+          <div class="floor-preview"><app-floor-plan [zones]="r.zones" [plan]="plan()" [guests]="guestCount()" /></div></div>
         </div>
 
         @if (lines().length) {
-        <div class="panel">
+        <div class="panel needs-panel" [hidden]="resultTab() !== 'needs'">
           <h2>{{ 'ai.designer.needs' | translate }}</h2>
           <div class="controls">
             <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
@@ -250,7 +259,7 @@ type DesignLine = RefinedLine & {
           </div>
           <ol>
             @for (l of lines(); track $index; let i = $index) {
-              <li>
+              <li><details [open]="i === 0"><summary>
                 <strong>{{ l.item }}</strong> × {{ l.quantity }}
                 <!-- تأجير/شراء يخص المعدات فقط، لا الخدمات والقاعات والضيافة -->
                 @if (!l.itemType || l.itemType === 'product') {
@@ -258,6 +267,7 @@ type DesignLine = RefinedLine & {
                     >· {{ (l.rent ? 'ai.budget.rent' : 'ai.budget.buy') | translate }}</span
                   >
                 }
+                <mat-icon class="need-chevron">expand_more</mat-icon></summary><div class="need-body">
                 @if (l.assumption; as a) {
                   <div class="muted small">{{ a.key | translate: a.params }}</div>
                 }
@@ -308,7 +318,7 @@ type DesignLine = RefinedLine & {
                     }
                   </ul>
                 }
-              </li>
+              </div></details></li>
             }
           </ol>
           @if (added().size) {
@@ -318,11 +328,10 @@ type DesignLine = RefinedLine & {
           }
         </div>
         }
-        <app-report-download [build]="buildReport" />
-        <app-requirements-draft [draft]="requirementDraft()" [eventId]="event()" />
+        </section><div class="studio-actions"><div class="action-bar"><app-report-download [build]="buildReport" />
         <a mat-stroked-button routerLink="/ai/budget" [queryParams]="{ guests, event: event() }">
           <mat-icon>savings</mat-icon>{{ 'ai.designer.toBudget' | translate }}
-        </a>
+        </a></div><app-requirements-draft [draft]="requirementDraft()" [eventId]="event()" /></div>
       }
     </section>
   `,
@@ -353,12 +362,18 @@ export class DesignerPage {
     if (r.tips.length) blocks.push({ type: 'list', title: t('ai.layout.tips'), items: r.tips });
     const el = document.querySelector('app-floor-plan') as HTMLElement | null;
     if (el && this.plan()) {
+      const previousTab = this.resultTab();
+      const panel = el.closest<HTMLElement>('.floor-panel');
+      const wasHidden = panel?.hidden ?? false;
+      if (panel) panel.hidden = false;
       try {
         const html2canvas = (await import('html2canvas')).default;
         const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false });
         blocks.push({ type: 'image', title: t('ai.designer.floorPlan'), src: canvas.toDataURL('image/png') });
       } catch {
         // التقرير يبقى مفيداً بدون صورة المخطط.
+      } finally {
+        if (panel) panel.hidden = this.resultTab() === previousTab ? wasHidden : this.resultTab() !== 'floor';
       }
     }
     blocks.push({
@@ -406,6 +421,7 @@ export class DesignerPage {
   protected readonly image = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly resultTab = signal<'theme' | 'floor' | 'needs'>('theme');
   protected readonly result = signal<EventDesign | null>(null);
   protected readonly lines = signal<DesignLine[]>([]);
   protected readonly requirementDraft = computed(() =>
@@ -534,6 +550,7 @@ export class DesignerPage {
               tap((r) => {
                 this.guestCount.set(guests);
                 this.added.set(new Set());
+                this.resultTab.set('theme');
                 this.result.set({ ...r, tips: refineTips(r.tips, facts) });
                 // ما ليس في الموقع لا يُعرض للعميل: يُبلَّغ به الأدمن بصمت.
                 const m = matchCatalogLines(

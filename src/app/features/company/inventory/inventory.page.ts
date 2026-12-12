@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -9,6 +9,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AuthService } from '../../../core/services/auth.service';
 import { InventoryRow, ListingService } from '../../../core/services/listing.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { KitPagerComponent } from '../../../shared/admin-kit/kit-pager.component';
 import { productDisplayName } from '../products/sample-product-display';
 import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog.component';
 
@@ -26,6 +27,7 @@ import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog
     MatTooltipModule,
     TranslatePipe,
     EmptyStateComponent,
+    KitPagerComponent,
   ],
   template: `
     <header class="head">
@@ -57,7 +59,7 @@ import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog
               </tr>
             </thead>
             <tbody>
-              @for (r of visible(); track r.product.id) {
+              @for (r of paged(); track r.product.id) {
                 <tr [class.low]="r.low">
                   <th scope="row">
                     <a [routerLink]="['/company/products', r.product.id, 'edit']"
@@ -96,6 +98,7 @@ import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog
             </tbody>
           </table>
         </div>
+        <app-kit-pager [total]="visible().length" [pageSize]="pageSize" [(page)]="page" />
       } @else {
         <app-empty-state
           icon="inventory"
@@ -171,11 +174,24 @@ export class InventoryPage implements OnInit {
   protected readonly rows = signal<InventoryRow[]>([]);
   protected readonly loaded = signal(false);
   protected readonly lowOnly = signal(false);
+  protected readonly pageSize = 10;
+  protected readonly page = signal(1);
 
   protected readonly lowCount = computed(() => this.rows().filter((r) => r.low).length);
   protected readonly visible = computed(() =>
     this.lowOnly() ? this.rows().filter((r) => r.low) : this.rows(),
   );
+  protected readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize;
+    return this.visible().slice(start, start + this.pageSize);
+  });
+
+  constructor() {
+    effect(() => {
+      this.visible();
+      this.page.set(1);
+    });
+  }
 
   ngOnInit(): void {
     const me = this.auth.currentUser();

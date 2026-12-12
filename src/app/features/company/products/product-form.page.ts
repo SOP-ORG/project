@@ -60,6 +60,7 @@ import { positivePriceValidator, weeklyPriceValidator } from '../../../shared/va
 import { MONTH_DAYS } from '../../../core/services/pricing.service';
 import { RENT_UNIT_FIELD, RENT_UNITS, RentUnit } from '../../../core/utils/rent-price.utils';
 import { SellerAssistantComponent } from './seller-assistant.component';
+import { ManageProductsPage } from './manage-products.page';
 import { scrollToFirstInvalid } from '../../../core/utils/form-focus.utils';
 
 type OfferType = Product['offerType'];
@@ -145,6 +146,7 @@ const money = () =>
     ImageUploaderComponent,
     EmptyStateComponent,
     SellerAssistantComponent,
+    ManageProductsPage,
   ],
   templateUrl: './product-form.page.html',
   styleUrls: ['../../owner/listing-form.scss', './product-form.page.scss'],
@@ -336,6 +338,7 @@ export class ProductFormPage implements OnInit, HasUnsavedChanges {
     afterNextRender(() => {
       const ref = this.dialog.open(this.editor(), {
         panelClass: 'product-editor-theme',
+        backdropClass: 'product-editor-backdrop',
         width: '880px',
         height: 'min(660px, 90dvh)',
         maxWidth: '96vw',

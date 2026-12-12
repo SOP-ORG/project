@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -17,6 +17,7 @@ import { todayLocal } from '../../core/utils/date.utils';
 import { flowErrorKey, ownerLink } from '../../core/utils/request.utils';
 import { openConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { KitPagerComponent } from '../../shared/admin-kit/kit-pager.component';
 import { LocalDatePipe } from '../../shared/pipes/local-date.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { futureDateValidator } from '../../shared/validators';
@@ -39,6 +40,7 @@ type View = 'open' | 'mine';
     LocalDatePipe,
     MoneyPipe,
     EmptyStateComponent,
+    KitPagerComponent,
   ],
   template: `
     <section class="page owner-rfqs">
@@ -65,7 +67,7 @@ type View = 'open' | 'mine';
         <p class="muted">{{ 'common.loading' | translate }}</p>
       } @else {
         <div class="list">
-          @for (r of shown(); track r.id) {
+          @for (r of paged(); track r.id) {
             @let q = myQuote(r);
             <article class="card" [class.focus]="r.id === focusId">
               <div class="top">
@@ -189,6 +191,7 @@ type View = 'open' | 'mine';
             />
           }
         </div>
+        <app-kit-pager [total]="shown().length" [pageSize]="pageSize" [(page)]="page" />
       }
     </section>
   `,
@@ -212,6 +215,8 @@ export class OpenRfqsPage implements OnInit {
   protected readonly busy = signal(false);
   protected readonly editing = signal<string | null>(null);
   protected readonly view = signal<View>('open');
+  protected readonly pageSize = 6;
+  protected readonly page = signal(1);
 
   protected readonly openCount = computed(
     () => this.rfqs().filter((r) => r.status === 'Open').length,
@@ -222,6 +227,10 @@ export class OpenRfqsPage implements OnInit {
       ? this.rfqs().filter((r) => r.status === 'Open')
       : this.rfqs().filter((r) => this.myQuote(r)),
   );
+  protected readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize;
+    return this.shown().slice(start, start + this.pageSize);
+  });
 
   protected readonly form = new FormGroup({
     price: new FormControl<number | null>(null, {
@@ -239,6 +248,13 @@ export class OpenRfqsPage implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  constructor() {
+    effect(() => {
+      this.shown();
+      this.page.set(1);
+    });
   }
 
   private load(): void {

@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,6 +12,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { flowErrorKey } from '../../../core/utils/request.utils';
 import { openConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { KitPagerComponent } from '../../../shared/admin-kit/kit-pager.component';
 import { openQrLabel } from '../../../shared/components/qr-label/qr-label-dialog.component';
 import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
@@ -30,6 +31,7 @@ import { rentRates } from '../../../core/utils/rent-price.utils';
     MoneyPipe,
     ImageFallbackDirective,
     EmptyStateComponent,
+    KitPagerComponent,
   ],
   template: `
     <header class="dashboard-page-header">
@@ -69,7 +71,7 @@ import { rentRates } from '../../../core/utils/rent-price.utils';
             {{ 'listing.productsTitle' | translate }} · {{ visible().length }}
           </p>
           <div class="product-grid">
-            @for (p of visible(); track p.id) {
+            @for (p of paged(); track p.id) {
               @let title = productDisplayName(p.name);
               @let illustration = sampleProductImage(p.name);
               <article class="card product">
@@ -148,6 +150,7 @@ import { rentRates } from '../../../core/utils/rent-price.utils';
               </app-empty-state>
             }
           </div>
+          <app-kit-pager [total]="visible().length" [pageSize]="pageSize" [(page)]="page" />
         </section>
       </div>
     }
@@ -367,6 +370,8 @@ export class ManageProductsPage implements OnInit {
   protected readonly busyId = signal<string | null>(null);
   protected readonly q = signal('');
   protected readonly offer = signal('');
+  protected readonly pageSize = 8;
+  protected readonly page = signal(1);
   protected readonly productDisplayName = productDisplayName;
   protected readonly sampleProductImage = sampleProductImage;
   protected readonly offerTypes: Product['offerType'][] = ['sale', 'rent', 'both'];
@@ -383,6 +388,17 @@ export class ManageProductsPage implements OnInit {
         .includes(q);
     });
   });
+  protected readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize;
+    return this.visible().slice(start, start + this.pageSize);
+  });
+
+  constructor() {
+    effect(() => {
+      this.visible();
+      this.page.set(1);
+    });
+  }
 
   ngOnInit(): void {
     const me = this.auth.currentUser();

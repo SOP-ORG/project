@@ -1,5 +1,5 @@
 import { JordanCatalogComponent } from '../discover/jordan-catalog.component';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,6 +15,7 @@ import { StatsService } from '../../../core/services/stats.service';
 import { compareByScore, ItemCount, SupplierScore } from '../../../core/utils/supplier-score.utils';
 import { cityLabel } from '../../../core/utils/delivery.utils';
 import { CityNamePipe } from '../../../shared/pipes/city-name.pipe';
+import { KitPagerComponent } from '../../../shared/admin-kit/kit-pager.component';
 
 type RoleFilter = 'all' | 'Company' | 'ServiceProvider';
 type SortBy = 'score' | 'name';
@@ -33,6 +34,7 @@ type SortBy = 'score' | 'name';
     EmptyStateComponent,
     SupplierScoreComponent,
     CityNamePipe,
+    KitPagerComponent,
   ],
   templateUrl: './business-list.page.html',
   styleUrl: '../market-list.scss',
@@ -56,6 +58,8 @@ export class BusinessListPage implements OnInit {
   protected readonly area = signal('');
   protected readonly ratings = [4.5, 4, 3];
   protected readonly minRating = signal(0);
+  protected readonly pageSize = 12;
+  protected readonly page = signal(1);
   protected readonly areaKey = areaLabel;
   protected readonly toggles = [
     {
@@ -115,6 +119,17 @@ export class BusinessListPage implements OnInit {
       ? [...list].sort((a, b) => compareByScore(scores.get(a.id), scores.get(b.id)))
       : list;
   });
+  protected readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize;
+    return this.filtered().slice(start, start + this.pageSize);
+  });
+
+  constructor() {
+    effect(() => {
+      this.filtered();
+      this.page.set(1);
+    });
+  }
 
   private readonly matching = computed(() =>
     this.all()

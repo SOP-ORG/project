@@ -156,7 +156,7 @@
   </div>
   @if (loaded()) {
     <div class="market-grid">
-      @for (b of filtered(); track b.id) {
+      @for (b of paged(); track b.id) {
         <app-market-card
           [link]="['/businesses', b.id]"
           [title]="b.business?.name ?? ''"
@@ -181,6 +181,7 @@
         </div>
       }
     </div>
+    <app-kit-pager [total]="filtered().length" [pageSize]="pageSize" [(page)]="page" />
   } @else if (failed()) {
     <app-empty-state icon="cloud_off" message="errors.generic" />
   } @else {

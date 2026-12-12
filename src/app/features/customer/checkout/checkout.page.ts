@@ -72,7 +72,7 @@ import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
         </app-empty-state>
       } @else {
         <app-cart-insights />
-        <div class="layout">
+        <div class="layout checkout-layout">
           <div class="panel">
             <h2>{{ 'checkout.address' | translate }}</h2>
             @if (addresses().length) {
@@ -147,7 +147,7 @@ import { JORDAN_CITIES } from '../../../core/utils/delivery.utils';
             }
           </div>
 
-          <aside class="panel">
+          <aside class="panel checkout-summary">
             <app-review-digest [items]="digestItems()" />
             <h2>{{ 'cost.summary' | translate }}</h2>
             <p>

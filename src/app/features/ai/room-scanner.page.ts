@@ -52,13 +52,12 @@ interface PlacementView extends RoomPlacement {
     MoneyPipe,
   ],
   template: `
-    <section class="container page" appVoiceFill>
+    <section class="container page scanner-studio" appVoiceFill>
       <a class="back" routerLink="/ai"
         ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
       >
-      <h1>{{ 'ai.tools.roomScanner.title' | translate }}</h1>
-      <p class="muted">{{ 'ai.room.intro' | translate }}</p>
-      <app-voice-fill />
+      <header class="studio-heading"><span class="studio-icon"><mat-icon>center_focus_strong</mat-icon></span><div><h1>{{ 'ai.tools.roomScanner.title' | translate }}</h1><p class="muted">{{ 'ai.room.intro' | translate }}</p></div></header>
+      <div class="scan-inputs"><app-voice-fill />
 
       <div class="fields-grid">
         <label class="upload">
@@ -88,6 +87,7 @@ interface PlacementView extends RoomPlacement {
         }
       </div>
 
+      </div>
       @if (error()) {
         <p class="error">{{ error()! | translate }}</p>
       }
@@ -117,7 +117,7 @@ interface PlacementView extends RoomPlacement {
       }
 
       @if (image(); as src) {
-        <div class="result">
+        <div class="result" [class.has-plan]="!!plan()">
           <div class="photo-wrap">
             @if (placements().length) {
               <div class="compare" role="group" [attr.aria-label]="'ai.room.compare' | translate">
@@ -187,10 +187,9 @@ interface PlacementView extends RoomPlacement {
               @if (!placements().length) {
                 <p class="muted">{{ 'ai.room.nothing' | translate }}</p>
               }
-              <ol>
+              <ol class="placement-list">
                 @for (p of placements(); track $index) {
-                  <li>
-                    <strong>{{ p.item }}</strong> × {{ p.quantity }}
+                  <li><details [open]="$index === 0"><summary><span class="placement-number">{{ $index + 1 }}</span><strong>{{ p.item }}</strong><span class="quantity">× {{ p.quantity }}</span><mat-icon>expand_more</mat-icon></summary><div class="placement-body">
                     <p class="muted">{{ p.reason }}</p>
                     @if (p.products.length) {
                       <ul class="products">
@@ -210,7 +209,7 @@ interface PlacementView extends RoomPlacement {
                     } @else {
                       <p class="muted small-text">{{ 'ai.room.noProducts' | translate }}</p>
                     }
-                  </li>
+                  </div></details></li>
                 }
               </ol>
               @if (placements().length) {
@@ -222,239 +221,7 @@ interface PlacementView extends RoomPlacement {
       }
     </section>
   `,
-  styleUrl: './ai-tool.scss',
-  styles: `
-    /* قبل/بعد/مقارنة */
-    .photo-wrap {
-      display: grid;
-      gap: var(--space-2);
-      min-width: 0;
-    }
-    .compare {
-      justify-self: start;
-      display: inline-flex;
-      gap: 2px;
-      padding: 3px;
-      border-radius: 999px;
-      background: var(--surface-strong);
-      backdrop-filter: var(--glass);
-      -webkit-backdrop-filter: var(--glass);
-      box-shadow: var(--shadow-sm);
-    }
-    .compare button {
-      height: 28px;
-      padding-inline: var(--space-3);
-      border: 0;
-      border-radius: 999px;
-      background: none;
-      color: var(--muted);
-      font: inherit;
-      font-size: var(--fs-xs);
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .compare button.on {
-      background: var(--accent-grad);
-      color: var(--on-accent);
-    }
-    .back {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-1);
-      color: var(--primary);
-      text-decoration: none;
-    }
-    .muted {
-      color: var(--muted);
-    }
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-3);
-      margin: var(--space-4) 0;
-    }
-    .small {
-      width: 120px;
-    }
-    .upload {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-2);
-      padding: var(--space-3) var(--space-4);
-      border: 1px dashed var(--primary);
-      border-radius: var(--radius);
-      color: var(--primary);
-      cursor: pointer;
-    }
-    .busy {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-2);
-      color: var(--muted);
-    }
-    .error {
-      color: var(--danger);
-    }
-    .result {
-      display: grid;
-      grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
-      gap: var(--space-4);
-      align-items: start;
-    }
-    @media (max-width: 800px) {
-      .result {
-        grid-template-columns: 1fr;
-      }
-    }
-    .photo {
-      position: relative;
-      border-radius: var(--radius);
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
-    .photo img {
-      display: block;
-      width: 100%;
-    }
-    .after {
-      position: absolute;
-      inset: 0;
-    }
-    .after img {
-      position: absolute;
-      inset: 0;
-      height: 100%;
-      object-fit: cover;
-    }
-    .tint {
-      position: absolute;
-      inset: 0;
-      background: color-mix(in srgb, var(--primary) 12%, transparent);
-    }
-    .pin {
-      position: absolute;
-      display: grid;
-      justify-items: center;
-      gap: 4px;
-      transform: translate(-50%, -14px);
-      max-width: 40%;
-    }
-    .tag {
-      max-width: 100%;
-      overflow: hidden;
-      padding: 2px 8px;
-      border-radius: 8px;
-      background: rgba(20, 20, 20, 0.72);
-      color: #fff;
-      font-size: var(--fs-xs);
-      font-weight: 600;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-    .divider {
-      position: absolute;
-      inset-block: 0;
-      width: 3px;
-      transform: translateX(-50%);
-      background: var(--surface);
-      box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
-      pointer-events: none;
-    }
-    .slider {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-    }
-    .slider input {
-      flex: 1;
-      min-height: 32px;
-      accent-color: var(--primary);
-    }
-    .download {
-      justify-self: start;
-    }
-    .frames {
-      display: grid;
-      gap: var(--space-2);
-      margin-block-end: var(--space-4);
-    }
-    .frame-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-    }
-    .frame {
-      width: 112px;
-      padding: 0;
-      border: 2px solid var(--border);
-      border-radius: var(--radius-sm);
-      overflow: hidden;
-      background: none;
-      cursor: pointer;
-    }
-    .frame.on {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px var(--primary-soft);
-    }
-    .frame img {
-      display: block;
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      object-fit: cover;
-    }
-    /* الإحداثيات من النموذج بالنسبة للصورة نفسها (يسار ← يمين) في كل اللغات */
-    .marker {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      background: var(--primary);
-      color: var(--on-primary);
-      font-weight: 700;
-      box-shadow: 0 0 0 3px var(--surface);
-      flex: 0 0 auto;
-    }
-    .plan {
-      display: grid;
-      gap: var(--space-2);
-    }
-    .summary {
-      margin: 0;
-      padding: var(--space-3);
-      border-radius: var(--radius-sm);
-      background: var(--primary-soft);
-    }
-    ol {
-      margin: 0;
-      padding-inline-start: var(--space-5);
-      display: grid;
-      gap: var(--space-3);
-    }
-    li p {
-      margin: 2px 0;
-    }
-    .products {
-      list-style: none;
-      padding: 0;
-      margin: var(--space-1) 0 0;
-      display: grid;
-      gap: 2px;
-    }
-    .products li {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--space-2);
-    }
-    .products a {
-      color: var(--primary);
-      text-decoration: none;
-    }
-    .small-text {
-      font-size: var(--fs-sm);
-    }
-  `,
+  styleUrls: ['./ai-tool.scss', './room-scanner.page.scss'],
 })
 export class RoomScannerPage {
   protected readonly rentOf = rentDisplay;

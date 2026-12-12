@@ -1,3 +1,4 @@
+import { AiToolWorkspaceComponent } from './ai-tool-workspace.component';
 import {
   Component,
   computed,
@@ -20,7 +21,10 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportDoc } from '../../core/utils/report.utils';
-import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
+import {
+  ReportDownloadComponent,
+  reportMeta,
+} from '../../shared/components/report-download/report-download.component';
 import { catchError, of, Subscription } from 'rxjs';
 import { Category, Product, User } from '../../core/models';
 import { DeliveryService } from '../../core/services/delivery.service';
@@ -76,6 +80,7 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
 @Component({
   selector: 'app-rent-or-buy-page',
   imports: [
+    AiToolWorkspaceComponent,
     VoiceFillDirective,
     VoiceFillComponent,
     FormsModule,
@@ -93,84 +98,83 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
     CityNamePipe,
   ],
   template: `
-    <section class="container page" appVoiceFill>
-      <a class="back" routerLink="/ai"
-        ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
-      >
-      <h1>{{ 'ai.tools.rentOrBuy.title' | translate }}</h1>
-      <p class="muted">{{ 'ai.rentOrBuy.intro' | translate }}</p>
-      <app-voice-fill />
+    <section class="container page workspace-page" appVoiceFill>
+      <app-ai-tool-workspace tool="rentOrBuy">
+        <app-voice-fill />
 
-      <!-- 1) البحث بالذكاء الاصطناعي عن المنتج -->
-      <div class="card search-card">
-        <h2><mat-icon>auto_awesome</mat-icon> {{ 'ai.rentOrBuy.searchTitle' | translate }}</h2>
-        <p class="muted small">{{ 'ai.rentOrBuy.searchHint' | translate }}</p>
-        <form class="search-row" (ngSubmit)="search()">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
-            <mat-label>{{ 'ai.rentOrBuy.product' | translate }}</mat-label>
-            <input
-              matInput
-              name="q"
-              autocomplete="off"
-              maxlength="160"
-              [placeholder]="'ai.rentOrBuy.searchPlaceholder' | translate"
-              [ngModel]="query()"
-              (ngModelChange)="query.set($event)"
-            />
-          </mat-form-field>
-          <button
-            mat-flat-button
-            type="submit"
-            [disabled]="!ready() || searching() || !query().trim()"
-          >
-            <mat-icon>search</mat-icon>{{ 'ai.rentOrBuy.searchBtn' | translate }}
-          </button>
-          <button mat-stroked-button type="button" (click)="searchInChat()">
-            <mat-icon>chat</mat-icon>{{ 'ai.rentOrBuy.toChat' | translate }}
-          </button>
-        </form>
+        <!-- 1) البحث بالذكاء الاصطناعي عن المنتج -->
+        <div class="card search-card">
+          <h2><mat-icon>auto_awesome</mat-icon> {{ 'ai.rentOrBuy.searchTitle' | translate }}</h2>
+          <p class="muted small">{{ 'ai.rentOrBuy.searchHint' | translate }}</p>
+          <form class="search-row" (ngSubmit)="search()">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
+              <mat-label>{{ 'ai.rentOrBuy.product' | translate }}</mat-label>
+              <input
+                matInput
+                name="q"
+                autocomplete="off"
+                maxlength="160"
+                [placeholder]="'ai.rentOrBuy.searchPlaceholder' | translate"
+                [ngModel]="query()"
+                (ngModelChange)="query.set($event)"
+              />
+            </mat-form-field>
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="!ready() || searching() || !query().trim()"
+            >
+              <mat-icon>search</mat-icon>{{ 'ai.rentOrBuy.searchBtn' | translate }}
+            </button>
+            <button mat-stroked-button type="button" (click)="searchInChat()">
+              <mat-icon>chat</mat-icon>{{ 'ai.rentOrBuy.toChat' | translate }}
+            </button>
+          </form>
 
-        @if (searching()) {
-          <p class="busy"><mat-spinner diameter="20" />{{ 'ai.rentOrBuy.searching' | translate }}</p>
-        }
-        @if (matches(); as list) {
-          @if (list.length) {
-            <h3 class="sub">{{ 'ai.rentOrBuy.results' | translate: { n: list.length } }}</h3>
-            <div class="matches">
-              @for (m of list; track m.id) {
-                <button
-                  type="button"
-                  class="match"
-                  [class.on]="m.id === productId()"
-                  (click)="select(m.id)"
-                >
-                  <span class="thumb">
-                    @if (m.images[0]) {
-                      <img [src]="m.images[0]" alt="" loading="lazy" />
-                    } @else {
-                      <mat-icon>inventory_2</mat-icon>
-                    }
-                  </span>
-                  <span class="info">
-                    <strong>{{ m.name }}</strong>
-                    <span class="muted small">{{ prices(m) }}</span>
-                    <span class="tag" [class.both]="m.offerType === 'both'">{{
-                      'ai.rentOrBuy.mode.' + m.offerType | translate
-                    }}</span>
-                  </span>
-                </button>
-              }
-            </div>
-          } @else {
-            <div class="empty">
-              <p>{{ 'ai.rentOrBuy.noResults' | translate }}</p>
-              <button mat-stroked-button type="button" (click)="searchInChat()">
-                <mat-icon>chat</mat-icon>{{ 'ai.rentOrBuy.toChat' | translate }}
-              </button>
-            </div>
+          @if (searching()) {
+            <p class="busy">
+              <mat-spinner diameter="20" />{{ 'ai.rentOrBuy.searching' | translate }}
+            </p>
           }
-        }
-      </div>
+          @if (matches(); as list) {
+            @if (list.length) {
+              <h3 class="sub">{{ 'ai.rentOrBuy.results' | translate: { n: list.length } }}</h3>
+              <div class="matches">
+                @for (m of list; track m.id) {
+                  <button
+                    type="button"
+                    class="match"
+                    [class.on]="m.id === productId()"
+                    (click)="select(m.id)"
+                  >
+                    <span class="thumb">
+                      @if (m.images[0]) {
+                        <img [src]="m.images[0]" alt="" loading="lazy" />
+                      } @else {
+                        <mat-icon>inventory_2</mat-icon>
+                      }
+                    </span>
+                    <span class="info">
+                      <strong>{{ m.name }}</strong>
+                      <span class="muted small">{{ prices(m) }}</span>
+                      <span class="tag" [class.both]="m.offerType === 'both'">{{
+                        'ai.rentOrBuy.mode.' + m.offerType | translate
+                      }}</span>
+                    </span>
+                  </button>
+                }
+              </div>
+            } @else {
+              <div class="empty">
+                <p>{{ 'ai.rentOrBuy.noResults' | translate }}</p>
+                <button mat-stroked-button type="button" (click)="searchInChat()">
+                  <mat-icon>chat</mat-icon>{{ 'ai.rentOrBuy.toChat' | translate }}
+                </button>
+              </div>
+            }
+          }
+        </div>
+      </app-ai-tool-workspace>
 
       @if (product(); as p) {
         <!-- 2) المنتج المختار ومدخلات الاستخدام -->
@@ -194,19 +198,43 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
         <div class="fields-grid">
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
             <mat-label>{{ 'ai.rentOrBuy.quantity' | translate }}</mat-label>
-            <input matInput type="number" min="1" [ngModel]="quantity()" (ngModelChange)="quantity.set(+$event)" />
+            <input
+              matInput
+              type="number"
+              min="1"
+              [ngModel]="quantity()"
+              (ngModelChange)="quantity.set(+$event)"
+            />
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
             <mat-label>{{ 'ai.rentOrBuy.usesPerYear' | translate }}</mat-label>
-            <input matInput type="number" min="1" [ngModel]="usesPerYear()" (ngModelChange)="usesPerYear.set(+$event)" />
+            <input
+              matInput
+              type="number"
+              min="1"
+              [ngModel]="usesPerYear()"
+              (ngModelChange)="usesPerYear.set(+$event)"
+            />
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
             <mat-label>{{ 'ai.rentOrBuy.daysPerUse' | translate }}</mat-label>
-            <input matInput type="number" min="1" [ngModel]="daysPerUse()" (ngModelChange)="daysPerUse.set(+$event)" />
+            <input
+              matInput
+              type="number"
+              min="1"
+              [ngModel]="daysPerUse()"
+              (ngModelChange)="daysPerUse.set(+$event)"
+            />
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
             <mat-label>{{ 'ai.rentOrBuy.years' | translate }}</mat-label>
-            <input matInput type="number" min="1" [ngModel]="years()" (ngModelChange)="years.set(+$event)" />
+            <input
+              matInput
+              type="number"
+              min="1"
+              [ngModel]="years()"
+              (ngModelChange)="years.set(+$event)"
+            />
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
             <mat-label>{{ 'ai.rentOrBuy.city' | translate }}</mat-label>
@@ -219,7 +247,13 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
             <mat-label>{{ 'ai.rentOrBuy.extras' | translate }}</mat-label>
-            <input matInput type="number" min="0" [ngModel]="extras()" (ngModelChange)="extras.set(+$event)" />
+            <input
+              matInput
+              type="number"
+              min="0"
+              [ngModel]="extras()"
+              (ngModelChange)="extras.set(+$event)"
+            />
           </mat-form-field>
         </div>
 
@@ -249,8 +283,10 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
                 @if (r.rentPerUse) {
                   <p class="big">{{ r.rentTotal | money }}</p>
                   <p class="muted small">
-                    {{ 'ai.rentOrBuy.m.perUseRent' | translate }}: {{ r.rentPerUse | money }}
-                    ({{ r.totalUses }} ×)
+                    {{ 'ai.rentOrBuy.m.perUseRent' | translate }}: {{ r.rentPerUse | money }} ({{
+                      r.totalUses
+                    }}
+                    ×)
                   </p>
                   <p class="muted small">{{ 'ai.rentOrBuy.depositNote' | translate }}</p>
                 } @else {
@@ -301,7 +337,9 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
                 <div class="metric">
                   <span class="muted small">{{ 'ai.rentOrBuy.m.horizon' | translate }}</span>
                   <strong>{{ r.totalUses }} {{ 'ai.rentOrBuy.m.usesUnit' | translate }}</strong>
-                  <span class="small">{{ 'ai.rentOrBuy.m.years' | translate: { n: years() } }}</span>
+                  <span class="small">{{
+                    'ai.rentOrBuy.m.years' | translate: { n: years() }
+                  }}</span>
                 </div>
               </div>
 
@@ -361,16 +399,22 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
             <!-- 5) تحليل الذكاء الاصطناعي -->
             <div class="card analysis">
               <div class="analysis-head">
-                <h2><mat-icon>psychology</mat-icon> {{ 'ai.rentOrBuy.analysisTitle' | translate }}</h2>
+                <h2>
+                  <mat-icon>psychology</mat-icon> {{ 'ai.rentOrBuy.analysisTitle' | translate }}
+                </h2>
                 @if (busy()) {
                   <span class="busy">
                     <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
-                    <button mat-button type="button" (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
+                    <button mat-button type="button" (click)="cancel()">
+                      {{ 'ai.cancel' | translate }}
+                    </button>
                   </span>
                 } @else {
                   <button mat-flat-button type="button" (click)="analyze(p, r, t)">
                     <mat-icon>auto_awesome</mat-icon>
-                    {{ (analysis() ? 'ai.rentOrBuy.reanalyze' : 'ai.rentOrBuy.analyze') | translate }}
+                    {{
+                      (analysis() ? 'ai.rentOrBuy.reanalyze' : 'ai.rentOrBuy.analyze') | translate
+                    }}
                   </button>
                 }
               </div>
@@ -388,7 +432,9 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
                 <div class="pc">
                   @if (a.buyPros.length || a.buyCons.length) {
                     <div class="pc-col">
-                      <h3><mat-icon>shopping_cart</mat-icon> {{ 'ai.rentOrBuy.buy' | translate }}</h3>
+                      <h3>
+                        <mat-icon>shopping_cart</mat-icon> {{ 'ai.rentOrBuy.buy' | translate }}
+                      </h3>
                       @if (a.buyPros.length) {
                         <h4 class="ok">{{ 'ai.rentOrBuy.pros' | translate }}</h4>
                         <ul>
@@ -409,7 +455,9 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
                   }
                   @if (a.rentPros.length || a.rentCons.length) {
                     <div class="pc-col">
-                      <h3><mat-icon>event_repeat</mat-icon> {{ 'ai.rentOrBuy.rent' | translate }}</h3>
+                      <h3>
+                        <mat-icon>event_repeat</mat-icon> {{ 'ai.rentOrBuy.rent' | translate }}
+                      </h3>
                       @if (a.rentPros.length) {
                         <h4 class="ok">{{ 'ai.rentOrBuy.pros' | translate }}</h4>
                         <ul>
@@ -431,7 +479,9 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
                 </div>
                 @if (a.tips.length) {
                   <div class="tips">
-                    <h3><mat-icon>tips_and_updates</mat-icon> {{ 'ai.rentOrBuy.tips' | translate }}</h3>
+                    <h3>
+                      <mat-icon>tips_and_updates</mat-icon> {{ 'ai.rentOrBuy.tips' | translate }}
+                    </h3>
                     <ul>
                       @for (x of a.tips; track $index) {
                         <li dir="auto">{{ x }}</li>
@@ -456,7 +506,7 @@ function localIntent(query: string, categories: Category[]): ShoppingIntent {
       }
     </section>
   `,
-  styleUrl: './ai-tool.scss',
+  styleUrls: ['./ai-tool.scss', './ai-workspace-fields.scss'],
   styles: `
     .report-row {
       display: flex;
@@ -809,12 +859,26 @@ export class RentOrBuyPage implements OnInit {
       {
         type: 'stats',
         items: [
-          { label: t('ai.rentOrBuy.buy'), value: r.buyTotal ? fmt(r.buyTotal) : '—', tone: r.cheaper === 'buy' ? 'good' : undefined },
-          { label: t('ai.rentOrBuy.rent'), value: r.rentPerUse ? fmt(r.rentTotal) : '—', tone: r.cheaper === 'rent' ? 'good' : undefined },
+          {
+            label: t('ai.rentOrBuy.buy'),
+            value: r.buyTotal ? fmt(r.buyTotal) : '—',
+            tone: r.cheaper === 'buy' ? 'good' : undefined,
+          },
+          {
+            label: t('ai.rentOrBuy.rent'),
+            value: r.rentPerUse ? fmt(r.rentTotal) : '—',
+            tone: r.cheaper === 'rent' ? 'good' : undefined,
+          },
           ...(r.buyTotal && r.rentPerUse
             ? [
-                { label: t('ai.rentOrBuy.m.savings'), value: `${fmt(tl.savings)} (${tl.savingsPercent}%)` },
-                { label: t('ai.rentOrBuy.m.breakEven'), value: `${r.breakEvenUses} ${t('ai.rentOrBuy.m.usesUnit')}` },
+                {
+                  label: t('ai.rentOrBuy.m.savings'),
+                  value: `${fmt(tl.savings)} (${tl.savingsPercent}%)`,
+                },
+                {
+                  label: t('ai.rentOrBuy.m.breakEven'),
+                  value: `${r.breakEvenUses} ${t('ai.rentOrBuy.m.usesUnit')}`,
+                },
               ]
             : []),
         ],
@@ -824,7 +888,12 @@ export class RentOrBuyPage implements OnInit {
       blocks.push({
         type: 'text',
         tone: 'good',
-        text: [t('ai.rentOrBuy.verdict.' + r.cheaper), r.breakEvenUses !== null ? t('ai.rentOrBuy.breakEven', { n: r.breakEvenUses }) : ''].filter(Boolean).join(' '),
+        text: [
+          t('ai.rentOrBuy.verdict.' + r.cheaper),
+          r.breakEvenUses !== null ? t('ai.rentOrBuy.breakEven', { n: r.breakEvenUses }) : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
       });
     if (r.buyTotal && r.rentPerUse) {
       blocks.push({
@@ -838,18 +907,61 @@ export class RentOrBuyPage implements OnInit {
       blocks.push({
         type: 'table',
         title: t('ai.rentOrBuy.yearsTitle'),
-        head: [t('ai.rentOrBuy.col.year'), t('ai.rentOrBuy.col.uses'), t('ai.rentOrBuy.rent'), t('ai.rentOrBuy.buy'), t('ai.rentOrBuy.best')],
-        rows: tl.years.map((y) => [String(y.year), String(y.uses), fmt(y.rent), fmt(y.buy), y.cheaper && y.cheaper !== 'equal' ? t('ai.rentOrBuy.' + y.cheaper) : '=']),
+        head: [
+          t('ai.rentOrBuy.col.year'),
+          t('ai.rentOrBuy.col.uses'),
+          t('ai.rentOrBuy.rent'),
+          t('ai.rentOrBuy.buy'),
+          t('ai.rentOrBuy.best'),
+        ],
+        rows: tl.years.map((y) => [
+          String(y.year),
+          String(y.uses),
+          fmt(y.rent),
+          fmt(y.buy),
+          y.cheaper && y.cheaper !== 'equal' ? t('ai.rentOrBuy.' + y.cheaper) : '=',
+        ]),
       });
     }
     const a = this.analysis();
     if (a) {
-      if (a.summary) blocks.push({ type: 'text', title: t('ai.rentOrBuy.analysisTitle'), text: a.summary, tone: 'info' });
-      if (a.buyPros.length) blocks.push({ type: 'list', title: `${t('ai.rentOrBuy.buy')}: ${t('ai.rentOrBuy.pros')}`, items: a.buyPros, tone: 'good' });
-      if (a.buyCons.length) blocks.push({ type: 'list', title: `${t('ai.rentOrBuy.buy')}: ${t('ai.rentOrBuy.cons')}`, items: a.buyCons, tone: 'warn' });
-      if (a.rentPros.length) blocks.push({ type: 'list', title: `${t('ai.rentOrBuy.rent')}: ${t('ai.rentOrBuy.pros')}`, items: a.rentPros, tone: 'good' });
-      if (a.rentCons.length) blocks.push({ type: 'list', title: `${t('ai.rentOrBuy.rent')}: ${t('ai.rentOrBuy.cons')}`, items: a.rentCons, tone: 'warn' });
-      if (a.tips.length) blocks.push({ type: 'list', title: t('ai.rentOrBuy.tips'), items: a.tips, tone: 'info' });
+      if (a.summary)
+        blocks.push({
+          type: 'text',
+          title: t('ai.rentOrBuy.analysisTitle'),
+          text: a.summary,
+          tone: 'info',
+        });
+      if (a.buyPros.length)
+        blocks.push({
+          type: 'list',
+          title: `${t('ai.rentOrBuy.buy')}: ${t('ai.rentOrBuy.pros')}`,
+          items: a.buyPros,
+          tone: 'good',
+        });
+      if (a.buyCons.length)
+        blocks.push({
+          type: 'list',
+          title: `${t('ai.rentOrBuy.buy')}: ${t('ai.rentOrBuy.cons')}`,
+          items: a.buyCons,
+          tone: 'warn',
+        });
+      if (a.rentPros.length)
+        blocks.push({
+          type: 'list',
+          title: `${t('ai.rentOrBuy.rent')}: ${t('ai.rentOrBuy.pros')}`,
+          items: a.rentPros,
+          tone: 'good',
+        });
+      if (a.rentCons.length)
+        blocks.push({
+          type: 'list',
+          title: `${t('ai.rentOrBuy.rent')}: ${t('ai.rentOrBuy.cons')}`,
+          items: a.rentCons,
+          tone: 'warn',
+        });
+      if (a.tips.length)
+        blocks.push({ type: 'list', title: t('ai.rentOrBuy.tips'), items: a.tips, tone: 'info' });
     }
     return {
       fileName: `${t('ai.tools.rentOrBuy.title')}-${p.name}`,
@@ -979,19 +1091,21 @@ export class RentOrBuyPage implements OnInit {
     const input = this.input()!;
     const numbers = [
       `Quantity: ${input.quantity}. Uses: ${r.totalUses} over ${input.years} years (${input.usesPerYear} per year, ${input.daysPerUse} days each).`,
-      r.buyTotal ? `Buy once: ${r.buyTotal} JOD (${t.buyPerUse} JOD per use over the period).` : 'Not for sale.',
+      r.buyTotal
+        ? `Buy once: ${r.buyTotal} JOD (${t.buyPerUse} JOD per use over the period).`
+        : 'Not for sale.',
       r.rentPerUse
         ? `Rent per use: ${r.rentPerUse} JOD. Rent total: ${r.rentTotal} JOD (refundable deposit excluded).`
         : 'Not for rent.',
       r.breakEvenUses !== null
         ? `Buying pays off after ${r.breakEvenUses} uses (about ${t.breakEvenYears} years).`
         : '',
-      t.savings ? `Difference between the two options: ${t.savings} JOD (${t.savingsPercent}%).` : '',
+      t.savings
+        ? `Difference between the two options: ${t.savings} JOD (${t.savingsPercent}%).`
+        : '',
       `Cheaper over this period: ${r.cheaper}.`,
       `Delivery, setup and extras are included in both totals (delivery per use: ${this.delivery() ?? 0}).`,
-      ...t.years
-        .slice(0, 5)
-        .map((y) => `Year ${y.year}: rent ${y.rent} vs buy ${y.buy}.`),
+      ...t.years.slice(0, 5).map((y) => `Year ${y.year}: rent ${y.rent} vs buy ${y.buy}.`),
     ]
       .filter(Boolean)
       .join('\n');

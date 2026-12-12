@@ -1,11 +1,14 @@
+import { AiToolWorkspaceComponent } from './ai-tool-workspace.component';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportDoc } from '../../core/utils/report.utils';
-import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
+import {
+  ReportDownloadComponent,
+  reportMeta,
+} from '../../shared/components/report-download/report-download.component';
 import { Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Product } from '../../core/models';
 import { aiErrorKey, stripDataUrl } from '../../core/services/ai.service';
@@ -27,7 +30,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
 @Component({
   selector: 'app-visual-search-page',
   imports: [
-    RouterLink,
+    AiToolWorkspaceComponent,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
@@ -36,42 +39,44 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
     ItemCardComponent,
   ],
   template: `
-    <section class="container page">
-      <a class="back" routerLink="/ai"
-        ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
-      >
-      <h1>{{ 'ai.tools.visualSearch.title' | translate }}</h1>
-      <p class="muted">{{ 'ai.visual.intro' | translate }}</p>
-
-      <div class="controls">
-        <label
-          class="upload"
-          [class.drop]="!image()"
-          [class.dragging]="dragging()"
-          (dragover)="$event.preventDefault(); dragging.set(true)"
-          (dragleave)="dragging.set(false)"
-          (drop)="drop($event)"
-        >
-          <input type="file" accept="image/*" [disabled]="busy()" (change)="pick($event)" class="file-input" />
-          <mat-icon>image_search</mat-icon>
-          @if (image()) {
-            {{ 'ai.visual.change' | translate }}
-          } @else {
-            <strong>{{ 'ai.visual.upload' | translate }}</strong>
-            <span class="muted small">{{ 'ai.visual.dropHint' | translate }}</span>
+    <section class="container page workspace-page">
+      <app-ai-tool-workspace tool="visualSearch">
+        <div class="controls">
+          <label
+            class="upload"
+            [class.drop]="!image()"
+            [class.dragging]="dragging()"
+            (dragover)="$event.preventDefault(); dragging.set(true)"
+            (dragleave)="dragging.set(false)"
+            (drop)="drop($event)"
+          >
+            <input
+              type="file"
+              accept="image/*"
+              [disabled]="busy()"
+              (change)="pick($event)"
+              class="file-input"
+            />
+            <mat-icon>image_search</mat-icon>
+            @if (image()) {
+              {{ 'ai.visual.change' | translate }}
+            } @else {
+              <strong>{{ 'ai.visual.upload' | translate }}</strong>
+              <span class="muted small">{{ 'ai.visual.dropHint' | translate }}</span>
+            }
+          </label>
+          @if (busy()) {
+            <span class="busy">
+              <mat-spinner diameter="20" />{{ 'ai.room.analyzing' | translate }}
+              <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
+            </span>
+          } @else if (image() && !intent()) {
+            <button mat-stroked-button type="button" (click)="retry()">
+              <mat-icon>refresh</mat-icon>{{ 'ai.assistant.retry' | translate }}
+            </button>
           }
-        </label>
-        @if (busy()) {
-          <span class="busy">
-            <mat-spinner diameter="20" />{{ 'ai.room.analyzing' | translate }}
-            <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
-          </span>
-        } @else if (image() && !intent()) {
-          <button mat-stroked-button type="button" (click)="retry()">
-            <mat-icon>refresh</mat-icon>{{ 'ai.assistant.retry' | translate }}
-          </button>
-        }
-      </div>
+        </div>
+      </app-ai-tool-workspace>
 
       @if (error()) {
         <p class="error" role="alert">{{ error()! | translate }}</p>
@@ -121,7 +126,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
       }
     </section>
   `,
-  styleUrl: './ai-tool.scss',
+  styleUrls: ['./ai-tool.scss', './ai-workspace-fields.scss'],
   styles: `
     .preview {
       width: 100%;
@@ -264,7 +269,8 @@ export class VisualSearchPage {
       { type: 'image', src },
       { type: 'text', title: t('ai.visual.seen'), text: i.reply, tone: 'info' },
     ];
-    if (i.keywords.length) blocks.push({ type: 'list', title: t('ai.visual.keywords'), items: i.keywords });
+    if (i.keywords.length)
+      blocks.push({ type: 'list', title: t('ai.visual.keywords'), items: i.keywords });
     const rows = this.results();
     blocks.push(
       rows.length

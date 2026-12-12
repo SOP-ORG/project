@@ -1747,7 +1747,56 @@
     "hub": {
       "title": "AI tools",
       "subtitle": "Tools that help you plan your event and pick what you need. Every suggestion uses real products and prices from the platform.",
-      "note": "The tools run on a local model (Ollama), so they may take a few seconds."
+      "note": "The tools run on a local model (Ollama), so they may take a few seconds.",
+      "studio": {
+        "title": "Plan your event,",
+        "titleAccent": "with a little intelligence.",
+        "start": "Start with event designer",
+        "hint": "Not sure where to start? Describe your occasion and guest count in the event designer.",
+        "imageAlt": "An outdoor celebration styled with flowers and elegant table settings",
+        "caption": "Room for your next great idea",
+        "scanTitle": "Already have a venue?",
+        "scanDesc": "Upload a photo and explore equipment placement.",
+        "library": "Thoughtful tools for every event detail",
+        "libraryDesc": "Explore every tool and its description below. Open the one that fits the task you want to complete.",
+        "count": "11 planning tools",
+        "filterLabel": "Filter tools by planning goal",
+        "all": "All tools",
+        "imagine": {
+          "title": "Event & room design",
+          "desc": "For ideas, room layouts, and image searches."
+        },
+        "choose": {
+          "title": "Budget & availability",
+          "desc": "For costs, comparisons, and available quantities."
+        },
+        "prepare": {
+          "title": "Plan & contract review",
+          "desc": "For risks, contract terms, and sustainability."
+        },
+        "description": "From your room layout to your budget: choose a tool, add your event details, and get suggestions to help you plan.",
+        "browse": "Explore all tools",
+        "open": "Open tool",
+        "descriptions": {
+          "designer": "Describe your event to get a suggested layout and a list of essentials.",
+          "roomScanner": "Upload a venue photo for suggested equipment placement.",
+          "layout": "Enter room dimensions and guest count to arrange tables and aisles.",
+          "visualSearch": "Upload an item photo to find similar products on the platform.",
+          "budget": "Enter your budget to allocate costs and explore cheaper alternatives.",
+          "rentOrBuy": "Set your usage period and compare buying with renting.",
+          "availability": "Set your date and quantity to check stock and explore alternatives.",
+          "contract": "Add a contract or quote to review terms and hidden costs.",
+          "analyzer": "Add event details to review feasibility, risks, and sustainability.",
+          "risk": "Review potential risks and get a backup plan and alternative suppliers.",
+          "sustainability": "Review your orders and rentals for suggestions to reduce waste."
+        },
+        "menuLabel": "Choose a planning tool",
+        "how": "How to use it",
+        "stepOpen": "Open the tool using the button below.",
+        "stepDetails": "Enter the requested details or upload a file, depending on the tool.",
+        "stepReview": "Review the results and suggestions to continue planning your event.",
+        "switchHint": "Working on something else? Choose another tool from the list."
+      }
     },
     "tools": {
       "designer": {
@@ -2766,6 +2815,53 @@
       "hint": "Drag any item to move it. Use the corner handle to resize zones. Arrow keys nudge, R rotates, D duplicates, Delete removes.",
       "overlaps": "{{count}} item(s) overlap. Move them apart so guests and staff can pass.",
       "outside": "{{count}} item(s) extend outside the room."
+    },
+    "workspace": {
+      "guide": "Tool usage guide",
+      "before": "Before you begin",
+      "outcome": "What you will get",
+      "designer": {
+        "intro": "Tell us about your event and explore a theme, colours, layout, and essentials.",
+        "form": "Your event details",
+        "needs": "Describe the occasion and guest count. Add a preferred style and budget if you have them. A venue photo is optional.",
+        "outcome": "A styling concept, suggested colours, room layout, and an essentials list linked to platform products."
+      },
+      "roomScanner": {
+        "intro": "Start with a photo or video of an empty venue and explore where your equipment could go.",
+        "form": "Venue photo and event details",
+        "needs": "Choose a clear view of the room. Add the event type and guest count for more relevant placement suggestions.",
+        "outcome": "Suggested equipment positions on your venue photo, matching products, and a before-and-after comparison."
+      },
+      "layout": {
+        "intro": "Arrange tables and aisles around your room dimensions and guest count, then refine the plan.",
+        "form": "Room dimensions and guests",
+        "needs": "Enter the width, length, and aisle width in metres, plus your guest count and required accessible spaces. Add layout notes if needed.",
+        "outcome": "An initial floor plan that updates with the dimensions, with AI zone suggestions and capacity information."
+      },
+      "visualSearch": {
+        "intro": "Found a piece you like? Upload its photo and explore similar products on the platform.",
+        "form": "Upload an item photo",
+        "needs": "Use a clear photo of the item. Drag it into the area below or choose a file from your device.",
+        "outcome": "An item description, search keywords, and similar products you can explore."
+      },
+      "budget": {
+        "intro": "Allocate your event budget and compare options for your guest count and usage period.",
+        "form": "Budget and requirements",
+        "needs": "Start with your budget and guest count, then add the event type. Adjust rental days and service hours to match your plans.",
+        "outcome": "A suggested cost breakdown, quantities and prices, and cheaper alternatives from the platform catalogue."
+      },
+      "rentOrBuy": {
+        "intro": "Find out whether buying or renting costs less, based on product prices and how you plan to use it.",
+        "form": "Find a product to compare",
+        "needs": "Search by product name or description, then select a match. Set the quantity, usage period, and how often you will use it.",
+        "outcome": "A buying-versus-renting cost comparison using your usage details and the available prices."
+      },
+      "availability": {
+        "intro": "Describe what you need, how much, and when, and explore available options for your event.",
+        "form": "What do you need, and when?",
+        "needs": "Include the item name, quantity, and whether you want to buy or rent. For rentals, add the start and end dates.",
+        "outcome": "An availability check with suggestions to split quantities between suppliers or explore alternatives when needed."
+      }
     }
   },
   "biz": {

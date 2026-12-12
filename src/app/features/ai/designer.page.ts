@@ -1,3 +1,4 @@
+import { AiToolWorkspaceComponent } from './ai-tool-workspace.component';
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
 import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
@@ -10,7 +11,10 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportDoc } from '../../core/utils/report.utils';
-import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
+import {
+  ReportDownloadComponent,
+  reportMeta,
+} from '../../shared/components/report-download/report-download.component';
 import { forkJoin, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Category, Product, ServiceItem } from '../../core/models';
 import { aiErrorKey, stripDataUrl } from '../../core/services/ai.service';
@@ -48,6 +52,7 @@ type DesignLine = RefinedLine & {
 @Component({
   selector: 'app-designer-page',
   imports: [
+    AiToolWorkspaceComponent,
     VoiceFillDirective,
     VoiceFillComponent,
     FormsModule,
@@ -64,79 +69,76 @@ type DesignLine = RefinedLine & {
     FloorPlanComponent,
   ],
   template: `
-    <section class="container page" appVoiceFill>
-      <a class="back" routerLink="/ai"
-        ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
-      >
-      <h1>{{ 'ai.tools.designer.title' | translate }}</h1>
-      <p class="muted">{{ 'ai.designer.intro' | translate }}</p>
-      <app-voice-fill />
+    <section class="container page workspace-page" appVoiceFill>
+      <app-ai-tool-workspace tool="designer">
+        <app-voice-fill />
 
-      <form class="fields-grid" (submit)="$event.preventDefault(); design()">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
-          <mat-label>{{ 'ai.designer.describe' | translate }}</mat-label>
-          <textarea
-            matInput
-            rows="3"
-            [(ngModel)]="description"
-            name="description"
-            maxlength="600"
-            [placeholder]="'ai.designer.placeholder' | translate"
-          ></textarea>
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
-          <mat-label>{{ 'booking.guests' | translate }}</mat-label>
-          <input matInput type="number" min="1" [(ngModel)]="guests" name="guests" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic"
-          ><mat-label>{{ 'ai.room.eventType' | translate }}</mat-label
-          ><input matInput [(ngModel)]="eventType" name="eventType" maxlength="60"
-        /></mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic"
-          ><mat-label>{{ 'ai.designer.preferredStyle' | translate }}</mat-label
-          ><input matInput [(ngModel)]="preferredStyle" name="preferredStyle" maxlength="100"
-        /></mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic"
-          ><mat-label>{{ 'ai.designer.designBudget' | translate }}</mat-label
-          ><input
-            matInput
-            type="number"
-            min="1"
-            max="10000000"
-            [(ngModel)]="designBudget"
-            name="designBudget"
-        /></mat-form-field>
-        <label class="upload">
-          <input type="file" accept="image/*" (change)="pick($event)" class="file-input" />
-          <mat-icon>add_a_photo</mat-icon>
-          {{ (image() ? 'ai.room.change' : 'ai.designer.photo') | translate }}
-        </label>
-        @if (image(); as src) {
-          <span class="thumb">
-            <img [src]="src" [alt]="'ai.room.photoAlt' | translate" />
-            <button
-              mat-icon-button
-              type="button"
-              [attr.aria-label]="'listing.delete' | translate"
-              (click)="image.set(null)"
-            >
-              <mat-icon>close</mat-icon>
+        <form class="fields-grid" (submit)="$event.preventDefault(); design()">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
+            <mat-label>{{ 'ai.designer.describe' | translate }}</mat-label>
+            <textarea
+              matInput
+              rows="3"
+              [(ngModel)]="description"
+              name="description"
+              maxlength="600"
+              [placeholder]="'ai.designer.placeholder' | translate"
+            ></textarea>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
+            <mat-label>{{ 'booking.guests' | translate }}</mat-label>
+            <input matInput type="number" min="1" [(ngModel)]="guests" name="guests" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"
+            ><mat-label>{{ 'ai.room.eventType' | translate }}</mat-label
+            ><input matInput [(ngModel)]="eventType" name="eventType" maxlength="60"
+          /></mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"
+            ><mat-label>{{ 'ai.designer.preferredStyle' | translate }}</mat-label
+            ><input matInput [(ngModel)]="preferredStyle" name="preferredStyle" maxlength="100"
+          /></mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"
+            ><mat-label>{{ 'ai.designer.designBudget' | translate }}</mat-label
+            ><input
+              matInput
+              type="number"
+              min="1"
+              max="10000000"
+              [(ngModel)]="designBudget"
+              name="designBudget"
+          /></mat-form-field>
+          <label class="upload">
+            <input type="file" accept="image/*" (change)="pick($event)" class="file-input" />
+            <mat-icon>add_a_photo</mat-icon>
+            {{ (image() ? 'ai.room.change' : 'ai.designer.photo') | translate }}
+          </label>
+          @if (image(); as src) {
+            <span class="thumb">
+              <img [src]="src" [alt]="'ai.room.photoAlt' | translate" />
+              <button
+                mat-icon-button
+                type="button"
+                [attr.aria-label]="'listing.delete' | translate"
+                (click)="image.set(null)"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            </span>
+          }
+          @if (busy()) {
+            <span class="busy">
+              <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
+              <button mat-button type="button" (click)="cancel()">
+                {{ 'ai.cancel' | translate }}
+              </button>
+            </span>
+          } @else {
+            <button mat-flat-button type="submit" [disabled]="!validDesign()">
+              <mat-icon>auto_awesome</mat-icon>{{ 'ai.designer.go' | translate }}
             </button>
-          </span>
-        }
-        @if (busy()) {
-          <span class="busy">
-            <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
-            <button mat-button type="button" (click)="cancel()">
-              {{ 'ai.cancel' | translate }}
-            </button>
-          </span>
-        } @else {
-          <button mat-flat-button type="submit" [disabled]="!validDesign()">
-            <mat-icon>auto_awesome</mat-icon>{{ 'ai.designer.go' | translate }}
-          </button>
-        }
-      </form>
+          }
+        </form>
+      </app-ai-tool-workspace>
 
       @if (error()) {
         <p class="error">{{ error()! | translate }}</p>
@@ -236,93 +238,93 @@ type DesignLine = RefinedLine & {
         </div>
 
         @if (lines().length) {
-        <div class="panel">
-          <h2>{{ 'ai.designer.needs' | translate }}</h2>
-          <div class="controls">
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
-              <mat-label>{{ 'ai.designer.eventDate' | translate }}</mat-label>
-              <input
-                matInput
-                type="date"
-                [min]="minRentDate"
-                [(ngModel)]="eventDate"
-                name="eventDate"
-              />
-            </mat-form-field>
-            <span class="muted small">{{ 'ai.designer.dateHint' | translate }}</span>
-          </div>
-          <ol>
-            @for (l of lines(); track $index; let i = $index) {
-              <li>
-                <div class="line-head">
-                  <strong>{{ l.item }}</strong>
-                  <span class="qty">× {{ l.quantity }}</span>
-                  <!-- تأجير/شراء يخص المعدات فقط، لا الخدمات والقاعات والضيافة -->
-                  @if (!l.itemType || l.itemType === 'product') {
-                    <span class="kind-tag">{{
-                      (l.rent ? 'ai.budget.rent' : 'ai.budget.buy') | translate
-                    }}</span>
+          <div class="panel">
+            <h2>{{ 'ai.designer.needs' | translate }}</h2>
+            <div class="controls">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="narrow">
+                <mat-label>{{ 'ai.designer.eventDate' | translate }}</mat-label>
+                <input
+                  matInput
+                  type="date"
+                  [min]="minRentDate"
+                  [(ngModel)]="eventDate"
+                  name="eventDate"
+                />
+              </mat-form-field>
+              <span class="muted small">{{ 'ai.designer.dateHint' | translate }}</span>
+            </div>
+            <ol>
+              @for (l of lines(); track $index; let i = $index) {
+                <li>
+                  <div class="line-head">
+                    <strong>{{ l.item }}</strong>
+                    <span class="qty">× {{ l.quantity }}</span>
+                    <!-- تأجير/شراء يخص المعدات فقط، لا الخدمات والقاعات والضيافة -->
+                    @if (!l.itemType || l.itemType === 'product') {
+                      <span class="kind-tag">{{
+                        (l.rent ? 'ai.budget.rent' : 'ai.budget.buy') | translate
+                      }}</span>
+                    }
+                  </div>
+                  @if (l.assumption; as a) {
+                    <div class="muted small">{{ a.key | translate: a.params }}</div>
                   }
-                </div>
-                @if (l.assumption; as a) {
-                  <div class="muted small">{{ a.key | translate: a.params }}</div>
-                }
-                @if (l.note) {
-                  <div class="muted small">{{ l.note }}</div>
-                }
-                @if (l.products.length) {
-                  <ul class="products">
-                    @for (p of l.products; track p.id) {
-                      <li>
-                        <a [routerLink]="['/products', p.id]">{{ p.name }}</a>
-                        <span class="buy">
-                          <span class="muted">
-                            @if (l.rent && rentOf(p); as rp) {
-                              {{ rp.amount | money }} {{ rp.unit | translate }}
-                            } @else if (p.salePrice) {
-                              {{ p.salePrice | money }}
+                  @if (l.note) {
+                    <div class="muted small">{{ l.note }}</div>
+                  }
+                  @if (l.products.length) {
+                    <ul class="products">
+                      @for (p of l.products; track p.id) {
+                        <li>
+                          <a [routerLink]="['/products', p.id]">{{ p.name }}</a>
+                          <span class="buy">
+                            <span class="muted">
+                              @if (l.rent && rentOf(p); as rp) {
+                                {{ rp.amount | money }} {{ rp.unit | translate }}
+                              } @else if (p.salePrice) {
+                                {{ p.salePrice | money }}
+                              }
+                            </span>
+                            @if (added().has(i + ':' + p.id)) {
+                              <span class="added"
+                                ><mat-icon>check</mat-icon
+                                >{{ 'ai.designer.inCart' | translate }}</span
+                              >
+                            } @else {
+                              <button
+                                mat-stroked-button
+                                type="button"
+                                [disabled]="adding() === p.id"
+                                (click)="addToCart(l, p, i)"
+                              >
+                                <mat-icon>add_shopping_cart</mat-icon
+                                >{{ 'ai.designer.addToCart' | translate }}
+                              </button>
                             }
                           </span>
-                          @if (added().has(i + ':' + p.id)) {
-                            <span class="added"
-                              ><mat-icon>check</mat-icon
-                              >{{ 'ai.designer.inCart' | translate }}</span
-                            >
-                          } @else {
-                            <button
-                              mat-stroked-button
-                              type="button"
-                              [disabled]="adding() === p.id"
-                              (click)="addToCart(l, p, i)"
-                            >
-                              <mat-icon>add_shopping_cart</mat-icon
-                              >{{ 'ai.designer.addToCart' | translate }}
-                            </button>
-                          }
-                        </span>
-                      </li>
-                    }
-                  </ul>
-                }
-                @if (l.services.length) {
-                  <ul class="products">
-                    @for (sv of l.services; track sv.id) {
-                      <li>
-                        <a [routerLink]="[serviceRoot(sv), sv.id]">{{ sv.name }}</a>
-                        <span class="muted">{{ sv.basePrice | money }}</span>
-                      </li>
-                    }
-                  </ul>
-                }
-              </li>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  @if (l.services.length) {
+                    <ul class="products">
+                      @for (sv of l.services; track sv.id) {
+                        <li>
+                          <a [routerLink]="[serviceRoot(sv), sv.id]">{{ sv.name }}</a>
+                          <span class="muted">{{ sv.basePrice | money }}</span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                </li>
+              }
+            </ol>
+            @if (added().size) {
+              <a mat-flat-button routerLink="/cart">
+                <mat-icon>shopping_cart</mat-icon>{{ 'ai.designer.toCart' | translate }}
+              </a>
             }
-          </ol>
-          @if (added().size) {
-            <a mat-flat-button routerLink="/cart">
-              <mat-icon>shopping_cart</mat-icon>{{ 'ai.designer.toCart' | translate }}
-            </a>
-          }
-        </div>
+          </div>
         }
         <app-report-download [build]="buildReport" />
         <app-requirements-draft [draft]="requirementDraft()" [eventId]="event()" />
@@ -332,7 +334,7 @@ type DesignLine = RefinedLine & {
       }
     </section>
   `,
-  styleUrls: ['./ai-tool.scss', './designer.page.scss'],
+  styleUrls: ['./ai-tool.scss', './designer.page.scss', './ai-workspace-fields.scss'],
 })
 export class DesignerPage {
   protected readonly rentOf = rentDisplay;
@@ -354,15 +356,28 @@ export class DesignerPage {
     const blocks: ReportDoc['blocks'] = [
       { type: 'text', title: t('ai.designer.theme'), text: r.theme, tone: 'info' },
     ];
-    if (r.colors.length) blocks.push({ type: 'list', title: t('ai.designer.colors'), items: r.colors.map((c) => this.colorName(c)) });
+    if (r.colors.length)
+      blocks.push({
+        type: 'list',
+        title: t('ai.designer.colors'),
+        items: r.colors.map((c) => this.colorName(c)),
+      });
     blocks.push({ type: 'text', title: t('ai.designer.layout'), text: r.layout });
     if (r.tips.length) blocks.push({ type: 'list', title: t('ai.layout.tips'), items: r.tips });
     const el = document.querySelector('app-floor-plan') as HTMLElement | null;
     if (el && this.plan()) {
       try {
         const html2canvas = (await import('html2canvas')).default;
-        const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false });
-        blocks.push({ type: 'image', title: t('ai.designer.floorPlan'), src: canvas.toDataURL('image/png') });
+        const canvas = await html2canvas(el, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          logging: false,
+        });
+        blocks.push({
+          type: 'image',
+          title: t('ai.designer.floorPlan'),
+          src: canvas.toDataURL('image/png'),
+        });
       } catch {
         // التقرير يبقى مفيداً بدون صورة المخطط.
       }
@@ -386,7 +401,9 @@ export class DesignerPage {
     return {
       fileName: t('ai.tools.designer.title'),
       title: t('ai.tools.designer.title'),
-      subtitle: [this.eventType, this.guests ? `${this.guests}` : ''].filter(Boolean).join(' · ') || undefined,
+      subtitle:
+        [this.eventType, this.guests ? `${this.guests}` : ''].filter(Boolean).join(' · ') ||
+        undefined,
       ...reportMeta(this.i18n),
       blocks,
     };
@@ -515,7 +532,8 @@ export class DesignerPage {
       evening: isEvening(text),
       rentOnly: rentOnly(text),
     };
-    if (facts.date && facts.date >= this.minRentDate && !this.eventDate) this.eventDate = facts.date;
+    if (facts.date && facts.date >= this.minRentDate && !this.eventDate)
+      this.eventDate = facts.date;
     this.busy.set(true);
     this.error.set(null);
     this.running = this.loadCatalog()

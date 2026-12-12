@@ -1,3 +1,4 @@
+import { AiToolWorkspaceComponent } from './ai-tool-workspace.component';
 import { Component, inject, signal } from '@angular/core';
 import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
 import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
@@ -10,7 +11,10 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportDoc } from '../../core/utils/report.utils';
-import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
+import {
+  ReportDownloadComponent,
+  reportMeta,
+} from '../../shared/components/report-download/report-download.component';
 import { Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Product } from '../../core/models';
 import { aiErrorKey, stripDataUrl } from '../../core/services/ai.service';
@@ -38,6 +42,7 @@ interface PlacementView extends RoomPlacement {
 @Component({
   selector: 'app-room-scanner-page',
   imports: [
+    AiToolWorkspaceComponent,
     VoiceFillDirective,
     VoiceFillComponent,
     FormsModule,
@@ -52,41 +57,43 @@ interface PlacementView extends RoomPlacement {
     MoneyPipe,
   ],
   template: `
-    <section class="container page" appVoiceFill>
-      <a class="back" routerLink="/ai"
-        ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
-      >
-      <h1>{{ 'ai.tools.roomScanner.title' | translate }}</h1>
-      <p class="muted">{{ 'ai.room.intro' | translate }}</p>
-      <app-voice-fill />
+    <section class="container page workspace-page" appVoiceFill>
+      <app-ai-tool-workspace tool="roomScanner">
+        <app-voice-fill />
 
-      <div class="fields-grid">
-        <label class="upload">
-          <input type="file" accept="image/*,video/*" (change)="pick($event)" class="file-input" />
-          <mat-icon>{{ reading() ? 'hourglass_top' : 'add_a_photo' }}</mat-icon>
-          {{ (image() ? 'ai.room.change' : 'ai.room.upload') | translate }}
-        </label>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>{{ 'ai.room.eventType' | translate }}</mat-label>
-          <input matInput [(ngModel)]="eventType" name="eventType" maxlength="60" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="small">
-          <mat-label>{{ 'booking.guests' | translate }}</mat-label>
-          <input matInput type="number" min="1" [(ngModel)]="guests" name="guests" />
-        </mat-form-field>
-        @if (busy()) {
-          <span class="busy">
-            <mat-spinner diameter="20" />
-            {{ 'ai.room.analyzing' | translate }}
-            <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
-          </span>
-        } @else {
-          <button mat-flat-button [disabled]="!image() || reading()" (click)="analyze()">
-            <mat-icon>auto_awesome</mat-icon>
-            {{ 'ai.room.analyze' | translate }}
-          </button>
-        }
-      </div>
+        <div class="fields-grid">
+          <label class="upload">
+            <input
+              type="file"
+              accept="image/*,video/*"
+              (change)="pick($event)"
+              class="file-input"
+            />
+            <mat-icon>{{ reading() ? 'hourglass_top' : 'add_a_photo' }}</mat-icon>
+            {{ (image() ? 'ai.room.change' : 'ai.room.upload') | translate }}
+          </label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'ai.room.eventType' | translate }}</mat-label>
+            <input matInput [(ngModel)]="eventType" name="eventType" maxlength="60" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="small">
+            <mat-label>{{ 'booking.guests' | translate }}</mat-label>
+            <input matInput type="number" min="1" [(ngModel)]="guests" name="guests" />
+          </mat-form-field>
+          @if (busy()) {
+            <span class="busy">
+              <mat-spinner diameter="20" />
+              {{ 'ai.room.analyzing' | translate }}
+              <button mat-button (click)="cancel()">{{ 'ai.cancel' | translate }}</button>
+            </span>
+          } @else {
+            <button mat-flat-button [disabled]="!image() || reading()" (click)="analyze()">
+              <mat-icon>auto_awesome</mat-icon>
+              {{ 'ai.room.analyze' | translate }}
+            </button>
+          }
+        </div>
+      </app-ai-tool-workspace>
 
       @if (error()) {
         <p class="error">{{ error()! | translate }}</p>
@@ -225,7 +232,7 @@ interface PlacementView extends RoomPlacement {
       }
     </section>
   `,
-  styleUrl: './ai-tool.scss',
+  styleUrls: ['./ai-tool.scss', './ai-workspace-fields.scss'],
   styles: `
     /* قبل/بعد/مقارنة */
     .photo-wrap {
@@ -536,13 +543,22 @@ export class RoomScannerPage {
     const blocks: ReportDoc['blocks'] = [];
     if (pl.summary) blocks.push({ type: 'text', text: pl.summary });
     try {
-      blocks.push({ type: 'image', title: t('ai.room.view.after'), src: await renderAfterImage(src, this.placements()) });
+      blocks.push({
+        type: 'image',
+        title: t('ai.room.view.after'),
+        src: await renderAfterImage(src, this.placements()),
+      });
     } catch {
       // التقرير يبقى مفيداً بقائمة القطع حتى لو تعذّر رسم الصورة.
     }
     blocks.push({
       type: 'table',
-      head: [t('ai.room.col.item'), t('ai.room.col.qty'), t('ai.room.col.why'), t('ai.room.col.products')],
+      head: [
+        t('ai.room.col.item'),
+        t('ai.room.col.qty'),
+        t('ai.room.col.why'),
+        t('ai.room.col.products'),
+      ],
       rows: this.placements().map((p) => [
         p.item,
         String(p.quantity),

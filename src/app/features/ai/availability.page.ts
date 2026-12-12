@@ -1,3 +1,4 @@
+import { AiToolWorkspaceComponent } from './ai-tool-workspace.component';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { VoiceFillDirective } from '../../shared/components/voice-fill/voice-fill.directive';
 import { VoiceFillComponent } from '../../shared/components/voice-fill/voice-fill.component';
@@ -8,7 +9,10 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReportDoc } from '../../core/utils/report.utils';
-import { ReportDownloadComponent, reportMeta } from '../../shared/components/report-download/report-download.component';
+import {
+  ReportDownloadComponent,
+  reportMeta,
+} from '../../shared/components/report-download/report-download.component';
 import { forkJoin, Subscription } from 'rxjs';
 import { Order, Product, Rental } from '../../core/models';
 import { OrdersApiService, RentalsApiService } from '../../core/services/api';
@@ -37,6 +41,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
 @Component({
   selector: 'app-availability-page',
   imports: [
+    AiToolWorkspaceComponent,
     VoiceFillDirective,
     VoiceFillComponent,
     FormsModule,
@@ -49,37 +54,36 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
     MoneyPipe,
   ],
   template: `
-    <section class="container page" appVoiceFill>
-      <a class="back" routerLink="/ai"
-        ><mat-icon class="flip">arrow_forward</mat-icon> {{ 'ai.hub.title' | translate }}</a
-      >
-      <h1>{{ 'ai.tools.availability.title' | translate }}</h1>
-      <p class="muted">{{ 'ai.availability.intro' | translate }}</p>
-      <app-voice-fill />
+    <section class="container page workspace-page" appVoiceFill>
+      <app-ai-tool-workspace tool="availability">
+        <app-voice-fill />
 
-      <form class="controls" (ngSubmit)="understand()">
-        <input
-          class="ask"
-          name="text"
-          [attr.aria-label]="'ai.tools.availability.title' | translate"
-          [(ngModel)]="text"
-          [placeholder]="'ai.availability.placeholder' | translate"
-          [disabled]="busy()"
-          autocomplete="off"
-        />
-        @if (busy()) {
-          <span class="busy">
-            <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
-            <button mat-button type="button" (click)="cancel()">
-              {{ 'ai.cancel' | translate }}
+        <form class="controls" (ngSubmit)="understand()">
+          <textarea
+            rows="3"
+            class="ask"
+            name="text"
+            [attr.aria-label]="'ai.tools.availability.title' | translate"
+            [(ngModel)]="text"
+            [placeholder]="'ai.availability.placeholder' | translate"
+            [disabled]="busy()"
+            autocomplete="off"
+          ></textarea>
+          @if (busy()) {
+            <span class="busy">
+              <mat-spinner diameter="20" />{{ 'ai.thinking' | translate }}
+              <button mat-button type="button" (click)="cancel()">
+                {{ 'ai.cancel' | translate }}
+              </button>
+            </span>
+          } @else {
+            <button mat-flat-button type="submit" [disabled]="!text.trim() || !data()">
+              <mat-icon>auto_awesome</mat-icon>{{ 'ai.availability.check' | translate }}
             </button>
-          </span>
-        } @else {
-          <button mat-flat-button type="submit" [disabled]="!text.trim() || !data()">
-            <mat-icon>auto_awesome</mat-icon>{{ 'ai.availability.check' | translate }}
-          </button>
-        }
-      </form>
+          }
+        </form>
+      </app-ai-tool-workspace>
+
       @if (error()) {
         <p class="error" role="alert">{{ error()! | translate }}</p>
       }
@@ -231,7 +235,8 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
                         <td>
                           <a [routerLink]="['/products', o.product.id]">{{ o.product.name }}</a>
                           <span class="match" [class.exact]="o.exact">{{
-                            (o.exact ? 'ai.availability.exact' : 'ai.availability.similar') | translate
+                            (o.exact ? 'ai.availability.exact' : 'ai.availability.similar')
+                              | translate
                           }}</span>
                         </td>
                         <td>{{ ownerName(o.product.companyId) }}</td>
@@ -265,7 +270,7 @@ import { rentDisplay } from '../../core/utils/rent-price.utils';
       }
     </section>
   `,
-  styleUrl: './ai-tool.scss',
+  styleUrls: ['./ai-tool.scss', './ai-workspace-fields.scss'],
   styles: `
     .match {
       display: inline-block;
@@ -369,7 +374,8 @@ export class AvailabilityPage implements OnInit {
     const p = this.plan();
     if (!r || !p) return null;
     const t = (k: string, o?: Record<string, unknown>) => this.i18n.instant(k, o) as string;
-    const tone = p.status === 'full' ? 'good' : p.status === 'noMatch' || p.status === 'none' ? 'bad' : 'warn';
+    const tone =
+      p.status === 'full' ? 'good' : p.status === 'noMatch' || p.status === 'none' ? 'bad' : 'warn';
     const verdict =
       p.status === 'full'
         ? t('ai.availability.fullText', { n: p.singles.length, qty: r.quantity })
@@ -383,17 +389,37 @@ export class AvailabilityPage implements OnInit {
     const blocks: ReportDoc['blocks'] = [
       { type: 'text', title: t('ai.availability.status.' + p.status), text: verdict, tone },
     ];
-    if (p.alternativeStart) blocks.push({ type: 'text', text: t('ai.availability.altDate', { date: p.alternativeStart }), tone: 'good' });
+    if (p.alternativeStart)
+      blocks.push({
+        type: 'text',
+        text: t('ai.availability.altDate', { date: p.alternativeStart }),
+        tone: 'good',
+      });
     if (p.split.length)
-      blocks.push({ type: 'list', title: t('ai.availability.status.split'), items: p.split.map((a) => `${a.take} × ${a.product.name} · ${this.ownerName(a.product.companyId)}`) });
+      blocks.push({
+        type: 'list',
+        title: t('ai.availability.status.split'),
+        items: p.split.map(
+          (a) => `${a.take} × ${a.product.name} · ${this.ownerName(a.product.companyId)}`,
+        ),
+      });
     if (p.offers.length)
       blocks.push({
         type: 'table',
         title: t('ai.availability.offers'),
-        head: [t('ai.availability.product'), t('ai.availability.company'), t('ai.availability.price'), t('ai.availability.available')],
+        head: [
+          t('ai.availability.product'),
+          t('ai.availability.company'),
+          t('ai.availability.price'),
+          t('ai.availability.available'),
+        ],
         rows: p.offers.map((o) => {
           const rp = r.mode === 'rent' ? rentDisplay(o.product) : null;
-          const price = rp ? `${rp.amount} ${t(rp.unit)}` : r.mode === 'buy' && o.product.salePrice ? String(o.product.salePrice) : '—';
+          const price = rp
+            ? `${rp.amount} ${t(rp.unit)}`
+            : r.mode === 'buy' && o.product.salePrice
+              ? String(o.product.salePrice)
+              : '—';
           return [o.product.name, this.ownerName(o.product.companyId), price, String(o.available)];
         }),
       });
